@@ -20,6 +20,8 @@ N/A - standard test environment. The fixture is created in a unique temporary fo
 - The tests pass.
 - A generated document has the subject of the package and saves as CycloneDX without diagnostics.
 - An unknown subject kind throws `ArgumentException` and null options throw `ArgumentNullException`.
+- An invalid entry of the project licenses (decision D68) throws `ArgumentException`, and the list is copied when it is
+  set.
 - A folder is described when the options name a payload folder; an installer evidence gives the SBOM the identity of an
   MSI and labels the evidence, and an undefined evidence is rejected.
 - A decoration of the options is applied to the document, and a colliding decoration is rejected with SBM4006.
@@ -40,6 +42,12 @@ subject `Fixture.Lib` and saves as CycloneDX with no diagnostics. A call with th
 emptied afterwards; they keep their values, the lists that they expose are read-only, and a null list throws
 `ArgumentNullException`. The embed options behave the same. This scenario is tested by
 `ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed`.
+
+**ApiSubsystem_Generate_InvalidProjectLicense_ThrowsArgumentException**: A project license that is null, has no name (or
+only white space), states neither a license nor a license file, or states both is an `ArgumentException` from
+`Generate`, before anything is read; a valid list is accepted. The options also keep a snapshot of `ProjectLicenses` and
+reject a null list (`ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed`). This scenario is tested by
+`ApiSubsystem_Generate_InvalidProjectLicense_ThrowsArgumentException` (decision D68).
 
 **GenerationSubsystem_Folder_BothFormatsRoundTrip**: A publish folder is described and both formats round trip. This
 scenario is tested by `GenerationSubsystem_Folder_BothFormatsRoundTrip`.

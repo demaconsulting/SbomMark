@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Packable sibling whose license is a file, which it packs at the root of its package. The default license of the
+       repository is cleared, because a project declares one license only. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sample.Data</PackageId>
+    <PackageLicenseExpression></PackageLicenseExpression>
+    <PackageLicenseFile>PACKAGE-LICENSE.md</PackageLicenseFile>
+  </PropertyGroup>
+
+  <!-- SampleDataLicenseFolder is only set by the test that keeps the license file in a folder whose name contains a
+       semicolon (a legal file name that the probe must not split) -->
+  <ItemGroup>
+    <None Include="$(SampleDataLicenseFolder)PACKAGE-LICENSE.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

@@ -227,6 +227,17 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public ITaskItem[]? Conclusions { get; set; }
 
     /// <summary>
+    ///     Gets or sets the <c>_SbomMarkProjectLicense</c> items (decision D68): the licenses of the projects of the
+    ///     restore graph, which the build probed. The item is the project name (its package id, or its project name when
+    ///     it has none); the <c>Alias</c> metadata (optional) is another name of the project, the <c>License</c> metadata
+    ///     its SPDX license expression and the <c>LicenseFile</c> metadata the full path of its license file. Each item
+    ///     that states a license or a license file becomes one <c>--project-license</c> argument with percent-encoded
+    ///     values; an item that states neither is skipped (the project declares no license, which the library reports for
+    ///     a published project).
+    /// </summary>
+    public ITaskItem[]? ProjectLicenses { get; set; }
+
+    /// <summary>
     ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons.
     /// </summary>
     public string? DecorationVariables { get; set; }
@@ -493,6 +504,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             Add(arguments, "--conclude-license", ConclusionArgument(item));
         }
 
+        // The licenses of the projects of the build; a project that states none is left out
+        foreach (var argument in (ProjectLicenses ?? []).Select(ProjectLicenseArgument).Where(a => a is not null))
+        {
+            Add(arguments, "--project-license", argument);
+        }
+
         Add(arguments, "--expected-name", ExpectedName);
         Add(arguments, "--expected-version", ExpectedVersion);
         foreach (var id in Split(PublishedProjects))
@@ -561,6 +578,36 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         builder.Append("&license=").Append(Uri.EscapeDataString(item.GetMetadata("License")?.Trim() ?? string.Empty));
         builder.Append("&reason=").Append(Uri.EscapeDataString(item.GetMetadata("Reason")?.Trim() ?? string.Empty));
         return builder.ToString();
+    }
+
+    /// <summary>
+    ///     Builds the value of <c>--project-license</c> for an item:
+    ///     <c>name=&lt;name&gt;[&amp;alias=&lt;alias&gt;]&amp;license=&lt;l&gt;</c> or <c>...&amp;file=&lt;path&gt;</c> with every
+    ///     value percent-encoded (decision D68). A project that declares an expression uses it; the license file is
+    ///     used only when it declares none, as NuGet itself does not accept both.
+    /// </summary>
+    /// <param name="item">The project license item.</param>
+    /// <returns>The option value, or null when the item states neither a license nor a license file.</returns>
+    private static string? ProjectLicenseArgument(ITaskItem item)
+    {
+        var license = item.GetMetadata("License")?.Trim();
+        var file = item.GetMetadata("LicenseFile")?.Trim();
+        var name = item.ItemSpec?.Trim();
+        if (string.IsNullOrEmpty(name) || (string.IsNullOrEmpty(license) && string.IsNullOrEmpty(file)))
+        {
+            return null;
+        }
+
+        var builder = new StringBuilder("name=").Append(Uri.EscapeDataString(name));
+        var alias = item.GetMetadata("Alias")?.Trim();
+        if (!string.IsNullOrEmpty(alias))
+        {
+            builder.Append("&alias=").Append(Uri.EscapeDataString(alias));
+        }
+
+        return string.IsNullOrEmpty(license)
+            ? builder.Append("&file=").Append(Uri.EscapeDataString(file!)).ToString()
+            : builder.Append("&license=").Append(Uri.EscapeDataString(license)).ToString();
     }
 
     /// <summary>

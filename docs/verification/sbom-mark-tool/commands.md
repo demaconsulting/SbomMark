@@ -60,10 +60,16 @@ dependency, with it there is none and the SPDX package has the concluded license
 the line `sbommark:licenseReviewedDeclared=MIT` in its comment; a conclusion whose declared license is `Apache-2.0`
 exits with 0 and prints `warning SBM3049:` with "declared license changed since review: was Apache-2.0, now MIT"; a
 conclusion without a reason exits with 1, prints `error SBM3048:` and writes no folder. This scenario is tested by the
-test of the same name (decisions D54 and D55). **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**:
-`generate --embed` is run through `Program.Main` on the fixture package, which then holds the SBOMs (the log says so);
-the same run on a copy that has a signature entry exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild
-format. This scenario is tested by `CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.
+test of the same name (decisions D54 and D55).
+**CommandsSubsystem_Generate_ProjectLicense_AppliedToSiblingAndInvalidRejected**: `generate` is run on the fixture
+package whose restore data lists the project `Fixture.Sibling`, without and with `--project-license` for it (an
+expression `Apache-2.0`); without it the output has a `warning SBM3004:` line, with it there is none and the SPDX
+package of the sibling declares `Apache-2.0` while `Fixture.Lib` keeps `MIT`; a value without a license or a license
+file fails with an error that names the project license and writes no folder. This scenario is tested by the test of the
+same name (decision D68). **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run
+through `Program.Main` on the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that
+has a signature entry exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested
+by `CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.
 
 **CommandsSubsystem_Report_Depth_OffsetsHeadings**: `report` is run on the generated SBOM at depth 1 and at depth 3;
 the first starts with a level-1 heading, the second with a level-3 heading, and every heading of the second is the

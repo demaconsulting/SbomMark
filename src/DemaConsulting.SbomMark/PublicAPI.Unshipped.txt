@@ -251,3 +251,15 @@ DemaConsulting.SbomMark.SbomLicenseConclusion.Reason.init -> void
 DemaConsulting.SbomMark.SbomLicenseConclusion.SbomLicenseConclusion() -> void
 DemaConsulting.SbomMark.SbomLicenseConclusion.Version.get -> string?
 DemaConsulting.SbomMark.SbomLicenseConclusion.Version.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ProjectLicenses.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomProjectLicense!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.ProjectLicenses.init -> void
+DemaConsulting.SbomMark.SbomProjectLicense
+DemaConsulting.SbomMark.SbomProjectLicense.Alias.get -> string?
+DemaConsulting.SbomMark.SbomProjectLicense.Alias.init -> void
+DemaConsulting.SbomMark.SbomProjectLicense.License.get -> string?
+DemaConsulting.SbomMark.SbomProjectLicense.License.init -> void
+DemaConsulting.SbomMark.SbomProjectLicense.LicenseFile.get -> string?
+DemaConsulting.SbomMark.SbomProjectLicense.LicenseFile.init -> void
+DemaConsulting.SbomMark.SbomProjectLicense.Name.get -> string!
+DemaConsulting.SbomMark.SbomProjectLicense.Name.init -> void
+DemaConsulting.SbomMark.SbomProjectLicense.SbomProjectLicense() -> void

@@ -18,6 +18,8 @@
     <SbomMarkToolPath Condition="'$(SbomMarkToolPath)' == ''">$(MSBuildThisFileDirectory)..\tools\net10.0\DemaConsulting.SbomMark.Tool.dll</SbomMarkToolPath>
     <_SbomMarkTaskAssembly>$(SbomMarkTaskAssembly)</_SbomMarkTaskAssembly>
     <_SbomMarkToolAssembly>$(SbomMarkToolPath)</_SbomMarkToolAssembly>
+    <!-- The targets that read the license of a project of the restore graph (decision D68) -->
+    <_SbomMarkProbeTargets>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild.ProjectProbe.targets</_SbomMarkProbeTargets>
   </PropertyGroup>
 
   <!-- SbomMarkTaskHost=true runs the two tasks in a task host process of their own (TaskHostFactory) instead of in the
@@ -220,6 +222,52 @@
       <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkDecorationVariables>
     </PropertyGroup>
 
+    <!-- The licenses of the projects of the restore graph (decision D68). A project that the packaged project references,
+         directly or through another project, is a first-party component of the SBOM; when it is published in the same
+         release it has a license of its own, which the SBOM must state and which a project file alone can tell (the
+         evaluation of Directory.Build.props, conditions and computed properties). The projects come from the assets
+         files that the tool reads (the same list that NuGet reads for the versions of the project references of a
+         package); each is evaluated, not built, with the probe targets of this package. A project that cannot be
+         evaluated or declares no license gives no item, and the SBOM then says that the license is not asserted. The
+         license files are inputs of the incremental build, so a changed license regenerates the SBOMs. -->
+    <ItemGroup>
+      <_SbomMarkGraphAssets Include="$(ProjectAssetsFile)" Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')" />
+      <_SbomMarkGraphAssets Include="@(SbomMarkAssetsFile)" Condition="Exists('%(FullPath)')" />
+    </ItemGroup>
+    <GetProjectReferencesFromAssetsFileTask Condition="'@(_SbomMarkGraphAssets)' != ''"
+                                            RestoreOutputAbsolutePath="%(_SbomMarkGraphAssets.RootDir)%(_SbomMarkGraphAssets.Directory)"
+                                            ProjectAssetsFileAbsolutePath="%(_SbomMarkGraphAssets.FullPath)"
+                                            ContinueOnError="true">
+      <Output TaskParameter="ProjectReferences" ItemName="_SbomMarkGraphProjectRaw" />
+    </GetProjectReferencesFromAssetsFileTask>
+    <!-- The restore graph does not list the project that it belongs to, and a project that the packaged project
+         references without its output (a tool that the package bundles) is not in the graph of the packaged project: the
+         owner of each bound assets file (the project path that the restore recorded in it) and the project references
+         of the packaged project are probed too -->
+    <ItemGroup>
+      <_SbomMarkAssetsOwner Include="@(SbomMarkAssetsFile)" Condition="Exists('%(FullPath)')">
+        <OwnerProject>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('%(FullPath)')), '"projectPath"\s*:\s*"((?:[^"\\]|\\.)*)"').Groups[1].Value.Replace('\\', '\'))</OwnerProject>
+      </_SbomMarkAssetsOwner>
+    </ItemGroup>
+    <ItemGroup>
+      <_SbomMarkGraphProjectRaw Include="@(_SbomMarkAssetsOwner->'%(OwnerProject)')" />
+      <_SbomMarkGraphProjectRaw Include="@(ProjectReference->'%(FullPath)')" />
+      <_SbomMarkGraphProject Include="@(_SbomMarkGraphProjectRaw->'%(FullPath)'->Distinct())" />
+      <_SbomMarkGraphProject Remove="$(MSBuildProjectFullPath)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_SbomMarkProbeProperties>CustomAfterMicrosoftCommonTargets=$([MSBuild]::Escape('$(_SbomMarkProbeTargets)'));CustomAfterMicrosoftCommonCrossTargetingTargets=$([MSBuild]::Escape('$(_SbomMarkProbeTargets)'));_SbomMarkProbeUserCustomAfter=$([MSBuild]::Escape('$(CustomAfterMicrosoftCommonTargets)'));_SbomMarkProbeUserCustomAfterCrossTargeting=$([MSBuild]::Escape('$(CustomAfterMicrosoftCommonCrossTargetingTargets)'));BuildProjectReferences=false</_SbomMarkProbeProperties>
+    </PropertyGroup>
+    <MSBuild Condition="'@(_SbomMarkGraphProject)' != ''"
+             Projects="@(_SbomMarkGraphProject)"
+             Targets="_SbomMarkProbeProject"
+             Properties="$(_SbomMarkProbeProperties)"
+             SkipNonexistentTargets="true"
+             SkipNonexistentProjects="true"
+             ContinueOnError="true">
+      <Output TaskParameter="TargetOutputs" ItemName="_SbomMarkProjectLicense" />
+    </MSBuild>
+
     <!-- What the tool is told to read and where it writes is written into the settings file as comment lines, so that
          the file changes when the selection changes: each assets file with every binding (target frameworks, runtime
          identifier), the packages with their runtime identifiers and the folders and files of the outputs. Each assets
@@ -269,6 +317,7 @@
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
                            InputSboms="@(SbomMarkInputSbom)"
                            Conclusions="@(SbomMarkConclude)"
+                           ProjectLicenses="@(_SbomMarkProjectLicense)"
                            ExpectedName="$(_SbomMarkExpectedName)"
                            ExpectedVersion="$(_SbomMarkExpectedVersion)"
                            DeadPackageName="$(SBOMPackageName)"
@@ -285,6 +334,7 @@
       <_SbomMarkInput Include="@(_SbomMarkDecorationFileItem)" />
       <_SbomMarkInput Include="@(_SbomMarkVariableFileItem)" />
       <_SbomMarkInput Include="@(SbomMarkInputSbom)" />
+      <_SbomMarkInput Include="@(_SbomMarkProjectLicense->'%(LicenseFile)')" />
       <_SbomMarkInput Include="$(_SbomMarkSettingsFile)" />
       <_SbomMarkInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
 

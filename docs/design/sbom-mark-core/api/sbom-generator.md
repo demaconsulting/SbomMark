@@ -25,11 +25,11 @@ methods of `SbomDocument`, see *SbomDocument Design*). The embedding class `Nupk
 **SbomGenerationOptions**: `public sealed class` whose members are `init`-only; the package identity always comes from
 the nuspec inside the package [D10], so there is no name or version member. Every list member (`Assets`,
 `PackageFolders`, `PackagesConfigs`, `AssemblyNames`, `PublishedProjects`, `Detectors`, `DetectorPlugins`,
-`Decorations`, `InputSboms`, `LicenseConclusions` and `ConformanceProfiles`, and `SbomAssetsBinding.TargetFrameworks`)
-copies the list that it is given into a read-only collection when it is set, so a later change of the caller's list
-has no effect on a run, and a null list throws `ArgumentNullException` (D61). The property types stay
-`IReadOnlyList<T>`, so every initializer still compiles. The elements are not copied; they are immutable or init-only
-data.
+`Decorations`, `InputSboms`, `LicenseConclusions`, `ProjectLicenses` and `ConformanceProfiles`, and
+`SbomAssetsBinding.TargetFrameworks`) copies the list that it is given into a read-only collection when it is set, so a
+later change of the caller's list has no effect on a run, and a null list throws `ArgumentNullException` (D61). The
+property types stay `IReadOnlyList<T>`, so every initializer still compiles. The elements are not copied; they are
+immutable or init-only data.
 
 - `PackagePath`: `string?` — the produced `.nupkg`; required unless `PayloadDirectory` is set.
 - `PayloadDirectory`: `string?` — a folder of files to describe instead of a package; `SubjectName` and
@@ -81,6 +81,13 @@ data.
   before anything is read (SBM3048) and applied by `LicenseResolver.ApplyConclusions` after the engine and before the
   decoration, with the provenance `review`. The precedence of the concluded license is a decoration, then a reviewed
   conclusion, then the license URL table, then `ConcludeFromDeclared`, then none.
+- `ProjectLicenses`: `IReadOnlyList<SbomProjectLicense>` — the licenses of the projects of the same build that the
+  subject references (decision D68), each with a `Name`, an optional `Alias` and exactly one of a `License` (an SPDX
+  expression) and a `LicenseFile`. A project that is published in the same release (a package dependency, or a bundled
+  project of `PublishedProjects`) has the license that its entry states, and NOASSERTION with SBM3004 when it has none,
+  never the license of the subject; an internal project that is published nowhere else keeps the license of the
+  subject. An entry that is null, has no name or states neither or both of the license and the file is an
+  `ArgumentException` (see `LicenseResolver.ValidateProjectLicenses`).
 - `Timestamp`: `string?` — an ISO 8601 date or time, or epoch seconds; `DeterministicTimestamp`: `string?` — the value
   of NuGet's property, used when `Timestamp` is not set; `true` and `false` are ignored [D7].
 - `NamespaceBase`: `string?` and `RandomIdentity`: `bool` [D8].
@@ -102,6 +109,11 @@ binding without target frameworks is an error (SBM3002) [D20].
 `Version` (null or empty for every version; compared as a NuGet version), `License` (an SPDX expression, not
 `NOASSERTION`, `NONE` or a `LicenseRef-`) and `Reason` (required; line breaks and runs of white space become one space).
 It holds data only and is tracked in `PublicAPI.Unshipped.txt` [D54].
+
+**SbomProjectLicense**: `public sealed class` with `init`-only members — `Name` (the package id or project name,
+compared ignoring letter case), `Alias` (another name of the project, or null), `License` (an SPDX expression) and
+`LicenseFile` (the path of a license file, at most four megabytes of UTF-8 text). Exactly one of the last two is set. It
+holds data only and is tracked in `PublicAPI.Unshipped.txt` [D68].
 
 **SbomInstallerEvidence**: `public enum` — `None` (0), `InstalledBytes` (1), `PayloadFolder` (2) and `FallbackFolder`
 (3); see `InstallerEvidence` above. Its members are tracked in `PublicAPI.Unshipped.txt`.
@@ -149,22 +161,23 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
   timestamp give a byte-identical document when it is saved.
 
 The method first validates `LicenseConclusions` with `LicenseResolver.ValidateConclusions` (SBM3048 before any input is
-read), then calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the
-reviewed conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the
-diagnostics in code order; decisions D54 and D55), applies the
-decoration with `DecorationEngine.ApplyAll` for `Decoration` and `Decorations` (step 11 of the pipeline, before the
-model is canonicalized), decides the completeness statements that embedded SBOMs made about their packages, and the
-statements that the build makes about its bundled first-party projects (decision D67), on the final
-graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the decorations, so that a
-decoration that adds an edge or states the completeness is respected), wraps the model in an `SbomDocument` with no load
-diagnostics, and evaluates
-`ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`,
-decision D54: by default the components that do not ship are skipped and one SBM7307 information reports them); the
-decoration warnings and the conformance warnings are added to the diagnostics.
+read) and `ProjectLicenses` with `LicenseResolver.ValidateProjectLicenses` (an `ArgumentException`; decision D68), then
+calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the reviewed
+conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the diagnostics in
+code order; decisions D54 and D55), applies the decoration with `DecorationEngine.ApplyAll` for `Decoration` and
+`Decorations` (step 11 of the pipeline, before the model is canonicalized), decides the completeness statements that
+embedded SBOMs made about their packages, and the statements that the build makes about its bundled first-party projects
+(decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the
+decorations, so that a decoration that adds an edge or states the completeness is respected), wraps the model in an
+`SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
+`RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`, decision D54: by default the components that do
+not ship are skipped and one SBM7307 information reports them); the decoration warnings and the conformance warnings are
+added to the diagnostics.
 
 #### Error Handling
 
-- A null `options` throws `ArgumentNullException`; an unknown `SubjectKind` throws `ArgumentException`.
+- A null `options` throws `ArgumentNullException`; an unknown `SubjectKind`, or an invalid entry of `ProjectLicenses`
+  (null, without a name, or with neither or both of a license and a license file), throws `ArgumentException`.
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
   SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM3041 for an input SBOM
   that cannot be used, SBM3048 for an invalid reviewed license conclusion (all of them in one exception), SBM4005,

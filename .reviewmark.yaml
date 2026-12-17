@@ -222,6 +222,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomGenerator.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomLicenseConclusion.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomProjectLicense.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
@@ -787,6 +788,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/LicenseResolver.cs"
       - "src/DemaConsulting.SbomMark/Generation/ReviewedVersionRange.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/LicenseResolverTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ProjectLicenseTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ReviewedVersionRangeTests.cs"
 
   - id: SbomMarkCore-Generation-DependencyClassifier
@@ -969,6 +971,7 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/dependency-graph-stage.md"
       - "src/DemaConsulting.SbomMark/Generation/DependencyGraphStage.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PayloadOwnershipTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ProjectLicenseTests.cs"
 
   - id: SbomMarkCore-Generation-EmbeddedSbomDetector
     title: Review that SbomMarkCore Generation EmbeddedSbomDetector Implementation is Correct
@@ -1091,6 +1094,7 @@ reviews:
       - "src/Directory.Build.targets"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/**/*.cs"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/BundledTool/**"
+      - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/SiblingLicenses/**"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackagesConfig/*"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackageReferenceNative/*"
 

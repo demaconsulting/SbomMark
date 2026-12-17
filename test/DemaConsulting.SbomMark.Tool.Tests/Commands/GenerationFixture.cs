@@ -165,8 +165,12 @@ internal sealed record GenerationFixture(string Package, string Assets, string P
     /// </summary>
     /// <param name="directory">The folder that receives the files.</param>
     /// <param name="declareLicense">Whether the package declares a license in its nuspec.</param>
+    /// <param name="withSibling">
+    ///     Whether the package depends on <c>Fixture.Sibling</c>, a project of the same build that the restore data lists as
+    ///     a project reference (a package of the same release).
+    /// </param>
     /// <returns>The fixture.</returns>
-    public static GenerationFixture Create(string directory, bool declareLicense = true)
+    public static GenerationFixture Create(string directory, bool declareLicense = true, bool withSibling = false)
     {
         // The package folders of the dependencies, as NuGet restores them
         var packages = System.IO.Path.Join(directory, "packages");
@@ -182,6 +186,7 @@ internal sealed record GenerationFixture(string Package, string Assets, string P
         // The package: a nuspec, an assembly (the MZ signature marks it as a binary) and a readme
         var package = System.IO.Path.Join(directory, BaseName + ".nupkg");
         var license = declareLicense ? "<license type=\"expression\">MIT</license>" : string.Empty;
+        var siblingDependency = withSibling ? "<dependency id=\"Fixture.Sibling\" version=\"1.0.0\" />" : string.Empty;
         using (var archive = ZipFile.Open(package, ZipArchiveMode.Create))
         {
             AddEntry(
@@ -200,6 +205,7 @@ internal sealed record GenerationFixture(string Package, string Assets, string P
                         <dependencies>
                           <group targetFramework="net10.0">
                             <dependency id="Fixture.Dep" version="1.2.3" />
+                            {siblingDependency}
                           </group>
                         </dependencies>
                       </metadata>
@@ -260,6 +266,22 @@ internal sealed record GenerationFixture(string Package, string Assets, string P
               }
             }
             """);
+
+        if (withSibling)
+        {
+            var root = JsonNode.Parse(File.ReadAllText(assets))!;
+            root["targets"]!["net10.0"]!["Fixture.Sibling/1.0.0"] = new JsonObject
+            {
+                ["type"] = "project",
+                ["runtime"] = new JsonObject { ["bin/placeholder/Fixture.Sibling.dll"] = new JsonObject() },
+            };
+            root["libraries"]!["Fixture.Sibling/1.0.0"] = new JsonObject
+            {
+                ["type"] = "project",
+                ["path"] = @"..\Fixture.Sibling\Fixture.Sibling.csproj",
+            };
+            File.WriteAllText(assets, root.ToJsonString(), new UTF8Encoding(false));
+        }
 
         return new GenerationFixture(package, assets, packages);
     }

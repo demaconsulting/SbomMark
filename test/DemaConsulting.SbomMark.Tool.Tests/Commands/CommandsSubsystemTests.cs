@@ -340,6 +340,40 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate gives a sibling project of the build the license of its own project through the Commands
+    ///     subsystem (decision D68): with <c>--project-license</c> the written SBOM states it for the sibling while the
+    ///     package keeps its own, without the option the sibling has no license and SBM3004 reports it, and an invalid
+    ///     value is an argument error and writes nothing.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ProjectLicense_AppliedToSiblingAndInvalidRejected()
+    {
+        // Arrange: Fixture.Lib (MIT) depends on the project Fixture.Sibling of the same build
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+
+        // Act
+        var plain = InProcessTool.Run(out var plainOutput, out _, fixture.GenerateArguments(folder.Combine("plain")));
+        var stated = InProcessTool.Run(out var statedOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--project-license", "name=Fixture.Sibling&license=Apache-2.0"));
+        var invalid = InProcessTool.Run(out _, out var invalidErrors, fixture.GenerateArguments(folder.Combine("bad"), "--project-license", "name=Fixture.Sibling"));
+
+        // Assert: the sibling has the license of its project only when it is stated, the package keeps its own
+        Assert.Equal(0, plain);
+        Assert.Equal(0, stated);
+        Assert.Contains("warning SBM3004:", plainOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3004", statedOutput, StringComparison.Ordinal);
+        using var spdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(folder.Combine("out"), GenerationFixture.BaseName + ".spdx.json")));
+        var packages = spdx.RootElement.GetProperty("packages").EnumerateArray().ToList();
+        Assert.Equal("Apache-2.0", packages.Single(p => p.GetProperty("name").GetString() == "Fixture.Sibling").GetProperty("licenseDeclared").GetString());
+        Assert.Equal("MIT", packages.Single(p => p.GetProperty("name").GetString() == "Fixture.Lib").GetProperty("licenseDeclared").GetString());
+
+        // Assert: the invalid value fails and writes nothing
+        Assert.NotEqual(0, invalid);
+        Assert.Contains("project license", invalidErrors, StringComparison.OrdinalIgnoreCase);
+        Assert.False(Directory.Exists(folder.Combine("bad")));
+    }
+
+    /// <summary>
     ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
     ///     that --conformance none prints none.
     /// </summary>

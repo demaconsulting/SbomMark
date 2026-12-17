@@ -72,7 +72,8 @@ public class ApiSubsystemGeneratorTests
         var bindings = new List<SbomAssetsBinding> { new() { Path = "project.assets.json" } };
         var frameworks = new List<string> { "net10.0" };
         var formats = new List<SbomFormat> { SbomFormat.Spdx };
-        var options = new SbomGenerationOptions { PackageFolders = folders, AssemblyNames = names, Assets = bindings };
+        var projectLicenses = new List<SbomProjectLicense> { new() { Name = "Contoso.Core", License = "MIT" } };
+        var options = new SbomGenerationOptions { PackageFolders = folders, AssemblyNames = names, Assets = bindings, ProjectLicenses = projectLicenses };
         var binding = new SbomAssetsBinding { Path = "other.json", TargetFrameworks = frameworks };
         var embed = new SbomEmbedOptions { Formats = formats };
 
@@ -82,11 +83,13 @@ public class ApiSubsystemGeneratorTests
         bindings.Clear();
         frameworks.Clear();
         formats.Clear();
+        projectLicenses.Clear();
 
         // Assert: the options kept their values, and the lists they expose cannot be changed
         Assert.Equal(["packages"], options.PackageFolders);
         Assert.Equal(["Assembly.Name"], options.AssemblyNames);
         Assert.Single(options.Assets);
+        Assert.Single(options.ProjectLicenses);
         Assert.Equal(["net10.0"], binding.TargetFrameworks);
         Assert.Equal([SbomFormat.Spdx], embed.Formats);
         Assert.True(((ICollection<string>)options.PackageFolders).IsReadOnly);
@@ -98,9 +101,54 @@ public class ApiSubsystemGeneratorTests
         Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { Decorations = null! });
         Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { InputSboms = null! });
         Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { LicenseConclusions = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { ProjectLicenses = null! });
         Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { PackagesConfigs = null! });
         Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { PublishedProjects = null! });
         Assert.Throws<ArgumentNullException>(() => new SbomAssetsBinding { TargetFrameworks = null! });
         Assert.Throws<ArgumentNullException>(() => new SbomEmbedOptions { Formats = null! });
+    }
+
+    /// <summary>
+    ///     Proves that the project licenses are checked before anything is generated: an entry that is null, has no name,
+    ///     or states neither or both of a license and a license file is an argument error, and a valid list is accepted.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Generate_InvalidProjectLicense_ThrowsArgumentException()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = GenerationScenarios.DeclaredDependencies(fixture);
+
+        // Act and assert: each invalid entry is named by the argument error
+        var invalidEntries = new SbomProjectLicense?[]
+        {
+            null,
+            new() { License = "MIT" },
+            new() { Name = "  ", License = "MIT" },
+            new() { Name = "Contoso.Core" },
+            new() { Name = "Contoso.Core", License = "MIT", LicenseFile = "LICENSE.md" },
+        };
+        var invalidOptions = invalidEntries.Select(invalid => new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = GenerationScenarios.Timestamp,
+            ProjectLicenses = [invalid!],
+        });
+        foreach (var options in invalidOptions)
+        {
+            Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(options));
+        }
+
+        var valid = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = GenerationScenarios.Timestamp,
+            ProjectLicenses = [new SbomProjectLicense { Name = "Contoso.Core", License = "MIT" }],
+        });
+        Assert.Equal("Fixture.Lib", valid.Document.Subject?.Name);
     }
 }

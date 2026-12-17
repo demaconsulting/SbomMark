@@ -404,6 +404,28 @@ sections:
           - SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack
           - SbomMarkMsbuild_Pack_BundledLibrary_StatesCompletenessAndCarriesHashes
 
+      - id: SbomMarkMsbuild-System-SiblingLicenses
+        title: >-
+          SbomMarkMsbuild shall give a project of the same build that the packaged project references and that is
+          published in the same release (a package dependency, or a bundled project of SbomMarkPublishedProjects) the
+          license that its own project declares (PackageLicenseExpression, or the text of the PackageLicenseFile), found
+          by evaluating the projects of the restore graph without restoring or building them, so that a sibling with
+          another license than the packaged project does not take the license of the packaged project, an internal
+          project that ships inside the package keeps the license of the package, and a changed sibling license
+          regenerates the SBOMs (decision D68).
+        tags: [system]
+        justification: |
+          The license of a project is a property of its project file, which only the build can evaluate
+          (Directory.Build.props, conditions, computed properties), and a repository whose projects have different
+          licenses must not publish SBOMs that state the wrong one for a sibling (decision D68).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ProjectLicenses
+        tests:
+          - SbomMarkMsbuild_Pack_SiblingLicenses_EachSiblingCarriesItsOwnLicense
+          - SbomMarkMsbuild_Pack_SiblingLicenseChanged_SbomRegenerated
+          - SbomMarkMsbuild_Pack_LicenseFilePathWithSemicolon_SiblingCarriesItsLicense
+          - SbomMarkMsbuild_Pack_ToolShaped_BundledPublishedSiblingCarriesItsOwnLicense
+
       - id: SbomMarkMsbuild-System-BundledToolAttribution
         title: >-
           SbomMarkMsbuild shall, for a package that bundles a tool without a reference to its assembly, take the

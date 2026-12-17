@@ -474,6 +474,137 @@ public class GenerateCommandTests
     }
 
     /// <summary>
+    ///     Encodes a value of <c>--project-license</c> as the MSBuild task does.
+    /// </summary>
+    /// <param name="name">The project name.</param>
+    /// <param name="license">The license expression, or null.</param>
+    /// <param name="file">The license file, or null.</param>
+    /// <param name="alias">The alias, or null.</param>
+    /// <returns>The option value.</returns>
+    private static string ProjectLicense(string name, string? license, string? file = null, string? alias = null) =>
+        "name=" + Uri.EscapeDataString(name) +
+        (alias == null ? string.Empty : "&alias=" + Uri.EscapeDataString(alias)) +
+        (license == null ? string.Empty : "&license=" + Uri.EscapeDataString(license)) +
+        (file == null ? string.Empty : "&file=" + Uri.EscapeDataString(file));
+
+    /// <summary>
+    ///     Test that <c>--project-license</c> gives a sibling project of the build its own license, as an expression and
+    ///     as a license file (matched by its alias), while the package keeps its own license, and that without the option
+    ///     the sibling has no license and SBM3004 reports it (decision D68).
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ProjectLicense_AppliedToSibling()
+    {
+        // Arrange: Fixture.Lib (MIT) depends on the project Fixture.Sibling of the same build
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        var licenseFile = folder.Combine("SIBLING-LICENSE.md");
+        File.WriteAllText(licenseFile, "Sibling License\r\n");
+        var expression = folder.Combine("expression");
+        var text = folder.Combine("text");
+        var none = folder.Combine("none");
+
+        // Act
+        var expressionExit = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var expressionLog,
+            fixture.GenerateArguments(expression, "--project-license", ProjectLicense("fixture.sibling", "Apache-2.0")));
+        var textExit = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out _,
+            fixture.GenerateArguments(text, "--project-license", ProjectLicense("Some.Package.Id", null, licenseFile, "Fixture.Sibling")));
+        var noneExit = CommandRunner.Run(GenerateCommand.Run, folder, out var noneLog, fixture.GenerateArguments(none));
+
+        // Assert: the expression is declared and concluded, the package keeps MIT
+        Assert.Equal(0, expressionExit);
+        Assert.DoesNotContain("SBM3004", expressionLog, StringComparison.Ordinal);
+        Assert.Equal("Apache-2.0", SpdxValue(expression, "Fixture.Sibling", "licenseDeclared"));
+        Assert.Equal("Apache-2.0", SpdxValue(expression, "Fixture.Sibling", "licenseConcluded"));
+        Assert.Equal("MIT", SpdxValue(expression, "Fixture.Lib", "licenseDeclared"));
+
+        // Assert: the license file is declared as a reference, found through the alias, and not concluded
+        Assert.Equal(0, textExit);
+        Assert.StartsWith("LicenseRef-sbommark-Fixture.Sibling-", SpdxValue(text, "Fixture.Sibling", "licenseDeclared"), StringComparison.Ordinal);
+        Assert.Equal("NOASSERTION", SpdxValue(text, "Fixture.Sibling", "licenseConcluded"));
+
+        // Assert: no statement is no license, reported, and never the license of the package
+        Assert.Equal(0, noneExit);
+        Assert.Contains("warning SBM3004:", noneLog, StringComparison.Ordinal);
+        Assert.Equal("NOASSERTION", SpdxValue(none, "Fixture.Sibling", "licenseDeclared"));
+    }
+
+    /// <summary>
+    ///     Test that a malformed <c>--project-license</c> value (an unknown key, a part without a value separator, a
+    ///     repeated key, or an empty part) is an argument error and nothing is written.
+    /// </summary>
+    /// <param name="value">The option value.</param>
+    [Theory]
+    [InlineData("name=Fixture.Sibling&bogus=1&license=MIT")]
+    [InlineData("name=Fixture.Sibling&license")]
+    [InlineData("name=Fixture.Sibling&license=MIT&license=Apache-2.0")]
+    [InlineData("Fixture.Sibling")]
+    [InlineData("name=Fixture.Sibling&&license=MIT")]
+    [InlineData("name=Fixture.Sibling&license=MIT&")]
+    [InlineData("")]
+    public void GenerateCommand_Run_ProjectLicenseMalformed_FailsWithArgumentError(string value)
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        var output = folder.Combine("out");
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(output, "--project-license", value)));
+
+        // Assert
+        Assert.Contains("--project-license", exception.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a <c>--project-license</c> value that parses but is not valid (no name, no license, or both a license
+    ///     and a file) is rejected by the generator as an argument error and nothing is written.
+    /// </summary>
+    /// <param name="value">The option value.</param>
+    [Theory]
+    [InlineData("license=MIT")]
+    [InlineData("name=Fixture.Sibling")]
+    [InlineData("name=Fixture.Sibling&license=MIT&file=LICENSE.md")]
+    public void GenerateCommand_Run_ProjectLicenseInvalid_FailsWithArgumentError(string value)
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        var output = folder.Combine("out");
+
+        // Act
+        var exception = Assert.ThrowsAny<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(output, "--project-license", value)));
+
+        // Assert
+        Assert.Contains("project license", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Reads one property of a package of the SPDX document that a run wrote.
+    /// </summary>
+    /// <param name="output">The output folder.</param>
+    /// <param name="name">The package name.</param>
+    /// <param name="property">The property name.</param>
+    /// <returns>The text of the property.</returns>
+    private static string? SpdxValue(string output, string name, string property)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
+        return document.RootElement.GetProperty("packages").EnumerateArray()
+            .Single(p => p.GetProperty("name").GetString() == name)
+            .GetProperty(property).GetString();
+    }
+
+    /// <summary>
     ///     Encodes a value of <c>--conclude-license</c> as the MSBuild task does.
     /// </summary>
     /// <param name="id">The package id.</param>

@@ -20,6 +20,8 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
   graph.
 - A binary that nothing attributes is SBM3016.
 - A dependency that no folder holds is a component without a version with its range, and is not reported as SBM3017.
+- A project that is published in the same release has the license of its own project, or no license, and never the
+  license of the package that is built; an internal project keeps the license of the package (decision D68).
 
 #### Test Scenarios
 
@@ -88,3 +90,38 @@ or of an override moves to a component is not reported, while a binary that no d
 override that matches no component names, still is. These scenarios are tested by
 `DecorationGeneration_Generate_FilesAttributedByDecoration_NoSbm3016` and
 `DecorationGeneration_Generate_OverrideMatchingNothing_StillSbm3016`.
+
+**ProjectLicense_PackableSiblingsWithDifferentLicenses_EachCarriesItsOwn**: A library (BSD-3-Clause) that depends on
+three sibling projects of its build, whose licenses are an `MIT` expression, an `Apache-2.0` expression and a license
+file: each sibling declares and (for an expression) concludes its own license as first-party, the file is a `LicenseRef`
+with the LF-normalized text and is not concluded, none carries the license of the library, and no SBM3004, SBM3015 or
+SBM1104 is reported. This scenario is tested by the test of the same name (decision D68).
+
+**ProjectLicense_SamePackageSiblingsWithDifferentLicenses_EachCarriesItsOwn**: The same siblings consumed as restored
+packages (an expression and a license file in the package folder) each have the license of their own nuspec, so the
+package path never took the license of the library. This scenario is tested by the test of the same name.
+
+**ProjectLicense_BundledPublishedSiblingInTool_CarriesItsOwnLicense**: A library that a tool bundles and the build
+publishes, with an expression or a license file, has its own license under its package purl while the tool keeps `MIT`.
+This scenario is tested by the test of the same name.
+
+**ProjectLicense_BundledInternalProject_KeepsPackageLicense**: An internal library that is published nowhere else has
+the license of the tool, declared and concluded as first-party, with the generic purl (decision D28), and a license that
+the caller states for it wins. This scenario is tested by the test of the same name.
+
+**ProjectLicense_SiblingWithoutProjectLicense_NoAssertionAndSbm3004**,
+**ProjectLicense_SiblingLicenseFileMissing_NoAssertion** and
+**ProjectLicense_SiblingInvalidExpression_NoAssertionAndSbm1104**: A sibling with no entry is `NOASSERTION`, is reported
+by name as SBM3004 and never takes the license of the library; a license file that is missing or empty is SBM3015 (and
+SBM3004) with `NOASSERTION`; an invalid expression and a `LicenseRef-` without text are SBM1104 with `NOASSERTION`.
+These scenarios are tested by the tests of the same names.
+
+**ProjectLicense_SiblingLicenseFile_ConcludedByReviewedConclusion**: A reviewed conclusion concludes the license of a
+sibling that declares a license file, with the provenance `review`, as it does for a package. This scenario is tested by
+the test of the same name.
+
+**ProjectLicense_FindProjectLicense_NameOrAliasIgnoringCase** and
+**ProjectLicense_ResolveProject_ExpressionFileOrNothing**: The lookup finds an entry by its name or alias ignoring
+letter case, trying the names in order; the resolver declares and concludes an expression, declares a file without
+concluding it, reports a file larger than the limit as unreadable and gives no entry an unresolved license. These
+scenarios are tested by the tests of the same names.

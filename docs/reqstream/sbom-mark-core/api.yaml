@@ -61,6 +61,7 @@ sections:
               - SbomMarkCore-SbomGenerator-Folder
               - SbomMarkCore-SbomGenerator-Decoration
               - SbomMarkCore-SbomGenerator-Conformance
+              - SbomMarkCore-SbomGenerator-ProjectLicenses
               - SbomMarkCore-SbomGenerator-ConformanceIncludeExcluded
               - SbomMarkCore-SbomGenerator-Detectors
             tests:

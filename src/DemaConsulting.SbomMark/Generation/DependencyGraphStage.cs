@@ -398,10 +398,10 @@ internal sealed class DependencyGraphStage(
     }
 
     /// <summary>
-    ///     Creates the component of a project reference (decision D28).
+    ///     Creates the component of a project reference (decisions D28 and D68).
     /// </summary>
     /// <param name="node">The project node.</param>
-    /// <returns>The first-party component.</returns>
+    /// <returns>The first-party component; the license is the one of the project, see <see cref="SetProjectLicense"/>.</returns>
     private Component CreateProjectComponent(DependencyNode node)
     {
         var internalProject = node.Role == ProjectRole.BundledInternal;
@@ -414,9 +414,6 @@ internal sealed class DependencyGraphStage(
             Manufacturer = Clone(_subject.Manufacturer),
             SourceRepository = _subject.SourceRepository,
             Homepage = _subject.Homepage,
-            DeclaredLicense = _subject.DeclaredLicense,
-            ConcludedLicense = _subject.ConcludedLicense,
-            ConcludedProvenance = _subject.ConcludedProvenance,
         };
         component.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
         if (internalProject)
@@ -447,6 +444,8 @@ internal sealed class DependencyGraphStage(
             }
         }
 
+        SetProjectLicense(component, node, internalProject);
+
         // The project ships in this package, so the assembly that it ships is its deployable form, whether the project is
         // published elsewhere or not (decisions D51 and D67)
         if (node.Role is ProjectRole.BundledInternal or ProjectRole.BundledPublished)
@@ -455,6 +454,40 @@ internal sealed class DependencyGraphStage(
         }
 
         return component;
+    }
+
+    /// <summary>
+    ///     Gives the component of a project reference its license (decisions D28 and D68). A project that ships inside the
+    ///     subject and is published nowhere else is part of the subject, so it has the license of the subject unless the
+    ///     caller states one for it. A project that is published in the same release (a package that the subject depends
+    ///     on, or a project that the subject bundles and the build publishes) is a package of its own with a license of
+    ///     its own, which can differ from the one of the subject: the caller states it, and with no statement the license
+    ///     is NOASSERTION and reported (SBM3004 or SBM3045 by the final scope), never the license of the subject.
+    /// </summary>
+    /// <param name="component">The component of the project; its key is set.</param>
+    /// <param name="node">The project node.</param>
+    /// <param name="internalProject">True for a project that is published nowhere else.</param>
+    private void SetProjectLicense(Component component, DependencyNode node, bool internalProject)
+    {
+        var entry = LicenseResolver.FindProjectLicense(options.ProjectLicenses, node.Aliases.Prepend(node.Id));
+        if (internalProject && entry == null)
+        {
+            component.DeclaredLicense = _subject.DeclaredLicense;
+            component.ConcludedLicense = _subject.ConcludedLicense;
+            component.ConcludedProvenance = _subject.ConcludedProvenance;
+            return;
+        }
+
+        var license = licenses.ResolveProject(node.Id, entry);
+        if (license.Unresolved)
+        {
+            // Reported after the decoration, by the final scope of the component (decision D50)
+            _unresolvedLicenses.Add(new UnresolvedLicense(component.Key, node.Id));
+        }
+
+        component.DeclaredLicense = license.Declared;
+        component.ConcludedLicense = license.Concluded;
+        component.ConcludedProvenance = license.Provenance;
     }
 
     /// <summary>

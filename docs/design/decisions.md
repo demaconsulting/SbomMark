@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D67. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D68. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -19,10 +19,12 @@ requirements.
 - **Accepted for 0.1.0**: a decision that was Proposed (a recommendation, new or unchanged from the original) or
   Revised (changed or extended in response to a review finding) and that the owner approved for the 0.1.0 release on
   2026-12-14.
+- **Accepted for 0.1.5**: a decision that the owner approved as a bug fix for the 0.1.5 patch release on 2026-12-17
+  (D68).
 
 ## Summary
 
-The summary lists every decision, D1 to D67, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D68, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -221,6 +223,14 @@ The summary lists every decision, D1 to D67, in order, each with the status that
   payload (the D51 convention extended to published projects, with the assembly's file name and classification);
   provenance `sbommark:completenessSource=build` and `sbommark:hashSource=payload`. Third-party packages,
   build-only references and the embedded-SBOM carry-through are unchanged (refines D28, D51, D53 and D63).
+- **D68** (**Accepted for 0.1.5**, 2026-12-17; patch release chosen by the owner): A published project of the same build
+  (a package dependency or a bundled published project) carries the license of its own project, as the build states it,
+  and `NOASSERTION` with SBM3004 when none is stated, never the license of the package that is built; an internal
+  project that is never published keeps the license of the package. The additive input is
+  `SbomGenerationOptions.ProjectLicenses` (`SbomProjectLicense`), the tool option `--project-license` and the MSBuild
+  task parameter `ProjectLicenses`, which the extension fills by evaluating the projects of the restore graph (fixes
+  D28; refines D5, D23, D50, D51 and D54). The decision also records, as not changed, that a runtime package shown as
+  excluded with SBM3016 in a pilot was a stale publish folder, not a defect.
 
 ## Decisions
 
@@ -877,6 +887,9 @@ The summary lists every decision, D1 to D67, in order, each with the status that
   check the real repositories.
 - **Amended by D29**: In the worked example the Core row's dependency components are now System.Text.Json (for
   `netstandard2.0` only) and YamlDotNet (from PR 5), not CycloneDX.Core and CycloneDX.Spdx. The rules are unchanged.
+- **Fixed in 0.1.5 (D68)**: the license of a project component. A published sibling (a package dependency or a bundled
+  published project) has the license of its own project, as stated by the build, and `NOASSERTION` when none is stated;
+  only an internal project that is never published keeps the license of the package, as this decision always said.
 
 ### D29. Format types are SbomMark's own; no third-party SBOM format libraries
 
@@ -2929,6 +2942,105 @@ The summary lists every decision, D1 to D67, in order, each with the status that
   once per target framework (`net10.0` and `net11.0`), the different copies that D51 leaves without a hash. `check`
   of such a package lists the bundled projects under `SBM7213`, the documented difference between generation and
   `check`.
+- **Fixed in 0.1.5 (D68)**: the component of a bundled published project no longer takes the license of the package; D67
+  is not the cause of that defect (it copies no license), and its statements about completeness and hashes are
+  unchanged.
+
+### D68. A published project of the same build carries the license of its own project, never the license of the package
+
+- **Status**: **Accepted for 0.1.5**, 2026-12-17. The owner decided that this is a bug fix and ships as the 0.1.5
+  patch release, the additive public API included (no minor release). It fixes a defect of
+  D28 (the license of the project components; present since the first generation, so in every release from
+  `0.1.0-beta.*` to `0.1.4`) and refines D5, D23, D28, D50, D51 and D54. It adds one public type (`SbomProjectLicense`)
+  and one options property (`SbomGenerationOptions.ProjectLicenses`), both additive and listed in
+  `PublicAPI.Unshipped.txt`, one tool option (`--project-license`) and one MSBuild task parameter; no existing behavior
+  of the API, the tool options or the properties of a project changes except the license of a published sibling project.
+- **Context**: A repository whose projects have different licenses (a code library under MIT next to libraries that ship
+  data under a license file of several licenses) showed that the SBOM of a tool or of a library gave every sibling
+  project of the same build the license of the package that is built. `DependencyGraphStage.CreateProjectComponent`
+  copied the declared license, the concluded license and its provenance from the subject to the component of **every**
+  project node of the restore graph, whatever its role (`Packable`, `BundledPublished` and `BundledInternal`). That is
+  right for a `BundledInternal` project (D28: an internal project that is never published is part of this package, so it
+  is licensed with it), and wrong for the two roles that are packages of their own (D28: they use their real identity so
+  that they match the SBOM of that package, which states the real license). The engine had no source for the license of
+  a sibling at all: it reads the nuspec of the package that is built, the assets file records only the name, the version
+  and the relative path of a project, and the assets file is untrusted input (SbomMark does not follow a recorded
+  project path). D67 is not the cause: it adds completeness and hashes to these components and copies nothing about
+  licenses. A sibling that the package consumes as a **restored package** (a feed that the same run built) was never
+  affected: its license is read from the nuspec of the restored package.
+- **Decision**:
+  1. **Which license a project component has.** A `BundledInternal` project keeps the supplier, the repository and the
+     license of the package that contains it (D28 unchanged), unless the caller states a license for it (below). A
+     `Packable` project (a package dependency) and a `BundledPublished` project (listed in `SbomMarkPublishedProjects`)
+     have the license of **their own project**: a license expression is declared and, as for the subject (D23),
+     concluded as first-party; a license file becomes a `LicenseRef-sbommark-{name}-{hash}` with its text as the
+     declared license and is concluded only by a reviewed conclusion (D54) or a decoration, as for a package with a
+     license file; a project with no stated license, an invalid expression (SBM1104) or a license file that cannot be
+     read (SBM3015) has `NOASSERTION`, which is reported as SBM3004 (SBM3045 when it does not ship) after the decoration
+     (D50), never the license of the package. A missing license is better than a wrong one.
+  2. **Where the license comes from.** A new additive input, `SbomGenerationOptions.ProjectLicenses` (a snapshot list of
+     `SbomProjectLicense`: `Name`, optional `Alias`, and exactly one of `License` and `LicenseFile`), the tool option
+     `--project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or `&file=<path>`; percent-encoded values,
+     repeatable, parsed as strictly as `--conclude-license`) and the MSBuild task parameter `ProjectLicenses` of
+     `SbomMarkWriteSettings` (one `--project-license` argument per item that states a license or a license file). An
+     entry is matched to a graph node by its package id or one of its other names (the project file name and the
+     assembly name of a bundled project), ignoring letter case. A null entry, an entry without a name and an entry that
+     has neither or both of a license and a license file are an `ArgumentException` before anything is generated; the
+     diagnostic catalog is unchanged.
+  3. **The MSBuild extension supplies the licenses.** The license of a project is a property of its project file, which
+     only MSBuild can evaluate (`Directory.Build.props`, conditions, computed properties), so the pack hook probes the
+     projects of the restore graph. `_SbomMarkPrepare` collects the projects that the assets files list (the
+     `project.assets.json` of the packaged project and every `SbomMarkAssetsFile`, read with the NuGet task that NuGet
+     itself uses for the versions of the project references of a package), the project that owns each bound assets file
+     (the restore graph does not list the project that it belongs to, so a tool that the package bundles without its
+     output is found through the project path that the restore recorded in its assets file) and the project references
+     of the packaged project, and evaluates each, without restoring or building it, with the target
+     `_SbomMarkProbeProject` of `buildCommon/DemaConsulting.SbomMark.MSBuild.ProjectProbe.targets`, which the MSBuild
+     task call injects through `CustomAfterMicrosoftCommonTargets` (and
+     `CustomAfterMicrosoftCommonCrossTargetingTargets` for the outer build of a multi-targeting project; a file that the
+     project sets itself is imported from the probe file). The target returns the package id (else the project name),
+     the project name as alias, the `PackageLicenseExpression`, and the full path of the `PackageLicenseFile` (the item
+     that packs it, preferably at the package root, else a file of that name in the project folder). A project that is
+     not an SDK-style project, or that declares no license, gives no item. The license files are inputs of the
+     incremental build, so a changed license file regenerates the SBOMs, and a changed expression changes the settings
+     file. The sibling need not use SbomMark.
+  4. **Not changed**: the supplier, the manufacturer, the homepage and the source repository of a project component
+     still come from the package that is built (the same class of defect, in a case that is rarer: siblings of one
+     organization usually agree); the probe can carry `Authors`, `PackageProjectUrl` and `RepositoryUrl` in a later
+     change. A package that consumes a sibling as a restored package is unchanged. The folder engine needs no change:
+     its subject has no license, and its project components get the same behavior from the shared stage.
+- **Alternatives considered**: reading the sibling `.csproj` in the engine (rejected: the path comes from an untrusted
+  assets file, and a project file cannot be evaluated without MSBuild); stating the license of a sibling only with
+  `SbomMarkConclude` items (rejected: it sets the concluded license but leaves the wrong declared license, and warns
+  SBM3047 for a package that the graph does not hold as a package); relying on the SBOM or the `.nupkg` of a sibling
+  (rejected in D28 and D67: a build-order dependency and other bytes); adding a new diagnostic for an invalid entry
+  (rejected: each case has a code or is an argument error); reading the nuspec of the sibling package for a license
+  (rejected: the package may not exist when this one is packed).
+- **Consequences**: The SBOM of a tool or a library whose published siblings have a license of their own now states it.
+  A package whose sibling projects all declare one license (the common case, including SbomMark's own three packages) is
+  unchanged except that the license of a sibling now comes from its project; a sibling that declares none (or an invalid
+  one, or a standalone `sbommark generate` call that passes no `--project-license`) now has `NOASSERTION` and the
+  warning SBM3004 where it used to inherit a license, so a build with warnings as errors states the license of the
+  project, or concludes it with `SbomMarkConclude` or a decoration. No released package is known to carry a wrong
+  sibling license: a scan of the repositories that were available found sibling projects with different licenses only in
+  one tool repository whose SbomMark migration had not been released; a published package of a repository that was not
+  scanned cannot be excluded, so the statement is that a repository whose sibling projects have different licenses was
+  affected in every release up to 0.1.4.
+- **Not changed (a second finding of the same pilot)**: the SBOM of that tool also showed one package, a runtime
+  dependency, as `scope: excluded` with SBM3016. It is **not a defect of SbomMark** and nothing is changed for it. The
+  embedded SBOM of that package (a legacy SPDX 2.2 manifest) was never read for it: the detectors skip a package whose
+  scope is not runtime, and the scope was decided before, by D6 and D48: the package was not declared, owned no payload
+  file and was not embedded, so it classified as a development dependency. It owned no payload file because the DLL that
+  shipped was not byte-identical to any file of the restored package (D48 matches by SHA-256): the publish folder was
+  stale, because the copy of the publish step keeps a file of the same size with an older time stamp, so a publish
+  folder left from a build that had restored another version of the package kept the other version's DLL after the
+  version was moved back. A pack with a fresh publish folder is clean, with the package as `required` and the legacy
+  manifest read. SBM3016 correctly reported a real discrepancy (the package contained a DLL that the build had not
+  restored), and the decoration that masked it in that repository can be removed. Idea for a later diagnostic
+  enhancement (a candidate for 0.2.0, not part of this fix): when a payload binary has the same file name as a file of a
+  restored package but another hash, report it as "same name as a file of package X, different content: stale or
+  modified build output" instead of the generic SBM3016. The hash-identity rule of D48 does not change: it keeps a
+  modified or merged binary from being credited to a package.
 
 ## Review Disposition
 

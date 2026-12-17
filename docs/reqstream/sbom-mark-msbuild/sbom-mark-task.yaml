@@ -196,6 +196,19 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_ConcludeItemWithRangeAndDeclared_PassedAsEncodedParts
               - SbomMarkWriteSettings_BuildArguments_ConcludeItemWithoutMetadata_PassedOnAndNoItemsNoArgument
               - SbomMarkWriteSettings_BuildContent_ConcludeItemChanged_ContentDiffers
+          - id: SbomMarkMsbuild-SbomMarkTask-ProjectLicenses
+            title: >-
+              The SbomMarkWriteSettings class shall pass each item of the `ProjectLicenses` parameter that states a
+              license expression or a license file to the tool as one `--project-license` argument whose name, alias,
+              license and file are percent-encoded, so that a path with `;` reaches the tool unchanged, shall prefer the
+              expression to the file, shall leave out an item that has no name or states neither, and a changed item
+              shall change the settings file.
+            justification: |
+              The license of a sibling project is evaluated by the build and handed to the tool through the settings
+              file, which is the out-of-process contract and the input of the incremental build (decision D68, see the
+              Design Decisions document).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ProjectLicenseItems_OneEncodedArgumentEach
           - id: SbomMarkMsbuild-SbomMarkTask-SettingsIncremental
             title: >-
               The SbomMarkWriteSettings class shall rewrite the settings file only when its content changes.

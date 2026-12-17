@@ -35,6 +35,16 @@ the subject declares and the decoration names that keep a build-only package in 
   D28) or, for a dependency that no package folder holds, a component without a version that carries the range of its
   dependent.
 - Each payload file belongs to the node that claims it, else to the owner that the engine gave, else to the subject.
+- The license of a project component (`SetProjectLicense`, decision D68): a project that is published in the same
+  release (a packable project, which is a package dependency, or a bundled project of the published-project setting) has
+  the license of its own project, found in `SbomGenerationOptions.ProjectLicenses` by its package id or one of its
+  aliases (ignoring letter case) and resolved by `LicenseResolver.ResolveProject`: an expression is declared and
+  concluded as first-party, a license file is a `LicenseRef` with its text and is not concluded, and no entry, an
+  invalid expression or a license file that cannot be read gives NOASSERTION and an unresolved license (SBM3004 or
+  SBM3045 after the decoration, decision D50), never the license of the subject. A bundled project that is published
+  nowhere else keeps the license of the subject (decision D28) unless an entry names it. The supplier, manufacturer,
+  homepage and source repository of a project component still come from the subject. A package that the subject depends
+  on as a restored package has the license of its nuspec (`CreatePackageComponent`) and is not affected.
 - The version of a project reference is the one that a published-project entry names, else the one of the restore data
   unless it is the unset `0.0.0`, else the lower bound of the range that the nuspec declares for it (a sibling project
   of the same release), else, for a published project, the version of the subject (decision D48). The feed of a package

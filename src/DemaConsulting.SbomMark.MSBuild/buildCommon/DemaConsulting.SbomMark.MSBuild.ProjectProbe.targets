@@ -1,0 +1,58 @@
+<Project>
+  <!--
+    DemaConsulting.SbomMark.MSBuild project probe (decision D68). This file is never imported by a project that uses
+    SbomMark: the pack hook of the shared targets hands it to the projects of the restore graph that the packaged project
+    references, through the global property CustomAfterMicrosoftCommonTargets of an MSBuild task call that only evaluates
+    them (BuildProjectReferences=false, and the target below depends on nothing, so nothing is restored or built).
+
+    The target returns one item for the project that it runs in: the item is the name of the project (its package id,
+    else its project name), and the metadata tells what the project declares: Alias (the project name, when it differs),
+    License (PackageLicenseExpression) and LicenseFile (the full path of the file that PackageLicenseFile names). The
+    license of a project is a property of its project file, which only MSBuild can evaluate (Directory.Build.props,
+    conditions, computed properties); the SBOM of the package that references the project states it, so that the
+    component of that project carries its own license and never the license of the package.
+  -->
+  <!-- A project that sets CustomAfterMicrosoftCommonTargets (or, for the outer build of a multi-targeting project,
+       CustomAfterMicrosoftCommonCrossTargetingTargets) itself is not displaced for the probe: its file is imported from
+       here (each property holds one file, so SbomMark cannot add to it) -->
+  <Import Project="$(_SbomMarkProbeUserCustomAfter)"
+          Condition="'$(_SbomMarkProbeUserCustomAfter)' != '' and Exists('$(_SbomMarkProbeUserCustomAfter)')" />
+  <Import Project="$(_SbomMarkProbeUserCustomAfterCrossTargeting)"
+          Condition="'$(_SbomMarkProbeUserCustomAfterCrossTargeting)' != '' and Exists('$(_SbomMarkProbeUserCustomAfterCrossTargeting)')" />
+
+  <Target Name="_SbomMarkProbeProject" Returns="@(_SbomMarkProbeResult)">
+    <PropertyGroup>
+      <_SbomMarkProbeName>$(PackageId)</_SbomMarkProbeName>
+      <_SbomMarkProbeName Condition="'$(_SbomMarkProbeName)' == ''">$(MSBuildProjectName)</_SbomMarkProbeName>
+      <_SbomMarkProbeAlias Condition="'$(MSBuildProjectName)' != '$(_SbomMarkProbeName)'">$(MSBuildProjectName)</_SbomMarkProbeAlias>
+      <_SbomMarkProbeLeaf Condition="'$(PackageLicenseFile)' != ''">$([System.IO.Path]::GetFileName('$(PackageLicenseFile)'))</_SbomMarkProbeLeaf>
+    </PropertyGroup>
+
+    <!-- The license file is the file that the project packs under the name that PackageLicenseFile gives: an item of the
+         project with Pack=true (the common case is None at the root of the package), else a file of that name in the
+         project folder. An item that packs the file at the root of the package is preferred. -->
+    <ItemGroup Condition="'$(_SbomMarkProbeLeaf)' != ''">
+      <_SbomMarkProbeCandidate Include="@(None)"
+                               Condition="'%(None.Pack)' == 'true' and '%(None.Filename)%(None.Extension)' == '$(_SbomMarkProbeLeaf)'" />
+      <_SbomMarkProbeCandidate Include="@(Content)"
+                               Condition="'%(Content.Pack)' == 'true' and '%(Content.Filename)%(Content.Extension)' == '$(_SbomMarkProbeLeaf)'" />
+      <_SbomMarkProbeRootCandidate Include="@(_SbomMarkProbeCandidate)"
+                                   Condition="'%(_SbomMarkProbeCandidate.PackagePath)' == '' or '%(_SbomMarkProbeCandidate.PackagePath)' == '\' or '%(_SbomMarkProbeCandidate.PackagePath)' == '/' or '%(_SbomMarkProbeCandidate.PackagePath)' == '$(PackageLicenseFile)'" />
+    </ItemGroup>
+    <!-- The first candidate is taken by batching over the items, never by joining them into a property and splitting the
+         property again: a path may contain a semicolon (a legal file name), which is the separator of a joined list. -->
+    <PropertyGroup Condition="'$(_SbomMarkProbeLeaf)' != ''">
+      <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == ''">%(_SbomMarkProbeRootCandidate.FullPath)</_SbomMarkProbeLicensePath>
+      <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == ''">%(_SbomMarkProbeCandidate.FullPath)</_SbomMarkProbeLicensePath>
+      <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == '' and Exists('$(MSBuildProjectDirectory)\$(PackageLicenseFile)')">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PackageLicenseFile)'))</_SbomMarkProbeLicensePath>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_SbomMarkProbeResult Include="$(_SbomMarkProbeName)">
+        <Alias>$(_SbomMarkProbeAlias)</Alias>
+        <License>$(PackageLicenseExpression)</License>
+        <LicenseFile>$(_SbomMarkProbeLicensePath)</LicenseFile>
+      </_SbomMarkProbeResult>
+    </ItemGroup>
+  </Target>
+</Project>

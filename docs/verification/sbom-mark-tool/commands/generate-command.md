@@ -270,3 +270,17 @@ with 0 and prints `warning SBM3049:` with "declared license changed since review
 has no reason property; the range `[2.0.0, 3.0.0)` exits with 0 and prints `warning SBM3046:` that says "outside the
 reviewed version range"; a declared license that is not an SPDX expression and the range `[2.0.0, 1.0.0]` exit with 1,
 print both problems in `error SBM3048:` lines and write no folder. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_ProjectLicense_AppliedToSibling**: The fixture package whose restore data lists the project
+`Fixture.Sibling` as a dependency (`withSibling`) is generated with `--project-license` for the sibling: an expression
+(found by the name in another letter case) is declared and concluded `Apache-2.0` in the SPDX package while
+`Fixture.Lib` keeps `MIT` and no SBM3004 is printed; a license file found through the alias is a
+`LicenseRef-sbommark-Fixture.Sibling-` that is not concluded; without the option the sibling is `NOASSERTION` and
+`warning SBM3004:` is printed. This scenario is tested by the test of the same name (decision D68).
+
+**GenerateCommand_Run_ProjectLicenseMalformed_FailsWithArgumentError** and
+**GenerateCommand_Run_ProjectLicenseInvalid_FailsWithArgumentError**: A theory over a value with an unknown key, a part
+without a value separator, a repeated key, a bare name or an empty part is an `ArgumentException` that names
+`--project-license`; a theory over a value without a name, without a license and without a file, or with both a license
+and a file is rejected by the generator as an `ArgumentException` that names the project license; nothing is written.
+These scenarios are tested by the tests of the same names.

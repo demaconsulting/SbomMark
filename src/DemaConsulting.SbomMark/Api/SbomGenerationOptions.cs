@@ -440,6 +440,28 @@ public sealed class SbomGenerationOptions
     private IReadOnlyList<SbomLicenseConclusion> _licenseConclusions = [];
 
     /// <summary>
+    ///     Gets the licenses of the projects of the same build that the subject references (decision D68); the default is
+    ///     none. A project that is published in the same release (a package that the subject depends on, or a project of
+    ///     <see cref="PublishedProjects"/> that the subject bundles) has the license that its entry states; with no entry
+    ///     its license is NOASSERTION and the warning SBM3004 (or the information SBM3045) reports it, never the license of
+    ///     the subject. A project that ships inside the subject and is published nowhere else keeps the license of the
+    ///     subject. An entry that is null, has no name, or has neither or both of a license and a license file is an
+    ///     <see cref="ArgumentException"/> when the SBOM is generated; an invalid expression is the warning SBM1104, and a
+    ///     license file that cannot be read the warning SBM3015. See <see cref="SbomProjectLicense"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomProjectLicense> ProjectLicenses
+    {
+        get => _projectLicenses;
+        init => _projectLicenses = Snapshot(value, nameof(ProjectLicenses));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="ProjectLicenses"/>.
+    /// </summary>
+    private IReadOnlyList<SbomProjectLicense> _projectLicenses = [];
+
+    /// <summary>
     ///     Gets the decorations of the run in the order in which they are applied: <see cref="Decoration"/> first, then
     ///     <see cref="Decorations"/>.
     /// </summary>
