@@ -2403,7 +2403,8 @@ report and the notices like any other component. The rules:
   prove from the files that a package is absent, so a label is the honest answer. The label applies to every ecosystem
   (NuGet, npm, binaries without a package URL), to an embedded SBOM only (an input SBOM that you name is not
   classified), and it is removed from a component that another detector also produced. The information `SBM3050` counts
-  the kept components for each package.
+  the kept components for each package, after all the detectors and decorations have run, so a component that another
+  detector also produced is not counted.
 - **Supplier from the authors**: a merged component that states no supplier gets one from its authors, as the supplier
   of a NuGet package is inferred from the authors of its nuspec: the CycloneDX 1.6 and 1.7 author objects (or the
   deprecated `author` text) are normalized to a list of names joined by a comma and a space, an author that is only an
@@ -2951,7 +2952,8 @@ source format when the data matters, or to accept the loss.
   the review is stale and the conclusion was not applied to that component. Remedy: review the package again and update
   the `Declared` and `License` values.
 - **SBM3050** (info): components that only the SBOM of a dependency package lists (neither the nuspec of the dependency
-  nor your restore graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted for each package.
+  nor your restore graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted for each package
+  after all the detectors and decorations have run.
   The upstream SBOM asserts them and nothing proves that they are not delivered. Remedy: none; a decoration can state
   their data, and `SBM7308` reports what is still missing.
 

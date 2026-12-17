@@ -129,7 +129,8 @@ The rules, in the order in which they apply:
    package URL included, and every component when the nuspec is unknown), and counted. A component that the model
    already has gets no label, and loses one that an earlier SBOM wrote when this nuspec declares its id. `ApplyCarried`
    removes the label from every component whose detectors, on the final graph, are not `embedded-sbom` alone, so the
-   order of the detectors does not matter. An input SBOM is not classified.
+   order of the detectors does not matter. `ReportUpstreamAsserted` then counts the components that still carry the
+   label (SBM3050) on that final model, so the count is not taken at the merge. An input SBOM is not classified.
 10. **Supplier from the authors** (decisions D11, D66 and D69): a component of an embedded SBOM that states no supplier
    gets one from its originators (the reader maps the CycloneDX 1.6 and 1.7 author objects and the deprecated author
    text to them): the names, without an author that is only an email address, are normalized by

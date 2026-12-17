@@ -647,12 +647,10 @@ internal static class DecorationEngine
     public static LicenseValue? FindConcluded(IEnumerable<DecorationData> decorations, string name, string? version, string? purl)
     {
         LicenseValue? found = null;
-        foreach (var decorationOverride in decorations.SelectMany(d => d.Overrides))
+        foreach (var decorationOverride in decorations.SelectMany(d => d.Overrides)
+                     .Where(o => o.ConcludedLicense != null && Matches(o, name, version, purl)))
         {
-            if (decorationOverride.ConcludedLicense != null && Matches(decorationOverride, name, version, purl))
-            {
-                found = decorationOverride.ConcludedLicense;
-            }
+            found = decorationOverride.ConcludedLicense;
         }
 
         return found;

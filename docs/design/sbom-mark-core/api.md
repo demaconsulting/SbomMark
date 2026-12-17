@@ -437,7 +437,7 @@ The generation codes (3xxx):
   declared license is not that expression (or that declares no license expression); the message says "declared license
   changed since review: was X, now Y" [D55].
 - **SBM3050** (info): components that only the SBOM of a dependency package lists (neither its nuspec nor the restore
-  graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted [D69].
+  graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted on the final model [D69].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

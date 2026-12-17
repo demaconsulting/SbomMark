@@ -145,6 +145,18 @@ public static class SbomGenerator
             // have added their edges, and a decoration that states it wins (decisions D63 and D67)
             EmbeddedSbomMerger.ApplyCarried(model);
 
+            // The components that only the SBOM of a dependency package lists and that were kept (SBM3050) are counted on
+            // the same final graph: a component that a later detector also produced has lost its label by now (decision D69)
+            var asserted = new DiagnosticList();
+            EmbeddedSbomMerger.ReportUpstreamAsserted(model, asserted);
+            foreach (var info in asserted.ToList())
+            {
+                var at = diagnostics.ToList().FindIndex(d => IsAfter(d, info.Code));
+                var merged = diagnostics.ToList();
+                merged.Insert(at < 0 ? merged.Count : at, info);
+                diagnostics = merged;
+            }
+
             // The binaries that no component accounts for, except those that a decoration moved to a component
             // (decision D48), in the place of the engine's diagnostics that their code gives them
             var stray = new DiagnosticList();

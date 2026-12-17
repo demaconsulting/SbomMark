@@ -325,13 +325,13 @@ internal static class EmbeddedSbomMerger
     {
         // A component that another detector also produced is not asserted by the upstream SBOM alone: the restore graph,
         // a nuspec or an input SBOM is evidence of its own, whichever detector ran first (decision D69)
-        foreach (var properties in model.Components.Values.Select(c => c.Properties).Where(p => p.ContainsKey(GenerationProperties.Delivery)))
+        foreach (var properties in model.Components.Values
+                     .Select(c => c.Properties)
+                     .Where(p => p.ContainsKey(GenerationProperties.Delivery) &&
+                                 p.TryGetValue(GenerationProperties.Detector, out var detectors) &&
+                                 detectors.Split(',').Any(d => d != GenerationProperties.EmbeddedSbomDetector)))
         {
-            if (properties.TryGetValue(GenerationProperties.Detector, out var detectors) &&
-                detectors.Split(',').Any(d => d != GenerationProperties.EmbeddedSbomDetector))
-            {
-                properties.Remove(GenerationProperties.Delivery);
-            }
+            properties.Remove(GenerationProperties.Delivery);
         }
 
         foreach (var component in model.Components.Values.Where(c => c.Carried != null))
@@ -354,6 +354,36 @@ internal static class EmbeddedSbomMerger
             {
                 component.Properties[GenerationProperties.CompletenessSource] = GenerationProperties.CompletenessFromBuild;
             }
+        }
+    }
+
+    /// <summary>
+    ///     Reports the components that only the SBOM of a dependency package lists and that were kept (SBM3050): the
+    ///     components of the final model that still carry <c>sbommark:delivery=upstream-asserted</c>, counted for each
+    ///     package whose SBOM listed them.
+    /// </summary>
+    /// <remarks>
+    ///     The count is taken from the final model, after <see cref="ApplyCarried"/>, the other detectors and the
+    ///     decorations, and not from what a single merge created: a component that another detector also produced, or
+    ///     that a later merge found declared, has lost the label by then, and is not counted (decision D69). A component
+    ///     is counted once, for the package of the first entry of its source SBOMs. The components are taken in key order,
+    ///     so the report does not depend on the order of the detectors. Reads the model and writes the diagnostics only.
+    /// </remarks>
+    /// <param name="model">The model with the final graph, after <see cref="ApplyCarried"/>.</param>
+    /// <param name="diagnostics">Receives one SBM3050 occurrence for each kept component.</param>
+    public static void ReportUpstreamAsserted(SbomModel model, DiagnosticList diagnostics)
+    {
+        foreach (var component in model.Components.Values
+                     .Where(c => c.Properties.TryGetValue(GenerationProperties.Delivery, out var delivery) &&
+                                 delivery == GenerationProperties.DeliveryUpstreamAsserted)
+                     .OrderBy(c => c.Key, StringComparer.Ordinal))
+        {
+            // The package that the SBOM belongs to: the name of the package URL of the first source entry
+            var source = component.Properties.TryGetValue(GenerationProperties.SourceSbom, out var entries)
+                ? entries.Split(["; "], StringSplitOptions.RemoveEmptyEntries).Select(e => ParseSourceEntry(e)[0]).FirstOrDefault()
+                : null;
+            var package = PackageUrl.TryParse(source, out var parsed) ? parsed!.Name : source;
+            diagnostics.Add("SBM3050", null, 1, package);
         }
     }
 

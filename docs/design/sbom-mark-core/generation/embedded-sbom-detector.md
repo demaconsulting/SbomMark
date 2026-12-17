@@ -61,8 +61,12 @@ of the same release carries the concluded license of the root of its own SBOM, d
 `MergeSettings.Embedded` otherwise. A package that is build-only or development-only is not read: its parts do not flow
 to a consumer (decision D6), so a broken SBOM there is not even reported. The numbers that the merger returns
 (`MergeOutcome`, decision D69) are reported for each package: SBM3031 twice, with the subject `build-only` and with the
-subject `not reached from the root of the SBOM`, and SBM3050 for the components that were kept and labeled
-`upstream-asserted`.
+subject `not reached from the root of the SBOM`. SBM3050 (the components that were kept and labeled `upstream-asserted`)
+is not raised here: it is decided on the final model, like the completeness (decision D63). `SbomGenerator` reports it
+through `EmbeddedSbomMerger.ReportUpstreamAsserted` after `EmbeddedSbomMerger.ApplyCarried`, which has removed the label
+from a component that another detector, such as the input SBOM or the restore graph, also produced. It counts the
+components of the final model that still carry the label, for the package of the first source entry of each. The
+counts of SBM3031 describe what the merge left out, which a later detector does not change, so they stay at the merge.
 
 **Find, Load and Check**: Read and verify one document.
 

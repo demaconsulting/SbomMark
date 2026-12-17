@@ -169,10 +169,10 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
                 published.Contains(node.Id) ? MergeSettings.EmbeddedPublished : MergeSettings.Embedded);
 
             // The left-out components, the build-only ones apart from the ones that no edge of the SBOM reaches (decision
-            // D69), and the components that only the SBOM lists
+            // D69). What was kept and labeled is not counted here: SBM3050 is reported from the final model, because a
+            // later detector can produce the same component, which then is no longer asserted by the SBOM alone
             state.Diagnostics.Add("SBM3031", "build-only", outcome.BuildOnly, node.Id);
             state.Diagnostics.Add("SBM3031", "not reached from the root of the SBOM", outcome.Unreached, node.Id);
-            state.Diagnostics.Add("SBM3050", null, outcome.UpstreamAsserted, node.Id);
         }
     }
 

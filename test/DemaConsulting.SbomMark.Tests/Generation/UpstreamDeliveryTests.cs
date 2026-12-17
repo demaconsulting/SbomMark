@@ -88,12 +88,14 @@ public class UpstreamDeliveryTests
     /// <param name="upstream">The upstream conformance setting.</param>
     /// <param name="firstPartyGap">True to add the first-party gap.</param>
     /// <param name="decoration">A decoration, or null.</param>
+    /// <param name="inputSboms">The input SBOMs, which the detector <c>input-sbom</c> merges after the embedded SBOMs.</param>
     /// <returns>The result.</returns>
     private static SbomGenerationResult Generate(
         PackageFixture fixture,
         SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn,
         bool firstPartyGap = false,
-        SbomDecoration? decoration = null)
+        SbomDecoration? decoration = null,
+        IReadOnlyList<SbomInputSbom>? inputSboms = null)
     {
         var (package, assets) = Consumer(fixture, firstPartyGap);
         return SbomGenerator.Generate(new SbomGenerationOptions
@@ -105,6 +107,7 @@ public class UpstreamDeliveryTests
             ConformanceProfiles = ["ntia-2021"],
             UpstreamConformance = upstream,
             Decoration = decoration,
+            InputSboms = inputSboms ?? [],
         });
     }
 
@@ -195,6 +198,42 @@ public class UpstreamDeliveryTests
         var kept = Assert.Single(result.Diagnostics, d => d.Code == "SBM3050");
         Assert.Equal(SbomSeverity.Info, kept.Severity);
         Assert.Contains("7 occurrence(s), for example Acme.Toolkit", kept.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that SBM3050 is counted on the final model: a component that the embedded SBOM asserts and that the input
+    ///     SBOM, which runs later, also produces has evidence of its own, loses its label and is not counted, while the
+    ///     components that stay upstream-only still are.
+    /// </summary>
+    [Fact]
+    public void SbomGenerator_Generate_ComponentAlsoFromLaterDetector_Sbm3050DoesNotCountIt()
+    {
+        // Arrange: an input SBOM whose root contains mobx, one of the seven components that only the toolkit SBOM lists
+        using var fixture = new PackageFixture();
+        var input = InputSbomScenarios.Write(
+            fixture,
+            InputSbomScenarios.Document(
+                [
+                    InputSbomScenarios.Package("VendorSdk", "SPDXRef-Root", "1.0.0", "MIT", "pkg:generic/vendor-sdk@1.0.0"),
+                    InputSbomScenarios.Package("mobx", "SPDXRef-Mobx", "6.0.0", "MIT", "pkg:npm/mobx@6.0.0"),
+                ],
+                [InputSbomScenarios.Relationship("SPDXRef-Root", "CONTAINS", "SPDXRef-Mobx")]));
+
+        // Act
+        var result = Generate(fixture, inputSboms: [new SbomInputSbom { Path = input }]);
+        var model = ModelOf(result);
+
+        // Assert: both detectors produced mobx, so it has no label; the others that only the SBOM lists keep theirs
+        var mobx = Find(model, "mobx");
+        Assert.Contains("input-sbom", mobx.Properties["sbommark:detector"], StringComparison.Ordinal);
+        Assert.Contains("embedded-sbom", mobx.Properties["sbommark:detector"], StringComparison.Ordinal);
+        Assert.False(mobx.Properties.ContainsKey("sbommark:delivery"));
+        var asserted = model.Components.Values.Where(c => c.Properties.ContainsKey("sbommark:delivery")).Select(c => c.Name).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["Build.Tools.Cecil", "Compiler.Core", "Legacy.Collections", "Legacy.Text", "js-tokens", "loose-envify"], asserted);
+
+        // The count is the one of the final model, reported once
+        var kept = Assert.Single(result.Diagnostics, d => d.Code == "SBM3050");
+        Assert.Contains("6 occurrence(s), for example Acme.Toolkit", kept.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

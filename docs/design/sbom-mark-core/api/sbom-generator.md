@@ -177,7 +177,9 @@ code order; decisions D54 and D55), applies the decoration with `DecorationEngin
 `Decorations` (step 11 of the pipeline, before the model is canonicalized), decides the completeness statements that
 embedded SBOMs made about their packages, and the statements that the build makes about its bundled first-party projects
 (decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the
-decorations, so that a decoration that adds an edge or states the completeness is respected), wraps the model in an
+decorations, so that a decoration that adds an edge or states the completeness is respected), reports the components
+that remain `upstream-asserted` in SBM3050 from that same final model with `EmbeddedSbomMerger.ReportUpstreamAsserted`
+(decision D69), wraps the model in an
 `SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
 `RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`, decision D54: by default the components that do
 not ship are skipped and one SBM7307 information reports them, and with `UpstreamConformance`, decision D69: the
