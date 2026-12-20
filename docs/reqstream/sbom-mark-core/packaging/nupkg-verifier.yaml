@@ -131,3 +131,18 @@ sections:
                   never read into memory (decision D73).
                 tests:
                   - NupkgVerifier_ReadEmbedded_SbomLargerThanLimit_ThrowsSbm3007
+
+              - id: SbomMarkCore-NupkgVerifier-SbomSelection
+                title: >-
+                  The NupkgVerifier class shall select the SBOMs of a package by name before it reads any (the owned
+                  CycloneDX and SPDX SBOMs when the package has either, else the other SBOMs of the manifest folder),
+                  shall read only the selected ones, and shall report more than 32 selected SBOMs or more than 32 MiB of
+                  them in total as SBM3007 that names the limit.
+                justification: |
+                  An SBOM that is not used must not be read, and a package can hold many SBOMs, each just under the
+                  limit of one SBOM, so the number and the total size of the SBOMs that are read are bounded too
+                  (decision D73).
+                tests:
+                  - NupkgVerifier_ReadEmbedded_OwnedSbomsWithOversizeOther_ReadsOwnedOnly
+                  - NupkgVerifier_ReadEmbedded_OtherSbomsBeyondTotalLimit_ThrowsSbm3007
+                  - NupkgVerifier_ReadEmbedded_TooManyOtherSboms_ThrowsSbm3007

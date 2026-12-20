@@ -84,4 +84,20 @@ internal static class HostileArchive
             stream.Write(block, 0, (int)Math.Min(block.Length, size - written));
         }
     }
+
+    /// <summary>
+    ///     Adds many small entries with the same text to an archive, opening it once.
+    /// </summary>
+    /// <param name="package">The path of the archive.</param>
+    /// <param name="names">The entry names.</param>
+    /// <param name="text">The text of every entry.</param>
+    public static void AddEntries(string package, IEnumerable<string> names, string text)
+    {
+        using var archive = ZipFile.Open(package, ZipArchiveMode.Update);
+        foreach (var name in names)
+        {
+            using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+            writer.Write(text);
+        }
+    }
 }

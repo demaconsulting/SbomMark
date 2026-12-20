@@ -278,4 +278,46 @@ public class PackagingVerifyExtractSubsystemTests
         Assert.All(exceptions, Assert.Null);
 #endif
     }
+
+    /// <summary>
+    ///     Proves that the read, the verification and the extraction read only the SBOMs that they use and bound the
+    ///     rest: a package with both owned SBOMs and an oversize SBOM of another tool is read, verified and extracted,
+    ///     while a package without owned SBOMs whose other SBOMs are beyond 32 MiB in total is refused with SBM3007, also
+    ///     under a namespace base of the extraction options, and no file is written.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Read_ManyEmbeddedSboms_OnlyUsedReadOrRejectedSbm3007()
+    {
+        // Arrange: an owned package with an oversize other SBOM, and a package of other SBOMs beyond the total limit
+        using var owned = new EmbedFixture();
+        NupkgSbom.Embed(owned.Package, owned.Document, new SbomEmbedOptions());
+        HostileArchive.AddExpandingEntry(owned.Package, "_manifest/vendor/other.spdx.json", NupkgVerifier.MaxSbomBytes + 1);
+        var ownedOutput = Path.Join(owned.Folder, "out");
+        using var others = new EmbedFixture();
+        for (var i = 0; i < 3; i++)
+        {
+            HostileArchive.AddExpandingEntry(others.Package, $"_manifest/vendor/sbom{i}.spdx.json", 12L * 1024 * 1024);
+        }
+
+        var output = Path.Join(others.Folder, "out");
+
+        // Act
+        var read = NupkgSbom.ReadEmbedded(owned.Package);
+        var findings = NupkgSbom.Verify(owned.Package);
+        NupkgSbom.Extract(owned.Package, ownedOutput, [SbomFormat.Spdx]);
+        var exceptions = new[]
+        {
+            Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(others.Package)),
+            Assert.Throws<SbomException>(() => NupkgSbom.Verify(others.Package)),
+            Assert.Throws<SbomException>(() => NupkgSbom.Extract(others.Package, output, [SbomFormat.Spdx])),
+            Assert.Throws<SbomException>(() => NupkgSbom.Extract(others.Package, output, [SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "https://example.com/releases/1.0.0" })),
+        };
+
+        // Assert
+        Assert.NotNull(read);
+        Assert.Empty(findings);
+        Assert.Single(Directory.GetFiles(ownedOutput));
+        Assert.All(exceptions, ex => Assert.Equal("SBM3007", Assert.Single(ex.Diagnostics).Code));
+        Assert.False(Directory.Exists(output));
+    }
 }

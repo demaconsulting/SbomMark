@@ -362,11 +362,13 @@ See the subsystem documents for the detail of each step.
   | Dependency SBOM | 16 MiB | EmbeddedSbomDetector | SBM3029 |
   | Input SBOM | 16 MiB | InputSbomDetector | SBM3041 |
   | Embedded SBOM read back | 16 MiB | NupkgVerifier [D73] | SBM3007 |
+  | SBOMs read back from one package | 32 files, 32 MiB in total | NupkgVerifier [D73] | SBM3007 |
   | Glob match | 5 s, linear time | DecorationEngine [D73] | not reached |
   | Policy pattern match | 1 s, linear time | LicensePolicy [D73] | not reached |
 
   JSON nesting applies to SBOMs, assets files and dependency manifests, and YAML nesting to decoration and license
-  policy files. The embedded SBOM limit applies when the SBOMs of a package are read, verified or extracted.
+  policy files. The embedded SBOM limits apply when the SBOMs of a package are read, verified or extracted; the SBOMs
+  are selected by name before any is read, so an SBOM that is not used is never read.
 - **Format facts**: SbomMark's own JSON types bound the formats (CycloneDX 1.6 write, SPDX 2.3 write) [D29]. JSON
   members the types do not model are kept in the extension bags and written back by the same-family writer. The readers
   count the data they cannot map, so that the loss is reported, never silent.

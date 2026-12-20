@@ -96,6 +96,15 @@ internal static class PackageSeeds
         yield return new Seed(Known("nupkg"), "extract-trailing-slash-base", WithComment(embedded, " https://example.com/releases/2.0.0/ "));
         yield return new Seed(Known("nupkg"), "extract-file-base", WithComment(embedded, "file:///tmp/sbom"));
         yield return new Seed(Known("nupkg"), "extract-query-base", WithComment(embedded, "https://example.com/sbom?release=1"));
+
+        // More other SBOMs than the read limit of one package (decision D73): refused before any is read
+        var many = new Dictionary<string, byte[]>(Payload());
+        for (var i = 0; i <= 32; i++)
+        {
+            many[$"_manifest/vendor/{i:D2}.cdx.json"] = Text("""{"bomFormat":"CycloneDX","specVersion":"1.6","version":1}""");
+        }
+
+        yield return new Seed(Known("nupkg"), "many-manifest-sboms", Package(many));
     }
 
     /// <summary>

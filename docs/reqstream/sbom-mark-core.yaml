@@ -967,17 +967,19 @@ sections:
 
       - id: SbomMarkCore-System-FixedInputLimits
         title: >-
-          The library shall read a license expression of at most 64 levels of parentheses and an SBOM embedded in a
-          package of at most 16 MiB, and shall report input beyond these fixed limits with a coded diagnostic: an
-          invalid license, or SBM3007 that names the limit.
+          The library shall read a license expression of at most 64 levels of parentheses, an SBOM embedded in a
+          package of at most 16 MiB, and at most 32 SBOMs and 32 MiB of SBOMs from one package, and shall report input
+          beyond these fixed limits with a coded diagnostic: an invalid license, or SBM3007 that names the limit.
         tags: [system]
         justification: |
           A license expression nested many thousands of levels deep overflows the stack of a recursive parser, which
           ends the process and cannot be caught, and a package of a few megabytes can hold an SBOM entry that expands to
-          gigabytes. Fixed limits, consistent with the limits that SbomMark already applies to its JSON and YAML input
-          and to the SBOMs of dependency packages, turn both into an ordinary diagnostic (decision D73).
+          gigabytes, or many SBOM entries that do so together. Fixed limits, consistent with the limits that SbomMark
+          already applies to its JSON and YAML input and to the SBOMs of dependency packages, turn both into an ordinary
+          diagnostic (decision D73).
         children:
           - SbomMarkCore-Model-ExpressionNestingLimit
           - SbomMarkCore-Packaging-EmbeddedSbomLimit
+          - SbomMarkCore-Packaging-EmbeddedSbomTotalLimit
         tests:
           - SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes

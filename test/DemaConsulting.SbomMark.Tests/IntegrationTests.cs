@@ -1152,8 +1152,8 @@ public partial class IntegrationTests
 
     /// <summary>
     ///     Proves the fixed input limits: a license expression nested deeper than 64 levels of parentheses is an invalid
-    ///     license that the load replaces by NOASSERTION (SBM1104), and an SBOM embedded in a package that expands beyond
-    ///     16 MiB is refused as SBM3007 that names the limit.
+    ///     license that the load replaces by NOASSERTION (SBM1104), an SBOM embedded in a package that expands beyond
+    ///     16 MiB is refused as SBM3007 that names the limit, and so are SBOMs of a package beyond 32 MiB in total.
     /// </summary>
     [Fact]
     public void SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes()
@@ -1164,6 +1164,12 @@ public partial class IntegrationTests
             new string('(', depth) + "MIT" + new string(')', depth) + "\"}]}]}";
         using var fixture = new Packaging.EmbedFixture();
         Packaging.HostileArchive.AddExpandingEntry(fixture.Package, "_manifest/cyclonedx_1.6/manifest.cdx.json", (16L * 1024 * 1024) + 1);
+        using var many = new Packaging.EmbedFixture();
+        for (var i = 0; i < 3; i++)
+        {
+            Packaging.HostileArchive.AddExpandingEntry(many.Package, $"_manifest/vendor/sbom{i}.cdx.json", 12L * 1024 * 1024);
+        }
+
 
         using var beyondStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(65)));
         using var atLimitStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(64)));
@@ -1172,6 +1178,7 @@ public partial class IntegrationTests
         var beyond = SbomDocument.Load(beyondStream);
         var atLimit = SbomDocument.Load(atLimitStream);
         var oversize = Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(fixture.Package));
+        var beyondTotal = Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(many.Package));
 
         // Assert
         Assert.Contains(beyond.LoadDiagnostics, d => d.Code == "SBM1104");
@@ -1180,6 +1187,9 @@ public partial class IntegrationTests
         var diagnostic = Assert.Single(oversize.Diagnostics);
         Assert.Equal("SBM3007", diagnostic.Code);
         Assert.Contains("16 MiB", diagnostic.Message, StringComparison.Ordinal);
+        var total = Assert.Single(beyondTotal.Diagnostics);
+        Assert.Equal("SBM3007", total.Code);
+        Assert.Contains("32 MiB", total.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

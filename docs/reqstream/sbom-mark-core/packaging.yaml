@@ -227,3 +227,18 @@ sections:
               - SbomMarkCore-NupkgVerifier-SbomSizeLimit
             tests:
               - PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007
+
+          - id: SbomMarkCore-Packaging-EmbeddedSbomTotalLimit
+            title: >-
+              The Packaging subsystem shall read from a package only the SBOMs that it uses (the CycloneDX and SPDX
+              SBOMs that SbomMark embeds when the package has either, else the other SBOMs of the manifest folder), and
+              shall refuse a package with more than 32 such SBOMs or more than 32 MiB of them in total with SBM3007 that
+              names the limit, when it reads, verifies or extracts the SBOMs.
+            justification: |
+              A package can hold many SBOMs, each just under the limit of one SBOM; reading only the SBOMs that are used
+              and bounding their number and total size keeps the memory of a read bounded (decision D73). The owned
+              SBOMs of a package that SbomMark embeds never reach either limit.
+            children:
+              - SbomMarkCore-NupkgVerifier-SbomSelection
+            tests:
+              - PackagingSubsystem_Read_ManyEmbeddedSboms_OnlyUsedReadOrRejectedSbm3007

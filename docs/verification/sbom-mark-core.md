@@ -560,7 +560,8 @@ holds the conjunction of the 20,000 licenses. This scenario is tested by
 **SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes**: A CycloneDX license expression in 65 levels of
 parentheses loads with the warning SBM1104 (the invalid license is replaced by NOASSERTION), while one in 64 levels
 loads as `MIT` without it; a package whose embedded CycloneDX SBOM expands to one byte more than 16 MiB is refused by
-`NupkgSbom.ReadEmbedded` with one SBM3007 that names the limit. This scenario is tested by
+`NupkgSbom.ReadEmbedded` with one SBM3007 that names the limit, and so is a package without the SBOMs of SbomMark whose
+three other SBOMs of 12 MiB each are beyond 32 MiB in total. This scenario is tested by
 `SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes`.
 
 **SbomMarkCore_Generate_HostileRestoreFiles_ReportedWithTheirCodes**: A folder whose dependency manifest has a library

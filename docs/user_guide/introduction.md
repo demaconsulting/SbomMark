@@ -2814,7 +2814,9 @@ that once broke them is part of the tests (see `fuzz/README.md` in the repositor
   `NOASSERTION` with `SBM1104`, and a decoration or a license policy refuses it. An expression may join any number of
   licenses.
 - A package whose entries the zip reader cannot decode (an encryption or compression method that .NET does not
-  support), or whose embedded SBOM is larger than the limit below, is `SBM3007`.
+  support), whose embedded SBOM is larger than the limit below, or whose SBOMs to read are more than 32 files or 32 MiB
+  in total, is `SBM3007`. Only the SBOMs that are used are read: the two that SbomMark embeds when the package has
+  either, else the other SBOMs of its `_manifest/` folder.
 - An assets file whose library key is not `name/version`, or whose dependency has no id, is `SBM3001`; a `*.deps.json`
   file whose library has no name is `SBM3019`. NuGet never writes either.
 - A variable file whose name or value escapes a surrogate without its pair is `SBM4010`.
@@ -2847,12 +2849,13 @@ a file or an archive header claims), and input beyond it is reported with the co
 | License or notice file in a package | 4 MiB | the text is ignored |
 | SBOM of a dependency package, input SBOM | 16 MiB | `SBM3029`, `SBM3041` |
 | SBOM embedded in a package that is read, verified or extracted | 16 MiB | `SBM3007` |
+| SBOMs read from one package that is read, verified or extracted | 32 files, 32 MiB in total | `SBM3007` |
 
 See *YAML Version and Limits* for the rules of the YAML files and *Embedded SBOMs of Dependencies* for the search of a
 dependency package.
 
-**Change in 0.2.0**: the limits of license expressions and of the SBOM embedded in a package that is read, verified or
-extracted are new.
+**Change in 0.2.0**: the limits of license expressions and of the SBOMs embedded in a package that is read, verified or
+extracted are new, and an SBOM of such a package that is not used is no longer read.
 
 # Diagnostics Reference
 
@@ -2975,7 +2978,8 @@ source format when the data matters, or to accept the loss.
   the two). Remedy: set the supplier (`--supplier`, `SbomMarkSupplier`) to the organization that ships the package.
 - **SBM3007** (error): the package or folder is missing, the package is not a readable zip archive (including an entry
   that the zip reader cannot decode) or has no nuspec with an id and a version, an SBOM embedded in the package is
-  larger than 16 MiB, or a folder lacks its subject name and version. The commands that read a package (`verify`,
+  larger than 16 MiB or the SBOMs that it embeds are more than 32 files or 32 MiB, or a folder lacks its subject name
+  and version. The commands that read a package (`verify`,
   `check`, `extract` and `report`) report a missing or broken package with this code. Remedy: check the path and that
   the file is a complete `.nupkg`; give a folder `--subject-name` and `--subject-version`.
 - **SBM3008** (warning): the payload is empty. Remedy: check that you named the right package or folder and that it was

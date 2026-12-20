@@ -265,9 +265,10 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   `extract --namespace-base` and `SbomExtractOptions.NamespaceBase` of `NupkgSbom.Extract` set the base explicitly
   (SBM3011 when invalid, no file written); the CycloneDX revision is unchanged (refines D19 and D21; D8 unchanged).
 - **D73** (**Accepted (orchestrator, owner-delegated)**, 2026-12-20; hostile input): Damaged and hostile input is
-  reported with its diagnostic code, and the internal error SBM9001 is always a defect, never a design outcome. Two
-  fixed limits: a license expression nests at most 64 levels of parentheses (deeper is an invalid expression), and an
-  SBOM embedded in a package is read for at most 16 MiB (larger is SBM3007). Chains of one license operator are balanced
+  reported with its diagnostic code, and the internal error SBM9001 is always a defect, never a design outcome. Fixed
+  limits: a license expression nests at most 64 levels of parentheses (deeper is an invalid expression), and an SBOM
+  embedded in a package is read for at most 16 MiB, and at most 32 SBOMs and 32 MiB of them from one package, only the
+  SBOMs that are used being read (beyond is SBM3007). Chains of one license operator are balanced
   trees; strings with an unpaired surrogate escape are SBM1002 and a null element of an array that a format defines
   SBM1003 (a member that the format does not define keeps it); every zip reader failure
   is SBM3007; glob and policy patterns are matched by the non-backtracking engine (a pattern too large for it is an
@@ -3447,9 +3448,13 @@ The summary lists every decision, D1 to D73, in order, each with the status that
      reports an unpaired surrogate as SBM4010.
   4. **Archives.** Every failure of the zip reader on a damaged archive (`InvalidDataException`, and the
      `NotSupportedException` and `EndOfStreamException` of an entry that cannot be decoded) is SBM3007 for the
-     generation, the reading, the verification and the extraction. An SBOM in the manifest folder of a package is read
-     for at most 16 MiB, the limit of an SBOM that a dependency package carries (D32), checked on the bytes that the
-     entry delivers; a larger one is SBM3007 that names the entry and the limit.
+     generation, the reading, the verification and the extraction. The SBOM entries of the manifest folder of a package
+     are selected by name before any is read: the owned CycloneDX and SPDX SBOMs when the package has either, else the
+     other SBOMs of the folder. An SBOM is read for at most 16 MiB, the limit of an SBOM that a dependency package
+     carries (D32), and at most 32 SBOMs and 32 MiB of SBOMs in total are read from one package, all checked on the
+     bytes that the entries deliver; beyond a limit is SBM3007 that names the limit (and the entry, for one SBOM). The
+     owned SBOMs never reach the package limits (amended 2026-12-20 after review: every SBOM entry of the folder was
+     read before the selection, so a package of many SBOMs just under the limit could exhaust memory).
   5. **Patterns.** Decoration globs and license policy exception patterns are matched with the non-backtracking regular
      expression engine, in time linear in the text; their timeouts stay as a second guard. The engine bounds the size of
      its automaton, so a pattern with so many wildcards that it cannot be compiled is an invalid value when the file is
@@ -3471,7 +3476,8 @@ The summary lists every decision, D1 to D73, in order, each with the status that
 - **Consequences**: An SBOM with a null element in an array that its format defines, an unpaired surrogate escape or a
   CycloneDX timestamp that is not a date is now SBM1003 or SBM1002 instead of SBM9001, while a null element in an
   extension member is kept; a license expression nested deeper than 64 levels is an invalid
-  license; an embedded SBOM larger than 16 MiB is SBM3007; a package whose entries the zip reader cannot decode is
+  license; an embedded SBOM larger than 16 MiB, and a package with more than 32 SBOMs or 32 MiB of SBOMs to read, is
+  SBM3007, while an SBOM that is not used is no longer read; a package whose entries the zip reader cannot decode is
   SBM3007 instead of an undocumented exception; a variable file with an unpaired surrogate is SBM4010; an assets file or
   dependency manifest whose library has no identity is SBM3001 or SBM3019 instead of SBM9001. A pattern with many
   wildcards no longer times out, and one with about a thousand wildcards is SBM4009 or SBM7305. The tree shape of a

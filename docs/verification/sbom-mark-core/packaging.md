@@ -115,3 +115,9 @@ encrypted is read, verified and extracted, also under the namespace base of `Sbo
 operation fails with one SBM3007 and the extractions write no folder, and on .NET 10, whose zip reader ignores the flag,
 each completes. This scenario is tested by
 `PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007`.
+
+**PackagingSubsystem_Read_ManyEmbeddedSboms_OnlyUsedReadOrRejectedSbm3007**: A package with both owned SBOMs and an SBOM
+of another tool that expands beyond 16 MiB is read, verified and extracted without a finding or an error, and a package
+without owned SBOMs whose three other SBOMs of 12 MiB each are beyond 32 MiB in total is read, verified and extracted,
+also under the namespace base of `SbomExtractOptions`; each operation on it fails with one SBM3007 and the extraction
+writes no folder. This scenario is tested by `PackagingSubsystem_Read_ManyEmbeddedSboms_OnlyUsedReadOrRejectedSbm3007`.
