@@ -351,6 +351,10 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
             {
                 errors.Add(DiagnosticCatalog.InvalidDecorationValue, scalar, $"{where} entry '{scalar.Value}' must be a relative glob with '/' separators");
             }
+            else if (!DecorationGlob.IsSupported(scalar.Value))
+            {
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, scalar, $"{where} entry is a glob with too many wildcards");
+            }
             else
             {
                 files.Add(scalar.Value);
@@ -418,6 +422,10 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
         CheckKeys(match, ["purl", "name", VersionKey], where + MatchPath);
         target.MatchPurl = Purl(match.Find("purl"), where + ".match.purl");
         target.MatchName = String(match, "name", where + MatchPath);
+        if (target.MatchName != null && !DecorationGlob.IsSupported(target.MatchName))
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, match.Find("name")!, $"{where}.match.name is a pattern with too many wildcards");
+        }
         target.MatchVersion = String(match, VersionKey, where + MatchPath);
         var byPurl = match.Find("purl") != null;
         var byName = match.Find("name") != null;

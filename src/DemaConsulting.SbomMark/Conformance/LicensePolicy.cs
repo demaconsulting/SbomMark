@@ -439,13 +439,23 @@ internal sealed class LicensePolicy
                 throw Invalid(source, "an exception needs a non-empty match and a non-empty reason");
             }
 
+            // The non-backtracking engine matches in time linear in the text, so a pattern with many wildcards cannot
+            // make the match explode against a long name or purl; the timeout stays as a second guard
             var pattern = "^" + Regex.Escape(match).Replace("\\*", ".*").Replace("\\?", ".") + "$";
-            result.Add((
-                new Regex(
-                    pattern,
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline,
-                    TimeSpan.FromSeconds(1)),
-                reason));
+            try
+            {
+                result.Add((
+                    new Regex(
+                        pattern,
+                        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.NonBacktracking,
+                        TimeSpan.FromSeconds(1)),
+                    reason));
+            }
+            catch (NotSupportedException)
+            {
+                // A pattern with hundreds of wildcards makes an automaton larger than the engine accepts
+                throw Invalid(source, "an exception match has too many wildcards");
+            }
         }
 
         return result;

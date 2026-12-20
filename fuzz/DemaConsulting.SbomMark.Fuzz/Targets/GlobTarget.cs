@@ -32,8 +32,9 @@ namespace DemaConsulting.SbomMark.Fuzz.Targets;
 ///     A decoration glob (<c>files</c> and <c>match</c> patterns) is translated into a regular expression and matched
 ///     against payload paths and component names; a policy exception pattern is matched against the name, the
 ///     <c>name@version</c> and the purl of every component. The names include dot names, backslashes, parent
-///     segments, long names, and non-ASCII names. Every pattern is valid by design, so no exception is handled: a
-///     pattern that cannot be compiled, a match that times out, and a hang are defects.
+///     segments, long names, and non-ASCII names. A pattern with so many wildcards that the matcher cannot compile it
+///     is refused by design (the decoration validator reports SBM4009 and the policy reader SBM7305); any other
+///     exception, a match that times out, and a hang are defects.
 /// </remarks>
 internal static class GlobTarget
 {
@@ -78,11 +79,15 @@ internal static class GlobTarget
     {
         var pattern = TargetSupport.Decode(data);
 
-        // The decoration glob, matched against every name
-        var glob = DecorationGlob.ToRegex(pattern);
-        foreach (var name in Names)
+        // The decoration glob, matched against every name; a pattern too complex to compile is refused by the
+        // decoration validator (SBM4009) by design
+        if (DecorationGlob.IsSupported(pattern))
         {
-            _ = glob.IsMatch(name);
+            var glob = DecorationGlob.ToRegex(pattern);
+            foreach (var name in Names)
+            {
+                _ = glob.IsMatch(name);
+            }
         }
 
         // The policy exception pattern, in a single-quoted YAML scalar (a pattern that YAML cannot hold is refused)

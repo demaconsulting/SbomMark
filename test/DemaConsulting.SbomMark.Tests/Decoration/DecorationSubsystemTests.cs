@@ -716,4 +716,43 @@ public class DecorationSubsystemTests
         Assert.Equal("dynamic", json.Properties["sbommark:linkage"]);
         Assert.Equal("declared", json.Properties["sbommark:linkageBasis"]);
     }
+
+    /// <summary>
+    ///     Proves the hostile input handling of the decoration: a variable file whose name escapes a surrogate without
+    ///     its pair is SBM4010, a pattern with too many wildcards to compile is SBM4009, and a pattern with many
+    ///     wildcards is matched against a long component name without the match timing out (the override matches
+    ///     nothing, SBM4007).
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_HostileInput_ReportedWithTheirCodes()
+    {
+        // Arrange: a variable file with an unpaired surrogate, and a package with a component of a long name
+        var variables = Path.Join(Path.GetTempPath(), $"variables-{Guid.NewGuid():N}.json");
+        File.WriteAllText(variables, "{ \"a\\uD800\": \"1\" }");
+        var model = DecorationEngineTests.Package();
+        CorpusModels.AddPackage(model, new string('a', 200), "1.0.0", "Supplier");
+        var document = Document(model);
+        try
+        {
+            // Act
+            var exception = Assert.Throws<SbomException>(() => SbomDecoration.LoadVariables(variables));
+            var complex = Assert.Throws<SbomException>(() => SbomDecoration.Parse(
+                "schema: sbommark-decoration/1\noverrides:\n  - { match: { name: \"" + string.Concat(Enumerable.Repeat("*a", 1000)) + "\" }, supplier: { organization: X } }\n",
+                "complex.yaml",
+                null));
+            var warnings = Apply(document, """
+                overrides:
+                  - { match: { name: "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b" }, supplier: { organization: Never } }
+                """);
+
+            // Assert
+            Assert.Equal("SBM4010", Assert.Single(exception.Diagnostics).Code);
+            Assert.Equal("SBM4009", Assert.Single(complex.Diagnostics).Code);
+            Assert.Equal("SBM4007", Assert.Single(warnings).Code);
+        }
+        finally
+        {
+            File.Delete(variables);
+        }
+    }
 }

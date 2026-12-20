@@ -470,4 +470,38 @@ public class ConformanceSubsystemTests
         Assert.All(generated, f => Assert.DoesNotContain("Embedded.Lexicon", f.Message, StringComparison.Ordinal));
         Assert.Equal(generated.Select(f => (f.Code, f.Message)), loaded.Select(f => (f.Code, f.Message)));
     }
+
+    /// <summary>
+    ///     Proves that a license policy exception pattern with many wildcards is matched against the names and purls of
+    ///     the components of a document without the match timing out, and that a pattern with too many wildcards to
+    ///     compile is an invalid policy (SBM7305).
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_PolicyPattern_ManyWildcards_CheckedWithoutTimeout()
+    {
+        // Arrange: a document whose component has a long name, and a policy exception that never matches it
+        var model = ConformanceFixtures.ConformantModel();
+        foreach (var component in model.Components.Values.Where(c => c != model.Subject))
+        {
+            component.Name = new string('a', 200);
+        }
+
+        var policy = Path.Join(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        File.WriteAllText(policy, "schema: sbommark-license-policy/1\nallow: [MIT]\nexceptions:\n  - match: '*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b'\n    reason: never\n");
+        try
+        {
+            // Act
+            var findings = Document(model).Check(new SbomCheckOptions { LicensePolicyPath = policy });
+            File.WriteAllText(policy, "schema: sbommark-license-policy/1\nallow: [MIT]\nexceptions:\n  - match: '" + string.Concat(Enumerable.Repeat("*a", 1000)) + "'\n    reason: too many\n");
+            var complex = Assert.Throws<SbomException>(() => Document(model).Check(new SbomCheckOptions { LicensePolicyPath = policy }));
+
+            // Assert: the check completes and reports no internal error, and the pattern that cannot be compiled is SBM7305
+            Assert.DoesNotContain(findings, f => f.Code == DiagnosticCatalog.InternalError);
+            Assert.Equal("SBM7305", Assert.Single(complex.Diagnostics).Code);
+        }
+        finally
+        {
+            File.Delete(policy);
+        }
+    }
 }

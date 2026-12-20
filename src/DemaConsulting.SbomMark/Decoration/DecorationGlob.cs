@@ -32,7 +32,8 @@ namespace DemaConsulting.SbomMark.Decoration;
 ///         The patterns are case-sensitive and use <c>/</c> separators: <c>*</c> matches any run of characters except
 ///         <c>/</c>, <c>?</c> matches one character except <c>/</c>, <c>**</c> matches any run of characters including
 ///         <c>/</c>, and <c>**/</c> also matches nothing, so <c>**/x</c> matches <c>x</c>. All other characters match
-///         themselves. Stateless and thread-safe.
+///         themselves. A pattern is matched in time linear in the length of the text, whatever its wildcards.
+///         Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class DecorationGlob
@@ -46,10 +47,36 @@ internal static class DecorationGlob
     public static bool IsMatch(string pattern, string text) => ToRegex(pattern).IsMatch(text);
 
     /// <summary>
+    ///     Checks whether a glob pattern can be compiled: a pattern with hundreds of wildcards makes an automaton larger
+    ///     than the non-backtracking engine accepts.
+    /// </summary>
+    /// <remarks>
+    ///     The decoration validator calls it for every glob, so that such a pattern is an invalid value of the file
+    ///     (SBM4009) with its position, never a failure of the application (decision D73).
+    /// </remarks>
+    /// <param name="pattern">The pattern.</param>
+    /// <returns>True when <see cref="ToRegex"/> compiles the pattern.</returns>
+    public static bool IsSupported(string pattern)
+    {
+        try
+        {
+            _ = ToRegex(pattern);
+            return true;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     ///     Translates a glob pattern into an anchored, culture-invariant regular expression.
     /// </summary>
     /// <param name="pattern">The pattern.</param>
     /// <returns>The expression, to be reused for many texts.</returns>
+    /// <exception cref="NotSupportedException">
+    ///     Thrown when the pattern is too complex for the non-backtracking engine (see <see cref="IsSupported"/>).
+    /// </exception>
     public static Regex ToRegex(string pattern)
     {
         var expression = new StringBuilder("^");
@@ -74,10 +101,12 @@ internal static class DecorationGlob
             i++;
         }
 
+        // The non-backtracking engine matches in time linear in the text, so a pattern with many wildcards (for example
+        // *a*a*a*a*b) cannot make the match explode against a long name; the timeout stays as a second guard
         expression.Append('$');
         return new Regex(
             expression.ToString(),
-            RegexOptions.CultureInvariant | RegexOptions.Singleline,
+            RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.NonBacktracking,
             TimeSpan.FromSeconds(5));
     }
 }

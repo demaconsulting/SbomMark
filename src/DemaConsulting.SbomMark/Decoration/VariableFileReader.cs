@@ -135,46 +135,73 @@ internal static class VariableFileReader
                 throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, "the top level must be an object", source, null);
             }
 
-            var members = root;
-            var capture = false;
-            foreach (var member in root.EnumerateObject().Where(m =>
-                         string.Equals(m.Name, VersionsMember, StringComparison.Ordinal) && m.Value.ValueKind == JsonValueKind.Object))
-            {
-                members = member.Value;
-                capture = true;
-            }
-
             var result = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            foreach (var member in members.EnumerateObject())
+            try
             {
-                if (!DecorationFileReader.IsVariableName(member.Name))
+                // A member Versions that is an object makes the file a VersionMark capture
+                var members = root;
+                var capture = false;
+                foreach (var member in root.EnumerateObject().Where(m =>
+                             string.Equals(m.Name, VersionsMember, StringComparison.Ordinal) && m.Value.ValueKind == JsonValueKind.Object))
                 {
-                    throw DiagnosticCatalog.Exception(
-                        DiagnosticCatalog.InvalidVariableFile,
-                        "'" + member.Name + "' is not a valid variable name (letters, digits, '.', '_' and '-')",
-                        source,
-                        null);
+                    members = member.Value;
+                    capture = true;
                 }
 
-                if (member.Value.ValueKind != JsonValueKind.String)
+                foreach (var member in members.EnumerateObject())
                 {
-                    throw DiagnosticCatalog.Exception(
-                        DiagnosticCatalog.InvalidVariableFile,
-                        "the value of '" + member.Name + "' must be a string" + (capture ? " (a version)" : string.Empty),
-                        source,
-                        null);
+                    AddVariable(result, member, capture, source);
                 }
-
-                if (result.ContainsKey(member.Name))
-                {
-                    throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, "'" + member.Name + "' appears twice", source, null);
-                }
-
-                result[member.Name] = member.Value.GetString()!;
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Reading a name or a value fails only when its escapes hold a surrogate without its pair, which is not text
+                throw DiagnosticCatalog.Exception(
+                    DiagnosticCatalog.InvalidVariableFile,
+                    "a name or a value is not valid text: " + FirstLine(ex.Message),
+                    source,
+                    ex);
             }
 
             return result;
         }
+    }
+
+    /// <summary>
+    ///     Checks one member of the variables object and adds it as a variable.
+    /// </summary>
+    /// <param name="result">The variables read so far, which receive the member.</param>
+    /// <param name="member">The member.</param>
+    /// <param name="capture">True when the member is a version of a VersionMark capture, for the message.</param>
+    /// <param name="source">The name of the source, for messages.</param>
+    /// <exception cref="SbomException">Thrown with SBM4010 for an invalid name, a value that is not a string, or a repeated name.</exception>
+    /// <exception cref="InvalidOperationException">Thrown by the JSON reader when the name or the value is not valid UTF-16 text.</exception>
+    private static void AddVariable(SortedDictionary<string, string> result, JsonProperty member, bool capture, string source)
+    {
+        if (!DecorationFileReader.IsVariableName(member.Name))
+        {
+            throw DiagnosticCatalog.Exception(
+                DiagnosticCatalog.InvalidVariableFile,
+                "'" + member.Name + "' is not a valid variable name (letters, digits, '.', '_' and '-')",
+                source,
+                null);
+        }
+
+        if (member.Value.ValueKind != JsonValueKind.String)
+        {
+            throw DiagnosticCatalog.Exception(
+                DiagnosticCatalog.InvalidVariableFile,
+                "the value of '" + member.Name + "' must be a string" + (capture ? " (a version)" : string.Empty),
+                source,
+                null);
+        }
+
+        if (result.ContainsKey(member.Name))
+        {
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, "'" + member.Name + "' appears twice", source, null);
+        }
+
+        result[member.Name] = member.Value.GetString()!;
     }
 
     /// <summary>
