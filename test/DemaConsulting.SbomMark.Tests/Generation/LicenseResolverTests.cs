@@ -40,7 +40,7 @@ public class LicenseResolverTests
         var model = new SbomModel();
         var diagnostics = new DiagnosticList();
         var resolver = new LicenseResolver(model, diagnostics);
-        NuspecInfo Nuspec(string metadata)
+        static NuspecInfo Nuspec(string metadata)
         {
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(PackageFixture.Nuspec("X", "1.0.0", metadata)));
             return NuspecInfo.Parse(stream);
@@ -73,7 +73,7 @@ public class LicenseResolverTests
     {
         // Arrange
         var resolver = new LicenseResolver(new SbomModel(), new DiagnosticList());
-        NuspecInfo Nuspec(string url)
+        static NuspecInfo Nuspec(string url)
         {
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(PackageFixture.Nuspec("X", "1.0.0", $"<licenseUrl>{url}</licenseUrl>")));
             return NuspecInfo.Parse(stream);
@@ -105,7 +105,7 @@ public class LicenseResolverTests
         var deferred = new DiagnosticList();
         var reporting = new LicenseResolver(new SbomModel(), reported);
         var deferring = new LicenseResolver(new SbomModel(), deferred);
-        NuspecInfo Nuspec(string metadata)
+        static NuspecInfo Nuspec(string metadata)
         {
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(PackageFixture.Nuspec("X", "1.0.0", metadata)));
             return NuspecInfo.Parse(stream);

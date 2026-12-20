@@ -187,7 +187,7 @@ public class DetectorCombinerTests
     {
         // Arrange
         var fixture = new Fixture();
-        SbomDetection Detection(string license) => new()
+        static SbomDetection Detection(string license) => new()
         {
             Components = [new SbomDetectedComponent { Purl = "pkg:generic/lib@1.0", License = license }],
         };

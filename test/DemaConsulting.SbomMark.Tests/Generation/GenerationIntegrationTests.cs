@@ -861,7 +861,7 @@ public class GenerationIntegrationTests
 
         // Assert: the component has one identity in both documents and both formats
         Assert.Equal(first.Components.Single(c => c.Name == "Mono.Cecil").Purl, second.Components.Single(c => c.Name == "Mono.Cecil").Purl);
-        string BomRef(SbomDocument document) => TestSupport.Text(
+        static string BomRef(SbomDocument document) => TestSupport.Text(
             TestSupport.AllCdxComponents(System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes)).First(c => TestSupport.Text(c, "name") == "Mono.Cecil"),
             "bom-ref")!;
         Assert.Equal(BomRef(first), BomRef(second));

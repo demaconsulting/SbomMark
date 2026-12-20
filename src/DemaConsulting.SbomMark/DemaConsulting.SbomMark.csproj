@@ -102,12 +102,12 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>
 
-  <!-- Runtime Dependencies: FileScope (MIT) confines the reads of untrusted package paths (decision D12). It is the
-       stable FileScope 0.1.0, so a stable SbomMark package can depend on it (NU5104, see ROADMAP.md).
+  <!-- Runtime Dependencies: FileScope (MIT) confines the reads of untrusted package paths (decision D12). It is a
+       stable FileScope release, so a stable SbomMark package can depend on it (NU5104, see ROADMAP.md).
        System.Text.Json, the serializer and the source generator of SbomMark's own CycloneDX and SPDX JSON types
        (decision D29), is part of the framework; no SBOM format library is referenced. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
   </ItemGroup>
 
   <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) and the JSON Schema of
@@ -125,7 +125,7 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.6.2" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
@@ -136,7 +136,7 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
            in packages that consume this library.
          - IncludeAssets lists all asset types (including 'analyzers' and 'buildtransitive') to ensure
            Roslyn analyzers and MSBuild targets are fully activated during the build. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.403">
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -146,7 +146,7 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -172,7 +172,7 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
 
   <!-- Banned-API analyzer (build-only): BannedSymbols.txt bans Path.Combine (CodeQL cs/path-combine) -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

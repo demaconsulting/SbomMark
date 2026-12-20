@@ -879,7 +879,7 @@ public partial class IntegrationTests
         // Act: save the unchanged document (an upgrade to 2.3) and the edited documents
         var source = JsonElement.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json")));
         var sourceNamespace = Text(source, "documentNamespace");
-        string NamespaceOf(SbomDocument document) =>
+        static string NamespaceOf(SbomDocument document) =>
             Text(JsonElement.Parse(Save(document, SbomFormat.Spdx).Bytes), "documentNamespace")!;
         var upgraded = NamespaceOf(SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json")));
         var first = NamespaceOf(Edited("A change."));

@@ -720,7 +720,7 @@ public partial class EmbeddedSbomDetectorTests
     public void EmbeddedSbomDetector_Provenance_StableAndReadBackFromBothFormats()
     {
         // Arrange: the same vendor SBOM built at two times
-        string Entry(string timestamp, SbomFormat saved, SbomFormat embedded)
+        static string Entry(string timestamp, SbomFormat saved, SbomFormat embedded)
         {
             using var fixture = new PackageFixture();
             var (package, assets, vendorFolder) = Consumer(fixture);
@@ -873,7 +873,7 @@ public partial class EmbeddedSbomDetectorTests
             "overrides:\n  - { match: { purl: \"pkg:nuget/Vendor.Lib@2.0.0\" }, dependencies-complete: true }\n",
             "states.yaml",
             null);
-        Completeness Run(SbomDecoration? decoration, bool contents, params string[] detectors)
+        static Completeness Run(SbomDecoration? decoration, bool contents, params string[] detectors)
         {
             using var fixture = new PackageFixture();
             var (package, assets, vendorFolder) = Consumer(fixture);

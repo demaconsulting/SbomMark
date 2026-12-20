@@ -83,7 +83,7 @@ public class PackageMetadataResolverTests
         Directory.CreateDirectory(outside);
         File.WriteAllText(Path.Join(outside, "outside.nuspec"), PackageFixture.Nuspec("Outside", "1.0.0", "<authors>Evil</authors>"));
         fixture.AddCachedPackage("Inside", "1.0.0", "<authors>Good</authors>");
-        AssetsLibrary Library(string path) => new("Inside", "1.0.0", false, null, path, []);
+        static AssetsLibrary Library(string path) => new("Inside", "1.0.0", false, null, path, []);
 
         // Act / Assert
         Assert.NotNull(PackageMetadataResolver.Resolve([fixture.Packages], Library("inside/1.0.0")));
@@ -122,7 +122,7 @@ public class PackageMetadataResolverTests
     public void PackageMetadataResolver_IsNuGetOrg_ExactHostOnly()
     {
         // Act / Assert
-        PackageMetadata Metadata(string? source) => new("dir", null, source);
+        static PackageMetadata Metadata(string? source) => new("dir", null, source);
         Assert.True(Metadata("https://api.nuget.org/v3/index.json").IsNuGetOrg);
         Assert.True(Metadata("https://www.nuget.org/api/v2").IsNuGetOrg);
         Assert.True(Metadata("https://API.NuGet.org/v3/index.json").IsNuGetOrg);
