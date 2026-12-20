@@ -32,7 +32,9 @@ namespace DemaConsulting.SbomMark;
 ///         The file is YAML 1.2 (JSON is accepted) under a strict profile: every scalar is a string,
 ///         and duplicate keys, anchors and aliases, tags, merge keys, complex keys and several documents are rejected.
 ///         It declares <c>schema: sbommark-decoration/1</c>. Variables written as <c>${name}</c> are substituted
-///         inside the parsed scalar values only, so a variable can never change the structure of the file.
+///         inside the parsed scalar values only, so a variable can never change the structure of the file. The file
+///         is nested at most 64 levels deep, an alias is rejected without being expanded, and text that is not valid
+///         YAML 1.2 (for example a NUL or another control character) is SBM4001 with its line and column.
 ///     </para>
 ///     <para>
 ///         A decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>, or passed to the generator

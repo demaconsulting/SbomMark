@@ -249,6 +249,82 @@ public class LicensePolicyTests
     }
 
     /// <summary>
+    ///     Proves that YAML that is hostile or outside the bounds of the reader is SBM7305 with the reason, the line
+    ///     and the column, and never ends the process.
+    /// </summary>
+    /// <param name="kind">The kind of input (see the cases).</param>
+    /// <param name="reason">Text that the message must contain.</param>
+    /// <param name="position">The position that the message must name.</param>
+    [Theory]
+    [InlineData("nesting", "maximum nesting depth of 64", "(line 3, column 70)")]
+    [InlineData("alias-bomb", "100000", "(line ")]
+    [InlineData("repeated-key", "the key 'allow' is a duplicate", "(line 3, column 1)")]
+    [InlineData("unknown-tag", "the tag '!custom' is not allowed", "(line 2, column 8)")]
+    [InlineData("control-character", "character", "(line 2, column 12)")]
+    [InlineData("malformed-second-document", "flow sequence", "(line 5, column 1)")]
+    [InlineData("forward-alias", "the alias '*later' has no anchor before it", "(line 2, column 9)")]
+    public void LicensePolicy_Parse_HostileYaml_ThrowsSbm7305WithPosition(string kind, string reason, string position)
+    {
+        // Arrange: the policy text of the kind
+        const string head = "schema: sbommark-license-policy/1\n";
+        var policy = kind switch
+        {
+            "nesting" => head + "allow: [MIT]\ndeny: " + new string('[', 64) + new string(']', 64) + "\n",
+            "alias-bomb" => head + "allow: [MIT]\n" + Decoration.YamlLoaderTests.AliasBomb(),
+            "repeated-key" => head + "allow: [MIT]\nallow: [MIT]\n",
+            "unknown-tag" => head + "allow: !custom [MIT]\n",
+            "control-character" => head + "allow: [MIT\u0001]\n",
+            "malformed-second-document" => head + "allow: [MIT]\n---\nallow: [unclosed\n",
+            "forward-alias" => head + "allow: [*later]\ndeny: &later [GPL-3.0-only]\n",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
+        // Act: parse the text
+        var exception = Assert.Throws<SbomException>(() => LicensePolicy.Parse(policy, "policy.yaml"));
+
+        // Assert: SBM7305 with the reason and the position, at the source
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM7305", diagnostic.Code);
+        Assert.Contains(reason, diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains(position, diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal("policy.yaml", diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that a policy that reuses values through anchors and aliases within the bound is read.
+    /// </summary>
+    [Fact]
+    public void LicensePolicy_Parse_AliasesWithinBound_Accepted()
+    {
+        // Act: an allow list reused as part of nothing else, and a reason shared by two exceptions
+        var policy = LicensePolicy.Parse(
+            "schema: sbommark-license-policy/1\nallow: &permissive [MIT, Apache-2.0]\nexceptions:\n" +
+            "  - match: A\n    reason: &why Reviewed by legal\n  - match: B\n    reason: *why\n",
+            "policy.yaml");
+
+        // Assert: both exceptions are read, and the allow list applies
+        Assert.Equal(2, policy.ExceptionCount);
+        Assert.Empty(policy.Evaluate(ModelWith(("Dep.Mit", "MIT")), int.MaxValue));
+    }
+
+    /// <summary>
+    ///     Proves that a policy file with a second YAML document is SBM7305.
+    /// </summary>
+    [Fact]
+    public void LicensePolicy_Parse_SecondDocument_ThrowsSbm7305()
+    {
+        // Act: two valid documents
+        var exception = Assert.Throws<SbomException>(() => LicensePolicy.Parse(
+            PermissivePolicy + "---\n" + PermissivePolicy,
+            "policy.yaml"));
+
+        // Assert: SBM7305, one YAML mapping
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM7305", diagnostic.Code);
+        Assert.Contains("the file must hold one YAML mapping", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a policy file is read from disk, and that a missing file is SBM7305.
     /// </summary>
     [Fact]

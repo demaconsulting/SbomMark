@@ -21,9 +21,8 @@
 
 using System.Text;
 using System.Text.RegularExpressions;
+using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Model;
-using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
 
 namespace DemaConsulting.SbomMark.Conformance;
 
@@ -46,8 +45,10 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         term passes when it is not denied and, when the allow list is not empty, is allowed. An identifier matches
 ///         a list entry case-insensitively; a <c>WITH</c> term also matches the entry of its license without the
 ///         exception, and a <c>+</c> term also matches the <c>-or-later</c> identifier. A license of
-///         <c>NOASSERTION</c> or <c>NONE</c> is handled by <c>noassertion</c>. The file is read with the YamlDotNet
-///         node model, so no YAML type is constructed. Instances are immutable and thread-safe.
+///         <c>NOASSERTION</c> or <c>NONE</c> is handled by <c>noassertion</c>. The file is read as YAML 1.2 with the
+///         bounded node model of <see cref="YamlLoader.Load"/> (at most 64 levels of nesting, aliases expanded to at
+///         most 100,000 nodes, no repeated key, no tag outside the Core schema), so no YAML type is constructed and
+///         every YAML failure is SBM7305 with its line and column. Instances are immutable and thread-safe.
 ///     </para>
 /// </remarks>
 internal sealed class LicensePolicy
@@ -146,14 +147,14 @@ internal sealed class LicensePolicy
         var root = ReadRoot(text, source);
 
         // Every key is known, and the schema is declared
-        var unknownKeys = root.Children.Keys
-            .Select(key => (key as YamlScalarNode)?.Value)
-            .Where(name => name == null || !Keys.Contains(name, StringComparer.Ordinal))
+        var unknownKeys = root.Entries
+            .Select(entry => entry.Key.Value)
+            .Where(name => !Keys.Contains(name, StringComparer.Ordinal))
             .Take(1)
             .ToList();
         if (unknownKeys.Count > 0)
         {
-            throw Invalid(source, $"unknown key '{unknownKeys[0] ?? "(not a text)"}'; the keys are {string.Join(", ", Keys)}");
+            throw Invalid(source, $"unknown key '{unknownKeys[0]}'; the keys are {string.Join(", ", Keys)}");
         }
 
         var schema = Scalar(source, root, "schema", true);
@@ -313,21 +314,19 @@ internal sealed class LicensePolicy
     /// <param name="text">The YAML text.</param>
     /// <param name="source">The source name.</param>
     /// <returns>The root mapping.</returns>
-    /// <exception cref="SbomException">Thrown with SBM7305 when the text is not one YAML mapping.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM7305 when the text is not valid YAML within the bounds of the loader (the message names the
+    ///     reason, the line and the column), or is not one YAML mapping.
+    /// </exception>
     private static YamlMappingNode ReadRoot(string text, string source)
     {
-        var stream = new YamlStream();
-        try
+        var document = YamlLoader.Load(text);
+        if (document.Failure is { } failure)
         {
-            using var reader = new StringReader(text);
-            stream.Load(reader);
-        }
-        catch (Exception ex) when (ex is YamlException or ArgumentException or InvalidOperationException)
-        {
-            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidLicensePolicy, ex.Message, source, ex);
+            throw Invalid(source, failure.Message);
         }
 
-        if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root)
+        if (document.DocumentCount != 1 || document.Root is not YamlMappingNode root)
         {
             throw Invalid(source, "the file must hold one YAML mapping");
         }
@@ -345,12 +344,13 @@ internal sealed class LicensePolicy
     /// <returns>The value, or null when absent and not required.</returns>
     private static string? Scalar(string source, YamlMappingNode root, string key, bool required)
     {
-        if (!root.Children.TryGetValue(new YamlScalarNode(key), out var node))
+        var node = root.Find(key);
+        if (node == null)
         {
             return required ? throw Invalid(source, $"{key} is required") : null;
         }
 
-        return node is YamlScalarNode { Value: { } value } ? value : throw Invalid(source, $"{key} must be a text");
+        return node is YamlScalarNode scalar ? scalar.Value : throw Invalid(source, $"{key} must be a text");
     }
 
     /// <summary>
@@ -363,13 +363,14 @@ internal sealed class LicensePolicy
     private static List<string> Identifiers(string source, YamlMappingNode root, string key)
     {
         var result = new List<string>();
-        if (!root.Children.TryGetValue(new YamlScalarNode(key), out var node))
+        var node = root.Find(key);
+        if (node == null)
         {
             return result;
         }
 
         // An empty value (a key without items) is an empty list
-        if (node is YamlScalarNode { Value: null or "" or "~" })
+        if (node is YamlScalarNode { Value: "" or "~" })
         {
             return result;
         }
@@ -379,7 +380,7 @@ internal sealed class LicensePolicy
             throw Invalid(source, $"{key} must be a list of license identifiers");
         }
 
-        foreach (var text in sequence.Children.Select(item => (item as YamlScalarNode)?.Value))
+        foreach (var text in sequence.Items.Select(item => (item as YamlScalarNode)?.Value))
         {
             if (!LicenseExpression.TryParse(text, out var expression, out var error))
             {
@@ -407,12 +408,13 @@ internal sealed class LicensePolicy
     private static List<(Regex Pattern, string Reason)> Exceptions(string source, YamlMappingNode root)
     {
         var result = new List<(Regex, string)>();
-        if (!root.Children.TryGetValue(new YamlScalarNode("exceptions"), out var node))
+        var node = root.Find("exceptions");
+        if (node == null)
         {
             return result;
         }
 
-        if (node is YamlScalarNode { Value: null or "" or "~" })
+        if (node is YamlScalarNode { Value: "" or "~" })
         {
             return result;
         }
@@ -422,10 +424,10 @@ internal sealed class LicensePolicy
             throw Invalid(source, "exceptions must be a list of match and reason entries");
         }
 
-        foreach (var item in sequence.Children)
+        foreach (var item in sequence.Items)
         {
             if (item is not YamlMappingNode entry ||
-                entry.Children.Keys.Any(k => (k as YamlScalarNode)?.Value is not ("match" or "reason")))
+                entry.Entries.Any(e => e.Key.Value is not ("match" or "reason")))
             {
                 throw Invalid(source, "an exception must be a mapping with the keys match and reason only");
             }

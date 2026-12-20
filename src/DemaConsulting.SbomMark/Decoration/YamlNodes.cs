@@ -22,12 +22,14 @@
 namespace DemaConsulting.SbomMark.Decoration;
 
 /// <summary>
-///     A node of the tree that <see cref="DecorationFileReader"/> builds from the YAML events.
+///     A node of SbomMark's own YAML tree, which <see cref="YamlLoader"/> builds and the decoration reader
+///     (<see cref="DecorationFileReader"/>) and the license policy of the Conformance subsystem read.
 /// </summary>
 /// <remarks>
-///     The tree is the reader's own validated representation: only scalars, mappings and sequences exist, so every
-///     YAML construct that the strict profile forbids is rejected while the tree is built. Mutable only inside the
-///     reader (variable substitution replaces scalar values).
+///     The tree is the validated representation of a YAML document: only scalars, mappings and sequences exist, every
+///     scalar is a string, and no type of the YAML library appears in it, so the readers depend on SbomMark types only.
+///     Positions are 1-based. Mutable only inside the reader that owns the tree (the decoration reader substitutes
+///     variables in scalar values).
 /// </remarks>
 internal abstract class YamlNode
 {
@@ -59,7 +61,7 @@ internal sealed class YamlScalarNode : YamlNode
 }
 
 /// <summary>
-///     A mapping node: the entries in file order, with unique keys.
+///     A mapping node: the entries in file order, with unique keys (the loader refuses or reports a repeated key).
 /// </summary>
 internal sealed class YamlMappingNode : YamlNode
 {

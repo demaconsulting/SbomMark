@@ -89,7 +89,10 @@ public sealed class SbomCheckOptions
     ///     case-insensitive pattern with <c>*</c> and <c>?</c> that is compared with the name, with
     ///     <c>name@version</c> and with the package URL). The license of a component is its concluded license when it
     ///     has one, else its declared license; an <c>OR</c> expression passes when one branch passes and an
-    ///     <c>AND</c> expression when every term passes.
+    ///     <c>AND</c> expression when every term passes. The file is read as YAML 1.2 with at most 64 levels of
+    ///     nesting and aliases that expand to at most 100,000 nodes; a repeated key, a tag outside the YAML 1.2 Core
+    ///     schema, a second document or text that is not valid YAML is SBM7305, whose message names the line and
+    ///     column of a YAML error.
     ///     <code language="yaml">
     /// schema: sbommark-license-policy/1
     /// allow: [MIT, Apache-2.0, BSD-3-Clause]

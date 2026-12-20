@@ -1076,4 +1076,38 @@ public partial class IntegrationTests
             File.Delete(policy);
         }
     }
+
+    /// <summary>
+    ///     Proves that a license policy file that is an alias bomb is rejected through the public API with SBM7305 that
+    ///     names the limit and the position, instead of expanding without end (decision D71).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Check_PolicyAliasBomb_RejectedSbm7305()
+    {
+        // Arrange: a loaded document and a policy file whose aliases expand to more than half a million nodes
+        var document = Load(Save(Document(Conformance.ConformanceFixtures.ConformantModel()), SbomFormat.CycloneDx).Bytes);
+        var policy = Path.Join(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        var bomb = new System.Text.StringBuilder("schema: sbommark-license-policy/1\nl0: &l0 [MIT]\n");
+        for (var level = 1; level <= 6; level++)
+        {
+            bomb.Append($"l{level}: &l{level} [{string.Join(", ", Enumerable.Repeat($"*l{level - 1}", 9))}]\n");
+        }
+
+        File.WriteAllText(policy, bomb.ToString());
+        try
+        {
+            // Act: check the license policy
+            var exception = Assert.Throws<SbomException>(() => document.Check(new SbomCheckOptions { LicensePolicyPath = policy }));
+
+            // Assert: SBM7305 at the policy file, naming the limit and a line and column
+            var diagnostic = Assert.Single(exception.Diagnostics);
+            Assert.Equal(("SBM7305", policy), (diagnostic.Code, diagnostic.Location));
+            Assert.Contains("100000", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Matches(@"\(line \d+, column \d+\)", diagnostic.Message);
+        }
+        finally
+        {
+            File.Delete(policy);
+        }
+    }
 }
