@@ -13,6 +13,20 @@ updates:
         patterns:
           - "*"
 
+  # Maintain dependencies for the fuzz harness (outside the solution, so the root entry does not see it). SharpFuzz must
+  # stay at the version of the sharpfuzz.commandline tool of .config/dotnet-tools.json: fuzz/run-fuzz.ps1 refuses to
+  # build when they differ, so bump both together.
+  - package-ecosystem: "nuget"
+    directory: "/fuzz/DemaConsulting.SbomMark.Fuzz"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    groups:
+      fuzz-nuget-dependencies:
+        patterns:
+          - "*"
+
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
