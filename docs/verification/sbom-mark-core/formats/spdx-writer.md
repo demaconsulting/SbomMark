@@ -34,6 +34,11 @@ N/A - standard test environment.
 - Files carry the `./` path, three checksums, their types and NOASSERTION defaults.
 - The scopes map to `DEPENDS_ON`, `DEV_DEPENDENCY_OF` and `BUILD_TOOL_OF`, contained components to `CONTAINS`, and
   completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION`.
+- `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` relate a tool only to a component that ships (the subject or a contained
+  project); a dependency of a build tool or a development dependency is `DEPENDS_ON` from it, the dependency carries
+  `sbommark:dependencyScope` in its package comment, and the SPDX reader reads the scope back (decision D70).
+- A component with complete dependencies and no runtime dependency has `DEPENDS_ON NONE` even when build tools or
+  development dependencies relate to it; a component with unknown dependencies has `DEPENDS_ON NOASSERTION` only.
 - A used license reference gets an extracted-licensing entry with its actual text.
 - SBM2009, SBM2010, SBM2011, SBM2012 and SBM2018 are reported for the corresponding drops; the data kind, which SPDX
   2.3 has no purpose for, is written as `OTHER` with a kind comment line and only the information SBM2019 (decision
@@ -87,10 +92,49 @@ one `DEPENDS_ON` from the subject to `YamlDotNet`, one `DEV_DEPENDENCY_OF` from 
 `BUILD_TOOL_OF` from `Microsoft.SourceLink.GitHub` to the subject, and one `CONTAINS` from the subject to
 `Bundled.Tool`. This scenario is tested by `SpdxWriter_Write_Scopes_DependsOnDevDependencyAndBuildTool`.
 
+**SpdxWriter_Write_BuildToolDependency_DependsOnFromToolWithScopeLine**: A model whose subject has the build tool
+`Microsoft.Build.Tasks.Git`, which has the build dependency `System.IO.Hashing` (the shape of GitHub issue #64), is
+written; there is exactly one `BUILD_TOOL_OF` from the tool to the subject and one `DEPENDS_ON` from the tool to the
+library, no `BUILD_TOOL_OF` from the library, and only the library has the comment line
+`sbommark:dependencyScope=build`. This scenario is tested by
+`SpdxWriter_Write_BuildToolDependency_DependsOnFromToolWithScopeLine`.
+
+**SpdxWriter_Write_DevelopmentDependencyDependency_DependsOnWithScopeLine**: A model whose subject has the development
+dependency `xunit.v3`, which has the development dependency `xunit.v3.core`, is written; `xunit.v3` is
+`DEV_DEPENDENCY_OF` the subject and `DEPENDS_ON` its core package, the core package is no `DEV_DEPENDENCY_OF`
+anything, and it has the comment line `sbommark:dependencyScope=development`. This scenario is tested by
+`SpdxWriter_Write_DevelopmentDependencyDependency_DependsOnWithScopeLine`.
+
+**SpdxWriter_Write_BuildToolOfContainedComponent_BuildToolOf**: A model whose subject contains a project that a build
+tool builds is written; the tool is `BUILD_TOOL_OF` the contained project, because a contained project ships, and it
+has no scope line. This scenario is tested by `SpdxWriter_Write_BuildToolOfContainedComponent_BuildToolOf`.
+
+**SpdxWriter_Write_BuildToolDependency_ReadsBackWithBuildScope**: The model of the build tool with a dependency is
+written and read back with the SPDX reader; both the edge from the subject to the tool and the edge from the tool to the
+library are build depends-on relationships again, and the scope line is not kept as a property. This scenario is tested
+by `SpdxWriter_Write_BuildToolDependency_ReadsBackWithBuildScope`.
+
+**SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn**: A foreign SPDX document with
+`Tool BUILD_TOOL_OF App`, `Lib DEV_TOOL_OF Tool` and `Test TEST_DEPENDENCY_OF App` is read and written in the same
+family; the tool, which does not ship, has `DEPENDS_ON Lib` instead of the loaded `DEV_TOOL_OF`, the library has the
+comment line `sbommark:dependencyScope=development`, and `TEST_DEPENDENCY_OF` toward the application, which ships, is
+kept. This scenario is tested by `SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn`.
+
 **SpdxWriter_Write_Completeness_NoneAndNoAssertion**: The full package model is written; the known-empty `YamlDotNet`
 has `DEPENDS_ON NONE`, the unknown `xunit.v3` and the incomplete `Bundled.Tool` have `DEPENDS_ON NOASSERTION`, and the
 subject, which has dependencies, has no `DEPENDS_ON NONE`. This scenario is tested by
 `SpdxWriter_Write_Completeness_NoneAndNoAssertion`.
+
+**SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone**: A model whose complete subject has no runtime
+dependency, only a complete development dependency and a complete build tool that has a library of its own (the shape
+of GitHub issue #63), is written; the subject, the development dependency and the library have `DEPENDS_ON NONE`, the
+tool, which depends on the library, has none, and the subject has no `DEPENDS_ON NOASSERTION`. This scenario is tested
+by `SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone`.
+
+**SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone**: A model whose subject has unknown
+dependency completeness and only a build tool is written; the subject has `DEPENDS_ON NOASSERTION` and no
+`DEPENDS_ON NONE`. This scenario is tested by
+`SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone`.
 
 **SpdxWriter_Write_LicenseRef_ExtractedTextWritten**: The full package model is written; the single extracted-licensing
 entry has the id `LicenseRef-Bundled-Tool`, the name `Bundled Tool License` and the license text of the model. This

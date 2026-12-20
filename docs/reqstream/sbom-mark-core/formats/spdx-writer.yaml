@@ -51,16 +51,30 @@ sections:
 
               - id: SbomMarkCore-SpdxWriter-Relationships
                 title: >-
-                  The SpdxWriter class shall write runtime dependencies as DEPENDS_ON, development dependencies as
-                  DEV_DEPENDENCY_OF, build dependencies as BUILD_TOOL_OF, contained components as CONTAINS, derived-from
-                  relationships as DESCENDANT_OF from the derived component to its origin, known-empty dependencies as
-                  DEPENDS_ON NONE, and unknown or incomplete dependencies as DEPENDS_ON NOASSERTION, each with the
-                  comment of its relationship.
+                  The SpdxWriter class shall write runtime dependencies as DEPENDS_ON, development dependencies of a
+                  component that ships as DEV_DEPENDENCY_OF, build dependencies of a component that ships as
+                  BUILD_TOOL_OF, development and build dependencies of a component that does not ship as DEPENDS_ON with
+                  the scope of a dependency that does not ship in its package comment, contained components as CONTAINS,
+                  derived-from relationships as DESCENDANT_OF from the derived component to its origin, complete
+                  dependencies without a runtime dependency as DEPENDS_ON NONE whether or not build tools or development
+                  dependencies relate to the component, and unknown or incomplete dependencies as DEPENDS_ON
+                  NOASSERTION, each with the comment of its relationship.
                 justification: |
-                  These are the relationship rows of the Formats design mapping (decisions D6, D20 and D60).
+                  These are the relationship rows of the Formats design mapping (decisions D6, D20, D60 and D70). SPDX
+                  2.3 defines BUILD_TOOL_OF and DEV_DEPENDENCY_OF as relationships to the component that is built, so
+                  what a build tool or a development dependency needs to run is its dependency, and the scope that SPDX
+                  cannot put on a package must survive a read. A consumer must be able to tell a component without
+                  dependencies from one whose dependencies are not known, as CycloneDX states it in a composition.
                 tests:
                   - SpdxWriter_Write_Scopes_DependsOnDevDependencyAndBuildTool
+                  - SpdxWriter_Write_BuildToolDependency_DependsOnFromToolWithScopeLine
+                  - SpdxWriter_Write_DevelopmentDependencyDependency_DependsOnWithScopeLine
+                  - SpdxWriter_Write_BuildToolOfContainedComponent_BuildToolOf
+                  - SpdxWriter_Write_BuildToolDependency_ReadsBackWithBuildScope
+                  - SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn
                   - SpdxWriter_Write_Completeness_NoneAndNoAssertion
+                  - SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone
+                  - SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone
                   - SpdxWriter_Write_DerivedFromWithComment_DescendantOfWithComment
 
               - id: SbomMarkCore-SpdxWriter-LinkTypes

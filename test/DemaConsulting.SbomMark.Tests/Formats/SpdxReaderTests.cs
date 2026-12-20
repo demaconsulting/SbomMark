@@ -113,6 +113,33 @@ public class SpdxReaderTests
     }
 
     /// <summary>
+    ///     Proves that the comment line sbommark:dependencyScope of a package gives the DEPENDS_ON relationships that
+    ///     reach it its scope, leaves a link alone, and is not kept as a property (decision D70).
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_DependencyScopeComment_ScopesDependsOn()
+    {
+        // Arrange: a tool that builds the application and needs a library, whose comment names the build scope
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Tool") + "," +
+            SpdxPackage("Lib", ",\"comment\":\"sbommark:dependencyScope=build\"") + "," +
+            SpdxPackage("Native", ",\"comment\":\"sbommark:dependencyScope=development\""),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("Tool", "BUILD_TOOL_OF", "App") + "," +
+            SpdxRelationship("Tool", "DEPENDS_ON", "Lib") + "," +
+            SpdxRelationship("Tool", "STATIC_LINK", "Native"));
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the dependency of the tool is a build edge, the link keeps its runtime scope, and no property remains
+        Assert.Contains(new Relationship("SPDXRef-Tool", RelationshipKind.DependsOn, DependencyScope.Build, "SPDXRef-Lib"), model.Relationships);
+        Assert.Contains(model.Relationships, r => r.From == "SPDXRef-Tool" && r.To == "SPDXRef-Native" && r.Scope == DependencyScope.Runtime);
+        Assert.False(model.Components["SPDXRef-Lib"].Properties.ContainsKey("sbommark:dependencyScope"));
+        Assert.Null(model.Components["SPDXRef-Lib"].Extensions?.Members.GetValueOrDefault("comment"));
+    }
+
+    /// <summary>
     ///     Proves that DEPENDS_ON NONE reads as known-empty, DEPENDS_ON NOASSERTION as unknown, and that a document
     ///     with such statements knows the dependencies of the elements it does not mark.
     /// </summary>
@@ -126,6 +153,30 @@ public class SpdxReaderTests
         Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Package-runtime"].DependencyCompleteness);
         Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Package-devtool"].DependencyCompleteness);
         Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Package-app"].DependencyCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that DEPENDS_ON NONE of a component that a build tool builds reads as complete dependencies, and that
+    ///     the build relationship is kept (GitHub issue #63).
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge()
+    {
+        // Arrange: an application without runtime dependencies, built by a tool
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Tool"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("Tool", "BUILD_TOOL_OF", "App") + "," +
+            SpdxRelationship("App", "DEPENDS_ON", "NONE") + "," +
+            SpdxRelationship("Tool", "DEPENDS_ON", "NOASSERTION"));
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the application is complete and keeps its build tool; the tool is not known
+        Assert.Equal(Completeness.Complete, model.Components["SPDXRef-App"].DependencyCompleteness);
+        Assert.Contains(new Relationship("SPDXRef-App", RelationshipKind.DependsOn, DependencyScope.Build, "SPDXRef-Tool"), model.Relationships);
+        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Tool"].DependencyCompleteness);
     }
 
     /// <summary>

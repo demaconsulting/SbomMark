@@ -241,6 +241,138 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that a dependency of a build tool is written as DEPENDS_ON from the tool, with its build scope in the
+    ///     package comment, and that BUILD_TOOL_OF relates the tool only to the package it builds (decision D70).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_BuildToolDependency_DependsOnFromToolWithScopeLine()
+    {
+        // Arrange: a subject built by a tool that needs a library to run, as the restore graph records them
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        var tool = CorpusModels.AddPackage(model, "Microsoft.Build.Tasks.Git", "10.0.403", "Microsoft");
+        var hashing = CorpusModels.AddPackage(model, "System.IO.Hashing", "10.0.14", "Microsoft");
+        CorpusModels.Depend(model, model.Subject!.Key, tool.Key, DependencyScope.Build);
+        CorpusModels.Depend(model, tool.Key, hashing.Key, DependencyScope.Build);
+
+        // Act: write the model
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Assert: the tool builds the subject and depends on the library; only the library carries the scope line
+        Assert.Single(SpdxRelationships(root, Id("Microsoft.Build.Tasks.Git"), "BUILD_TOOL_OF", Id("Demo.App")));
+        Assert.Single(SpdxRelationships(root, Id("Microsoft.Build.Tasks.Git"), "DEPENDS_ON", Id("System.IO.Hashing")));
+        Assert.Empty(SpdxRelationships(root, Id("System.IO.Hashing"), "BUILD_TOOL_OF", null));
+        Assert.Contains("sbommark:dependencyScope=build", Text(SpdxPackage(root, "System.IO.Hashing"), "comment"), StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "sbommark:dependencyScope",
+            Text(SpdxPackage(root, "Microsoft.Build.Tasks.Git"), "comment") ?? string.Empty,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a dependency of a development dependency is written as DEPENDS_ON from the development dependency,
+    ///     with its development scope in the package comment (decision D70).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_DevelopmentDependencyDependency_DependsOnWithScopeLine()
+    {
+        // Arrange: a subject tested with a framework that needs another package
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        var framework = CorpusModels.AddPackage(model, "xunit.v3", "4.0.3", "xUnit Contributors");
+        var core = CorpusModels.AddPackage(model, "xunit.v3.core", "4.0.3", "xUnit Contributors");
+        CorpusModels.Depend(model, model.Subject!.Key, framework.Key, DependencyScope.Development);
+        CorpusModels.Depend(model, framework.Key, core.Key, DependencyScope.Development);
+
+        // Act: write the model
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Assert: the framework is a development dependency of the subject and depends on its core package
+        Assert.Single(SpdxRelationships(root, Id("xunit.v3"), "DEV_DEPENDENCY_OF", Id("Demo.App")));
+        Assert.Single(SpdxRelationships(root, Id("xunit.v3"), "DEPENDS_ON", Id("xunit.v3.core")));
+        Assert.Empty(SpdxRelationships(root, Id("xunit.v3.core"), "DEV_DEPENDENCY_OF", null));
+        Assert.Contains("sbommark:dependencyScope=development", Text(SpdxPackage(root, "xunit.v3.core"), "comment"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a build tool of a component that ships but is not the subject (a contained project that the
+    ///     build compiles) stays BUILD_TOOL_OF that component (decision D70).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_BuildToolOfContainedComponent_BuildToolOf()
+    {
+        // Arrange: a subject that contains a project, which a tool builds
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        var project = CorpusModels.AddPackage(model, "Demo.Inner", "1.0.0", "DEMA Consulting");
+        var tool = CorpusModels.AddPackage(model, "Microsoft.SourceLink.GitHub", "10.0.403", "Microsoft");
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, project.Key));
+        CorpusModels.Depend(model, project.Key, tool.Key, DependencyScope.Build);
+
+        // Act: write the model
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Assert: the tool builds the contained project, and no scope line is needed
+        Assert.Single(SpdxRelationships(root, Id("Microsoft.SourceLink.GitHub"), "BUILD_TOOL_OF", Id("Demo.Inner")));
+        Assert.DoesNotContain(
+            "sbommark:dependencyScope",
+            Text(SpdxPackage(root, "Microsoft.SourceLink.GitHub"), "comment") ?? string.Empty,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a model with a dependency of a build tool reads back from SPDX with the same relationships and
+    ///     scopes, so that what does not ship stays build-only (decision D70).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_BuildToolDependency_ReadsBackWithBuildScope()
+    {
+        // Arrange: a subject built by a tool that needs a library to run
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        var tool = CorpusModels.AddPackage(model, "Microsoft.Build.Tasks.Git", "10.0.403", "Microsoft");
+        var hashing = CorpusModels.AddPackage(model, "System.IO.Hashing", "10.0.14", "Microsoft");
+        CorpusModels.Depend(model, model.Subject!.Key, tool.Key, DependencyScope.Build);
+        CorpusModels.Depend(model, tool.Key, hashing.Key, DependencyScope.Build);
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Act: read the written document
+        var (loaded, _) = ReadSpdx(root.GetRawText());
+
+        // Assert: both edges are build edges again, and the scope line is not a property
+        Assert.Contains(new Relationship(Id("Demo.App")!, RelationshipKind.DependsOn, DependencyScope.Build, Id("Microsoft.Build.Tasks.Git")!), loaded.Relationships);
+        Assert.Contains(new Relationship(Id("Microsoft.Build.Tasks.Git")!, RelationshipKind.DependsOn, DependencyScope.Build, Id("System.IO.Hashing")!), loaded.Relationships);
+        Assert.False(loaded.Components[Id("System.IO.Hashing")!].Properties.ContainsKey("sbommark:dependencyScope"));
+    }
+
+    /// <summary>
+    ///     Proves that a loaded tool type of another tool is written as DEPENDS_ON when its dependent does not ship,
+    ///     and kept when its dependent ships (decisions D21 and D70).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn()
+    {
+        // Arrange: a foreign document with a build tool of the application, a development tool of that build tool,
+        // and a test dependency of the application
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Tool") + "," + SpdxPackage("Lib") + "," + SpdxPackage("Test"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("Tool", "BUILD_TOOL_OF", "App") + "," +
+            SpdxRelationship("Lib", "DEV_TOOL_OF", "Tool") + "," +
+            SpdxRelationship("Test", "TEST_DEPENDENCY_OF", "App"));
+        var (model, _) = ReadSpdx(json);
+
+        // Act: write it in the same family
+        var root = WriteSpdx(model).Root;
+
+        // Assert: the tool depends on its library, which carries its scope; the test dependency keeps its type
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Tool", "DEPENDS_ON", "SPDXRef-Lib"));
+        Assert.Empty(SpdxRelationships(root, "SPDXRef-Lib", "DEV_TOOL_OF", "SPDXRef-Tool"));
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Test", "TEST_DEPENDENCY_OF", "SPDXRef-App"));
+        Assert.Contains("sbommark:dependencyScope=development", Text(SpdxPackage(root, "Lib"), "comment"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that known-empty dependencies are DEPENDS_ON NONE and unknown or incomplete ones DEPENDS_ON
     ///     NOASSERTION (decision D20).
     /// </summary>
@@ -256,6 +388,62 @@ public class SpdxWriterTests
         Assert.Single(SpdxRelationships(root, Id("xunit.v3"), "DEPENDS_ON", "NOASSERTION"));
         Assert.Single(SpdxRelationships(root, Id("Bundled.Tool"), "DEPENDS_ON", "NOASSERTION"));
         Assert.Empty(SpdxRelationships(root, Id("DemaConsulting.Sample"), "DEPENDS_ON", "NONE"));
+    }
+
+    /// <summary>
+    ///     Proves that a complete component that only tool relationships reach, with no runtime dependency, gets
+    ///     DEPENDS_ON NONE, and that a build tool with a dependency of its own gets none (GitHub issue #63).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone()
+    {
+        // Arrange: a complete subject without runtime dependencies, with a test framework and a complete build tool that
+        // needs a library
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        model.Subject!.DependencyCompleteness = Completeness.Complete;
+        var framework = CorpusModels.AddPackage(model, "xunit.v3", "4.0.3", "xUnit Contributors");
+        framework.DependencyCompleteness = Completeness.Complete;
+        var tool = CorpusModels.AddPackage(model, "Microsoft.Build.Tasks.Git", "10.0.403", "Microsoft");
+        tool.DependencyCompleteness = Completeness.Complete;
+        var hashing = CorpusModels.AddPackage(model, "System.IO.Hashing", "10.0.14", "Microsoft");
+        hashing.DependencyCompleteness = Completeness.Complete;
+        CorpusModels.Depend(model, model.Subject.Key, framework.Key, DependencyScope.Development);
+        CorpusModels.Depend(model, model.Subject.Key, tool.Key, DependencyScope.Build);
+        CorpusModels.Depend(model, tool.Key, hashing.Key, DependencyScope.Build);
+
+        // Act: write the model
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Assert: the subject and the leaves state that they depend on nothing; the tool, which depends on the library,
+        // states nothing
+        Assert.Single(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NONE"));
+        Assert.Single(SpdxRelationships(root, Id("xunit.v3"), "DEPENDS_ON", "NONE"));
+        Assert.Single(SpdxRelationships(root, Id("System.IO.Hashing"), "DEPENDS_ON", "NONE"));
+        Assert.Empty(SpdxRelationships(root, Id("Microsoft.Build.Tasks.Git"), "DEPENDS_ON", "NONE"));
+        Assert.Empty(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NOASSERTION"));
+    }
+
+    /// <summary>
+    ///     Proves that a component with unknown dependencies that only tool relationships reach gets DEPENDS_ON
+    ///     NOASSERTION and no DEPENDS_ON NONE (decision D20).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone()
+    {
+        // Arrange: a subject of unknown completeness with only a build tool
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        model.Subject!.DependencyCompleteness = Completeness.Unknown;
+        var tool = CorpusModels.AddPackage(model, "Microsoft.SourceLink.GitHub", "10.0.403", "Microsoft");
+        CorpusModels.Depend(model, model.Subject.Key, tool.Key, DependencyScope.Build);
+
+        // Act: write the model
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Assert: the subject says that its dependencies are not known
+        Assert.Single(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NOASSERTION"));
+        Assert.Empty(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NONE"));
     }
 
     /// <summary>

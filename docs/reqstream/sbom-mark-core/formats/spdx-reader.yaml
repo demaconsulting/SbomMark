@@ -26,20 +26,24 @@ sections:
               - id: SbomMarkCore-SpdxReader-Relationships
                 title: >-
                   The SpdxReader class shall read CONTAINS and CONTAINED_BY as contains, the dependency relationship
-                  types as depends-on with the runtime, development or build scope, DEPENDS_ON NONE as known-empty and
-                  DEPENDS_ON NOASSERTION as unknown or incomplete, and the dependencies of the other elements of a
-                  document with such statements as complete; and keep the source type of a relationship whose type
-                  differs from the type that the writer derives; and read DESCENDANT_OF and ANCESTOR_OF as a
+                  types as depends-on with the runtime, development or build scope, a DEPENDS_ON to a package whose
+                  comment line sbommark:dependencyScope is build or development with that scope, DEPENDS_ON NONE as
+                  known-empty and DEPENDS_ON NOASSERTION as unknown or incomplete, and the dependencies of the other
+                  elements of a document with such statements as complete; and keep the source type of a relationship
+                  whose type differs from the type that the writer derives; and read DESCENDANT_OF and ANCESTOR_OF as a
                   derived-from relationship from the derived component to its origin, with the relationship comment,
                   and the kind line sbommark:kind=data of a package comment as the data kind.
                 justification: |
-                  SPDX relationship types map onto the model scopes (decision D6) and completeness states (decision D20,
-                  SPDX clause 11.1 known unknowns); the lineage types are the SPDX 2.3 form of derived-from, and the
-                  kind line is how a data component survives SPDX (decisions D59 and D60).
+                  SPDX relationship types map onto the model scopes (decision D6), the scope of a dependency of a
+                  component that does not ship is in the package comment (decision D70), completeness states map
+                  (decision D20, SPDX clause 11.1 known unknowns); the lineage types are the SPDX 2.3 form of
+                  derived-from, and the kind line is how a data component survives SPDX (decisions D59 and D60).
                 tests:
                   - SpdxReader_Read_DevDependencyOf_DevelopmentScope
                   - SpdxReader_Read_BuildToolOfAndBuildDependencyOf_Scopes
+                  - SpdxReader_Read_DependencyScopeComment_ScopesDependsOn
                   - SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness
+                  - SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge
                   - SpdxReader_Read_NoStatements_UnknownCompleteness
                   - SpdxReader_Read_DescendantOfAndAncestorOf_DerivedFrom
                   - SpdxReader_Read_DataKindComment_RestoresDataKind

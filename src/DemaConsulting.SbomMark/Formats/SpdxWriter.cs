@@ -38,8 +38,9 @@ namespace DemaConsulting.SbomMark.Formats;
 ///         <c>filesAnalyzed</c> true only with files, a verification code only with files, creators, DESCRIBES
 ///         relationships, prefixed suppliers, whole-second timestamps, and an extracted-licensing entry for every
 ///         <c>LicenseRef-</c>. Dependency scopes map to <c>DEPENDS_ON</c>, <c>DEV_DEPENDENCY_OF</c> and
-///         <c>BUILD_TOOL_OF</c> (decision D6), and completeness to <c>DEPENDS_ON NONE</c> and
-///         <c>DEPENDS_ON NOASSERTION</c> (decision D20).
+///         <c>BUILD_TOOL_OF</c> (decision D6), where a dependency of a component that does not ship is
+///         <c>DEPENDS_ON</c> with its scope in the package comment (decision D70), and completeness to
+///         <c>DEPENDS_ON NONE</c> and <c>DEPENDS_ON NOASSERTION</c> (decision D20).
 ///     </para>
 ///     <para>
 ///         The model must be canonical; the writer emits in model order, so identical models give identical text.
@@ -74,11 +75,18 @@ internal static class SpdxWriter
     private const string DependsOn = "DEPENDS_ON";
 
     /// <summary>
-    ///     The state of the file lists that the package writes consult and extend.
+    ///     The state that the package writes consult and extend: the file lists and the scope comment lines.
     /// </summary>
     /// <param name="DroppedFiles">The keys of the files that could not be written.</param>
     /// <param name="Analyzed">The keys of the packages written with <c>filesAnalyzed: true</c>, extended in place.</param>
-    private readonly record struct FileListState(HashSet<string> DroppedFiles, HashSet<string> Analyzed);
+    /// <param name="ScopeLines">
+    ///     The value of the comment line <c>sbommark:dependencyScope</c> of each component whose scope no relationship
+    ///     type carries (decision D70).
+    /// </param>
+    private readonly record struct PackageState(
+        HashSet<string> DroppedFiles,
+        HashSet<string> Analyzed,
+        Dictionary<string, string> ScopeLines);
 
     /// <summary>
     ///     The start of every sentence of the license comment that records the provenance of a concluded license.
@@ -118,11 +126,14 @@ internal static class SpdxWriter
             files.Add(WriteFile(file, ids[file.Key], usedRefs, restore));
         }
 
-        // Packages, with their file lists and verification codes
+        // The components that do not ship decide which relationships are tool relationships (decision D70)
+        var buildOnly = BuildOnlyComponents(model);
+
+        // Packages, with their file lists, verification codes and the scopes that no relationship carries
         var analyzed = new HashSet<string>(StringComparer.Ordinal);
-        var fileState = new FileListState(droppedFiles, analyzed);
+        var packageState = new PackageState(droppedFiles, analyzed, CollectScopeLines(model, buildOnly));
         var packages = model.Components.Values
-            .Select(c => WritePackage(model, c, ids, fileState, usedRefs, diagnostics, restore))
+            .Select(c => WritePackage(model, c, ids, packageState, usedRefs, diagnostics, restore))
             .ToList();
 
         var document = new SpdxJsonDocument
@@ -135,7 +146,7 @@ internal static class SpdxWriter
             CreationInfo = WriteCreationInfo(model, restore),
             Packages = packages.Count > 0 ? packages : null,
             Files = files.Count > 0 ? files : null,
-            Relationships = WriteRelationships(model, ids, droppedFiles, analyzed, restore, diagnostics),
+            Relationships = WriteRelationships(model, ids, droppedFiles, analyzed, buildOnly, restore, diagnostics),
         };
 
         var extracted = WriteExtractedLicenses(model, usedRefs, restore);
@@ -339,7 +350,9 @@ internal static class SpdxWriter
     /// <param name="model">The model.</param>
     /// <param name="component">The component.</param>
     /// <param name="ids">The SPDXIDs.</param>
-    /// <param name="fileState">The files that could not be written, and the packages written with files analyzed.</param>
+    /// <param name="packageState">
+    ///     The files that could not be written, the packages written with files analyzed, and the scope comment lines.
+    /// </param>
     /// <param name="usedRefs">The license references used, extended in place.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <param name="restore">True when the extension bag of the package is restored.</param>
@@ -348,13 +361,13 @@ internal static class SpdxWriter
         SbomModel model,
         Model.Component component,
         Dictionary<string, string> ids,
-        FileListState fileState,
+        PackageState packageState,
         SortedSet<string> usedRefs,
         DiagnosticList diagnostics,
         bool restore)
     {
-        var droppedFiles = fileState.DroppedFiles;
-        var analyzed = fileState.Analyzed;
+        var droppedFiles = packageState.DroppedFiles;
+        var analyzed = packageState.Analyzed;
         var comment = new SortedSet<string>(StringComparer.Ordinal);
         var package = new SpdxJsonPackage
         {
@@ -416,6 +429,13 @@ internal static class SpdxWriter
         foreach (var property in component.Properties)
         {
             comment.Add(property.Key + "=" + property.Value);
+        }
+
+        // The scope of a component that only components that do not ship reach, which no relationship type carries
+        // because their relationships to it are DEPENDS_ON (decision D70)
+        if (packageState.ScopeLines.TryGetValue(component.Key, out var scope))
+        {
+            comment.Add(PropertyNames.DependencyScope + "=" + scope);
         }
 
         if (restore && component.Extensions != null)
@@ -591,6 +611,7 @@ internal static class SpdxWriter
     /// <param name="ids">The SPDXIDs.</param>
     /// <param name="droppedFiles">The files that could not be written.</param>
     /// <param name="analyzed">The packages written with <c>filesAnalyzed: true</c>.</param>
+    /// <param name="buildOnly">The components that do not ship (<see cref="BuildOnlyComponents"/>).</param>
     /// <param name="restore">True when the extension bags are restored.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The relationships.</returns>
@@ -599,6 +620,7 @@ internal static class SpdxWriter
         Dictionary<string, string> ids,
         HashSet<string> droppedFiles,
         HashSet<string> analyzed,
+        HashSet<string> buildOnly,
         bool restore,
         DiagnosticList diagnostics)
     {
@@ -608,6 +630,8 @@ internal static class SpdxWriter
             .Select(k => Edge(DocumentId, "DESCRIBES", ids[k], null))
             .ToList();
 
+        // The components that a written relationship states a dependency of; a tool relationship states none
+        var dependents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var r in model.Relationships)
         {
             // Files are related only to packages that list them (filesAnalyzed true)
@@ -617,11 +641,16 @@ internal static class SpdxWriter
                 continue;
             }
 
-            var type = ResolveRelationshipType(model, r, restore, out var reversed);
+            var type = ResolveRelationshipType(model, r, buildOnly, restore, out var reversed);
             result.Add(reversed ? Edge(ids[r.To], type, ids[r.From], r.Comment) : Edge(ids[r.From], type, ids[r.To], r.Comment));
+            if (r.Kind == RelationshipKind.DependsOn &&
+                SpdxRelationshipTypes.Map(type, out _, out var writtenScope, out _) && writtenScope == DependencyScope.Runtime)
+            {
+                dependents.Add(r.From);
+            }
         }
 
-        AddCompletenessStatements(result, model, ids);
+        AddCompletenessStatements(result, model, ids, dependents);
 
         if (restore && model.Extensions != null && model.Extensions.Members.TryGetValue("relationships", out var residual))
         {
@@ -640,15 +669,34 @@ internal static class SpdxWriter
     ///     property of the target is the single source of the type of a runtime dependency (decision D36): a
     ///     decoration is applied after the load and changes only that property, so a loaded STATIC_LINK or
     ///     DYNAMIC_LINK type is never restored over it, and a link type that the property no longer states is
-    ///     written as a plain dependency.
+    ///     written as a plain dependency. <c>BUILD_TOOL_OF</c> and <c>DEV_DEPENDENCY_OF</c> say that the dependency
+    ///     is used to build or develop the dependent, which is true only of a dependent that ships; a dependency of a
+    ///     component that does not ship (a build tool, a test framework) is what that component needs to run, so it
+    ///     is written as <c>DEPENDS_ON</c>, and its scope goes to the comment of the dependency (decision D70). This
+    ///     rule comes first, so a loaded tool type such as <c>DEV_TOOL_OF</c> is restored only while its dependent
+    ///     ships.
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="r">The relationship.</param>
+    /// <param name="buildOnly">The components that do not ship (<see cref="BuildOnlyComponents"/>).</param>
     /// <param name="restore">True when the extension bags are restored.</param>
     /// <param name="reversed">True when the edge is written from the target to the source.</param>
     /// <returns>The SPDX relationship type.</returns>
-    private static string ResolveRelationshipType(SbomModel model, Relationship r, bool restore, out bool reversed)
+    private static string ResolveRelationshipType(
+        SbomModel model,
+        Relationship r,
+        HashSet<string> buildOnly,
+        bool restore,
+        out bool reversed)
     {
+        // A tool relationship needs a dependent that ships, whatever type a loaded document gave the edge (decision D70)
+        var scoped = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
+        if (scoped && buildOnly.Contains(r.From))
+        {
+            reversed = false;
+            return DependsOn;
+        }
+
         var linkage = LinkageOf(model, r);
         var linkType = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope, linkage);
         if (restore && r.SourceType != null && !SpdxRelationshipTypes.IsLink(r.SourceType) &&
@@ -657,24 +705,88 @@ internal static class SpdxWriter
             return r.SourceType;
         }
 
-        reversed = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
+        reversed = scoped;
         return linkType;
     }
+
+    /// <summary>
+    ///     Gets the components that do not ship: some relationship reaches them, and every relationship that reaches
+    ///     them is a build or development dependency.
+    /// </summary>
+    /// <remarks>
+    ///     This is the rule by which the CycloneDX writer marks a component <c>scope: excluded</c> (a contains or
+    ///     derived-from relationship ships its target), so both formats agree on what is a tool relationship. A
+    ///     component that no relationship reaches (the subject, a root) ships. A relationship of a component to itself
+    ///     is ignored.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <returns>The keys of the components that do not ship.</returns>
+    private static HashSet<string> BuildOnlyComponents(SbomModel model)
+    {
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        var ships = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var r in model.Relationships.Where(r => r.From != r.To && model.Components.ContainsKey(r.To)))
+        {
+            reached.Add(r.To);
+            if (r.Kind != RelationshipKind.DependsOn || r.Scope is not (DependencyScope.Build or DependencyScope.Development))
+            {
+                ships.Add(r.To);
+            }
+        }
+
+        reached.ExceptWith(ships);
+        return reached;
+    }
+
+    /// <summary>
+    ///     Gets the scope comment line of each component whose scope no relationship type carries.
+    /// </summary>
+    /// <remarks>
+    ///     A build or development dependency of a component that does not ship is written as <c>DEPENDS_ON</c>
+    ///     (decision D70), so its target gets the line <c>sbommark:dependencyScope</c> with <c>build</c> or
+    ///     <c>development</c>, the property that CycloneDX writes on an excluded component, and the reader gives the
+    ///     scope back to those relationships. Only a target that does not ship gets the line, because the reader
+    ///     applies it to every <c>DEPENDS_ON</c> that reaches the target. Build wins over development, as in CycloneDX.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="buildOnly">The components that do not ship (<see cref="BuildOnlyComponents"/>).</param>
+    /// <returns>The value of the line for each component key that needs one.</returns>
+    private static Dictionary<string, string> CollectScopeLines(SbomModel model, HashSet<string> buildOnly) =>
+        model.Relationships
+            .Where(r =>
+                r.Kind == RelationshipKind.DependsOn &&
+                r.Scope is DependencyScope.Build or DependencyScope.Development &&
+                buildOnly.Contains(r.From) && buildOnly.Contains(r.To))
+            .GroupBy(r => r.To, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Any(r => r.Scope == DependencyScope.Build) ? "build" : "development",
+                StringComparer.Ordinal);
 
     /// <summary>
     ///     Adds the completeness statements: known-empty is DEPENDS_ON NONE, unknown or incomplete is DEPENDS_ON
     ///     NOASSERTION (decision D20).
     /// </summary>
+    /// <remarks>
+    ///     Known-empty means that no written relationship states a dependency of the component: a component whose
+    ///     dependencies are complete and that only build tools and development dependencies reach through
+    ///     <c>BUILD_TOOL_OF</c> and <c>DEV_DEPENDENCY_OF</c> depends on nothing at run time, so it gets
+    ///     <c>DEPENDS_ON NONE</c>, as CycloneDX states its complete dependencies in a composition (decision D70).
+    ///     Without it an SPDX consumer could not tell "no dependencies" from "not known".
+    /// </remarks>
     /// <param name="result">The relationships, extended in place.</param>
     /// <param name="model">The model.</param>
     /// <param name="ids">The SPDXIDs.</param>
-    private static void AddCompletenessStatements(List<SpdxJsonRelationship> result, SbomModel model, Dictionary<string, string> ids)
+    /// <param name="dependents">The components that a written relationship states a dependency of.</param>
+    private static void AddCompletenessStatements(
+        List<SpdxJsonRelationship> result,
+        SbomModel model,
+        Dictionary<string, string> ids,
+        HashSet<string> dependents)
     {
         foreach (var component in model.Components.Values)
         {
-            var hasDependencies = model.Relationships.Exists(r =>
-                r.Kind == RelationshipKind.DependsOn && r.From == component.Key);
-            if (component.DependencyCompleteness == Completeness.Complete && !hasDependencies)
+            if (component.DependencyCompleteness == Completeness.Complete && !dependents.Contains(component.Key))
             {
                 result.Add(Edge(ids[component.Key], DependsOn, None, null));
             }
