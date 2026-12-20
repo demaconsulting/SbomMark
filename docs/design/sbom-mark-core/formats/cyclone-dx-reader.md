@@ -205,11 +205,11 @@ save reports it.
 - The deserializer throws `System.Text.Json.JsonException` when the JSON does not match the CycloneDX JSON types (a
   value of the wrong kind, a timestamp that is not a date and time, an enumerated value outside the specification, or a
   null element in an array that the CycloneDX types define); `SbomDocument.Load` turns it into SBM1003. The reader
-  deserializes with a read type description from `ModeledArrays.ReadTypeInfo` (see *FormatShared Design*), which
-  refuses a null element in every list that the types define, the legacy tools included, while the extension members
-  keep their null elements in the bag and are written back (decision D73). The timestamp converter parses with `DateTime.TryParse` and throws
-  `JsonException` itself, so a damaged timestamp is a value of the wrong type (decision D73). Any other unexpected
-  exception, such as a `FormatException` for an invalid `base64` license text, is wrapped in SBM9001 by
+  deserializes with a read type description from `ModeledArrays.ReadTypeInfo` (see *FormatShared Design*), which refuses
+  a null element in every list that the types define, the legacy tools included, while the extension members keep their
+  null elements in the bag and are written back (decision D73). The timestamp converter parses with `DateTime.TryParse`
+  and throws `JsonException` itself, so a damaged timestamp is a value of the wrong type (decision D73). Any other
+  unexpected exception, such as a `FormatException` for an invalid `base64` license text, is wrapped in SBM9001 by
   `SbomDocument.Load` (see *Api Design*); the fuzz campaign treats every SBM9001 as a defect.
 - A list of licenses is joined with `LicenseExpression.Join`, a balanced conjunction, so a component with thousands of
   licenses is read and written without deep recursion (decision D73).
