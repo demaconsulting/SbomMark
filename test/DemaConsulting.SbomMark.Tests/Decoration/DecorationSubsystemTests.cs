@@ -514,8 +514,8 @@ public class DecorationSubsystemTests
         const string decorationNamespace = "DemaConsulting.SbomMark.Decoration";
         const string licensePolicy = "DemaConsulting.SbomMark.Conformance.LicensePolicy";
         var types = typeof(SbomDecoration).Assembly.GetTypes();
-        bool IsDecoration(Type type) => (type.Namespace ?? string.Empty).StartsWith(decorationNamespace, StringComparison.Ordinal);
-        bool IsLicensePolicy(Type type) => (type.FullName ?? string.Empty).StartsWith(licensePolicy, StringComparison.Ordinal);
+        static bool IsDecoration(Type type) => (type.Namespace ?? string.Empty).StartsWith(decorationNamespace, StringComparison.Ordinal);
+        static bool IsLicensePolicy(Type type) => (type.FullName ?? string.Empty).StartsWith(licensePolicy, StringComparison.Ordinal);
 
         // Act: find the types that use YamlDotNet
         var users = types.Where(UsesYamlDotNet).ToList();

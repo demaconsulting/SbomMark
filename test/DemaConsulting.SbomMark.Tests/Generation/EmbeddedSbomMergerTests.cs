@@ -244,7 +244,7 @@ public class EmbeddedSbomMergerTests
     public void EmbeddedSbomMerger_Merge_PublishedSettings_RootConclusionCarried()
     {
         // Arrange: the root concludes an expression with a LicenseRef whose text the SBOM holds, and a child is concluded too
-        Fixture Build(MergeSettings settings, string conclusion)
+        static Fixture Build(MergeSettings settings, string conclusion)
         {
             var fixture = new Fixture { Settings = settings };
             var root = fixture.Referenced.Components["root"];
@@ -666,7 +666,7 @@ public class EmbeddedSbomMergerTests
     public void EmbeddedSbomMerger_Merge_OrderOfTheSbom_DoesNotChangeTheResult()
     {
         // Arrange: the same graph, built in two orders
-        List<string> Run(bool reverse)
+        static List<string> Run(bool reverse)
         {
             var fixture = new Fixture();
             var keys = new[] { "a", "b", "c", "d" };

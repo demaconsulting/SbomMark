@@ -364,7 +364,7 @@ public class UpstreamDeliveryTests
         var path = Path.Join(fixture.Root, "consumer.cdx.json");
         File.WriteAllBytes(path, TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
         var loaded = SbomDocument.Load(path);
-        SbomCheckOptions Options(SbomUpstreamConformance mode) => new() { Profiles = ["ntia-2021"], UpstreamConformance = mode };
+        static SbomCheckOptions Options(SbomUpstreamConformance mode) => new() { Profiles = ["ntia-2021"], UpstreamConformance = mode };
 
         // Act
         var warn = loaded.Check(Options(SbomUpstreamConformance.Warn)).Where(d => d.Code is "SBM7001" or "SBM7308" or "SBM7309" or "SBM7310").ToList();

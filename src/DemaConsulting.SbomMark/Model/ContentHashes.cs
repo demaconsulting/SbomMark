@@ -122,7 +122,9 @@ internal sealed class ContentHashes : IEnumerable<KeyValuePair<HashAlgorithmId, 
         ArgumentNullException.ThrowIfNull(content);
 
         // Feed every block to the three algorithms, so the content is read only once
+#pragma warning disable S4790 // SPDX 2.x requires a SHA-1 checksum of every file; it identifies content, not security
         using var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+#pragma warning restore S4790
         using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var sha512 = IncrementalHash.CreateHash(HashAlgorithmName.SHA512);
         var buffer = new byte[BufferSize];
