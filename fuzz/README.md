@@ -54,8 +54,13 @@ becomes a path. Every target is stateless, so an input reproduces in every mode.
   design: `false` or `null`.
 - `glob`: a decoration glob and a policy exception pattern, matched against fixed names. Handled by design: a pattern
   too complex to compile.
-- `nupkg`: `NupkgSbom.ReadEmbedded`, both `Verify`, `Extract` (every extracted file must load) and `Embed` into a
-  copy. Handled by design: SBM3007, SBM1002 to SBM1004, SBM6001 and SBM5007.
+- `nupkg`: `NupkgSbom.ReadEmbedded`, both `Verify`, `Extract` (every extracted file must load) and `Embed` into a copy.
+  `Extract` runs without options, with default `SbomExtractOptions` (same outcome and bytes), and with a
+  `SbomExtractOptions.NamespaceBase` taken from the input: the text after the last NUL byte of its final 512 bytes,
+  which is the zip comment of a package, or `https://example.com/releases/1.0.0` when that text is empty. A blank base
+  must give the outcome and bytes of the extraction without options, an invalid one SBM3011 with no file written, and a
+  valid one the same outcome and CycloneDX bytes with the SPDX namespace under the base. Handled by design: SBM3007,
+  SBM1002 to SBM1004, SBM6001, SBM3011 and SBM5007.
 - `generate`: `SbomGenerator.Generate` of the input as a package.
 - `assets`: the generation of a fixed folder with the input as its `project.assets.json`.
 - `deps`: the generation of a fixed folder with the input as its `*.deps.json`.

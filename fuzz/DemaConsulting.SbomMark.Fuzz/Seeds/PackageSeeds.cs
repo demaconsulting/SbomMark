@@ -87,6 +87,32 @@ internal static class PackageSeeds
             yield return new Seed(Known("nupkg"), name, data);
             yield return new Seed(Known("generate"), name, data);
         }
+
+        // The namespace bases of the extraction (decision D72): one embedded under a base, and the base that the
+        // package target gives the extraction in the archive comment (blank, valid with a trailing slash, invalid)
+        var embedded = packages[1].Data;
+        yield return new Seed(Known("nupkg"), "embedded-namespace-base", Embedded(plain, "https://example.com/fuzz/sbom"));
+        yield return new Seed(Known("nupkg"), "extract-blank-base", WithComment(embedded, "   "));
+        yield return new Seed(Known("nupkg"), "extract-trailing-slash-base", WithComment(embedded, " https://example.com/releases/2.0.0/ "));
+        yield return new Seed(Known("nupkg"), "extract-file-base", WithComment(embedded, "file:///tmp/sbom"));
+        yield return new Seed(Known("nupkg"), "extract-query-base", WithComment(embedded, "https://example.com/sbom?release=1"));
+    }
+
+    /// <summary>
+    ///     Gives an archive without a comment the comment that the package target reads as the namespace base of the
+    ///     extraction.
+    /// </summary>
+    /// <param name="archive">The archive bytes, which end with an end of central directory record without a comment.</param>
+    /// <param name="comment">The comment, shorter than 256 bytes in UTF-8.</param>
+    /// <returns>The archive bytes with the comment.</returns>
+    private static byte[] WithComment(byte[] archive, string comment)
+    {
+        var text = Text(comment);
+        var result = new byte[archive.Length + text.Length];
+        archive.CopyTo(result, 0);
+        text.CopyTo(result, archive.Length);
+        result[archive.Length - 2] = (byte)text.Length;
+        return result;
     }
 
     /// <summary>
@@ -144,12 +170,13 @@ internal static class PackageSeeds
     ///     Generates the SBOM of a package and embeds it with its notices, as the MSBuild extension does after packing.
     /// </summary>
     /// <param name="package">The archive bytes.</param>
+    /// <param name="namespaceBase">The namespace base of the generation, or null for the default.</param>
     /// <returns>The bytes of the package with its embedded SBOMs.</returns>
-    private static byte[] Embedded(byte[] package)
+    private static byte[] Embedded(byte[] package, string? namespaceBase = null)
     {
         using var scratch = new FuzzScratch();
         var path = scratch.Write("fuzz.pkg.1.0.0.nupkg", package);
-        var result = SbomGenerator.Generate(new SbomGenerationOptions { PackagePath = path, Timestamp = FixedInputs.Timestamp });
+        var result = SbomGenerator.Generate(new SbomGenerationOptions { PackagePath = path, Timestamp = FixedInputs.Timestamp, NamespaceBase = namespaceBase });
         NupkgSbom.Embed(path, result.Document, new SbomEmbedOptions { Notices = new SbomNoticesOptions() });
         return File.ReadAllBytes(path);
     }

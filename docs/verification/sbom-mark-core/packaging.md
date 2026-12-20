@@ -106,10 +106,12 @@ package. The base `file:///tmp/sbom` is SBM3011 and no folder is created. This s
 `PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid`.
 
 **PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007**: A package whose SPDX SBOM expands to one byte more
-than 16 MiB is read, verified and extracted; each operation fails with one SBM3007 and the extraction writes no folder.
+than 16 MiB is read, verified and extracted, also under the namespace base of `SbomExtractOptions`; each operation
+fails with one SBM3007 and the extraction writes no folder.
 This scenario is tested by `PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007`.
 
 **PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007**: A package with embedded SBOMs whose entries are marked as
-encrypted is read, verified and extracted; on .NET 11 each operation fails with one SBM3007 and the extraction writes no
-folder, and on .NET 10, whose zip reader ignores the flag, each completes. This scenario is tested by
+encrypted is read, verified and extracted, also under the namespace base of `SbomExtractOptions`; on .NET 11 each
+operation fails with one SBM3007 and the extractions write no folder, and on .NET 10, whose zip reader ignores the flag,
+each completes. This scenario is tested by
 `PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007`.

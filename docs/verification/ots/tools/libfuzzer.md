@@ -125,7 +125,8 @@ the internal error SBM9001, and every invariant of the target holds.
 #### FuzzCorpusReplay_NupkgTarget_EverySeed_IsHandled
 
 **Scenario**: Every seed of `fuzz/corpus/nupkg` is run through the package target, which reads, verifies, extracts and
-embeds the SBOMs of each seed as a package.
+embeds the SBOMs of each seed as a package; it extracts without options, with default extraction options, and under a
+namespace base that the seed carries in its zip comment (blank, valid, and invalid bases).
 
 **Expected**: Every seed is handled: SbomMark returns a result or refuses the seed with a coded diagnostic other than
 the internal error SBM9001, and every invariant of the target holds.
