@@ -551,8 +551,8 @@ package, accept every exported CycloneDX document and reject the negative contro
 independent evidence that the library writes valid CycloneDX 1.6. This scenario is tested by the FileAssert test
 `PythonJsonSchema_Corpus_Validated` in `.fileassert.yaml`.
 
-**SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes**: A CycloneDX document with a null component and one whose
-timestamp holds NUL characters are each rejected with SBM1003, and one whose component name escapes a surrogate without
+**SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes**: A CycloneDX document with a null component, an SPDX document
+with a null package and a CycloneDX document whose timestamp holds NUL characters are each rejected with SBM1003, and one whose component name escapes a surrogate without
 its pair with SBM1002, never SBM9001; a component with 20,000 license entries loads, and the SPDX document saved from it
 holds the conjunction of the 20,000 licenses. This scenario is tested by
 `SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes`.

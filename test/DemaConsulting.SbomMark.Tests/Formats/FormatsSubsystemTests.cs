@@ -930,8 +930,9 @@ public class FormatsSubsystemTests
 
     /// <summary>
     ///     Proves that the formats refuse the values that no SBOM format admits instead of failing unexpectedly: an
-    ///     escaped surrogate without its pair (SBM1002), an array with a null element (SBM1003), and a CycloneDX timestamp
-    ///     that is not a date and time (a JSON error of the reader).
+    ///     escaped surrogate without its pair (SBM1002), and an array that the format defines with a null element and a
+    ///     CycloneDX timestamp that is not a date and time (JSON errors of the readers, which the load reports as
+    ///     SBM1003).
     /// </summary>
     [Fact]
     public void FormatsSubsystem_Read_UnreadableValues_Refused()
@@ -943,13 +944,51 @@ public class FormatsSubsystemTests
 
         // Act
         var surrogateCode = Assert.Throws<SbomException>(() => FormatDetector.Detect(surrogate)).Diagnostics[0].Code;
-        var nullCode = Assert.Throws<SbomException>(() => FormatDetector.Detect(nullElement)).Diagnostics[0].Code;
-        var detected = FormatDetector.Detect(timestamp);
+        var detectedNull = FormatDetector.Detect(nullElement);
+        var detectedTimestamp = FormatDetector.Detect(timestamp);
 
         // Assert
         Assert.Equal("SBM1002", surrogateCode);
-        Assert.Equal("SBM1003", nullCode);
-        Assert.ThrowsAny<JsonException>(() => FormatRegistry.FindReader(detected.Format)!.Read(detected, new DiagnosticList()));
+        Assert.ThrowsAny<JsonException>(() => FormatRegistry.FindReader(detectedNull.Format)!.Read(detectedNull, new DiagnosticList()));
+        Assert.ThrowsAny<JsonException>(() => FormatRegistry.FindReader(detectedTimestamp.Format)!.Read(detectedTimestamp, new DiagnosticList()));
+    }
+
+    /// <summary>
+    ///     Proves that a null element of an array in a member that the format does not define is kept and written back
+    ///     by the writer of the same family, at the document level and in a component, and that the output loads again.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ExtensionArrayWithNull_RoundTrips()
+    {
+        // Arrange: a CycloneDX and an SPDX document, each with a document member and a component member holding a null
+        var sources = new[]
+        {
+            (Json: "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,\"x-top\":[null]," +
+                "\"components\":[{\"type\":\"library\",\"bom-ref\":\"a\",\"name\":\"A\",\"version\":\"1\",\"x-foo\":[null,1]}]}",
+                Format: SbomFormat.CycloneDx, Items: "components"),
+            (Json: FormatsTestSupport.SpdxDocument(FormatsTestSupport.SpdxPackage("App", ",\"x-foo\":[null,1]"), string.Empty, extra: "\"x-top\":[null],"),
+                Format: SbomFormat.Spdx, Items: "packages"),
+        };
+
+        foreach (var (json, format, items) in sources)
+        {
+            // Act: detect, read, write with the writer of the same family, and load the output again
+            var detected = FormatDetector.Detect(Encoding.UTF8.GetBytes(json));
+            var model = FormatRegistry.FindReader(detected.Format)!.Read(detected, new DiagnosticList());
+            ModelOrdering.Canonicalize(model);
+            var writer = FormatRegistry.GetWriter(format);
+            var output = writer.Write(model, SbomIdentity.ForLoaded(model, writer.Output, RevisionDigest.Compute(model)), new DiagnosticList());
+            var redetected = FormatDetector.Detect(JsonOutput.Normalize(output));
+            var reloaded = FormatRegistry.FindReader(redetected.Format)!.Read(redetected, new DiagnosticList());
+
+            // Assert: both members are written back with their null elements, and the output loads
+            using var written = JsonDocument.Parse(JsonOutput.Normalize(output));
+            Assert.Equal(JsonValueKind.Null, written.RootElement.GetProperty("x-top")[0].ValueKind);
+            var item = Assert.Single(written.RootElement.GetProperty(items).EnumerateArray(), e => e.TryGetProperty("x-foo", out _));
+            Assert.Equal(JsonValueKind.Null, item.GetProperty("x-foo")[0].ValueKind);
+            Assert.Equal(1, item.GetProperty("x-foo")[1].GetInt32());
+            Assert.Equal("[null]", reloaded.Extensions!.Members["x-top"]);
+        }
     }
 
     /// <summary>

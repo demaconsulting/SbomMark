@@ -180,8 +180,10 @@ Found by the hand-written probes and the first runs (minutes):
   reader from a list of licenses. Fixed by a nesting limit of 64 levels and by balanced trees. Repros:
   `license-expression/regression-deep-parentheses.seed`, `license-expression/regression-long-or-chain.seed`,
   `cyclonedx/regression-deep-license-parentheses.seed`, `cyclonedx/regression-many-licenses.seed`.
-- `NullReferenceException` (SBM9001) in both readers for a null array element. Now SBM1003. Repros:
-  `cyclonedx/regression-null-array-element.seed`, `spdx/regression-null-array-element.seed`.
+- `NullReferenceException` (SBM9001) in both readers for a null array element. Now SBM1003 (refined after review: only
+  in the arrays that the format types define; an extension member keeps its null elements, probe
+  `probe-extension-null.seed` of both targets). Repros: `cyclonedx/regression-null-array-element.seed`,
+  `spdx/regression-null-array-element.seed`.
 - `InvalidOperationException` (SBM9001) for an escaped surrogate without its pair in an extension member of an SPDX
   package, and escaping `SbomDecoration.LoadVariables` undocumented for one in a variable file. Now SBM1002 and SBM4010.
   Repros: `spdx/regression-unpaired-surrogate.seed`, `variables/regression-unpaired-surrogate-name.seed`.

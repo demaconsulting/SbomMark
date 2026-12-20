@@ -5,7 +5,7 @@ package SbomMarkCore_FormatShared {
     private import SbomMarkCore_SbomModel::*;
 
     part def FormatShared {
-        doc /* The helpers that the readers, the writers and the format models of the Formats subsystem share: the property names and values that they exchange, the text conversions and the reporting of unmapped data, the mapping of the SPDX relationship types, the allocation of unique element keys, the converter bases of the enumerated values and the JSON helpers of the extension bags. */
+        doc /* The helpers that the readers, the writers and the format models of the Formats subsystem share: the property names and values that they exchange, the text conversions and the reporting of unmapped data, the mapping of the SPDX relationship types, the allocation of unique element keys, the converter bases of the enumerated values, the read type descriptions that refuse a null array element and the JSON helpers of the extension bags. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Formats/FormatShared.cs");

@@ -589,6 +589,46 @@ public class CycloneDxReaderTests
     }
 
     /// <summary>
+    ///     Proves that a null element in an array that the CycloneDX types define fails the read with a JSON error,
+    ///     which the load reports as not an SBOM (SBM1003): an array of objects, of strings, of opaque elements, the
+    ///     legacy tools array, and the tool components.
+    /// </summary>
+    /// <param name="json">The document with a null element in a defined array.</param>
+    [Theory]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[null]}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"type\":\"library\",\"bom-ref\":\"a\",\"name\":\"a\",\"hashes\":[null]}]}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"dependencies\":[{\"ref\":\"a\",\"dependsOn\":[null]}]}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"services\":[null]}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"metadata\":{\"tools\":[null]}}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"metadata\":{\"tools\":{\"components\":[null]}}}")]
+    public void CycloneDxReader_Read_NullArrayElement_ThrowsJsonException(string json)
+    {
+        // Act / Assert: the read fails with a JSON error
+        Assert.ThrowsAny<JsonException>(() => ReadCycloneDx(json));
+    }
+
+    /// <summary>
+    ///     Proves that a null element of an array in a member that the CycloneDX types do not define is kept in the
+    ///     extension bag, at the document level and in a component.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ExtensionArrayWithNull_KeptInBag()
+    {
+        // Arrange: an unknown document member and an unknown component member, each holding a null element
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"x-top":[null],
+             "components":[{"type":"library","bom-ref":"a","name":"A","x-foo":[null,1]}]}
+            """;
+
+        // Act
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: both members are kept with their null elements
+        Assert.Equal("[null]", model.Extensions!.Members["x-top"]);
+        Assert.Equal("[null,1]", model.Components["a"].Extensions!.Members["x-foo"]);
+    }
+
+    /// <summary>
     ///     Proves that data that exists only in CycloneDX 1.7 is counted and left out of the bags, while the rest of a
     ///     1.7 document is kept.
     /// </summary>

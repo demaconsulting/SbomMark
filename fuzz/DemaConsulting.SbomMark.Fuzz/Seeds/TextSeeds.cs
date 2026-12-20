@@ -88,6 +88,7 @@ internal static partial class TextSeeds
         // Hostile probes of the readers
         yield return FromText("cyclonedx", "probe-lone-surrogate", """{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"library","name":"\uD800","version":"1"}],"metadata":{"component":{"type":"library","name":"x\uDFFF"}}}""");
         yield return FromText("cyclonedx", "probe-null-members", """{"bomFormat":"CycloneDX","specVersion":"1.6","components":[null,{"type":"library","name":"a","licenses":[null,{"license":null}],"hashes":[null],"externalReferences":[null]}],"dependencies":[null,{"ref":null,"dependsOn":[null]}],"compositions":[null]}""");
+        yield return FromText("cyclonedx", "probe-extension-null", """{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"x-top":[null,1],"metadata":{"component":{"type":"application","bom-ref":"app","name":"App","version":"1","x-meta":[null]}},"components":[{"type":"library","bom-ref":"a","name":"a","version":"1","x-foo":[null,1],"pedigree":{"notes":null,"ancestors":[]}}]}""");
         yield return FromText("cyclonedx", "probe-wrong-kinds", """{"bomFormat":"CycloneDX","specVersion":"1.5","version":"one","components":{"type":"library"},"metadata":[],"dependencies":"x"}""");
         yield return FromText("cyclonedx", "probe-nested-components", NestedComponents(20));
         yield return FromText("cyclonedx", "probe-dependency-chain", DependencyChain(300));
@@ -98,6 +99,7 @@ internal static partial class TextSeeds
             string.Join(" OR ", Enumerable.Range(0, 400).Select(i => i % 2 == 0 ? "MIT" : "Apache-2.0")) + "\"}]}]}");
         yield return FromText("spdx", "probe-lone-surrogate", """{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"\uD800","dataLicense":"CC0-1.0","documentNamespace":"https://x/\uDC00","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: x"]},"packages":[{"SPDXID":"SPDXRef-a","name":"a\uD800","downloadLocation":"NOASSERTION"}]}""");
         yield return FromText("spdx", "probe-null-members", """{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"n","dataLicense":"CC0-1.0","documentNamespace":"https://x/n","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":[null]},"packages":[null,{"SPDXID":null,"name":null,"checksums":[null],"externalRefs":[null]}],"relationships":[null,{"spdxElementId":null,"relationshipType":null}],"files":[null],"hasExtractedLicensingInfos":[null]}""");
+        yield return FromText("spdx", "probe-extension-null", """{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"n","dataLicense":"CC0-1.0","documentNamespace":"https://x/n","x-top":[null,1],"creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: x"],"x-info":[null]},"packages":[{"SPDXID":"SPDXRef-a","name":"a","downloadLocation":"NOASSERTION","x-foo":[null,1]}]}""");
         yield return FromText("spdx", "probe-wrong-kinds", """{"spdxVersion":"SPDX-2.2","SPDXID":7,"packages":{},"relationships":"x","creationInfo":[]}""");
         yield return FromText(
             "spdx",

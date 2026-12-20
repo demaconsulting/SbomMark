@@ -1113,17 +1113,19 @@ public partial class IntegrationTests
 
     /// <summary>
     ///     Proves that damaged and hostile SBOMs are reported with their codes and never as the internal error SBM9001:
-    ///     an array with a null element and a timestamp that is not a date are not SBOMs (SBM1003), an escaped surrogate
-    ///     without its pair is not valid JSON (SBM1002), and a component with twenty thousand licenses loads and saves.
+    ///     a CycloneDX or SPDX array with a null element and a timestamp that is not a date are not SBOMs (SBM1003), an
+    ///     escaped surrogate without its pair is not valid JSON (SBM1002), and a component with twenty thousand licenses
+    ///     loads and saves.
     /// </summary>
     [Fact]
     public void SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes()
     {
-        // Arrange: three damaged documents and one with very many licenses
+        // Arrange: four damaged documents and one with very many licenses
         const string head = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,";
         var damaged = new Dictionary<string, string>
         {
             [head + "\"components\":[null]}"] = "SBM1003",
+            ["{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[null]}"] = "SBM1003",
             [head + "\"metadata\":{\"timestamp\":\"2025-06-07T08:\\u0000:10Z\"}}"] = "SBM1003",
             [head + "\"components\":[{\"type\":\"library\",\"name\":\"a\\uD800\"}]}"] = "SBM1002",
         };

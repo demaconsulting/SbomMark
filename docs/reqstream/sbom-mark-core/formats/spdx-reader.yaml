@@ -99,3 +99,15 @@ sections:
                   - SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException
                   - SpdxReader_Read_UnknownFileType_ThrowsJsonException
                   - SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic
+
+              - id: SbomMarkCore-SpdxReader-NullArrayElement
+                title: >-
+                  The SpdxReader class shall fail the read of a document with a null element in an array that the SPDX
+                  format defines with a JSON error, which the load reports as not an SBOM (SBM1003), and shall keep a
+                  null element of an array in a member that the format does not define.
+                justification: |
+                  No array of the SPDX schema admits a null element and the reader cannot represent one, while a member
+                  that the format does not define belongs to another tool and is kept as it is (decision D73).
+                tests:
+                  - SpdxReader_Read_NullArrayElement_ThrowsJsonException
+                  - SpdxReader_Read_ExtensionArrayWithNull_KeptInBag

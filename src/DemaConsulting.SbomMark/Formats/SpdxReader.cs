@@ -20,6 +20,7 @@
 
 
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using DemaConsulting.SbomMark.Model;
 using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
@@ -73,21 +74,27 @@ internal static class SpdxReader
     private const string DependsOn = "DEPENDS_ON";
 
     /// <summary>
+    ///     The read type description of the document, which refuses a null element in every array that the SPDX types
+    ///     define (decision D73).
+    /// </summary>
+    private static readonly JsonTypeInfo<SpdxJsonDocument> ReadType = ModeledArrays.ReadTypeInfo<SpdxJsonDocument>(SpdxJsonContext.Default);
+
+    /// <summary>
     ///     Reads a detected SPDX document.
     /// </summary>
     /// <param name="detected">The detected format (SPDX 2.2 or 2.3) and the JSON text. Must not be null.</param>
     /// <param name="diagnostics">The list that receives the load diagnostics. Must not be null.</param>
     /// <returns>The loaded model (not yet canonicalized).</returns>
     /// <exception cref="JsonException">
-    ///     Thrown when the JSON does not match the SPDX JSON types (a value of the wrong kind or an enumerated value
-    ///     outside the specification).
+    ///     Thrown when the JSON does not match the SPDX JSON types (a value of the wrong kind, an enumerated value outside
+    ///     the specification, or a null element in an array that the SPDX types define).
     /// </exception>
     public static SbomModel Read(DetectedFormat detected, DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(detected);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        var document = JsonSerializer.Deserialize(detected.Json, SpdxJsonContext.Default.SpdxJsonDocument) ?? throw new JsonException();
+        var document = JsonSerializer.Deserialize(detected.Json, ReadType) ?? throw new JsonException();
         var model = new SbomModel
         {
             Origin = ModelOrigin.Loaded,

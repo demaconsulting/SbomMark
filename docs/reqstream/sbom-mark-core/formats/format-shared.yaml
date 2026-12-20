@@ -3,7 +3,7 @@
 #
 # The FormatShared unit (FormatShared.cs) holds the helpers that the readers, the writers and the format models of
 # the Formats subsystem share: PropertyNames, FormatText, SpdxRelationshipTypes, KeyAllocator, the enumerated string
-# converters and BagJson.
+# converters, the read type descriptions that refuse a null element of a defined array (ModeledArrays) and BagJson.
 
 sections:
   - title: SbomMarkCore Requirements

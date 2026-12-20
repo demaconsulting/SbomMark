@@ -668,6 +668,96 @@ internal abstract class EnumeratedStringListConverter(EnumeratedStringConverter 
 }
 
 /// <summary>
+///     The read type descriptions of the format readers, which refuse a null element in every array that the format
+///     types define (decision D73).
+/// </summary>
+/// <remarks>
+///     <para>
+///         No array of the CycloneDX or SPDX schemas admits a null element, and the readers cannot represent one. The
+///         read type descriptions wrap the setter of every list property of the source-generated metadata, so that a
+///         list that holds a null reference or a JSON null element fails the read with a <see cref="JsonException"/>,
+///         which the load reports as not an SBOM (SBM1003).
+///     </para>
+///     <para>
+///         Members that the types do not define (the <c>[JsonExtensionData]</c> members) and opaque
+///         <see cref="JsonElement"/> members are not checked: they keep their null elements in the extension bag and
+///         are written back. Stateless and thread-safe; the type descriptions are created once per reader.
+///     </para>
+/// </remarks>
+internal static class ModeledArrays
+{
+    /// <summary>
+    ///     Creates the read type description of a root type of a serialization context, with the null element check
+    ///     added to every list property of every type that it reaches.
+    /// </summary>
+    /// <typeparam name="T">The root type.</typeparam>
+    /// <param name="context">The source-generated serialization context. Must not be null.</param>
+    /// <returns>The type description, for reading only.</returns>
+    public static JsonTypeInfo<T> ReadTypeInfo<T>(JsonSerializerContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var options = new JsonSerializerOptions(context.Options)
+        {
+            TypeInfoResolver = context.WithAddedModifier(RefuseNullElements),
+        };
+        return (JsonTypeInfo<T>)options.GetTypeInfo(typeof(T));
+    }
+
+    /// <summary>
+    ///     Checks that a list read from an array that the format types define has no null element.
+    /// </summary>
+    /// <param name="list">The list, or null when the member is absent or null.</param>
+    /// <param name="name">The name of the member, for the message.</param>
+    /// <exception cref="JsonException">Thrown when the list holds a null reference or a JSON null element.</exception>
+    public static void RequireNoNullElement(System.Collections.IList? list, string name)
+    {
+        if (list is null)
+        {
+            return;
+        }
+
+        foreach (var item in list)
+        {
+            if (item is null or JsonElement { ValueKind: JsonValueKind.Null })
+            {
+                throw new JsonException("The array " + name + " has a null element.");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Adds the null element check to the setter of every list property of an object type, except the extension
+    ///     data.
+    /// </summary>
+    /// <param name="typeInfo">The type description that the resolver creates.</param>
+    private static void RefuseNullElements(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Kind != JsonTypeInfoKind.Object)
+        {
+            return;
+        }
+
+        foreach (var property in typeInfo.Properties)
+        {
+            if (property.IsExtensionData ||
+                property.Set is not { } set ||
+                !typeof(System.Collections.IList).IsAssignableFrom(property.PropertyType))
+            {
+                continue;
+            }
+
+            var name = property.Name;
+            property.Set = (target, value) =>
+            {
+                RequireNoNullElement(value as System.Collections.IList, name);
+                set(target, value);
+            };
+        }
+    }
+}
+
+/// <summary>
 ///     The JSON helpers of the extension bags: members are stored as compact JSON text and restored through the
 ///     format data types (decision D21).
 /// </summary>

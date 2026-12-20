@@ -56,8 +56,8 @@ internal static class FormatDetector
     /// <returns>The detected format and the decoded JSON text.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM1002 when the content is not JSON or a string escapes a surrogate without its pair, SBM1003
-    ///     when it is JSON but not an SBOM (including an array with a null element), and SBM1004 when it is an SBOM of
-    ///     an unsupported format or version (the message names the detected format and version).
+    ///     when it is JSON but not an SBOM, and SBM1004 when it is an SBOM of an unsupported format or version (the
+    ///     message names the detected format and version).
     /// </exception>
     public static DetectedFormat Detect(byte[] content)
     {
@@ -90,48 +90,26 @@ internal static class FormatDetector
     }
 
     /// <summary>
-    ///     Checks the values that JSON allows but that no SBOM format does and the readers cannot represent: an escaped
-    ///     surrogate without its pair in a string or a name, and a null element of an array.
+    ///     Checks the strings that JSON allows but that no SBOM format does and the readers cannot represent: an escaped
+    ///     surrogate without its pair in a string or a name.
     /// </summary>
     /// <remarks>
-    ///     JSON permits any <c>\uXXXX</c> escape, but a lone surrogate is not text, so .NET cannot read such a string;
-    ///     and no array of the CycloneDX or SPDX schemas admits a null element. Both are refused here, once, so that
-    ///     every reader can rely on readable strings and on arrays without null elements. The check reads the text
-    ///     token by token without recursion; the parse before it has already bounded the nesting.
+    ///     JSON permits any <c>\uXXXX</c> escape, but a lone surrogate is not text, so .NET cannot read such a string.
+    ///     It is refused here, once, so that every reader can rely on readable strings. A null element of an array is
+    ///     left to the readers, which refuse it only in the arrays that the format types define, so that a member that
+    ///     the types do not define keeps it (decision D73). The check reads the text token by token without recursion;
+    ///     the parse before it has already bounded the nesting.
     /// </remarks>
     /// <param name="json">The JSON text, already parsed successfully.</param>
-    /// <exception cref="SbomException">
-    ///     Thrown with SBM1002 for a string with an unpaired surrogate escape, and SBM1003 for a null array element.
-    /// </exception>
+    /// <exception cref="SbomException">Thrown with SBM1002 for a string with an unpaired surrogate escape.</exception>
     private static void RequireReadableValues(string json)
     {
         var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json));
-        var inArray = new Stack<bool>();
         while (reader.Read())
         {
-            switch (reader.TokenType)
+            if (reader.TokenType is JsonTokenType.String or JsonTokenType.PropertyName && reader.ValueIsEscaped)
             {
-                case JsonTokenType.StartArray:
-                    inArray.Push(true);
-                    break;
-                case JsonTokenType.StartObject:
-                    inArray.Push(false);
-                    break;
-                case JsonTokenType.EndArray:
-                case JsonTokenType.EndObject:
-                    inArray.Pop();
-                    break;
-                case JsonTokenType.Null when inArray.Count > 0 && inArray.Peek():
-                    throw DiagnosticCatalog.Exception(
-                        "SBM1003",
-                        "an array has a null element (at byte " + reader.TokenStartIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")",
-                        null,
-                        null);
-                case JsonTokenType.String or JsonTokenType.PropertyName when reader.ValueIsEscaped:
-                    RequireText(ref reader);
-                    break;
-                default:
-                    break;
+                RequireText(ref reader);
             }
         }
     }

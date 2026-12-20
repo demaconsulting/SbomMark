@@ -1,0 +1,1 @@
+{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"x-top":[null,1],"metadata":{"component":{"type":"application","bom-ref":"app","name":"App","version":"1","x-meta":[null]}},"components":[{"type":"library","bom-ref":"a","name":"a","version":"1","x-foo":[null,1],"pedigree":{"notes":null,"ancestors":[]}}]}

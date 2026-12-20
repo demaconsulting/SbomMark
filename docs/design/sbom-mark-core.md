@@ -337,10 +337,12 @@ See the subsystem documents for the detail of each step.
   XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
   and the package is replaced atomically.
 - **Hostile input** [D73]: a damaged or hostile input is reported with the diagnostic code of its problem, never with
-  the internal error SBM9001, which the safety nets of the public API keep for defects. Values that no SBOM format
-  admits (an unpaired surrogate escape, a null array element) are refused by the format detector before any reader
-  runs; every failure of the zip reader is SBM3007; chains of one license operator are balanced trees, so the recursive
-  walks over a license expression stay shallow; glob and policy patterns are matched by the non-backtracking engine.
+  the internal error SBM9001, which the safety nets of the public API keep for defects. An unpaired surrogate escape,
+  which no SBOM format admits, is refused by the format detector before any reader runs; a null element of an array
+  that the format types define is refused by the readers (SBM1003), while a null element in a member that the types do
+  not define is kept in the extension bag; every failure of the zip reader is SBM3007; chains of one license operator
+  are balanced trees, so the recursive walks over a license expression stay shallow; glob and policy patterns are
+  matched by the non-backtracking engine.
   The readers of untrusted input are fuzz tested (SharpFuzz and libFuzzer, see `fuzz/README.md`); every finding is a
   regression seed that the core library tests replay.
 - **Fixed limits**: every read of untrusted input is bounded by a fixed, non-configurable limit, enforced on the bytes

@@ -190,6 +190,16 @@ a `JsonException`. This scenario is tested by `CycloneDxReader_Read_ToolsOfWrong
 `JsonException` (which the document API reports as SBM1003). This scenario is tested by
 `CycloneDxReader_Read_InvalidTimestamp_ThrowsJsonException`.
 
+**CycloneDxReader_Read_NullArrayElement_ThrowsJsonException**: Six documents each hold a null element in an array that
+the CycloneDX types define: the top-level `components`, the `hashes` of a component, the `dependsOn` of a dependency
+(strings), the `services` (opaque elements), the legacy `metadata.tools` array and the `components` of the tools
+object. Each fails the read with a `JsonException` (which the document API reports as SBM1003). This scenario is tested
+by `CycloneDxReader_Read_NullArrayElement_ThrowsJsonException`.
+
+**CycloneDxReader_Read_ExtensionArrayWithNull_KeptInBag**: A document with the unknown member `"x-top":[null]` and a
+component with the unknown member `"x-foo":[null,1]` is read; the document bag holds `[null]` and the component bag
+`[null,1]`. This scenario is tested by `CycloneDxReader_Read_ExtensionArrayWithNull_KeptInBag`.
+
 **CycloneDxReader_Read_EnumeratedValuesAnyCase_Mapped**: A document with the lifecycle phase `Post_Build`, the type
 `OPERATING-SYSTEM`, the scope `EXCLUDED`, the hash algorithms `sha-256`, `SHA3_512` and `Streebog-256`, the reference
 types `VCS` and `Build_Meta`, the acknowledgement `CONCLUDED`, the aggregates `COMPLETE`,

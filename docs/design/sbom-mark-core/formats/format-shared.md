@@ -34,6 +34,8 @@ and SpdxJsonModel) depend on it (see *Callers*). All its types are `internal`.
 - **EnumeratedStringConverter** and **EnumeratedStringListConverter**: `abstract class` converter bases of the
   enumerated values of the format models. Each enumeration has a small sealed subclass in the format model, so that a
   `JsonConverterAttribute` can name it and the source generator can create it.
+- **ModeledArrays**: `static class` — the read type descriptions of the readers, which refuse a null element in every
+  array that the format types define [D73].
 - **BagJson**: `static class` — the JSON helpers of the extension bags.
 
 Every other type is stateless and thread-safe.
@@ -83,6 +85,14 @@ allows both spellings, treating a hyphen and an underscore as equal. A value out
 that is not a string, throws a `JsonException` without a message, so that the serializer adds the JSON path and position
 (the document API reports it as SBM1003). A JSON null is left to the serializer. Writing writes the value unchanged.
 
+**ModeledArrays.ReadTypeInfo** and **RequireNoNullElement**: `ReadTypeInfo` copies the options of a source-generated
+context and adds a type-info modifier to its resolver; the modifier wraps the setter of every list property of every
+object type, except the `[JsonExtensionData]` members, so that a list holding a null reference or a JSON null element
+throws a `JsonException` that names the member (the document API reports it as SBM1003) [D73]. The readers create their
+read type description once. `RequireNoNullElement` is the same check for a list that a converter builds itself (the
+legacy tools of CycloneDX). Members that the types do not define, and opaque `JsonElement` members, keep their null
+elements, which the extension bags carry and the same-family writer writes back.
+
 **BagJson**: `Compact`, `Serialize`, `Element`, `Deserialize`, `Array`, `String`, `Strings`, `ReadString` and
 `ReadStrings` convert between JSON text and values; `Strip` removes named members from an object or from every object of
 an array and counts them; `Merge` restores the members of a bag into the extension data of a format object.
@@ -93,7 +103,8 @@ an array and counts them; `Merge` restores the members of a bag into the extensi
   errors.
 - An invalid license expression gives SBM1104 and NOASSERTION; a repeated reference gives SBM1102; nothing throws for
   data of a loaded document.
-- An enumerated value that does not match the specification throws `JsonException`, which the load reports as SBM1003.
+- An enumerated value that does not match the specification, and a null element of an array that the format types
+  define, throw `JsonException`, which the load reports as SBM1003.
 
 #### Dependencies
 
@@ -105,6 +116,7 @@ an array and counts them; `Merge` restores the members of a bag into the extensi
 #### Callers
 
 - **CycloneDxWriter** and **SpdxWriter** — the property names, `FormatText`, `SpdxRelationshipTypes` and `BagJson`.
-- **CycloneDxReader** and **SpdxReader** — the property names, `FormatText`, `SpdxRelationshipTypes`, `KeyAllocator` and
-  `BagJson`.
-- **CycloneDxJsonModel** and **SpdxJsonModel** — the enumerated string converter bases and `BagJson`.
+- **CycloneDxReader** and **SpdxReader** — the property names, `FormatText`, `SpdxRelationshipTypes`, `KeyAllocator`,
+  `ModeledArrays` and `BagJson`.
+- **CycloneDxJsonModel** and **SpdxJsonModel** — the enumerated string converter bases and `BagJson`;
+  `CdxToolsConverter` also uses `ModeledArrays`.

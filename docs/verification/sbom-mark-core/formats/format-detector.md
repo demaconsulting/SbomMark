@@ -49,7 +49,6 @@ the `bomFormat` value that the detector reads, in the name of a nested component
 document. Each is rejected with SBM1002. This scenario is tested by
 `FormatDetector_Detect_UnpairedSurrogateEscape_ThrowsSbm1002`.
 
-**FormatDetector_Detect_NullArrayElement_ThrowsSbm1003**: A CycloneDX document whose nested `hashes` array holds a null
-element is rejected with SBM1003, and the message says that an array has a null element; a document whose `components`
-member is null is detected as CycloneDX 1.6. This scenario is tested by
-`FormatDetector_Detect_NullArrayElement_ThrowsSbm1003`.
+**FormatDetector_Detect_NullValues_Detected**: A CycloneDX document whose nested `hashes` array holds a null element and
+a document whose `components` member is null are both detected as CycloneDX 1.6, because the readers judge null values.
+This scenario is tested by `FormatDetector_Detect_NullValues_Detected`.

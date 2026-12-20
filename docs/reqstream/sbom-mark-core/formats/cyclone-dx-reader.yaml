@@ -137,6 +137,18 @@ sections:
                 tests:
                   - CycloneDxReader_Read_InvalidTimestamp_ThrowsJsonException
 
+              - id: SbomMarkCore-CycloneDxReader-NullArrayElement
+                title: >-
+                  The CycloneDxReader class shall fail the read of a document with a null element in an array that the
+                  CycloneDX format defines with a JSON error, which the load reports as not an SBOM (SBM1003), and shall
+                  keep a null element of an array in a member that the format does not define.
+                justification: |
+                  No array of the CycloneDX schema admits a null element and the reader cannot represent one, while a
+                  member that the format does not define belongs to another tool and is kept as it is (decision D73).
+                tests:
+                  - CycloneDxReader_Read_NullArrayElement_ThrowsJsonException
+                  - CycloneDxReader_Read_ExtensionArrayWithNull_KeptInBag
+
               - id: SbomMarkCore-CycloneDxReader-ManyLicenses
                 title: >-
                   The CycloneDxReader class shall read a component with tens of thousands of license entries as one

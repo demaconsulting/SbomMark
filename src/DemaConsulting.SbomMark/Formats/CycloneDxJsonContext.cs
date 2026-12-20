@@ -120,23 +120,31 @@ internal sealed class CdxTimestampConverter : JsonConverter<DateTime?>
 /// <remarks>
 ///     CycloneDX 1.4 writes the tools as an array of tool objects, which is read into
 ///     <see cref="CdxTools.LegacyTools"/>; CycloneDX 1.5 and later write an object with <c>components</c> and
-///     <c>services</c>. Any other token does not match the format. Writing writes the object shape with the members
-///     that are set. Stateless and thread-safe.
+///     <c>services</c>. Any other token does not match the format. Reading uses the caller's options, so the read type
+///     descriptions of the reader apply inside the tools, and a null legacy tool is refused like a null element of
+///     any array that the types define (decision D73). Writing writes the object shape with the members that are set.
+///     Stateless and thread-safe.
 /// </remarks>
 internal sealed class CdxToolsConverter : JsonConverter<CdxTools>
 {
     /// <inheritdoc/>
-    /// <exception cref="JsonException">Thrown when the token is neither an array nor an object.</exception>
-    public override CdxTools? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        reader.TokenType switch
+    /// <exception cref="JsonException">
+    ///     Thrown when the token is neither an array nor an object, or the legacy array has a null element.
+    /// </exception>
+    public override CdxTools? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
         {
-            JsonTokenType.StartArray => new CdxTools
-            {
-                LegacyTools = JsonSerializer.Deserialize(ref reader, CycloneDxJsonContext.Default.ListCdxLegacyTool),
-            },
-            JsonTokenType.StartObject => JsonSerializer.Deserialize(ref reader, CycloneDxJsonContext.Default.CdxTools),
-            _ => throw new JsonException(),
-        };
+            case JsonTokenType.StartArray:
+                var legacy = (List<CdxLegacyTool>?)JsonSerializer.Deserialize(ref reader, options.GetTypeInfo(typeof(List<CdxLegacyTool>)));
+                ModeledArrays.RequireNoNullElement(legacy, "tools");
+                return new CdxTools { LegacyTools = legacy };
+            case JsonTokenType.StartObject:
+                return (CdxTools?)JsonSerializer.Deserialize(ref reader, options.GetTypeInfo(typeof(CdxTools)));
+            default:
+                throw new JsonException();
+        }
+    }
 
     /// <inheritdoc/>
     public override void Write(Utf8JsonWriter writer, CdxTools value, JsonSerializerOptions options) =>

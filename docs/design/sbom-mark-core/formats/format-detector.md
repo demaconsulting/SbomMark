@@ -57,14 +57,15 @@ All rejections are thrown as `SbomException` carrying one error diagnostic creat
 - SBM1002 when the content is not JSON; the `JsonException` is the inner exception. It is also SBM1002 when a string
   or a member name escapes a surrogate without its pair (`"\uD800"`), which JSON admits but which is not text; the
   `InvalidOperationException` of the JSON reader is the inner exception (decision D73).
-- SBM1003 when the content is JSON but not an SBOM, including a document with a null array element, which no array of
-  the CycloneDX or SPDX schemas admits and no reader can represent (decision D73); the message names the byte offset.
+- SBM1003 when the content is JSON but not an SBOM.
 - SBM1004 when the content is an SBOM of an unsupported family or version; the message names the detected format and
   version.
 
-The two checks of decision D73 run in one forward pass of a `Utf8JsonReader` over the parsed text, without recursion,
-before the family is detected, so that no reader (and not the detection itself) ever reads such a value. A null member
-value is accepted.
+The surrogate check of decision D73 runs in one forward pass of a `Utf8JsonReader` over the parsed text, without
+recursion, before the family is detected, so that no reader (and not the detection itself) ever reads such a string.
+Null values are left to the readers: a null member value is accepted, and a null element of an array is refused by the
+readers only in the arrays that the format types define, so that a member that the types do not define keeps it (see
+*CycloneDxReader Design* and *SpdxReader Design*).
 
 `Detect` throws `ArgumentNullException` when `content` is null. Nothing is handled locally; `SbomDocument` lets the
 `SbomException` propagate to the caller of `Load` (see *Api Design*). SBM1001 (file not found) is raised by the Api

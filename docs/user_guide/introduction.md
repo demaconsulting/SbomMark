@@ -2807,7 +2807,9 @@ input; report it with the file that caused it. The readers are fuzz tested with 
 that once broke them is part of the tests (see `fuzz/README.md` in the repository).
 
 - An SBOM whose strings escape a surrogate without its pair (`"\uD800"`, which JSON allows but which is not text) is
-  `SBM1002`; an SBOM with a null array element, or a CycloneDX timestamp that is not a date and time, is `SBM1003`.
+  `SBM1002`; an SBOM with a null element in an array that its format defines, or a CycloneDX timestamp that is not a
+  date and time, is `SBM1003`. A null element in a member that the format does not define (an extension of another
+  tool) is kept and written back.
 - A license expression nested deeper than the limit below is an invalid license: a loaded SBOM replaces it by
   `NOASSERTION` with `SBM1104`, and a decoration or a license policy refuses it. An expression may join any number of
   licenses.
@@ -2887,7 +2889,8 @@ code `SBM5008` was never assigned.
 - **SBM1002** (error): the input is not valid JSON, or a string escapes a surrogate without its pair, which is not
   text. Remedy: the file is truncated or is not JSON (SbomMark reads JSON only); regenerate or download it again.
 - **SBM1003** (error): the input is valid JSON, but it is not a CycloneDX or an SPDX SBOM: it lacks the members of a
-  format, a value has the wrong type (for example a timestamp that is not a date), or an array has a null element.
+  format, a value has the wrong type (for example a timestamp that is not a date), or an array that the format defines
+  has a null element.
   Remedy: check that the file is an SBOM and not another JSON document; the message names what is missing or wrong.
 - **SBM1004** (error): the format or the version is not supported (CycloneDX 1.3 and earlier, SPDX 2.1 and earlier,
   SPDX 3.0). Remedy: produce the SBOM in CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3.

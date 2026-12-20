@@ -149,6 +149,15 @@ SHA224 checksum, a `GENERATED_FROM` relationship and a document comment are read
 `comment` and `summary`, the document bag holds `comment` and `relationships`, and no category is unrestored. This
 scenario is tested by `SpdxReader_Read_UnmappedData_KeptInExtensionBags`.
 
+**SpdxReader_Read_NullArrayElement_ThrowsJsonException**: Four documents each hold a null element in an array that the
+SPDX types define: the `packages`, the `creators` of the creation information, the `snippets` (opaque elements) and the
+`checksums` of a package. Each fails the read with a `JsonException` (which the document API reports as SBM1003). This
+scenario is tested by `SpdxReader_Read_NullArrayElement_ThrowsJsonException`.
+
+**SpdxReader_Read_ExtensionArrayWithNull_KeptInBag**: A document with the unknown member `"x-top":[null]` and a package
+with the unknown member `"x-foo":[null,1]` is read; the document bag holds `[null]` and the package bag `[null,1]`. This
+scenario is tested by `SpdxReader_Read_ExtensionArrayWithNull_KeptInBag`.
+
 **SpdxLinkType_Read_StaticAndDynamicLink_RuntimeDependencyWithLinkage**: An inline document with `App STATIC_LINK Lib`
 and `App DYNAMIC_LINK Shared` is read; both are runtime dependencies, `Lib` has the linkage `static` and `Shared` has
 `dynamic`, no relationship type is counted as unmapped, and a save writes `STATIC_LINK` and `DYNAMIC_LINK` again. This

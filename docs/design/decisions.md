@@ -268,7 +268,8 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   reported with its diagnostic code, and the internal error SBM9001 is always a defect, never a design outcome. Two
   fixed limits: a license expression nests at most 64 levels of parentheses (deeper is an invalid expression), and an
   SBOM embedded in a package is read for at most 16 MiB (larger is SBM3007). Chains of one license operator are balanced
-  trees; strings with an unpaired surrogate escape are SBM1002 and null array elements SBM1003; every zip reader failure
+  trees; strings with an unpaired surrogate escape are SBM1002 and a null element of an array that a format defines
+  SBM1003 (a member that the format does not define keeps it); every zip reader failure
   is SBM3007; glob and policy patterns are matched by the non-backtracking engine (a pattern too large for it is an
   invalid value); assets and dependency manifest entries without an identity are malformed; purl subpath segments that
   decode to dots are dropped. Readers of untrusted input are fuzz tested with SharpFuzz and libFuzzer. No new diagnostic
@@ -3437,9 +3438,13 @@ The summary lists every decision, D1 to D73, in order, each with the status that
      and by the CycloneDX reader that joins a list of licenses, so every recursive walk over a tree is as deep as the
      logarithm of its terms. The canonical text is unchanged: operands of one operator are never parenthesized.
   3. **Values that no SBOM format admits.** Before any reader runs, the format detector refuses a string or a name
-     that escapes a surrogate without its pair (SBM1002, as text that is not valid) and a null element of an array
-     (SBM1003; no array of the CycloneDX or SPDX schemas admits one). A CycloneDX timestamp that is not a date and time
-     is a value of the wrong type (SBM1003). The variable file reader reports an unpaired surrogate as SBM4010.
+     that escapes a surrogate without its pair (SBM1002, as text that is not valid). The readers refuse a null element
+     of an array that the format types define (SBM1003): their read type descriptions check every list that the types
+     define, so the refusal stays where the schema applies. A null element in a member that the types do not define
+     (an extension of another tool) is kept in the extension bag and written back by the same-family writer (amended
+     2026-12-20 after review: the detector first refused a null element of any array, extensions included). A
+     CycloneDX timestamp that is not a date and time is a value of the wrong type (SBM1003). The variable file reader
+     reports an unpaired surrogate as SBM4010.
   4. **Archives.** Every failure of the zip reader on a damaged archive (`InvalidDataException`, and the
      `NotSupportedException` and `EndOfStreamException` of an entry that cannot be decoded) is SBM3007 for the
      generation, the reading, the verification and the extraction. An SBOM in the manifest folder of a package is read
@@ -3463,8 +3468,9 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   licenses); a new diagnostic code for an oversize embedded SBOM (rejected: SBM3007, an unreadable payload source, names
   the entry and the limit, and the code that callers already handle stays the same); iterative walks of the license
   tree (rejected: five walkers would change, where balanced construction changes two places).
-- **Consequences**: An SBOM with a null array element, an unpaired surrogate escape or a CycloneDX timestamp that is not
-  a date is now SBM1003 or SBM1002 instead of SBM9001; a license expression nested deeper than 64 levels is an invalid
+- **Consequences**: An SBOM with a null element in an array that its format defines, an unpaired surrogate escape or a
+  CycloneDX timestamp that is not a date is now SBM1003 or SBM1002 instead of SBM9001, while a null element in an
+  extension member is kept; a license expression nested deeper than 64 levels is an invalid
   license; an embedded SBOM larger than 16 MiB is SBM3007; a package whose entries the zip reader cannot decode is
   SBM3007 instead of an undocumented exception; a variable file with an unpaired surrogate is SBM4010; an assets file or
   dependency manifest whose library has no identity is SBM3001 or SBM3019 instead of SBM9001. A pattern with many

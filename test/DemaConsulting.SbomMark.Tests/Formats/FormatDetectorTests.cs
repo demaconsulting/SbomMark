@@ -154,23 +154,23 @@ public class FormatDetectorTests
     }
 
     /// <summary>
-    ///     Proves that an array with a null element, which no CycloneDX or SPDX array admits, is refused as not an SBOM
-    ///     (SBM1003), and that a null member value is still accepted.
+    ///     Proves that the detector leaves null values to the readers: a null element of a nested array and a null
+    ///     member value are both detected as the format of the document, so that the readers can refuse a null element
+    ///     only in the arrays that the format types define.
     /// </summary>
     [Fact]
-    public void FormatDetector_Detect_NullArrayElement_ThrowsSbm1003()
+    public void FormatDetector_Detect_NullValues_Detected()
     {
         // Arrange: a null element of a nested array, and a null member value
         var nullElement = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"name\":\"a\",\"hashes\":[null]}]}");
         var nullMember = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":null}");
 
         // Act
-        var exception = Assert.Throws<SbomException>(() => FormatDetector.Detect(nullElement));
-        var detected = FormatDetector.Detect(nullMember);
+        var withElement = FormatDetector.Detect(nullElement);
+        var withMember = FormatDetector.Detect(nullMember);
 
         // Assert
-        Assert.Equal("SBM1003", exception.Diagnostics[0].Code);
-        Assert.Contains("null element", exception.Message, StringComparison.Ordinal);
-        Assert.Equal(new FormatId(FormatFamily.CycloneDx, "1.6"), detected.Format);
+        Assert.Equal(new FormatId(FormatFamily.CycloneDx, "1.6"), withElement.Format);
+        Assert.Equal(new FormatId(FormatFamily.CycloneDx, "1.6"), withMember.Format);
     }
 }
