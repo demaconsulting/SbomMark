@@ -866,6 +866,20 @@ sections:
         tests:
           - SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512
 
+      - id: SbomMarkCore-System-ExtractNamespaceBase
+        title: >-
+          The library shall write the extracted SPDX document of a package under the namespace base of the embedded
+          SPDX document, and under the default base when that namespace has no valid http or https base.
+        tags: [system]
+        justification: |
+          The extracted SPDX document is a new document (SPDX 2.3 clause 6.5), but it belongs to the publisher of the
+          embedded one, whose namespace base keeps the documents of a project in its own address space (GitHub issue
+          #65). The rule follows decision D72 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Packaging-ExtractNamespaceBase
+        tests:
+          - SbomMarkCore_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
+
       - id: SbomMarkCore-System-VerifyNupkg
         title: >-
           The library shall compare a package's payload with its embedded SBOM and report every missing, extra or

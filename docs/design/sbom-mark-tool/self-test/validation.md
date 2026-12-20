@@ -94,8 +94,9 @@ recorded through `HandleTestException`.
 **RunVerifyTest**, **RunExtractTest**: Verify the verification and the extraction (`SbomMarkTool_VerifyPackage` and
 `SbomMarkTool_ExtractSidecars`). Both run `generate --embed` on the fixture package, so that it embeds its SBOMs. The
 first runs `verify`, which must exit with 0, adds an entry to the package and runs `verify` again, which must exit
-with 1. The second runs `extract` into a folder and checks that the CycloneDX file contains the SHA-512 of the package,
-as lowercase hexadecimal text, and that the SPDX file exists.
+with 1. The second embeds with `--namespace-base https://example.com/sbommark-validation`, runs `extract` into a folder
+and checks that the CycloneDX file contains the SHA-512 of the package, as lowercase hexadecimal text, and that the
+`documentNamespace` of the SPDX file starts with that base followed by `/` (decision D72).
 
 **The negative and edge runners**: Prove that the tool fails where it must, with stable test names that requirements
 and qualification documents cite (decision D61). Each is a `RunCheck` over a temporary folder with its own fixture.

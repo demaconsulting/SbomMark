@@ -25,6 +25,7 @@ The unit is a static class and holds no state. `Name` is `extract`.
 The method reads the one input and the options `--output` (required) and `--format` (`cyclonedx`, `spdx` or `all`, the
 default) before any work, with the same parser as the `generate` command. It calls `NupkgSbom.Extract`, writes the
 diagnostics of the writers with `Context.WriteDiagnostic`, and names the files after the package as `generate` does.
+The core library writes the SPDX file under the namespace base of the embedded document (decision D72).
 
 #### Error Handling
 

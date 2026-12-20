@@ -394,8 +394,8 @@ small fixture package in a temporary folder, so they need no network access and 
 - **`SbomMarkTool_ReportDependencies`** - `report` names the dependency of the fixture package.
 - **`SbomMarkTool_VerifyPackage`** - after `generate --embed`, `verify` passes on the package, and fails after the
   package is changed.
-- **`SbomMarkTool_ExtractSidecars`** - `extract` writes the sidecar SBOMs, and the CycloneDX file carries the SHA-512
-  of the package.
+- **`SbomMarkTool_ExtractSidecars`** - `extract` writes the sidecar SBOMs, the CycloneDX file carries the SHA-512
+  of the package, and the SPDX file keeps the namespace base of the embedded SBOM.
 - **`SbomMarkTool_GenerateSingleFormats`** - `generate --format cyclonedx` and `--format spdx` each write only the
   requested format.
 - **`SbomMarkTool_VerifyDetectsModifiedFile`** and **`SbomMarkTool_VerifyDetectsRemovedFile`** - `verify` fails with an
@@ -504,6 +504,18 @@ sbommark extract My.Lib.1.0.0.nupkg --output release --format all
 
 Each file is a revision of the embedded SBOM: a CycloneDX file keeps its serial number and increments its version, and
 an SPDX file gets a new namespace. A requested format that the package does not embed is an error (`SBM6001`).
+
+The new SPDX namespace stays under the namespace base of the embedded SBOM: the embedded namespace without its last
+path segment. A package built with `SbomMarkNamespaceBaseUri` (or `generate --namespace-base`) set to
+`https://github.com/demaconsulting/FileScope/sbom` embeds a namespace such as
+`https://github.com/demaconsulting/FileScope/sbom/DemaConsulting.FileScope-1.2.3-{uuid}`, and its SPDX sidecar gets
+`https://github.com/demaconsulting/FileScope/sbom/DemaConsulting.FileScope-1.2.3-{another uuid}`. For an SPDX document
+that another tool embedded, the sidecar goes under the parent of its namespace. When the embedded namespace has no
+valid `http` or `https` base (no path, another scheme, a query or a fragment), the default base
+`https://spdx.org/spdxdocs` applies. Extracting the same package always gives the same bytes.
+
+**Change in 0.2.0**: Before 0.2.0, `extract` wrote the SPDX file under the default base `https://spdx.org/spdxdocs`
+whatever the base of the embedded SBOM, so the SPDX file of a package built with a namespace base now has other bytes.
 
 # SBOMs of a Folder
 
@@ -1173,7 +1185,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   license, for every package and without a review: a policy assertion ("we redistribute our dependencies under their
   declared licenses"), not an independent review. The license of a single package that a person reviewed is an
   `SbomMarkConclude` item (see *Reviewed License Conclusions*)
-- `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity` (default: SPDX default, `false`): the identity of the documents
+- `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity` (default: SPDX default, `false`): the identity of the documents;
+  `sbommark extract` keeps the namespace base in the SPDX sidecar
 - `SbomMarkSidecarDirectory` (default: none; for a project that is not SDK-style see *Visual C++ and Other Non-SDK
   Projects*): write byte copies of the embedded SBOMs to this folder
 - `SbomMarkEmbedNotices` (default: `false`): also embed `_manifest/notices/THIRD-PARTY-NOTICES.md`
@@ -2755,7 +2768,8 @@ byte for byte, and replaces the package atomically under an exclusive lock: a fa
 of the `_manifest/` folder), or returns `null`. `NupkgSbom.Verify` checks the payload of the package against the
 embedded SBOMs, or against a document that you pass, and returns the findings `SBM6001` to `SBM6005`; an empty list
 means that the SBOMs describe the package. `NupkgSbom.Extract` writes the embedded SBOMs of a final package as files
-with the SHA-512 of the package:
+with the SHA-512 of the package, and the SPDX file under the namespace base of the embedded SBOM (see *Verifying and
+Extracting*):
 
 ```csharp
 var findings = NupkgSbom.Verify(package);

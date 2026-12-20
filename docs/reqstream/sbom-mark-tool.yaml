@@ -654,6 +654,19 @@ sections:
         tests:
           - SbomMarkTool_Extract_WritesSidecarsWithArtifactHash
 
+      - id: SbomMarkTool-System-ExtractNamespaceBase
+        title: >-
+          The tool shall write the extracted SPDX document under the namespace base of the embedded SPDX document when
+          the extract command is given.
+        tags: [system]
+        justification: |
+          A project that sets its namespace base expects its release SBOMs in the same address space as the SBOMs that
+          its packages embed (GitHub issue #65, decision D72).
+        children:
+          - SbomMarkTool-Commands-ExtractNamespaceBase
+        tests:
+          - SbomMarkTool_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
+
       - id: SbomMarkTool-System-GenerateConcludeLicense
         title: >-
           The tool shall let the generate command conclude the license of single packages after a review, for a

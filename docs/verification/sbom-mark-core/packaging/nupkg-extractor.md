@@ -4,8 +4,9 @@
 
 `NupkgExtractor`, reached through its public entry point `NupkgSbom.Extract`, is verified with unit tests in
 `Packaging/NupkgExtractorTests.cs`. The tests embed a generated document into a real `.nupkg` file with `VerifyFixture`,
-extract into a temporary folder and read the sidecars back with `SbomDocument.Load` and `System.Text.Json`. Nothing is
-mocked.
+extract into a temporary folder and read the sidecars back with `SbomDocument.Load` and `System.Text.Json`. The tests of
+the namespace base embed an SPDX document whose namespace was rewritten with `System.Text.Json.Nodes`, the way that
+another tool may have written it. Nothing is mocked.
 
 #### Test Environment
 
@@ -17,6 +18,8 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 - Both formats are written under the names of the package into a folder that is created, and the subject of each holds
   the SHA-512 of the package file.
 - The CycloneDX file has the serial number of the embedded SBOM and version 2, and the SPDX file another namespace.
+- The new SPDX namespace is under the base of the embedded namespace (the namespace without its last path segment),
+  and under the default base `https://spdx.org/spdxdocs` when the embedded namespace has no valid http or https base.
 - A signed package gives the hash of its signed bytes, and two extractions give identical bytes.
 - A format that is not embedded, a missing package, a missing format list or folder name are rejected and nothing is
   written.
@@ -31,6 +34,27 @@ names and each subject has the package hash. This scenario is tested by
 **NupkgExtractor_Extract_Sidecars_AreRevisionsOfEmbeddedSboms**: The CycloneDX serial number is that of the embedded
 SBOM and its version goes from 1 to 2, and the SPDX namespace changes. This scenario is tested by
 `NupkgExtractor_Extract_Sidecars_AreRevisionsOfEmbeddedSboms`.
+
+**NupkgExtractor_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar**: A package whose SBOMs were generated under
+`https://example.com/sbom` is extracted as SPDX; the namespaces of the embedded and the extracted document both start
+with `https://example.com/sbom/Fixture.Lib-1.0.0-` and differ. This scenario is tested by
+`NupkgExtractor_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar`.
+
+**NupkgExtractor_Extract_ForeignNamespaceShapes_KeepParentBase**: An embedded SPDX document whose namespace is an
+SbomMark namespace under a project base, an `sbom-tool` namespace (`{base}/{name}/{version}/{guid}`), a namespace with
+a trailing slash, an `http` namespace with one path segment, or an SbomMark namespace under the default base gives a
+sidecar namespace that is one segment below the parent of the embedded namespace (the default base for the last case,
+as before). This scenario is tested by `NupkgExtractor_Extract_ForeignNamespaceShapes_KeepParentBase`.
+
+**NupkgExtractor_Extract_PercentEncodedNamespace_KeepsBaseVerbatim**: An embedded namespace
+`https://example.com/my%20sbom/Name-1.0-{uuid}` gives a sidecar namespace that starts with
+`https://example.com/my%20sbom/Fixture.Lib-1.0.0-`; the base is kept as written and `%` is not encoded again (no `%25`).
+This scenario is tested by `NupkgExtractor_Extract_PercentEncodedNamespace_KeepsBaseVerbatim`.
+
+**NupkgExtractor_Extract_UnrecoverableNamespace_UsesDefaultBase**: An embedded SPDX document whose namespace has no path
+segment (`https://example.com`, `https://example.com/`), is not an http or https URI (`urn:uuid:...`, `ftp://...`), or
+has a query or a fragment gives a sidecar namespace under the default base `https://spdx.org/spdxdocs`. This scenario is
+tested by `NupkgExtractor_Extract_UnrecoverableNamespace_UsesDefaultBase`.
 
 **NupkgExtractor_Extract_SignedPackage_HashIsOfSignedBytes**: After a signature entry is added, the hash differs from
 the hash of the unsigned package and equals that of the signed one. This scenario is tested by

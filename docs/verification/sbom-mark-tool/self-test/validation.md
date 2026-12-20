@@ -86,8 +86,9 @@ scenario is tested by `Validation_Run_WithSilentContext_PassesGenerationAndRepor
 
 **Validation_Run_WithSilentContext_PassesVerifyAndExtractTests**: Defined in `ValidationVerifyExtractTests.cs`.
 `Validation.Run` is called with a silent context and a log file; the log has the `Passed` lines of
-`SbomMarkTool_VerifyPackage` and `SbomMarkTool_ExtractSidecars`, and `context.ExitCode` is 0. This scenario is tested
-by `Validation_Run_WithSilentContext_PassesVerifyAndExtractTests`.
+`SbomMarkTool_VerifyPackage` and `SbomMarkTool_ExtractSidecars` (which also checks that the SPDX sidecar keeps the
+namespace base of the embedded document), and `context.ExitCode` is 0. This scenario is tested by
+`Validation_Run_WithSilentContext_PassesVerifyAndExtractTests`.
 
 **Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests**: Defined in `ValidationNegativeTests.cs`.
 `Validation.Run` is called with a silent context and a log file; the log has the `Passed` lines of the ten negative and

@@ -48,6 +48,31 @@ sections:
                 tests:
                   - NupkgExtractor_Extract_Sidecars_AreRevisionsOfEmbeddedSboms
 
+              - id: SbomMarkCore-NupkgExtractor-NamespaceBase
+                title: >-
+                  The NupkgExtractor class shall write the extracted SPDX document under the namespace base of the
+                  embedded SPDX document: the embedded namespace without its last path segment, with its text kept as
+                  written.
+                justification: |
+                  SbomMark writes the namespace as the base followed by one segment, so the base of the build is
+                  recovered exactly, and a namespace of another tool keeps the parent of the embedded document
+                  (decision D72).
+                tests:
+                  - NupkgExtractor_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
+                  - NupkgExtractor_Extract_ForeignNamespaceShapes_KeepParentBase
+                  - NupkgExtractor_Extract_PercentEncodedNamespace_KeepsBaseVerbatim
+
+              - id: SbomMarkCore-NupkgExtractor-NamespaceBaseFallback
+                title: >-
+                  The NupkgExtractor class shall write the extracted SPDX document under the default namespace base
+                  when the embedded namespace is missing, is not an absolute http or https URI, has a query or a
+                  fragment, or has no path segment.
+                justification: |
+                  A base must be valid by the same rule as the base of the generate command, and the default base is
+                  always valid (decision D72).
+                tests:
+                  - NupkgExtractor_Extract_UnrecoverableNamespace_UsesDefaultBase
+
               - id: SbomMarkCore-NupkgExtractor-Repeatable
                 title: >-
                   The NupkgExtractor class shall write identical bytes for repeated extractions of the same package.

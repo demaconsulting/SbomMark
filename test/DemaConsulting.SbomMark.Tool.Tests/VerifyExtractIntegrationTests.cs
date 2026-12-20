@@ -91,4 +91,30 @@ public class VerifyExtractIntegrationTests
         Assert.Contains(hash, File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
         Assert.Contains(hash, File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
     }
+
+    /// <summary>
+    ///     Test that extract writes the SPDX file as a new document under the namespace base of the embedded document,
+    ///     the base that the project chose for its SBOMs.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar()
+    {
+        // Arrange: a package whose SBOMs were generated under the namespace base of the project
+        const string namespaceBase = "https://github.com/demaconsulting/FileScope/sbom";
+        Assert.True(File.Exists(_dllPath), $"Could not find SbomMark DLL at {_dllPath}");
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder, "--namespace-base", namespaceBase);
+        var output = folder.Combine("release");
+
+        // Act
+        var exitCode = Runner.Run(out var log, "dotnet", _dllPath, "extract", fixture.Package, "--output", output);
+
+        // Assert: both namespaces are under the base, and they differ
+        Assert.True(exitCode == 0, log);
+        var embedded = PackageTools.EmbeddedSpdxNamespaceOf(fixture.Package);
+        var extracted = PackageTools.SpdxNamespaceOf(Path.Join(output, GenerationFixture.BaseName + ".spdx.json"));
+        Assert.StartsWith(namespaceBase + "/", embedded, StringComparison.Ordinal);
+        Assert.StartsWith(namespaceBase + "/", extracted, StringComparison.Ordinal);
+        Assert.NotEqual(embedded, extracted);
+    }
 }

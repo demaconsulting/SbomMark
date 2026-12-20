@@ -176,7 +176,9 @@ public static class NupkgSbom
     ///         The files are named like the package, with the extension <c>.cdx.json</c> or <c>.spdx.json</c>. Each
     ///         holds the SHA-512 of the package as the hash of the subject (the BSI deployable-component hash) and is a
     ///         revision of the embedded SBOM: a CycloneDX document keeps its serial number and increments its version,
-    ///         and an SPDX document gets a new namespace.
+    ///         and an SPDX document gets a new namespace under the namespace base of the embedded document (the
+    ///         embedded namespace without its last path segment, or <c>https://spdx.org/spdxdocs</c> when that is not
+    ///         an absolute http or https URI without a query or a fragment).
     ///     </para>
     ///     <para>The package is only read, so a signed package works: extract after signing.</para>
     /// </remarks>

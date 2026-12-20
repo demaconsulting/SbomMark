@@ -46,7 +46,8 @@ Forwards to `NupkgVerifier.ReadEmbedded`.
 findings SBM6001 to SBM6005, and an empty list when the SBOMs describe the package. Forwards to `NupkgVerifier.Verify`.
 
 **Extract**: Writes the embedded SBOMs of a final package as standalone files that carry the SHA-512 of the package, one
-file per requested format, into a folder that it creates. Forwards to `NupkgExtractor.Extract`.
+file per requested format, into a folder that it creates. The SPDX file gets a new namespace under the namespace base
+of the embedded document [D72]. Forwards to `NupkgExtractor.Extract`.
 
 #### Error Handling
 

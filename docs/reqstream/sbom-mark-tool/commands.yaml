@@ -344,6 +344,17 @@ sections:
             tests:
               - CommandsSubsystem_Extract_SignedPackage_WritesSidecars
 
+          - id: SbomMarkTool-Commands-ExtractNamespaceBase
+            title: >-
+              The Commands subsystem shall write the extracted SPDX document under the namespace base of the embedded
+              SPDX document.
+            justification: |
+              The release SBOMs stay in the address space that the project chose for its embedded SBOMs (decision D72).
+            children:
+              - SbomMarkTool-ExtractCommand-NamespaceBase
+            tests:
+              - CommandsSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
+
           - id: SbomMarkTool-Commands-ConcludeLicense
             title: >-
               The Commands subsystem shall let the generate command conclude the license of single packages with

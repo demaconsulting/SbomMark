@@ -64,8 +64,8 @@ internal sealed class SbomModel
     public ArtifactType? ArtifactType { get; set; }
 
     /// <summary>
-    ///     Gets or sets the base address of the SPDX document namespace of a generated model, or null for the
-    ///     default.
+    ///     Gets or sets the base address of the SPDX document namespace of a generated model, or the base under which a
+    ///     revision of a loaded model is written (the extraction sets it, decision D72); null for the default.
     /// </summary>
     public string? NamespaceBase { get; set; }
 

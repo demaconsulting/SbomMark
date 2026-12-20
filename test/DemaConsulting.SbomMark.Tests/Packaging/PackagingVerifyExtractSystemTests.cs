@@ -75,4 +75,30 @@ public class PackagingVerifyExtractSystemTests
         Assert.Empty(NupkgSbom.Verify(fixture.Package, SbomDocument.Load(Path.Join(output, name + ".cdx.json"))));
         Assert.Empty(NupkgSbom.Verify(fixture.Package, SbomDocument.Load(Path.Join(output, name + ".spdx.json"))));
     }
+
+    /// <summary>
+    ///     Proves that the SPDX sidecar of a package that was generated under a namespace base is a new document under
+    ///     that base, as the issue of the project address space requires (decision D72).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar()
+    {
+        // Arrange: a package whose SBOMs were generated under the namespace base of the project and embedded
+        const string namespaceBase = "https://github.com/demaconsulting/FileScope/sbom";
+        using var fixture = new VerifyFixture(namespaceBase);
+        var output = Path.Join(fixture.Folder, "release");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx]);
+
+        // Assert: the namespace of the sidecar is new, and under the same base as the embedded namespace
+        var name = Path.GetFileNameWithoutExtension(fixture.Package);
+        using var embedded = JsonDocument.Parse(fixture.ReadText("_manifest/spdx_2.3/manifest.spdx.json"));
+        using var extracted = JsonDocument.Parse(File.ReadAllText(Path.Join(output, name + ".spdx.json")));
+        var embeddedNamespace = embedded.RootElement.GetProperty("documentNamespace").GetString()!;
+        var extractedNamespace = extracted.RootElement.GetProperty("documentNamespace").GetString()!;
+        Assert.StartsWith(namespaceBase + "/Fixture.Lib-1.0.0-", embeddedNamespace, StringComparison.Ordinal);
+        Assert.StartsWith(namespaceBase + "/Fixture.Lib-1.0.0-", extractedNamespace, StringComparison.Ordinal);
+        Assert.NotEqual(embeddedNamespace, extractedNamespace);
+    }
 }

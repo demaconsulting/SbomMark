@@ -20,6 +20,7 @@
 
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text.Json;
 using DemaConsulting.SbomMark.Tool.Commands;
 
 namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
@@ -33,17 +34,48 @@ internal static class PackageTools
     ///     Creates the fixture package and embeds its SBOMs with the <c>generate</c> command.
     /// </summary>
     /// <param name="folder">The folder that holds the fixture.</param>
+    /// <param name="generateOptions">More options of the <c>generate</c> command, such as <c>--namespace-base</c>.</param>
     /// <returns>The fixture; its package now embeds the SBOMs.</returns>
-    public static GenerationFixture EmbeddedPackage(TestFolder folder)
+    public static GenerationFixture EmbeddedPackage(TestFolder folder, params string[] generateOptions)
     {
         var fixture = GenerationFixture.Create(folder.Path);
         var exitCode = CommandRunner.Run(
             GenerateCommand.Run,
             folder,
             out var log,
-            "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--timestamp", GenerationFixture.Timestamp, "--embed");
+            ["generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--timestamp", GenerationFixture.Timestamp, "--embed", .. generateOptions]);
         Assert.True(exitCode == 0, log);
         return fixture;
+    }
+
+    /// <summary>
+    ///     Reads the namespace of an SPDX file.
+    /// </summary>
+    /// <param name="path">The path of the SPDX JSON file.</param>
+    /// <returns>The value of <c>documentNamespace</c>.</returns>
+    public static string SpdxNamespaceOf(string path) => SpdxNamespaceOfText(File.ReadAllText(path));
+
+    /// <summary>
+    ///     Reads the namespace of the SPDX document that a package embeds.
+    /// </summary>
+    /// <param name="package">The package path.</param>
+    /// <returns>The value of <c>documentNamespace</c>.</returns>
+    public static string EmbeddedSpdxNamespaceOf(string package)
+    {
+        using var archive = ZipFile.OpenRead(package);
+        using var reader = new StreamReader(archive.GetEntry("_manifest/spdx_2.3/manifest.spdx.json")!.Open());
+        return SpdxNamespaceOfText(reader.ReadToEnd());
+    }
+
+    /// <summary>
+    ///     Reads the namespace of SPDX JSON text.
+    /// </summary>
+    /// <param name="json">The SPDX JSON text.</param>
+    /// <returns>The value of <c>documentNamespace</c>.</returns>
+    private static string SpdxNamespaceOfText(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("documentNamespace").GetString()!;
     }
 
     /// <summary>

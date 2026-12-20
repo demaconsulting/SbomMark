@@ -38,10 +38,28 @@ internal sealed class EmbedFixture : IDisposable
     ///     Initializes a new instance of the <see cref="EmbedFixture"/> class with a generated package and document.
     /// </summary>
     public EmbedFixture()
+        : this(null)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="EmbedFixture"/> class with a generated package and a document
+    ///     whose SPDX namespace is under a namespace base.
+    /// </summary>
+    /// <param name="namespaceBase">The namespace base of the generation, or null for the default base.</param>
+    public EmbedFixture(string? namespaceBase)
     {
         var (package, assets) = DeclaredDependencies(_fixture);
         Package = package;
-        Document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var options = Options(package, assets);
+        Document = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = options.PackagePath,
+            PackageFolders = options.PackageFolders,
+            Assets = options.Assets,
+            Timestamp = options.Timestamp,
+            NamespaceBase = namespaceBase,
+        }).Document;
     }
 
     /// <summary>

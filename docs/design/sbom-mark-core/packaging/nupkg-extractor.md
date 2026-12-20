@@ -37,7 +37,21 @@ The steps are:
    was modified and `Save` writes a revision [D21]: CycloneDX keeps the serial number and writes `version` 2, and SPDX
    gets a new namespace derived from the revision digest. A document that already holds the same hash is not modified,
    so extracting from a package whose SBOM already has the hash keeps the identity.
-4. Create the folder and write each document with `SbomDocument.Save`, which writes the deterministic bytes.
+4. For the SPDX document, set `SbomModel.NamespaceBase` to `NamespaceBaseOf` of the embedded namespace
+   (`SourceIdentity.SpdxNamespace`), so the new namespace is under the base of the embedded document [D72]. The base is
+   not part of the revision digest, so the UUID of the new namespace does not depend on it.
+5. Create the folder and write each document with `SbomDocument.Save`, which writes the deterministic bytes.
+
+**NamespaceBaseOf**: Recovers the namespace base of an SPDX document from its namespace [D72].
+
+- *Parameters*: `string? documentNamespace`, the namespace of the embedded document.
+- *Returns*: the namespace without its last path segment, after surrounding white space and trailing slashes are
+  removed; null (the default base) when the namespace is missing, is not valid by
+  `GenerationEngine.IsValidNamespaceBase` (an absolute http or https URI without a query or a fragment), or has no path
+  segment after the authority, or when the parent is not valid by the same check.
+- *Algorithm*: SbomMark writes `{base}/{name}-{version}-{uuid}` with the name and version escaped, so they hold no `/`
+  and cutting at the last `/` gives exactly the base of the build. A namespace that another tool wrote gives the parent
+  of the document. The function is pure.
 
 **SidecarName**: The file name of a sidecar: the package file name without its extension and `.cdx.json` or
 `.spdx.json`. The `extract` and `generate` commands use the same convention.
@@ -45,13 +59,18 @@ The steps are:
 #### Interactions
 
 - Calls `NupkgVerifier.ReadAll` for the embedded SBOMs, `SbomDocument.Save` (Api and Formats subsystems) for the output,
-  and `DiagnosticCatalog` for SBM1003, SBM3007 and SBM6001.
+  `GenerationEngine.IsValidNamespaceBase` (Generation subsystem) for the check of a recovered namespace base, and
+  `DiagnosticCatalog` for SBM1003, SBM3007 and SBM6001.
 - Is called by `NupkgSbom.Extract`.
 
 #### Design Decisions
 
 - Extraction never converts a format: the revision rules of decision D21 give a document of another family a new
   identity, and a release should publish exactly what the package embeds, plus the hash.
+- The SPDX revision keeps the namespace base of the embedded document [D72]: the base is not stored in a document, so it
+  is recovered from the embedded namespace, with the same validity check as the base of the generate command. Only the
+  extraction does this; a decoration or an upgrade through `SbomDocument.Save` may revise a document that another party
+  published, so it keeps the default base.
 - The package is opened with read sharing only, so a signed package works and nothing is changed.
 - The hash is added to the subject component and not to a distribution reference: BSI reads the hash of the deployable
   component, and the subject has no download address that the unit could know.

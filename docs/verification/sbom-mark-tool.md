@@ -35,6 +35,7 @@ combinations. Temporary files and directories are created and cleaned up within 
   topic.
 - Every command example in the help cards gives the exit code and output that its card states.
 - The `check` command exits with 1 on the findings of a deficient SBOM and with 0 on a conformant one.
+- The `extract` command writes the SPDX file under the namespace base of the embedded SPDX document.
 
 ## Test Scenarios
 
@@ -221,6 +222,11 @@ with 1 and prints SBM6003. This scenario is tested by `SbomMarkTool_Verify_Tampe
 **SbomMarkTool_Extract_WritesSidecarsWithArtifactHash**: `extract --output` is run with the built tool on a package that
 embeds its SBOMs; both files exist and contain the SHA-512 of the package. This scenario is tested by
 `SbomMarkTool_Extract_WritesSidecarsWithArtifactHash`.
+
+**SbomMarkTool_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar**: A package whose SBOMs were embedded with
+`generate --namespace-base https://github.com/demaconsulting/FileScope/sbom` is extracted with the built tool; the
+namespaces of the embedded and the extracted SPDX document both start with that base followed by `/`, and they differ
+(decision D72). This scenario is tested by `SbomMarkTool_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar`.
 
 **SbomMarkTool_Generate_Folder_WritesBothFormats**: The `generate` command is run on a publish folder with a subject
 name and version; both SBOM files named after the subject are written, load as their formats and describe the subject.

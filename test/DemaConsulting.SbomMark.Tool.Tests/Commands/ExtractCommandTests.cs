@@ -75,6 +75,29 @@ public class ExtractCommandTests
     }
 
     /// <summary>
+    ///     Test that the SPDX file gets a new namespace under the namespace base that the embedded document was
+    ///     generated with.
+    /// </summary>
+    [Fact]
+    public void ExtractCommand_Run_EmbeddedNamespaceBase_KeptInSpdxSidecar()
+    {
+        // Arrange: a package whose SBOMs were generated under a namespace base
+        const string namespaceBase = "https://example.com/unit/sbom";
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder, "--namespace-base", namespaceBase);
+        var output = folder.Combine("release");
+
+        // Act
+        var exitCode = CommandRunner.Run(ExtractCommand.Run, folder, out var log, "extract", fixture.Package, "--output", output, "--format", "spdx");
+
+        // Assert: a new namespace under the same base
+        Assert.True(exitCode == 0, log);
+        var extracted = PackageTools.SpdxNamespaceOf(Path.Join(output, GenerationFixture.BaseName + ".spdx.json"));
+        Assert.StartsWith(namespaceBase + "/", extracted, StringComparison.Ordinal);
+        Assert.NotEqual(PackageTools.EmbeddedSpdxNamespaceOf(fixture.Package), extracted);
+    }
+
+    /// <summary>
     ///     Test that a package without an SBOM fails with SBM6001 and writes nothing, and that the options are checked.
     /// </summary>
     [Fact]

@@ -55,7 +55,8 @@ SbomModel
   SourceFormat      : FormatId?        Loaded only: {Family: CycloneDx|Spdx, Version: "1.4".."1.7" | "2.2"|"2.3"}
   SourceIdentity    : SourceIdentity?  Loaded only: {SerialNumber, CycloneDxVersion} or {SpdxNamespace}
   ArtifactType      : ArtifactType?    { Nupkg, Msi, Folder }; generated only                [D8]
-  NamespaceBase     : string?          SPDX namespace base of a generated document; null => default base
+  NamespaceBase     : string?          SPDX namespace base of a generated document, or of the revision that an
+                                       extraction writes [D72]; null => default base
   RandomIdentity    : bool             random UUIDv4 instead of the derived UUID             [D8]
   Name              : string?          SPDX document name; null => "{subject.Name} {subject.Version}"
   Timestamp         : DateTimeOffset?  UTC, whole seconds
@@ -233,7 +234,8 @@ source identity, the revision digest and the output version. A model is *modifie
 - **Revision, SPDX** (same family, modified or upgraded): `documentNamespace = base + "/" + name + "-" + version + "-"
   - uuid`, where `uuid = UUIDv5(SbomMarkNamespace, "sbommark-revision/1\n" + sourceNamespace + "\n" + revisionDigest)`
   and the base is `SbomModel.NamespaceBase` or the default base. Different content gives a different namespace, and
-  the same edit gives the same one.
+  the same edit gives the same one. The base of a loaded model is null unless the caller sets it: the extraction sets
+  the base of the embedded document [D72].
 - **Other family, CycloneDX to SPDX**: `documentNamespace = base + "/" + uriEscape(name) + "-" + uriEscape(version) +
   "-" + serialUuid`, where `serialUuid` is the source `serialNumber` without its `urn:uuid:` prefix, in lowercase;
   when the model was modified, `serialUuid` is `UUIDv5(SbomMarkNamespace, "sbommark-revision/1\n" + serialUuid + "\n"

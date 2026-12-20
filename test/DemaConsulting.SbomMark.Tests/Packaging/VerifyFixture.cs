@@ -33,13 +33,24 @@ internal sealed class VerifyFixture : IDisposable
     /// <summary>
     ///     The package fixture whose package the SBOMs describe.
     /// </summary>
-    private readonly EmbedFixture _fixture = new();
+    private readonly EmbedFixture _fixture;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="VerifyFixture"/> class: the package gets both SBOMs embedded.
     /// </summary>
     public VerifyFixture()
+        : this(null)
     {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="VerifyFixture"/> class: the package gets both SBOMs embedded,
+    ///     generated under a namespace base.
+    /// </summary>
+    /// <param name="namespaceBase">The namespace base of the generation, or null for the default base.</param>
+    public VerifyFixture(string? namespaceBase)
+    {
+        _fixture = new EmbedFixture(namespaceBase);
         NupkgSbom.Embed(_fixture.Package, _fixture.Document, new SbomEmbedOptions());
     }
 

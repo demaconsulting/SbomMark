@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Packaging;
 
@@ -100,6 +101,106 @@ public class NupkgExtractorTests
         Assert.NotEqual(
             embeddedSpdx.RootElement.GetProperty("documentNamespace").GetString(),
             extractedSpdx.RootElement.GetProperty("documentNamespace").GetString());
+    }
+
+    /// <summary>
+    ///     Proves that the SPDX sidecar of a package that was generated under a namespace base gets its new namespace
+    ///     under that base, in the form <c>{base}/{name}-{version}-{uuid}</c> (decision D72).
+    /// </summary>
+    [Fact]
+    public void NupkgExtractor_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar()
+    {
+        // Arrange: a package whose embedded SBOMs were generated under a namespace base
+        const string namespaceBase = "https://example.com/sbom";
+        using var fixture = new VerifyFixture(namespaceBase);
+        var output = Path.Join(fixture.Folder, "based");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx]);
+
+        // Assert: both namespaces are under the base, and they differ only in the UUID of the last segment
+        var embedded = NamespaceOf(fixture.ReadText(NupkgEmbedder.SpdxPath));
+        var extracted = NamespaceOf(File.ReadAllText(Path.Join(output, Path.GetFileNameWithoutExtension(fixture.Package) + ".spdx.json")));
+        Assert.StartsWith(namespaceBase + "/Fixture.Lib-1.0.0-", embedded, StringComparison.Ordinal);
+        Assert.StartsWith(namespaceBase + "/Fixture.Lib-1.0.0-", extracted, StringComparison.Ordinal);
+        Assert.NotEqual(embedded, extracted);
+    }
+
+    /// <summary>
+    ///     Proves that the SPDX sidecar of an embedded document whose namespace another tool wrote, or that SbomMark
+    ///     wrote under the default base, is placed under the parent of the embedded namespace (decision D72).
+    /// </summary>
+    /// <param name="embeddedNamespace">The namespace of the embedded SPDX document.</param>
+    /// <param name="expectedBase">The base that the namespace of the sidecar starts with.</param>
+    [Theory]
+    [InlineData("https://example.com/sbom/Fixture.Lib-1.0.0-7d3d1d6c-5a3c-5f8b-9a4e-0c1d2e3f4a5b", "https://example.com/sbom/")]
+    [InlineData("https://example.com/spdx/Lib/1.0.0/0f6c5b0e-1a2b-4c3d-8e9f-a0b1c2d3e4f5", "https://example.com/spdx/Lib/1.0.0/")]
+    [InlineData("https://example.com/a/doc/", "https://example.com/a/")]
+    [InlineData("http://example.com/doc", "http://example.com/")]
+    [InlineData("https://spdx.org/spdxdocs/X-1.0.0-7d3d1d6c-5a3c-5f8b-9a4e-0c1d2e3f4a5b", "https://spdx.org/spdxdocs/")]
+    public void NupkgExtractor_Extract_ForeignNamespaceShapes_KeepParentBase(string embeddedNamespace, string expectedBase)
+    {
+        // Arrange: a package that embeds an SPDX document with the given namespace
+        using var fixture = new EmbedFixture();
+        EmbedSpdxWithNamespace(fixture, embeddedNamespace);
+        var output = Path.Join(fixture.Folder, "foreign");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx]);
+
+        // Assert: the new namespace is one segment below the expected base
+        var extracted = NamespaceOf(File.ReadAllText(Path.Join(output, Path.GetFileNameWithoutExtension(fixture.Package) + ".spdx.json")));
+        Assert.StartsWith(expectedBase, extracted, StringComparison.Ordinal);
+        Assert.DoesNotContain('/', extracted[expectedBase.Length..]);
+        Assert.NotEqual(embeddedNamespace, extracted);
+    }
+
+    /// <summary>
+    ///     Proves that the base of a percent-encoded embedded namespace is kept exactly as written: the SPDX sidecar
+    ///     namespace starts with the encoded base, and nothing is encoded again (decision D72).
+    /// </summary>
+    [Fact]
+    public void NupkgExtractor_Extract_PercentEncodedNamespace_KeepsBaseVerbatim()
+    {
+        // Arrange: a package that embeds an SPDX document whose namespace has a percent-encoded path segment
+        using var fixture = new EmbedFixture();
+        EmbedSpdxWithNamespace(fixture, "https://example.com/my%20sbom/Name-1.0-7d3d1d6c-5a3c-5f8b-9a4e-0c1d2e3f4a5b");
+        var output = Path.Join(fixture.Folder, "encoded");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx]);
+
+        // Assert: the encoded base is kept verbatim, with the new last segment below it, and not encoded twice
+        var extracted = NamespaceOf(File.ReadAllText(Path.Join(output, Path.GetFileNameWithoutExtension(fixture.Package) + ".spdx.json")));
+        Assert.StartsWith("https://example.com/my%20sbom/Fixture.Lib-1.0.0-", extracted, StringComparison.Ordinal);
+        Assert.DoesNotContain("%25", extracted, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the SPDX sidecar of an embedded document whose namespace has no valid http or https base gets its
+    ///     new namespace under the default base (decision D72).
+    /// </summary>
+    /// <param name="embeddedNamespace">The namespace of the embedded SPDX document.</param>
+    [Theory]
+    [InlineData("https://example.com")]
+    [InlineData("https://example.com/")]
+    [InlineData("urn:uuid:0f6c5b0e-1a2b-4c3d-8e9f-a0b1c2d3e4f5")]
+    [InlineData("ftp://example.com/sbom/doc")]
+    [InlineData("https://example.com/a?x=1")]
+    [InlineData("https://example.com/a#f")]
+    public void NupkgExtractor_Extract_UnrecoverableNamespace_UsesDefaultBase(string embeddedNamespace)
+    {
+        // Arrange: a package that embeds an SPDX document with the given namespace
+        using var fixture = new EmbedFixture();
+        EmbedSpdxWithNamespace(fixture, embeddedNamespace);
+        var output = Path.Join(fixture.Folder, "fallback");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx]);
+
+        // Assert: the new namespace is one segment below the default base
+        var extracted = NamespaceOf(File.ReadAllText(Path.Join(output, Path.GetFileNameWithoutExtension(fixture.Package) + ".spdx.json")));
+        Assert.StartsWith(SbomIdentity.DefaultNamespaceBase + "/Fixture.Lib-1.0.0-", extracted, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -216,5 +317,33 @@ public class NupkgExtractorTests
         Assert.Throws<ArgumentOutOfRangeException>(() => NupkgSbom.Extract(fixture.Package, output, [(SbomFormat)99]));
         Assert.Throws<ArgumentOutOfRangeException>(() => NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx, (SbomFormat)(-1)]));
         Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Reads the namespace of an SPDX document.
+    /// </summary>
+    /// <param name="json">The SPDX JSON text.</param>
+    /// <returns>The value of <c>documentNamespace</c>.</returns>
+    private static string NamespaceOf(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("documentNamespace").GetString()!;
+    }
+
+    /// <summary>
+    ///     Embeds the SPDX document of a fixture with another namespace, the way that another tool may have written it.
+    /// </summary>
+    /// <param name="fixture">The fixture whose package has no embedded SBOM yet.</param>
+    /// <param name="documentNamespace">The namespace to write into the embedded document.</param>
+    private static void EmbedSpdxWithNamespace(EmbedFixture fixture, string documentNamespace)
+    {
+        // Write the document as SPDX and replace its namespace; the reader takes any namespace text
+        using var buffer = new MemoryStream();
+        fixture.Document.Save(buffer, SbomFormat.Spdx);
+        var json = JsonNode.Parse(buffer.ToArray())!;
+        json["documentNamespace"] = documentNamespace;
+
+        // Add it under the path that the embedder owns
+        EmbedFixture.AddEntry(fixture.Package, NupkgEmbedder.SpdxPath, json.ToJsonString());
     }
 }

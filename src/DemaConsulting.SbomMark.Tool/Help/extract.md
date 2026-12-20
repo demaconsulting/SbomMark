@@ -34,6 +34,9 @@ subject. That is the hash of the deployable component that BSI TR-03183-2 asks f
 contain. [[#extract]] shows the call, after signing.
 
 Each file is a revision of the embedded SBOM: a CycloneDX file keeps its serial number and increments its version, and
-an SPDX file gets a new namespace. `--format cyclonedx`, `spdx` or `all` (default) chooses the files. A requested format
-that the package does not embed is an error (`SBM6001`), and no file is written. The package is only read, so run the
-command after signing and the hash is that of the signed package ([[#no-output]] shows the error without a folder).
+an SPDX file gets a new namespace under the namespace base of the embedded SBOM (its namespace without the last path
+segment), so a package built with `generate --namespace-base` or `SbomMarkNamespaceBaseUri` keeps that base. An embedded
+namespace without a valid http or https base gives the default base `https://spdx.org/spdxdocs`. `--format cyclonedx`,
+`spdx` or `all` (default) chooses the files. A requested format that the package does not embed is an error
+(`SBM6001`), and no file is written. The package is only read, so run the command after signing and the hash is that of
+the signed package ([[#no-output]] shows the error without a folder).

@@ -73,7 +73,8 @@ holds only the Markdown. A command prints no banner.
 
 - *Synopsis*: `sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all]`.
 - *Behavior*: adds the SHA-512 of the package as the hash of the subject, as a revision (decision D19); the files are
-  named like the package. A requested format that the package does not embed is an error (SBM6001) and nothing is
+  named like the package. The SPDX file gets a new namespace under the namespace base of the embedded document
+  (decision D72). A requested format that the package does not embed is an error (SBM6001) and nothing is
   written. See *ExtractCommand*.
 
 **report**: writes Markdown for inclusion in documentation: the dependency report, or the third-party notices

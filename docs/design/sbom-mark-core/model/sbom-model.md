@@ -34,8 +34,9 @@ thread-safe; `FormatId` and `Relationship` are immutable records. The model refe
 - `SourceIdentity`: `SourceIdentity?` — the identity of a loaded document; null when generated.
 - `ArtifactType`: `ArtifactType?` (`Nupkg`, `Msi`, `Folder`) — the artifact kind of a generated document, part of its
   identity [D8].
-- `NamespaceBase`: `string?` — the base address of the SPDX namespace of a generated document; null for the default
-  (see *SbomIdentity Design*).
+- `NamespaceBase`: `string?` — the base address of the SPDX namespace of a generated document, or of the revision of a
+  loaded document that an extraction writes (the extraction sets the base of the embedded document [D72]); null for the
+  default (see *SbomIdentity Design*).
 - `RandomIdentity`: `bool` — true when a generated document uses random identifiers instead of the derived ones [D8].
 - `Name`: `string?` — the document name; null lets the writers use the subject name and version.
 - `Timestamp`: `DateTimeOffset?` — the creation time (UTC, whole seconds), or null when unknown.
