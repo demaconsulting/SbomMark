@@ -217,4 +217,60 @@ public class PackagingVerifyExtractSubsystemTests
         Assert.Equal("SBM3011", exception.Diagnostics[0].Code);
         Assert.False(Directory.Exists(rejected));
     }
+
+    /// <summary>
+    ///     Proves that the read, the verification and the extraction refuse a package whose embedded SBOM expands beyond
+    ///     the limit of 16 MiB with SBM3007, without reading it into memory, and write no file.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007()
+    {
+        // Arrange: a package whose SPDX SBOM expands to one byte more than the limit
+        using var fixture = new EmbedFixture();
+        HostileArchive.AddExpandingEntry(fixture.Package, "_manifest/spdx_2.3/manifest.spdx.json", NupkgVerifier.MaxSbomBytes + 1);
+        var output = Path.Join(fixture.Folder, "out");
+
+        // Act
+        var exceptions = new[]
+        {
+            Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(fixture.Package)),
+            Assert.Throws<SbomException>(() => NupkgSbom.Verify(fixture.Package)),
+            Assert.Throws<SbomException>(() => NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx])),
+        };
+
+        // Assert
+        Assert.All(exceptions, ex => Assert.Equal("SBM3007", Assert.Single(ex.Diagnostics).Code));
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Proves that the read, the verifications and the extraction report a package whose entries the zip reader
+    ///     cannot open (encrypted entries, which the zip reader of .NET 11 refuses) as SBM3007 and write no file. The zip
+    ///     reader of .NET 10 ignores the encryption flag and reads such entries as they are.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007()
+    {
+        // Arrange: a package with embedded SBOMs whose entries are then marked as encrypted
+        using var fixture = new EmbedFixture();
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+        HostileArchive.MarkEncrypted(fixture.Package);
+        var output = Path.Join(fixture.Folder, "out");
+
+        // Act
+        var exceptions = new[]
+        {
+            Record.Exception(() => NupkgSbom.ReadEmbedded(fixture.Package)),
+            Record.Exception(() => NupkgSbom.Verify(fixture.Package)),
+            Record.Exception(() => NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx])),
+        };
+
+        // Assert
+#if NET11_0_OR_GREATER
+        Assert.All(exceptions, ex => Assert.Equal("SBM3007", Assert.Single(Assert.IsType<SbomException>(ex).Diagnostics).Code));
+        Assert.False(Directory.Exists(output));
+#else
+        Assert.All(exceptions, Assert.Null);
+#endif
+    }
 }

@@ -89,7 +89,7 @@ internal sealed class DepsFile
     ///     Reads a <c>*.deps.json</c> file.
     /// </summary>
     /// <param name="path">The path of the file.</param>
-    /// <returns>The parsed file, or null when it is not readable JSON of the expected shape.</returns>
+    /// <returns>The parsed file, or null when it is not readable JSON of the expected shape (including a library key without a name).</returns>
     public static DepsFile? Read(string path)
     {
         try
@@ -100,7 +100,7 @@ internal sealed class DepsFile
                 new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return Parse(Path.GetFileName(path), document.RootElement);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or FormatException)
         {
             return null;
         }
@@ -266,11 +266,13 @@ internal sealed class DepsFile
     ///     Splits a <c>name/version</c> key at its last slash.
     /// </summary>
     /// <param name="key">The key.</param>
-    /// <returns>The name and the version; the version is empty when the key has no slash.</returns>
+    /// <returns>The name, not empty, and the version; the version is empty when the key has no slash.</returns>
+    /// <exception cref="FormatException">Thrown when the key has no name, which cannot identify a library.</exception>
     private static (string Name, string Version) Split(string key)
     {
         var slash = key.LastIndexOf('/');
-        return slash < 0 ? (key, string.Empty) : (key.Substring(0, slash), key.Substring(slash + 1));
+        var (name, version) = slash < 0 ? (key, string.Empty) : (key.Substring(0, slash), key.Substring(slash + 1));
+        return string.IsNullOrWhiteSpace(name) ? throw new FormatException("the library key '" + key + "' has no name") : (name, version);
     }
 
     /// <summary>

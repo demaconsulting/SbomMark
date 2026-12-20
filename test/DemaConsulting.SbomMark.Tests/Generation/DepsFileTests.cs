@@ -104,4 +104,29 @@ public class DepsFileTests
         Assert.Null(DepsFile.Read(Path.Join(fixture.Folder, "missing.deps.json")));
         Assert.Empty(DepsFile.Read(empty)!.Entries);
     }
+
+    /// <summary>
+    ///     Proves that a dependency manifest with a library key without a name is not readable, since such an entry
+    ///     cannot identify a library; a key without a version is still read.
+    /// </summary>
+    [Fact]
+    public void DepsFile_Read_LibraryKeyWithoutName_ReturnsNull()
+    {
+        // Arrange
+        using var fixture = new FolderFixture();
+        var nameless = Path.Join(fixture.Folder, "Nameless.deps.json");
+        File.WriteAllText(nameless, """{"targets":{"t":{"/1.0.0":{"runtime":{"x.dll":{}}}}},"libraries":{"/1.0.0":{"type":"package"}}}""");
+        var versionless = Path.Join(fixture.Folder, "Versionless.deps.json");
+        File.WriteAllText(versionless, """{"targets":{"t":{"Lib":{"runtime":{"x.dll":{}}}}},"libraries":{"Lib":{"type":"package"}}}""");
+
+        // Act
+        var namelessDeps = DepsFile.Read(nameless);
+        var versionlessDeps = DepsFile.Read(versionless);
+
+        // Assert
+        Assert.Null(namelessDeps);
+        var entry = Assert.Single(versionlessDeps!.Entries);
+        Assert.Equal("Lib", entry.Library.Name);
+        Assert.Equal(string.Empty, entry.Library.Version);
+    }
 }

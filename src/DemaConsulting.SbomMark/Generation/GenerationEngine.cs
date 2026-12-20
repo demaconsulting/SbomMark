@@ -395,7 +395,7 @@ internal sealed class GenerationEngine
         {
             payload = PayloadReader.Read(_options.PackagePath!, _diagnostics);
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (PayloadReader.IsUnreadableArchive(ex))
         {
             _diagnostics.Add("SBM3007", _options.PackagePath + " (" + ex.Message + ")");
             return new PayloadContent();

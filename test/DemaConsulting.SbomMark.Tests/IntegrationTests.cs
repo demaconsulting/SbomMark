@@ -1110,4 +1110,102 @@ public partial class IntegrationTests
             File.Delete(policy);
         }
     }
+
+    /// <summary>
+    ///     Proves that damaged and hostile SBOMs are reported with their codes and never as the internal error SBM9001:
+    ///     an array with a null element and a timestamp that is not a date are not SBOMs (SBM1003), an escaped surrogate
+    ///     without its pair is not valid JSON (SBM1002), and a component with twenty thousand licenses loads and saves.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes()
+    {
+        // Arrange: three damaged documents and one with very many licenses
+        const string head = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,";
+        var damaged = new Dictionary<string, string>
+        {
+            [head + "\"components\":[null]}"] = "SBM1003",
+            [head + "\"metadata\":{\"timestamp\":\"2025-06-07T08:\\u0000:10Z\"}}"] = "SBM1003",
+            [head + "\"components\":[{\"type\":\"library\",\"name\":\"a\\uD800\"}]}"] = "SBM1002",
+        };
+        var licenses = string.Join(",", Enumerable.Repeat("{\"license\":{\"id\":\"MIT\"}}", 20000));
+        var many = head + "\"components\":[{\"type\":\"library\",\"bom-ref\":\"a\",\"name\":\"a\",\"version\":\"1\",\"licenses\":[" + licenses + "]}]}";
+
+        // Act
+        var codes = damaged.Keys
+            .Select(json => Assert.Throws<SbomException>(() => SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))))
+            .Select(ex => ex.Diagnostics.Single().Code)
+            .ToList();
+        var document = SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(many)));
+        var saved = Save(document, SbomFormat.Spdx);
+
+        // Assert
+        Assert.Equal(damaged.Values, codes);
+        Assert.Contains(string.Join(" AND ", Enumerable.Repeat("MIT", 20000)), System.Text.Encoding.UTF8.GetString(saved.Bytes), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves the fixed input limits: a license expression nested deeper than 64 levels of parentheses is an invalid
+    ///     license that the load replaces by NOASSERTION (SBM1104), and an SBOM embedded in a package that expands beyond
+    ///     16 MiB is refused as SBM3007 that names the limit.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes()
+    {
+        // Arrange: an expression one level beyond the limit and one at the limit, and a package with an oversize SBOM
+        static string Document(int depth) =>
+            "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,\"components\":[{\"type\":\"library\",\"bom-ref\":\"a\",\"name\":\"a\",\"version\":\"1\",\"licenses\":[{\"expression\":\"" +
+            new string('(', depth) + "MIT" + new string(')', depth) + "\"}]}]}";
+        using var fixture = new Packaging.EmbedFixture();
+        Packaging.HostileArchive.AddExpandingEntry(fixture.Package, "_manifest/cyclonedx_1.6/manifest.cdx.json", (16L * 1024 * 1024) + 1);
+
+        // Act
+        var beyond = SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(65))));
+        var atLimit = SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(64))));
+        var oversize = Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(fixture.Package));
+
+        // Assert
+        Assert.Contains(beyond.LoadDiagnostics, d => d.Code == "SBM1104");
+        Assert.DoesNotContain(atLimit.LoadDiagnostics, d => d.Code == "SBM1104");
+        Assert.Equal("MIT", atLimit.Components.Single(c => c.Name == "a").License);
+        var diagnostic = Assert.Single(oversize.Diagnostics);
+        Assert.Equal("SBM3007", diagnostic.Code);
+        Assert.Contains("16 MiB", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that damaged restore files of a generation are reported with their codes and never as the internal
+    ///     error SBM9001: an assets file whose library key has no version is malformed (SBM3001), and a dependency
+    ///     manifest whose library has no name is not read (SBM3019).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_HostileRestoreFiles_ReportedWithTheirCodes()
+    {
+        // Arrange: a publish folder with a nameless library in its manifest, and an assets file with a versionless key
+        using var fixture = new Generation.PackageFixture();
+        var publish = Directory.CreateDirectory(Path.Join(fixture.Root, "publish")).FullName;
+        File.WriteAllBytes(Path.Join(publish, "App.dll"), Generation.PackageFixture.Binary("app"));
+        File.WriteAllText(
+            Path.Join(publish, "App.deps.json"),
+            """{"runtimeTarget":{"name":"t"},"targets":{"t":{"App/1.0.0":{"runtime":{"App.dll":{}}},"/1.0.0":{}}},"libraries":{"App/1.0.0":{"type":"project"},"/1.0.0":{"type":"package"}}}""");
+        var assets = Path.Join(fixture.Root, "project.assets.json");
+        File.WriteAllText(
+            assets,
+            """{"version":3,"targets":{"net10.0":{"Dep":{"type":"package"}}},"libraries":{"Dep":{"type":"package","path":"dep/1.0.0"}},"project":{"version":"1.0.0","restore":{"projectName":"App"},"frameworks":{"net10.0":{"dependencies":{}}}}}""");
+        var folder = new SbomGenerationOptions { PayloadDirectory = publish, SubjectName = "App", SubjectVersion = "1.0.0" };
+
+        // Act
+        var withManifest = SbomGenerator.Generate(folder);
+        var withAssets = Assert.Throws<SbomException>(() => SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = publish,
+            SubjectName = "App",
+            SubjectVersion = "1.0.0",
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+        }));
+
+        // Assert
+        Assert.Contains(withManifest.Diagnostics, d => d.Code == "SBM3019");
+        Assert.Contains(withAssets.Diagnostics, d => d.Code == "SBM3001");
+        Assert.DoesNotContain(withAssets.Diagnostics, d => d.Code == DiagnosticCatalog.InternalError);
+    }
 }

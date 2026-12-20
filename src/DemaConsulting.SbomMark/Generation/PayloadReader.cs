@@ -70,6 +70,8 @@ internal static class PayloadReader
     /// <param name="diagnostics">The diagnostics that receive SBM3008, SBM3012 and the nuspec findings.</param>
     /// <returns>The payload, the nuspec and the license file text.</returns>
     /// <exception cref="InvalidDataException">Thrown when the file is not a zip archive.</exception>
+    /// <exception cref="NotSupportedException">Thrown when an entry uses an encryption or compression method that cannot be read.</exception>
+    /// <exception cref="EndOfStreamException">Thrown when the data of an entry ends early.</exception>
     public static PayloadContent Read(string packagePath, DiagnosticList diagnostics)
     {
         var result = new PayloadContent();
@@ -139,6 +141,20 @@ internal static class PayloadReader
     ///     The largest text file (license or notice) that is read, in bytes.
     /// </summary>
     internal const long MaxTextBytes = 4L * 1024 * 1024;
+
+    /// <summary>
+    ///     Tells whether an exception of the zip reader means that the archive cannot be read.
+    /// </summary>
+    /// <remarks>
+    ///     A damaged or hostile archive makes the zip reader throw more than <see cref="InvalidDataException"/>: an
+    ///     entry with an encryption or compression method that .NET does not support throws
+    ///     <see cref="NotSupportedException"/>, and an entry whose data ends early throws
+    ///     <see cref="EndOfStreamException"/>. Every reader of a package reports all three as an unreadable archive.
+    /// </remarks>
+    /// <param name="exception">The exception.</param>
+    /// <returns>True when the exception reports an archive that cannot be read.</returns>
+    internal static bool IsUnreadableArchive(Exception exception) =>
+        exception is InvalidDataException or NotSupportedException or EndOfStreamException;
 
     /// <summary>
     ///     Reads a text stream as UTF-8 (a byte order mark is honored) and normalizes the line endings to LF.

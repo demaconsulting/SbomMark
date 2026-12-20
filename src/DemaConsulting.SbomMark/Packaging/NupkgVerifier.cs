@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.IO.Compression;
 using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
@@ -44,6 +45,13 @@ internal static class NupkgVerifier
     ///     The folder of a package that holds the embedded documents.
     /// </summary>
     private const string ManifestFolder = "_manifest/";
+
+    /// <summary>
+    ///     The largest SBOM that is read from the manifest folder of a package, in bytes: the limit of an SBOM that a
+    ///     dependency package carries (16 MiB). A small package can hold an entry that expands to gigabytes, so the read
+    ///     stops one byte after the limit.
+    /// </summary>
+    internal const long MaxSbomBytes = EmbeddedSbomDetector.MaxBytes;
 
     /// <summary>
     ///     The hash algorithms that the payload reader computes, which are the only ones that can be compared.
@@ -137,7 +145,7 @@ internal static class NupkgVerifier
     ///     The owned CycloneDX and SPDX SBOMs, in that order; when the package has neither, the files that the globs
     ///     <c>_manifest/**/*.cdx.json</c> and <c>_manifest/**/*.spdx.json</c> find, CycloneDX first, in ordinal order.
     /// </returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a zip archive, or with SBM1002 to SBM1004 when an SBOM is invalid.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a readable zip archive or an SBOM entry is larger than <see cref="MaxSbomBytes"/>, or with SBM1002 to SBM1004 when an SBOM is invalid.</exception>
     internal static IReadOnlyList<EmbeddedSbom> ReadAll(string fullPath)
     {
         var contents = new List<(string Name, byte[] Content)>();
@@ -149,13 +157,19 @@ internal static class NupkgVerifier
                          (e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ||
                           e.FullName.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase))))
             {
+                // The size is checked on the bytes that the entry delivers, never on the size its header claims
                 using var stream = entry.Open();
-                using var buffer = new MemoryStream();
-                stream.CopyTo(buffer);
-                contents.Add((entry.FullName, buffer.ToArray()));
+                var content = BoundedReader.ReadBytes(stream, MaxSbomBytes) ??
+                              throw DiagnosticCatalog.Exception(
+                                  "SBM3007",
+                                  fullPath + " (the entry " + entry.FullName + " is larger than the limit of " +
+                                  (MaxSbomBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB for an SBOM)",
+                                  null,
+                                  null);
+                contents.Add((entry.FullName, content));
             }
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (PayloadReader.IsUnreadableArchive(ex))
         {
             throw DiagnosticCatalog.Exception("SBM3007", fullPath + " (" + ex.Message + ")", null, ex);
         }
@@ -231,7 +245,7 @@ internal static class NupkgVerifier
         {
             content = PayloadReader.Read(fullPath, findings);
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (PayloadReader.IsUnreadableArchive(ex))
         {
             throw DiagnosticCatalog.Exception("SBM3007", fullPath + " (" + ex.Message + ")", null, ex);
         }

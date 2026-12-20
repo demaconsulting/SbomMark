@@ -115,8 +115,8 @@ public static class NupkgSbom
     /// <exception cref="ArgumentNullException">Thrown when the path is null.</exception>
     /// <exception cref="ArgumentException">Thrown when the path is empty.</exception>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM3007 when the package is missing or is not a zip archive, or with SBM1002 to SBM1004 when the
-    ///     embedded SBOM is invalid.
+    ///     Thrown with SBM3007 when the package is missing or is not a readable zip archive, or its embedded SBOM is
+    ///     larger than 16 MiB, or with SBM1002 to SBM1004 when the embedded SBOM is invalid.
     /// </exception>
     public static SbomDocument? ReadEmbedded(string packagePath)
     {
@@ -141,8 +141,8 @@ public static class NupkgSbom
     /// <exception cref="ArgumentNullException">Thrown when the path is null.</exception>
     /// <exception cref="ArgumentException">Thrown when the path is empty.</exception>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM3007 when the package is missing or is not a zip archive, or with SBM1002 to SBM1004 when an
-    ///     embedded SBOM is invalid.
+    ///     Thrown with SBM3007 when the package is missing or is not a readable zip archive, or an embedded SBOM is
+    ///     larger than 16 MiB, or with SBM1002 to SBM1004 when an embedded SBOM is invalid.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath)
     {
@@ -192,8 +192,9 @@ public static class NupkgSbom
     /// <exception cref="ArgumentException">Thrown when the path or the folder is empty or the list of formats is empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the list of formats holds a value that is not a defined <see cref="SbomFormat"/>.</exception>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM3007 when the package is missing or is not a zip archive, with SBM6001 when it embeds no SBOM
-    ///     of a requested format, or with SBM1002 to SBM1004 when an embedded SBOM is invalid. No file is written then.
+    ///     Thrown with SBM3007 when the package is missing or is not a readable zip archive, or an embedded SBOM is
+    ///     larger than 16 MiB, with SBM6001 when it embeds no SBOM of a requested format, or with SBM1002 to SBM1004 when
+    ///     an embedded SBOM is invalid. No file is written then.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> Extract(
         string packagePath,
