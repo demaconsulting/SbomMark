@@ -40,6 +40,7 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - CanvasNet (*canvasnet.md*) — diagram rendering tool run as a Pandoc filter
 - FileAssert (*fileassert.md*) — document assertion tool
+- LibFuzzer (*libfuzzer.md*) — fuzzing driver (`libfuzzer-dotnet`) of the scheduled fuzz campaign
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
 - NJsonSchema (*njsonschema.md*) — JSON Schema engine that validates the written CycloneDX and SPDX documents in process
   against the vendored official schemas (test only)
@@ -50,6 +51,7 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - ReviewMark (*reviewmark.md*) — file review enforcement tool
 - SarifMark (*sarifmark.md*) — SARIF report conversion tool
 - Sbomqs (*sbomqs.md*) — SBOM quality scoring tool, a downstream consumer of the generated CycloneDX documents
+- SharpFuzz (*sharpfuzz.md*) — assembly instrumentation tool and library of the fuzz harness
 - SonarMark (*sonarmark.md*) — SonarCloud quality report tool
 - SonarScanner (*sonarscanner.md*) — SonarCloud static-analysis submission tool
 - SpdxTools (*spdx-tools.md*) — SPDX validator (`pyspdxtools`) for the generated SPDX documents

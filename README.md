@@ -53,6 +53,7 @@ SbomMark provides:
 - 📖 **API Reference Included**: The core library package ships a Markdown API reference
 - ✅ **Self-Validation**: Built-in tests with TRX and JUnit results and CI-ready exit codes
 - 📝 **Logs and Silent Mode**: Writes a log file and runs quietly for scripts
+- 🧪 **Fuzz Tested**: Damaged or hostile SBOMs, packages and restore files give coded diagnostics, never crashes
 - 🖥️ **Multi-Platform Support**: Runs on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
@@ -196,7 +197,8 @@ Generated documentation includes:
 ## Contributing
 
 See [CONTRIBUTING.md][link-contributing] for guidelines on reporting bugs, suggesting features, and submitting pull
-requests.
+requests. The fuzz testing of the readers of untrusted input, and how to run it and triage a finding, is described in
+[fuzz/README.md][link-fuzzing].
 
 ## License
 
@@ -228,6 +230,7 @@ By contributing to this project, you agree that your contributions will be licen
 [link-security]: https://sonarcloud.io/dashboard?id=demaconsulting_SbomMark
 [link-nuget]: https://www.nuget.org/packages/DemaConsulting.SbomMark.Tool
 [link-contributing]: https://github.com/demaconsulting/SbomMark/blob/main/CONTRIBUTING.md
+[link-fuzzing]: https://github.com/demaconsulting/SbomMark/blob/main/fuzz/README.md
 [link-continuous-compliance]: https://github.com/demaconsulting/ContinuousCompliance
 [link-apimark]: https://github.com/demaconsulting/ApiMark
 [link-guide]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md

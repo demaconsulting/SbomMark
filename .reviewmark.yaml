@@ -594,6 +594,7 @@ reviews:
       - "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSubsystemTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingVerifyExtractSubsystemTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Packaging/EmbedFixture.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Packaging/HostileArchive.cs"
       - "test/DemaConsulting.SbomMark.Tests/Packaging/VerifyFixture.cs"
 
   - id: SbomMarkCore-Conformance
@@ -1566,3 +1567,29 @@ reviews:
       - "docs/reqstream/ots/tools/yamllint.yaml"
       - "docs/design/ots/tools/yamllint.md"
       - "docs/verification/ots/tools/yamllint.md"
+
+  - id: OTS-SharpFuzz
+    title: Review that SharpFuzz Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/sharpfuzz.yaml"
+      - "docs/design/ots/tools/sharpfuzz.md"
+      - "docs/verification/ots/tools/sharpfuzz.md"
+      - "test/DemaConsulting.SbomMark.Tests/Fuzz/FuzzCorpusReplayTests.cs"
+
+  - id: OTS-LibFuzzer
+    title: Review that LibFuzzer Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/libfuzzer.yaml"
+      - "docs/design/ots/tools/libfuzzer.md"
+      - "docs/verification/ots/tools/libfuzzer.md"
+
+  # The fuzz harness is test code outside the solution, so it has its own review-set
+  - id: SbomMarkCore-FuzzHarness
+    title: Review that the Fuzz Harness Drives the Real Code Paths and Treats Escapes as Crashes
+    context:
+      - "fuzz/README.md"
+    paths:
+      - "fuzz/**/*.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Fuzz/FuzzCorpusReplayTests.cs"
+      - "docs/design/ots/tools/sharpfuzz.md"
+      - "docs/verification/ots/tools/sharpfuzz.md"

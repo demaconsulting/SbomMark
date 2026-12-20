@@ -1,0 +1,48 @@
+---
+# SharpFuzz OTS Software Requirements
+#
+# Requirements for the SharpFuzz instrumentation tool and library used to fuzz the readers of untrusted input of
+# SbomMark. Neither ships.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SharpFuzz Requirements
+        requirements:
+          - id: SbomMark-OTS-SharpFuzz-Instrumentation
+            title: >-
+              SharpFuzz shall instrument the SbomMark core library and the third-party libraries that read its input,
+              so that a coverage-guided fuzzer can drive the readers of untrusted input.
+            justification: |
+              Coverage-guided fuzzing finds the inputs that crash, hang, or exhaust a reader only when the fuzzer can
+              see which branches an input reaches. The SharpFuzz command line tool rewrites the SbomMark core assembly
+              and the third-party assemblies that read its input (SharpYaml, FileScope) to report that coverage, and
+              the SharpFuzz library connects a fuzz target to the fuzzing driver. The tool has no self-validation and
+              runs only in the scheduled fuzz campaign, so the evidence that the build records is that every fuzz
+              target, the code that SharpFuzz instruments, runs over its committed corpus without a defect, and that
+              no target is left without a corpus.
+            tags: [ots]
+            # Test IDs below are SbomMark's own tests (Fuzz/FuzzCorpusReplayTests.cs), which compile the fuzz targets
+            # into the test assembly and replay the committed seed corpora. Each ID matches a TestCase Name in the test
+            # TRX output (artifacts/**/*.trx in CI); ReqStream consumes the artifacts/**/*.trx glob.
+            tests:
+              - FuzzCorpusReplay_CycloneDxTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_SpdxTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_DecorationTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_VariablesTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_LicensePolicyTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_LicenseExpressionTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_PurlTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_VersionRangeTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_GlobTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_NupkgTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_GenerateTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_AssetsTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_DepsTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_InputSbomTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_EmbeddedSbomTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_XmlTarget_EverySeed_IsHandled
+              - FuzzCorpusReplay_Seeds_EveryTarget_HasAtLeastOneSeed
+              - FuzzCorpusReplay_Registry_CorpusFolders_MatchTargets
+              - FuzzCorpusReplay_Target_InternalError_IsReportedAsCrash
+              - FuzzCorpusReplay_Deadline_HangingTarget_IsReportedAsFailure

@@ -41,6 +41,7 @@ OTS items:
 - **FileAssert**: integration and usage design.
 - **FileScope**: integration and usage design of the library that confines the reads of untrusted package paths.
 - **HelpCards**: integration and usage design.
+- **LibFuzzer**: integration and usage design of the driver of the scheduled fuzz campaign.
 - **LintMark**: integration and usage design.
 - **NJsonSchema**: integration and usage design of the test-only JSON Schema engine.
 - **Pandoc**: integration and usage design.
@@ -50,6 +51,7 @@ OTS items:
 - **ReviewMark**: integration and usage design.
 - **SarifMark**: integration and usage design.
 - **Sbomqs**: integration and usage design.
+- **SharpFuzz**: integration and usage design of the instrumentation tool and library of the fuzz harness.
 - **SharpYaml**: integration and usage design of the YAML library that reads decoration and license policy files.
 - **SonarMark**: integration and usage design.
 - **SonarScanner**: integration and usage design.
@@ -129,6 +131,14 @@ The other OTS items listed in Scope above are OTS tools that never ship; they ar
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
+- **fuzz/** - fuzz testing of the readers of untrusted input (test code, outside the solution and the build; see
+  `fuzz/README.md`)
+  - **DemaConsulting.SbomMark.Fuzz/** - the harness: the fuzz targets (`Targets/`, also compiled into the core library
+    tests, which replay the corpora), the seed generator (`Seeds/`) and the entry point
+  - **corpus/** - the committed seed corpora, one folder per target, including the `regression-*.seed` inputs of every
+    finding
+  - **dict/** - the libFuzzer dictionaries, one per target
+  - **run-fuzz.ps1** - builds, instruments and runs the harness, or replays the corpora
 
 ## Document Conventions
 

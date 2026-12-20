@@ -10,6 +10,7 @@ package OtsTools {
         part buildMark : BuildMark;
         part canvasNet : CanvasNet;
         part fileAssert : FileAssert;
+        part libFuzzer : LibFuzzer;
         part lintMark : LintMark;
         part nJsonSchema : NJsonSchema;
         part pandoc : Pandoc;
@@ -18,6 +19,7 @@ package OtsTools {
         part reviewMark : ReviewMark;
         part sarifMark : SarifMark;
         part sbomqs : Sbomqs;
+        part sharpFuzz : SharpFuzz;
         part sonarMark : SonarMark;
         part sonarScanner : SonarScanner;
         part spdxTools : SpdxTools;
@@ -66,6 +68,16 @@ package OtsTools {
             designFiles = ("docs/design/ots/tools/fileassert.md");
             verificationFiles = ("docs/verification/ots/tools/fileassert.md");
             requirementFiles = ("docs/reqstream/ots/tools/fileassert.yaml");
+        }
+    }
+
+    part def LibFuzzer {
+        doc /* OTS tool: libfuzzer-dotnet, the libFuzzer driver of the scheduled fuzz campaign (never ships). */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/libfuzzer.md");
+            verificationFiles = ("docs/verification/ots/tools/libfuzzer.md");
+            requirementFiles = ("docs/reqstream/ots/tools/libfuzzer.yaml");
         }
     }
 
@@ -166,6 +178,16 @@ package OtsTools {
             designFiles = ("docs/design/ots/tools/sbomqs.md");
             verificationFiles = ("docs/verification/ots/tools/sbomqs.md");
             requirementFiles = ("docs/reqstream/ots/tools/sbomqs.yaml");
+        }
+    }
+
+    part def SharpFuzz {
+        doc /* OTS tool: SharpFuzz.CommandLine and SharpFuzz, assembly instrumentation and libFuzzer entry point of the fuzz harness (never ships). */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/sharpfuzz.md");
+            verificationFiles = ("docs/verification/ots/tools/sharpfuzz.md");
+            requirementFiles = ("docs/reqstream/ots/tools/sharpfuzz.yaml");
         }
     }
 
