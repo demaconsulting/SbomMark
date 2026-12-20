@@ -65,9 +65,9 @@ default options, and neither overload has an optional parameter (RS0026, RS0027)
   apply) throws `ArgumentException`, and a format that is not a defined `SbomFormat` throws
   `ArgumentOutOfRangeException`, before the package is touched.
 - `SbomException` with SBM3011 when the namespace base of an extraction is invalid, SBM3007 when the package is missing
-  or is not a zip archive, SBM5007 when it is signed (embedding only), SBM5009 when another process holds it, SBM6001
-  when it embeds no SBOM of a requested format (extraction), SBM1002 to SBM1004 when an embedded SBOM is invalid, or
-  SBM9001 on an internal error.
+  or is not a readable zip archive or an embedded SBOM is larger than 16 MiB, SBM5007 when it is signed (embedding
+  only), SBM5009 when another process holds it, SBM6001 when it embeds no SBOM of a requested format (extraction),
+  SBM1002 to SBM1004 when an embedded SBOM is invalid, or SBM9001 on an internal error.
 - A cancelled embedding throws `OperationCanceledException` and leaves the package intact.
 
 #### Dependencies

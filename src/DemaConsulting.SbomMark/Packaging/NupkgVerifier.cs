@@ -64,7 +64,7 @@ internal static class NupkgVerifier
     /// </summary>
     /// <param name="packagePath">The package path.</param>
     /// <returns>The CycloneDX SBOM, else the SPDX SBOM, else another SBOM of the manifest folder; null when there is none.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a zip archive, or with SBM1002 to SBM1004 when the SBOM is invalid.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a readable zip archive or an SBOM entry is larger than <see cref="MaxSbomBytes"/>, or with SBM1002 to SBM1004 when the SBOM is invalid.</exception>
     public static SbomDocument? ReadEmbedded(string packagePath)
     {
         var sboms = ReadAll(RequireFile(packagePath));
@@ -76,7 +76,7 @@ internal static class NupkgVerifier
     /// </summary>
     /// <param name="packagePath">The package path.</param>
     /// <returns>The findings SBM6001 to SBM6005, the payload findings SBM3008 and SBM3012; empty when the SBOMs describe the package.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a zip archive, or with SBM1002 to SBM1004 when an embedded SBOM is invalid.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a readable zip archive or an SBOM entry is larger than <see cref="MaxSbomBytes"/>, or with SBM1002 to SBM1004 when an embedded SBOM is invalid.</exception>
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath)
     {
         var fullPath = RequireFile(packagePath);
@@ -124,7 +124,7 @@ internal static class NupkgVerifier
     /// <param name="packagePath">The package path.</param>
     /// <param name="document">The SBOM to check the payload against.</param>
     /// <returns>The findings SBM6002 to SBM6004, and the payload findings SBM3008 and SBM3012.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a zip archive.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a readable zip archive.</exception>
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath, SbomDocument document)
     {
         var fullPath = RequireFile(packagePath);
@@ -237,7 +237,7 @@ internal static class NupkgVerifier
     /// <param name="fullPath">The full path of the package.</param>
     /// <param name="findings">Receives the payload findings.</param>
     /// <returns>The payload files by path.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a zip archive.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a readable zip archive.</exception>
     private static Dictionary<string, PayloadEntry> ReadPayload(string fullPath, DiagnosticList findings)
     {
         PayloadContent content;

@@ -32,10 +32,11 @@ else under the base of the embedded document (decision D72); the option has the 
 
 #### Error Handling
 
-An `SbomException` (SBM3011 for an invalid `--namespace-base`, SBM3007 for a missing package or a file that is not a
-package, SBM6001 when the package has no SBOM of a requested format, SBM1002 to SBM1004, SBM9001) is written with
-`Context.WriteFailure`, which sets the exit code to 1. A call without exactly one input, without `--output` or with an
-invalid `--format` throws `ArgumentException`, which `Program.Main` reports as `Error: {message}` with exit code 1.
+An `SbomException` (SBM3011 for an invalid `--namespace-base`, SBM3007 for a missing package, a file that is not a
+readable package, or an embedded SBOM larger than 16 MiB, SBM6001 when the package has no SBOM of a requested format,
+SBM1002 to SBM1004, SBM9001) is written with `Context.WriteFailure`, which sets the exit code to 1. A call without
+exactly one input, without `--output` or with an invalid `--format` throws `ArgumentException`, which `Program.Main`
+reports as `Error: {message}` with exit code 1.
 
 #### Dependencies
 

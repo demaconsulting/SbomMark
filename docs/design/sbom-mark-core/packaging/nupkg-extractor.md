@@ -33,8 +33,9 @@ document, or null by default for the base of the embedded document).
 - *Postconditions*: The folder holds one file per requested format; the package is unchanged.
 - *Errors*: `ArgumentException` for an empty folder name or format list; `ArgumentOutOfRangeException` for a format that
   is not a defined `SbomFormat` (so it is not reported as a missing SBOM); `SbomException` with SBM3011 (invalid
-  namespace base, thrown before the package is read), SBM3007 (package missing or not a zip archive), SBM6001 (no
-  embedded SBOM of a requested format) or SBM1002 to SBM1004 (invalid SBOM).
+  namespace base, thrown before the package is read), SBM3007 (package missing or not a readable zip archive, or an
+  embedded SBOM larger than 16 MiB), SBM6001 (no embedded SBOM of a requested format) or SBM1002 to SBM1004 (invalid
+  SBOM).
 
 The steps are:
 
