@@ -62,7 +62,10 @@ SBOM do not depend on the platform of the build.
 
 - An unsafe or case-colliding path is not an exception: it is reported as the error diagnostic SBM3012, and the engine
   stops after the payload step because an error diagnostic exists.
-- A file that is not a zip archive throws `InvalidDataException`; the engine converts it to SBM3007.
+- A file that is not a zip archive throws `InvalidDataException`, and an entry that cannot be decoded throws
+  `NotSupportedException` (an encryption or compression method that the zip reader does not support) or
+  `EndOfStreamException`; `IsUnreadableArchive` names these three, and every reader of a package (the generation
+  engine, the verifier) converts them to SBM3007 (decision D73).
 - A malformed nuspec (`XmlException`) is caught and treated as a missing nuspec.
 - I/O errors of the package file propagate to the caller; `SbomGenerator.Generate` wraps them as SBM9001.
 

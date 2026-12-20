@@ -940,3 +940,44 @@ sections:
           - SbomMarkCore-Decoration-SharedToolchain
         tests:
           - SbomMarkCore_Generate_VendoredCodeAndToolchain_DeclaredOnceNotTyped
+
+      - id: SbomMarkCore-System-HostileInput
+        title: >-
+          The library shall report a damaged or hostile SBOM, license expression, decoration variable file, decoration
+          or license policy pattern, package, assets file or dependency manifest with a coded diagnostic other than the
+          internal error SBM9001, thrown or returned, without ending the process, stalling or exhausting memory.
+        tags: [system]
+        justification: |
+          SbomMark reads files that its caller does not control: the SBOMs and packages of suppliers, the restore files
+          of a build, and decoration and policy files from shared repositories. A defect that such a file triggers must
+          be an error that names the file and its problem, never a crash of the build, a stall, or an internal error
+          that hides what is wrong. Fuzz testing found the inputs that broke this rule; the rule follows decision D73
+          (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Model-LongExpressions
+          - SbomMarkCore-Formats-UnreadableValues
+          - SbomMarkCore-Formats-ManyLicenses
+          - SbomMarkCore-Decoration-HostileInput
+          - SbomMarkCore-Conformance-LinearPatterns
+          - SbomMarkCore-Packaging-UnreadableArchive
+          - SbomMarkCore-Generation-MalformedInput
+        tests:
+          - SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes
+          - SbomMarkCore_Generate_HostileRestoreFiles_ReportedWithTheirCodes
+
+      - id: SbomMarkCore-System-FixedInputLimits
+        title: >-
+          The library shall read a license expression of at most 64 levels of parentheses and an SBOM embedded in a
+          package of at most 16 MiB, and shall report input beyond these fixed limits with a coded diagnostic: an
+          invalid license, or SBM3007 that names the limit.
+        tags: [system]
+        justification: |
+          A license expression nested many thousands of levels deep overflows the stack of a recursive parser, which
+          ends the process and cannot be caught, and a package of a few megabytes can hold an SBOM entry that expands to
+          gigabytes. Fixed limits, consistent with the limits that SbomMark already applies to its JSON and YAML input
+          and to the SBOMs of dependency packages, turn both into an ordinary diagnostic (decision D73).
+        children:
+          - SbomMarkCore-Model-ExpressionNestingLimit
+          - SbomMarkCore-Packaging-EmbeddedSbomLimit
+        tests:
+          - SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes

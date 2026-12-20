@@ -57,6 +57,12 @@ character outside the YAML character set, a malformed later document; the messag
 missing schema, a value of the wrong kind, a `noassertion` that is not `error`, `warning` or `ignore`, an entry that is
 not a single license term, and an exception without a `match` or a `reason`. The message names the reason.
 
+The exception patterns are compiled with `RegexOptions.NonBacktracking`, which matches in time linear in the length of
+the name, the `name@version` or the purl, so a pattern with many wildcards cannot make the evaluation time out; the
+timeout of 1 second stays as a second guard (decision D73). A pattern with so many wildcards that the automaton of the
+engine would be too large cannot be compiled (`NotSupportedException`) and is reported as SBM7305 when the policy is
+read.
+
 #### Dependencies
 
 - **RuleEngine** — `Aggregate`, and `ConformanceRule.Describe` for the component name.

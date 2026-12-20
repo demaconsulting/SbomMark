@@ -138,3 +138,16 @@ sections:
             tests:
               - ConformanceSubsystem_HostilePolicyYaml_RejectedSbm7305WithPosition
               - ConformanceSubsystem_PolicyAliasesWithinBound_Evaluated
+
+          - id: SbomMarkCore-Conformance-LinearPatterns
+            title: >-
+              The Conformance subsystem shall match the exception patterns of a license policy in time linear in the
+              length of the name, name and version, or purl that they are matched against, and shall report a pattern
+              with too many wildcards to compile as SBM7305.
+            justification: |
+              A license policy may come from an author that the caller does not control; a pattern with many wildcards
+              must not stall the check or end it with an internal error (decision D73).
+            children:
+              - SbomMarkCore-LicensePolicy-LinearPatterns
+            tests:
+              - ConformanceSubsystem_PolicyPattern_ManyWildcards_CheckedWithoutTimeout

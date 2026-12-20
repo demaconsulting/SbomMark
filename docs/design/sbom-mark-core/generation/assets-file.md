@@ -89,6 +89,10 @@ unparsable range counts as satisfied, because the check only exists to detect a 
   denied, a sharing violation, a folder in place of the file) is SBM3001 too and never escapes (decision D46).
 - A property of an unexpected JSON type is treated as absent, so a restore file of another tool version degrades to
   less information rather than an exception.
+- A library key of `libraries` or of a target that is not `name/version` (no slash, or a name or a version that is
+  empty or white space) and a dependency whose id is empty or white space throw `FormatException`, which is reported as
+  a malformed file (SBM3001): NuGet never writes them, and no component or package URL can be built from them (decision
+  D73).
 
 #### Dependencies
 

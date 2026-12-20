@@ -48,7 +48,9 @@ Per-type canonicalization applied while parsing:
 The parser follows the purl specification `pkg:type/namespace/name@version?qualifiers#subpath`:
 
 1. The text is trimmed, and the subpath (after the last `#`) and the qualifiers (after the last `?`) are split off
-   from the right. Subpath segments that are empty, `.` or `..` are dropped.
+   from the right. Subpath segments that are empty, `.` or `..` are dropped, before and after percent-decoding: the
+   canonical text writes `.` unencoded, so a segment `%2E` that was kept would be dropped when the canonical text is
+   parsed again, and the canonical text would not be stable (decision D73).
 2. The scheme must be `pkg` in any letter case; slashes after the scheme are ignored.
 3. The type runs to the next slash, is lowercased, and must consist of ASCII letters, digits, `.`, `+` and `-` and not
    start with a digit.

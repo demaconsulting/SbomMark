@@ -250,3 +250,29 @@ sections:
               - FormatsSubsystem_SaveSpdx22_WritesSpdx23NewNamespace
               - FormatsSubsystem_SaveCycloneDx17_Writes16WithWarnings
               - FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores
+
+          - id: SbomMarkCore-Formats-UnreadableValues
+            title: >-
+              The Formats subsystem shall refuse an SBOM with a string that escapes a surrogate without its pair as not
+              valid JSON (SBM1002), and an SBOM with a null array element or a CycloneDX timestamp that is not a date
+              and time as data of the wrong shape.
+            justification: |
+              JSON admits these values but no SBOM format does, and the readers cannot represent them; refusing them
+              keeps a damaged document an ordinary load error (decision D73).
+            children:
+              - SbomMarkCore-FormatDetector-UnreadableValues
+              - SbomMarkCore-CycloneDxReader-InvalidTimestamp
+            tests:
+              - FormatsSubsystem_Read_UnreadableValues_Refused
+
+          - id: SbomMarkCore-Formats-ManyLicenses
+            title: >-
+              The Formats subsystem shall read a CycloneDX component with any number of licenses as one conjunction and
+              write it in both formats with every license.
+            justification: |
+              A component can list thousands of licenses; the reader must not build a structure whose walks overflow
+              the stack (decision D73).
+            children:
+              - SbomMarkCore-CycloneDxReader-ManyLicenses
+            tests:
+              - FormatsSubsystem_ReadCycloneDx_ManyLicenses_WrittenWhole

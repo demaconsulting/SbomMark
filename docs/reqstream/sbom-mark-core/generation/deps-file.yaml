@@ -25,3 +25,13 @@ sections:
                   - DepsFile_Read_PublishedApp_ReadsLibrariesDependenciesAndFiles
                   - DepsFile_Read_NoRuntimeTarget_UsesLastTarget
                   - DepsFile_Read_Malformed_ReturnsNullOrEmpty
+
+              - id: SbomMarkCore-DepsFile-LibraryName
+                title: >-
+                  The DepsFile class shall not read a dependency manifest with a library key without a name, and shall
+                  read a key without a version.
+                justification: |
+                  A library without a name cannot identify a component; the caller reports the manifest as unreadable
+                  (SBM3019) (decision D73).
+                tests:
+                  - DepsFile_Read_LibraryKeyWithoutName_ReturnsNull

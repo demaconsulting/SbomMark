@@ -111,3 +111,23 @@ sections:
                   A package that cannot be read must never look verified.
                 tests:
                   - NupkgVerifier_Verify_BadInput_Rejected
+
+              - id: SbomMarkCore-NupkgVerifier-UnreadableArchive
+                title: >-
+                  The NupkgVerifier class shall report a package whose entries the zip reader cannot open, including an
+                  entry with an encryption or compression method that the reader does not support, as SBM3007.
+                justification: |
+                  Every failure of the zip reader on a damaged archive means that the package cannot be read (decision
+                  D73).
+                tests:
+                  - NupkgVerifier_UnreadableEntries_ThrowSbm3007
+
+              - id: SbomMarkCore-NupkgVerifier-SbomSizeLimit
+                title: >-
+                  The NupkgVerifier class shall read at most 16 MiB of an embedded SBOM and report a larger one as
+                  SBM3007 that names the entry and the limit.
+                justification: |
+                  The size is checked on the bytes that the entry delivers, so an entry that expands to gigabytes is
+                  never read into memory (decision D73).
+                tests:
+                  - NupkgVerifier_ReadEmbedded_SbomLargerThanLimit_ThrowsSbm3007

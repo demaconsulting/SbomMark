@@ -29,3 +29,7 @@ last one, and a hash that is not a SHA-512 is null. This scenario is tested by
 
 **DepsFile_Read_Malformed_ReturnsNullOrEmpty**: Text, an array and a missing file give null, and `{}` gives no entries.
 This scenario is tested by `DepsFile_Read_Malformed_ReturnsNullOrEmpty`.
+
+**DepsFile_Read_LibraryKeyWithoutName_ReturnsNull**: A dependency manifest whose library key is `/1.0.0` is not read
+(null); one whose library key `Lib` has no version is read with one entry of the name `Lib` and an empty version. This
+scenario is tested by `DepsFile_Read_LibraryKeyWithoutName_ReturnsNull`.

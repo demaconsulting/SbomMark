@@ -44,3 +44,23 @@ sections:
                   "No determination was made" and "there is no license" mean different things to recipients.
                 tests:
                   - LicenseValue_Parse_NoAssertionAndNone_Distinct
+
+              - id: SbomMarkCore-LicenseExpression-NestingLimit
+                title: >-
+                  The LicenseExpression class shall refuse an expression whose parentheses are nested deeper than 64
+                  levels as invalid, with a message that names the limit.
+                justification: |
+                  The parser descends once per level of parentheses, so the depth is bounded before it can overflow the
+                  stack (decision D73).
+                tests:
+                  - LicenseExpression_TryParse_NestedBeyondLimit_Fails
+
+              - id: SbomMarkCore-LicenseExpression-LongChains
+                title: >-
+                  The LicenseExpression class shall parse, render and list the license references of an expression of
+                  tens of thousands of terms joined by AND or OR, keeping the order of the terms.
+                justification: |
+                  The tree of a long chain must stay shallow, so that the recursive walks over it cannot overflow the
+                  stack (decision D73).
+                tests:
+                  - LicenseExpression_ToString_LongChain_RendersEveryTerm

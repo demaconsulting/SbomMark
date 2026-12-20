@@ -119,3 +119,8 @@ repository and description. An override that states both for the first and only 
 values of the first, replaces only the source of the second and keeps its description, gives no warning, and applying
 the decoration a second time leaves both packages as they were. This scenario is tested by the test of the same name
 (decision D65).
+
+**DecorationGlob_IsMatch_ManyWildcardsLongPath_ReturnsWithoutTimeout**: The patterns `*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b`
+and `**a**a**a**a**a**a**a**a**a**a**b`, which a backtracking engine explores exponentially, are matched against a path
+of 200 letters `a`; neither matches and neither times out. This scenario is tested by
+`DecorationGlob_IsMatch_ManyWildcardsLongPath_ReturnsWithoutTimeout`.

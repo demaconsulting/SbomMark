@@ -94,3 +94,11 @@ component and not that of the removed one. This scenario is tested by
 component carries a bag; changing only the extension payload changes the revision digest, changing only the source
 identity and format does not, and changing an interpreted field does. This scenario is tested by
 `ModelSubsystem_RevisionDigest_ExtensionChange_DigestChanges`.
+
+**ModelSubsystem_LicenseExpression_NestedBeyondLimit_Invalid**: `Apache-2.0` in 64 levels of parentheses parses as
+`Apache-2.0`; one level more is an invalid expression whose message says that it is nested deeper than 64 levels. This
+scenario is tested by `ModelSubsystem_LicenseExpression_NestedBeyondLimit_Invalid`.
+
+**ModelSubsystem_LicenseExpression_ManyTerms_RenderedInOrder**: `MIT AND (...)` with 25,000 license references joined by
+OR is parsed; its canonical text is its input, and its 25,000 references are listed in order, the last one last. This
+scenario is tested by `ModelSubsystem_LicenseExpression_ManyTerms_RenderedInOrder`.

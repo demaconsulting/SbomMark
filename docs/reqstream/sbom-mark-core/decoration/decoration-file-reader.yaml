@@ -149,3 +149,22 @@ sections:
                   - DecorationFileReader_Read_OverrideSourceAndDescription_AcceptedAndKept
                   - DecorationFileReader_Read_OverrideSource_NotAbsoluteHttpHttpsOrGit_RejectedSbm4009WithPosition
                   - DecorationFileReader_Read_OverrideDescription_EmptyOrBlank_RejectedSbm4009
+
+              - id: SbomMarkCore-DecorationFileReader-UnreadableVariables
+                title: >-
+                  The DecorationFileReader class shall report a variable file with a name or a value that escapes a
+                  surrogate without its pair as SBM4010.
+                justification: |
+                  Such a name or value is not text, so it cannot become a variable (decision D73).
+                tests:
+                  - VariableFileReader_UnpairedSurrogate_IsSbm4010
+
+              - id: SbomMarkCore-DecorationFileReader-ComplexPatterns
+                title: >-
+                  The DecorationFileReader class shall report a files glob or a match name pattern with so many
+                  wildcards that the matcher cannot compile it as SBM4009 at its position.
+                justification: |
+                  The linear-time matcher bounds the size of its automaton; a pattern beyond it is an invalid value of
+                  the file, not a failure when the decoration is applied (decision D73).
+                tests:
+                  - DecorationFileReader_Read_PatternWithTooManyWildcards_IsSbm4009

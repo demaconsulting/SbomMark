@@ -115,3 +115,8 @@ from a `packages.config` has complete dependencies when every package could be r
 dependencies come from the nuspec alone, and unknown dependencies, in the subject and in the package that needs it, when
 a folder holds another version or a dependency is not installed. These scenarios are tested by the tests of the same
 names (see *PackagesConfigDetector Verification*).
+
+**GenerationEngine_Run_UnreadableEntries_ReportsSbm3007**: A package whose entries are marked as encrypted is given to
+the engine; on .NET 11, whose zip reader refuses them, the run fails with SBM3007 that names the package, and on .NET
+10, whose zip reader ignores the flag, the run completes. This scenario is tested by
+`GenerationEngine_Run_UnreadableEntries_ReportsSbm3007`.

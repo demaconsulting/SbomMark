@@ -184,3 +184,12 @@ name (decision D65).
 **DecorationFileReader_Read_OverrideDescription_EmptyOrBlank_RejectedSbm4009**: A `description` that is empty, blank or
 has no value is SBM4009 that says that `overrides[0].description` must be a non-empty string, and not the unknown-key
 error SBM4003. This scenario is tested by the test of the same name (decision D65).
+
+**VariableFileReader_UnpairedSurrogate_IsSbm4010**: Variable files whose member name, value, version of a capture, or
+member name next to a capture escape a surrogate without its pair are each rejected with one SBM4010 whose message says
+that a name or a value is not valid text. This scenario is tested by `VariableFileReader_UnpairedSurrogate_IsSbm4010`.
+
+**DecorationFileReader_Read_PatternWithTooManyWildcards_IsSbm4009**: A decoration whose component has a files glob of a
+thousand wildcards and whose override matches a name pattern of a thousand wildcards is refused with two SBM4009 that
+say the pattern has too many wildcards; an override whose name pattern has five hundred wildcards is read. This scenario
+is tested by `DecorationFileReader_Read_PatternWithTooManyWildcards_IsSbm4009`.

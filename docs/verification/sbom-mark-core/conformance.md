@@ -111,3 +111,8 @@ gives SBM7001 for it alone in every mode; a supplier that a decoration states re
 and the saved and loaded CycloneDX document gives the same findings in a check, next to the first-party SBM7001. These
 scenarios are tested by the tests of the same names (and, for the rules on hand-built models, see *RuleEngine
 Verification*).
+
+**ConformanceSubsystem_PolicyPattern_ManyWildcards_CheckedWithoutTimeout**: The conformant model, whose components get a
+200-letter name, is checked with a license policy file whose exception pattern has fifteen wildcards; the check
+completes and reports no internal error. A policy file whose exception pattern has a thousand wildcards is refused with
+SBM7305. This scenario is tested by `ConformanceSubsystem_PolicyPattern_ManyWildcards_CheckedWithoutTimeout`.

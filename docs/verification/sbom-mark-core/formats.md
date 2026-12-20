@@ -197,3 +197,13 @@ occurrences of `CycloneDX 1.7 only data`. This scenario is tested by
 **FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores**: A CycloneDX document with a service is saved as
 CycloneDX and as SPDX; the CycloneDX save reports no SBM2006 warning and the SPDX save reports the services. This
 scenario is tested by `FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores`.
+
+**FormatsSubsystem_Read_UnreadableValues_Refused**: An SPDX document with an unpaired surrogate escape in a package name
+is refused with SBM1002, one with a null package is refused with SBM1003, and a CycloneDX document whose timestamp is
+`tomorrow` is detected and then fails the read of its reader with a JSON error. This scenario is tested by
+`FormatsSubsystem_Read_UnreadableValues_Refused`.
+
+**FormatsSubsystem_ReadCycloneDx_ManyLicenses_WrittenWhole**: A CycloneDX component with 20,000 license entries of
+`Apache-2.0` is loaded; its license is the conjunction of the 20,000 identifiers, and the document written as SPDX and
+as CycloneDX reads back to the same license. This scenario is tested by
+`FormatsSubsystem_ReadCycloneDx_ManyLicenses_WrittenWhole`.

@@ -2797,6 +2797,60 @@ package, set `SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `Subjec
 `*.deps.json` files of the folder and from the `packages.config` files that `PackagesConfigs` names (with
 `PackagesDirectory`), which also work for a package and for an installer.
 
+## Damaged and Hostile Input
+
+SbomMark reads files that you may not control: the SBOMs and packages of your suppliers, the restore files of a build,
+and decoration, variable and license policy files from a shared repository or a pull request. A damaged or hostile file
+is reported with the diagnostic code of its problem, like any other invalid input, and never ends the process, stalls
+the build or exhausts its memory. The internal error `SBM9001` means a defect of SbomMark, never a property of your
+input; report it with the file that caused it. The readers are fuzz tested with SharpFuzz and libFuzzer, and every input
+that once broke them is part of the tests (see `fuzz/README.md` in the repository).
+
+- An SBOM whose strings escape a surrogate without its pair (`"\uD800"`, which JSON allows but which is not text) is
+  `SBM1002`; an SBOM with a null array element, or a CycloneDX timestamp that is not a date and time, is `SBM1003`.
+- A license expression nested deeper than the limit below is an invalid license: a loaded SBOM replaces it by
+  `NOASSERTION` with `SBM1104`, and a decoration or a license policy refuses it. An expression may join any number of
+  licenses.
+- A package whose entries the zip reader cannot decode (an encryption or compression method that .NET does not
+  support), or whose embedded SBOM is larger than the limit below, is `SBM3007`.
+- An assets file whose library key is not `name/version`, or whose dependency has no id, is `SBM3001`; a `*.deps.json`
+  file whose library has no name is `SBM3019`. NuGet never writes either.
+- A variable file whose name or value escapes a surrogate without its pair is `SBM4010`.
+- The wildcards of decoration globs and license policy exceptions are matched in time linear in the name or path, so
+  a pattern with many wildcards cannot stall a run; a pattern with so many wildcards (about a thousand) that it cannot
+  be compiled is an invalid value, `SBM4009` in a decoration and `SBM7305` in a license policy.
+- A package URL subpath segment that decodes to `.` or `..` (`%2E`) is dropped like a plain `.` segment.
+
+**Change in 0.2.0**: before 0.2.0, a license expression nested many thousands of levels deep, or a chain of about ten
+thousand licenses, ended the process with a stack overflow; an embedded SBOM that expands to more than 2 GiB, an entry
+that the zip reader of .NET 11 cannot decode, and a variable file with an unpaired surrogate escaped as an exception
+that the API does not document; and the other inputs of the list above, and a pattern whose match timed out, were
+the internal error `SBM9001`. A package URL subpath segment `%2E` was kept.
+
+### Fixed Limits
+
+The limits are fixed and cannot be configured. Each is checked on the data that is actually read (never on a size that
+a file or an archive header claims), and input beyond it is reported with the code in the table:
+
+| Input | Limit | Beyond the limit |
+| :---- | :---- | :--------------- |
+| JSON nesting of an SBOM, an assets file or a `*.deps.json` file | 64 levels | `SBM1002`, `SBM3001`, `SBM3019` |
+| YAML nesting of a decoration or license policy file | 64 levels | `SBM4001`, `SBM7305` |
+| Aliases of a license policy file, expanded | 100,000 nodes | `SBM7305` |
+| Parentheses of a license expression | 64 levels | invalid license (`SBM1104` in an SBOM) |
+| Variable file | 1 MiB | `SBM4010` |
+| Assets file | 128 MiB | `SBM3001` |
+| Nuspec, `packages.config` | 4 MiB each | the nuspec is ignored, `SBM3036` |
+| License or notice file in a package | 4 MiB | the text is ignored |
+| SBOM of a dependency package, input SBOM | 16 MiB | `SBM3029`, `SBM3041` |
+| SBOM embedded in a package that is read, verified or extracted | 16 MiB | `SBM3007` |
+
+See *YAML Version and Limits* for the rules of the YAML files and *Embedded SBOMs of Dependencies* for the search of a
+dependency package.
+
+**Change in 0.2.0**: the limits of license expressions and of the SBOM embedded in a package that is read, verified or
+extracted are new.
+
 # Diagnostics Reference
 
 This chapter lists every diagnostic code of the catalog, in order, with its severity, what it means and what to do. A
@@ -2829,10 +2883,11 @@ code `SBM5008` was never assigned.
 ## Reading and Loading (SBM1xxx)
 
 - **SBM1001** (error): the SBOM file was not found. Remedy: check the path and the working directory.
-- **SBM1002** (error): the input is not valid JSON. Remedy: the file is truncated or is not JSON (SbomMark reads JSON
-  only); regenerate or download it again.
-- **SBM1003** (error): the input is valid JSON, but it is not a CycloneDX or an SPDX SBOM. Remedy: check that the file
-  is an SBOM and not another JSON document; the message names what is missing.
+- **SBM1002** (error): the input is not valid JSON, or a string escapes a surrogate without its pair, which is not
+  text. Remedy: the file is truncated or is not JSON (SbomMark reads JSON only); regenerate or download it again.
+- **SBM1003** (error): the input is valid JSON, but it is not a CycloneDX or an SPDX SBOM: it lacks the members of a
+  format, a value has the wrong type (for example a timestamp that is not a date), or an array has a null element.
+  Remedy: check that the file is an SBOM and not another JSON document; the message names what is missing or wrong.
 - **SBM1004** (error): the format or the version is not supported (CycloneDX 1.3 and earlier, SPDX 2.1 and earlier,
   SPDX 3.0). Remedy: produce the SBOM in CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3.
 - **SBM1101** (warning): dangling references were dropped: a relationship or dependency named an element that the
@@ -2896,8 +2951,9 @@ source format when the data matters, or to accept the loss.
 ## Generation (SBM3xxx)
 
 - **SBM3001** (error): the restore graph runs, because the `project-assets` detector is selected or by default for a
-  package with `--assets`, and no assets file is bound, or the file is missing or not a supported version. Remedy:
-  restore the project and pass `--assets obj/project.assets.json`.
+  package with `--assets`, and no assets file is bound, or the file is missing, not a supported version, or malformed
+  (for example a library key that is not `name/version`). Remedy: restore the project and pass
+  `--assets obj/project.assets.json`.
 - **SBM3002** (error): an assets file is not bound to a target framework, or the bound target is not in the file.
   Remedy: name a target that the file has, for example `"obj/project.assets.json;tfm=net10.0"`.
 - **SBM3003** (warning): packages were not found in the local package folders, so their license and supplier are
@@ -2913,8 +2969,9 @@ source format when the data matters, or to accept the loss.
 - **SBM3006** (warning): the supplier is missing, or repeats the package id or the project name of the assets file,
   which is a name and not an organization (the SDK defaults the authors to the assembly name, which is usually one of
   the two). Remedy: set the supplier (`--supplier`, `SbomMarkSupplier`) to the organization that ships the package.
-- **SBM3007** (error): the package or folder is missing, the package is not a readable zip archive or has no nuspec
-  with an id and a version, or a folder lacks its subject name and version. The commands that read a package (`verify`,
+- **SBM3007** (error): the package or folder is missing, the package is not a readable zip archive (including an entry
+  that the zip reader cannot decode) or has no nuspec with an id and a version, an SBOM embedded in the package is
+  larger than 16 MiB, or a folder lacks its subject name and version. The commands that read a package (`verify`,
   `check`, `extract` and `report`) report a missing or broken package with this code. Remedy: check the path and that
   the file is a complete `.nupkg`; give a folder `--subject-name` and `--subject-version`.
 - **SBM3008** (warning): the payload is empty. Remedy: check that you named the right package or folder and that it was
@@ -3044,7 +3101,8 @@ source format when the data matters, or to accept the loss.
 - **SBM4008** (warning): a `files` pattern matched no file. Remedy: correct the glob, or remove it.
 - **SBM4009** (error): a value is invalid; the message names the key. Remedy: correct the value.
 - **SBM4010** (error): a variable file is missing, too large, not valid JSON or not one of its two shapes, or has an
-  invalid name or a value that is not a string. Remedy: write a flat JSON object of strings, or a VersionMark capture.
+  invalid name, a value that is not a string, or a name or value that is not valid text. Remedy: write a flat JSON
+  object of strings, or a VersionMark capture.
 
 ## MSBuild and Packaging (SBM5xxx)
 

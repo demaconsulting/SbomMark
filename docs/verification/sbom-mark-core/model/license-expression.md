@@ -55,3 +55,12 @@ is tested by `LicenseExpression_ToString_NestedOr_KeepsNeededParentheses`.
 their kinds are `NoAssertion`, `None` and `Expression`, the NONE value renders as `NONE`, the NOASSERTION and NONE
 values are not equal, and the values of `mit` and `MIT` are equal. This scenario is tested by
 `LicenseValue_Parse_NoAssertionAndNone_Distinct`.
+
+**LicenseExpression_TryParse_NestedBeyondLimit_Fails**: `MIT` in 64 levels of parentheses parses and renders as `MIT`;
+in 65 levels, and in 20,000 levels, it is refused as invalid with a message that names the limit of 64, without
+overflowing the stack of the parser. This scenario is tested by `LicenseExpression_TryParse_NestedBeyondLimit_Fails`.
+
+**LicenseExpression_ToString_LongChain_RendersEveryTerm**: A chain of 30,000 terms joined by OR and a chain of 30,000
+license references joined by AND are parsed, and 30,000 copies of `MIT` are joined by `Join`; each renders as its input
+text in the order of its terms, and the 30,000 references are listed, the first one first, without overflowing the
+stack. This scenario is tested by `LicenseExpression_ToString_LongChain_RendersEveryTerm`.

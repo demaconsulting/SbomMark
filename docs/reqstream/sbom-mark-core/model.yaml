@@ -118,3 +118,27 @@ sections:
               - SbomMarkCore-SbomIdentity-Revision
             tests:
               - ModelSubsystem_RevisionDigest_ExtensionChange_DigestChanges
+
+          - id: SbomMarkCore-Model-ExpressionNestingLimit
+            title: >-
+              The Model subsystem shall refuse a license expression nested deeper than 64 levels of parentheses as an
+              invalid expression.
+            justification: |
+              Parentheses nested many thousands of levels deep would overflow the stack of the parser and end the
+              process; 64 levels is the nesting limit of the other inputs of SbomMark (decision D73).
+            children:
+              - SbomMarkCore-LicenseExpression-NestingLimit
+            tests:
+              - ModelSubsystem_LicenseExpression_NestedBeyondLimit_Invalid
+
+          - id: SbomMarkCore-Model-LongExpressions
+            title: >-
+              The Model subsystem shall hold, render and walk a license expression of any number of terms, in the order
+              of its terms, without ending the process.
+            justification: |
+              An SBOM can join thousands of licenses with AND or OR; walking them one level per term would overflow the
+              stack and end the process (decision D73).
+            children:
+              - SbomMarkCore-LicenseExpression-LongChains
+            tests:
+              - ModelSubsystem_LicenseExpression_ManyTerms_RenderedInOrder

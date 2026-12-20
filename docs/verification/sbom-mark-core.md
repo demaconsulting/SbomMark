@@ -550,3 +550,20 @@ tested by the FileAssert test `SpdxTools_Corpus_Validated` in `.fileassert.yaml`
 package, accept every exported CycloneDX document and reject the negative control (an unknown component type); this is
 independent evidence that the library writes valid CycloneDX 1.6. This scenario is tested by the FileAssert test
 `PythonJsonSchema_Corpus_Validated` in `.fileassert.yaml`.
+
+**SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes**: A CycloneDX document with a null component and one whose
+timestamp holds NUL characters are each rejected with SBM1003, and one whose component name escapes a surrogate without
+its pair with SBM1002, never SBM9001; a component with 20,000 license entries loads, and the SPDX document saved from it
+holds the conjunction of the 20,000 licenses. This scenario is tested by
+`SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes`.
+
+**SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes**: A CycloneDX license expression in 65 levels of
+parentheses loads with the warning SBM1104 (the invalid license is replaced by NOASSERTION), while one in 64 levels
+loads as `MIT` without it; a package whose embedded CycloneDX SBOM expands to one byte more than 16 MiB is refused by
+`NupkgSbom.ReadEmbedded` with one SBM3007 that names the limit. This scenario is tested by
+`SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes`.
+
+**SbomMarkCore_Generate_HostileRestoreFiles_ReportedWithTheirCodes**: A folder whose dependency manifest has a library
+key without a name generates with the warning SBM3019, and the same folder bound to an assets file whose library key has
+no version fails with SBM3001 and without SBM9001. This scenario is tested by
+`SbomMarkCore_Generate_HostileRestoreFiles_ReportedWithTheirCodes`.

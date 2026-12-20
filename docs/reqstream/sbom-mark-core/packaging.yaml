@@ -203,3 +203,27 @@ sections:
               - SbomMarkCore-NupkgExtractor-InvalidNamespaceBase
             tests:
               - PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid
+
+          - id: SbomMarkCore-Packaging-UnreadableArchive
+            title: >-
+              The Packaging subsystem shall report a package whose entries the zip reader cannot open as SBM3007 when it
+              reads, verifies or extracts the SBOMs of the package, and shall then write no file.
+            justification: |
+              A damaged or hostile package must be an ordinary error that names the package, not an exception that the
+              API does not document (decision D73).
+            children:
+              - SbomMarkCore-NupkgVerifier-UnreadableArchive
+            tests:
+              - PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007
+
+          - id: SbomMarkCore-Packaging-EmbeddedSbomLimit
+            title: >-
+              The Packaging subsystem shall refuse a package whose embedded SBOM is larger than 16 MiB with SBM3007 that
+              names the entry and the limit, when it reads, verifies or extracts the SBOMs of the package.
+            justification: |
+              A package of a few megabytes can hold an entry that expands to gigabytes; the limit is the one of an SBOM
+              that a dependency package carries (decision D73).
+            children:
+              - SbomMarkCore-NupkgVerifier-SbomSizeLimit
+            tests:
+              - PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007

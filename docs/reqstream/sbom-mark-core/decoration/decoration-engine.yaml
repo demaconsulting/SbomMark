@@ -143,3 +143,13 @@ sections:
                   Decisions document).
                 tests:
                   - DecorationEngine_Apply_OverrideSourceAndDescription_ReplaceDetectedValues
+
+              - id: SbomMarkCore-DecorationEngine-LinearGlobs
+                title: >-
+                  The DecorationEngine class shall match a glob pattern with any number of wildcards against a long name
+                  or path without the match timing out.
+                justification: |
+                  A backtracking match of a pattern such as *a*a*a*b grows exponentially with the length of the name and
+                  would time out as an internal error (decision D73).
+                tests:
+                  - DecorationGlob_IsMatch_ManyWildcardsLongPath_ReturnsWithoutTimeout
