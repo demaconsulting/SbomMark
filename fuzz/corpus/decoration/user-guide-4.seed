@@ -1,0 +1,12 @@
+# build-tools/wix.yaml
+schema: sbommark-decoration/1
+components:
+  - id: wix
+    name: WiX Toolset SDK
+    version: ${wix}
+    kind: application
+    supplier: { organization: .NET Foundation }
+    license: MS-RL
+    purl: pkg:nuget/WixToolset.Sdk@${wix}
+relationships:
+  - { from: subject, type: depends-on, to: wix, scope: build }

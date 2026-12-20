@@ -1,0 +1,32 @@
+schema: sbommark-decoration/1
+variables:
+  tool-version: "2.0"
+components:
+  - id: tool
+    name: Fuzz.Tool
+    version: ${version}
+    kind: application
+    supplier: { organization: "${vendor}", url: "https://example.com/" }
+    manufacturer: { organization: Fuzz Maker }
+    license: MIT OR Apache-2.0
+    concluded-license: MIT
+    copyright: Copyright Fuzz
+    purl: pkg:generic/fuzz-tool@${tool-version}
+    cpe: cpe:2.3:a:fuzz:tool:2.0:*:*:*:*:*:*:*
+    source: https://github.com/fuzz/tool
+    description: A tool
+    linkage: static
+    dependencies-complete: true
+    files: [ "lib/**/*.dll", "*.txt" ]
+relationships:
+  - { from: subject, type: depends-on, scope: build, to: tool, comment: a comment }
+  - { from: tool, type: derived-from, to: "purl:pkg:nuget/Fuzz.Dep@1.0.0" }
+overrides:
+  - match: { name: "Fuzz.*", version: 1.0.0 }
+    supplier: { person: A Person }
+    license: Apache-2.0
+    scope: runtime
+    linkage: dynamic
+  - match: { purl: "pkg:nuget/Fuzz.Dep@1.0.0" }
+    concluded-license: Apache-2.0
+    description: The dependency

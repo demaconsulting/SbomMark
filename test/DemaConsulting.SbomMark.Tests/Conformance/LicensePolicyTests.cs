@@ -348,4 +348,48 @@ public class LicensePolicyTests
             File.Delete(path);
         }
     }
+
+    /// <summary>
+    ///     Proves that an exception pattern with many wildcards is matched against a long component name without the
+    ///     match timing out: the pattern is matched in time linear in the name.
+    /// </summary>
+    [Fact]
+    public void LicensePolicy_Evaluate_ManyWildcardsLongName_EvaluatesWithoutTimeout()
+    {
+        // Arrange: a name of 200 letters a, which a backtracking match of the pattern would explore exponentially
+        var model = ModelWith((new string('a', 200), "GPL-3.0-only"));
+        const string Policy = """
+            schema: sbommark-license-policy/1
+            allow: [MIT]
+            exceptions:
+              - match: "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"
+                reason: Never matches
+            """;
+
+        // Act: evaluate
+        var finding = Assert.Single(Evaluate(Policy, model));
+
+        // Assert: the component is not exempt and is reported, with no timeout
+        Assert.Equal("SBM7302", finding.Code);
+    }
+
+    /// <summary>
+    ///     Proves that an exception pattern with so many wildcards that the matcher cannot compile it is an invalid
+    ///     policy (SBM7305), not an internal error.
+    /// </summary>
+    [Fact]
+    public void LicensePolicy_Parse_PatternWithTooManyWildcards_IsSbm7305()
+    {
+        // Arrange: an exception pattern of a thousand wildcards
+        var policy = "schema: sbommark-license-policy/1\nallow: [MIT]\nexceptions:\n  - match: '" +
+                     string.Concat(Enumerable.Repeat("*a", 1000)) + "'\n    reason: too many\n";
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => LicensePolicy.Parse(policy, "policy.yaml"));
+
+        // Assert
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM7305", diagnostic.Code);
+        Assert.Contains("too many wildcards", diagnostic.Message, StringComparison.Ordinal);
+    }
 }

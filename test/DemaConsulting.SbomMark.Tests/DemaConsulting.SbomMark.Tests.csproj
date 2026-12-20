@@ -85,6 +85,15 @@
     <ProjectReference Include="..\..\src\DemaConsulting.SbomMark\DemaConsulting.SbomMark.csproj" />
   </ItemGroup>
 
+  <!-- Fuzz Corpus Replay: the targets of the fuzz harness (fuzz/DemaConsulting.SbomMark.Fuzz, outside the solution) are
+       compiled into this assembly from their source files, so the seed corpora are replayed on every test run through
+       the same code the fuzzer drives, without a dependency on the fuzzing libraries. The seeds are copied next to the
+       tests. -->
+  <ItemGroup>
+    <Compile Include="..\..\fuzz\DemaConsulting.SbomMark.Fuzz\Targets\**\*.cs" LinkBase="Fuzz\Targets" />
+    <None Include="..\..\fuzz\corpus\**\*.seed" Link="Fuzz\Corpus\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Banned-API analyzer (build-only): BannedSymbols.txt bans Path.Combine (CodeQL cs/path-combine) -->
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">

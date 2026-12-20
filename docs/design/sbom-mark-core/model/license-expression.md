@@ -128,6 +128,15 @@ identifier, a word after `WITH` that is not an SPDX license exception identifier
 throws `ArgumentNullException` for a null expression. The readers turn an invalid license of a loaded document into
 NOASSERTION with SBM1104 (see *Formats Design*).
 
+Hostile expressions are bounded so that no expression can end the process (decision D73). The parser counts the open
+parentheses and refuses an expression nested deeper than `MaxNestingDepth` (64 levels, the nesting limit of SbomMark's
+JSON and YAML inputs) with a message that names the limit, before it descends into the next level. A chain of one
+operator (`A OR B OR C ...`) is collected into a list and built by `Join` as a balanced tree, so a chain of n terms is
+log2(n) levels deep and the recursive walks over the tree (`ToString`, `GetLicenseRefs`, the license policy, the
+CycloneDX writer) stay shallow for any number of terms. Because operands of one operator are never parenthesized, the
+canonical text of a balanced tree is the text of the chain. The CycloneDX reader joins a list of licenses with `Join`
+too.
+
 #### Dependencies
 
 - **SpdxLicenseList** — `TryGetLicense` and `TryGetException` validate the identifiers and give their canonical

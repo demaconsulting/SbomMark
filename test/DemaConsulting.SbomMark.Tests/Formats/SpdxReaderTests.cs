@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using System.Text.Json;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
@@ -504,5 +505,40 @@ public class SpdxReaderTests
         Assert.Equal(["comment", "relationships"], model.Extensions!.Members.Keys);
         Assert.Contains("GENERATED_FROM", model.Extensions.Members["relationships"], StringComparison.Ordinal);
         Assert.Empty(model.UnrestoredCategories);
+    }
+
+    /// <summary>
+    ///     Proves that a null element in an array that the SPDX types define fails the read with a JSON error, which
+    ///     the load reports as not an SBOM (SBM1003): the packages, the creators, the snippets and the checksums of a
+    ///     package.
+    /// </summary>
+    /// <param name="json">The document with a null element in a defined array.</param>
+    [Theory]
+    [InlineData("{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[null]}")]
+    [InlineData("{\"spdxVersion\":\"SPDX-2.3\",\"creationInfo\":{\"created\":\"2025-01-01T00:00:00Z\",\"creators\":[null]}}")]
+    [InlineData("{\"spdxVersion\":\"SPDX-2.3\",\"snippets\":[null]}")]
+    [InlineData("{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[{\"SPDXID\":\"SPDXRef-A\",\"name\":\"A\",\"checksums\":[null]}]}")]
+    public void SpdxReader_Read_NullArrayElement_ThrowsJsonException(string json)
+    {
+        // Act / Assert: the read fails with a JSON error
+        Assert.ThrowsAny<JsonException>(() => ReadSpdx(json));
+    }
+
+    /// <summary>
+    ///     Proves that a null element of an array in a member that the SPDX types do not define is kept in the
+    ///     extension bag, at the document level and in a package.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_ExtensionArrayWithNull_KeptInBag()
+    {
+        // Arrange: an unknown document member and an unknown package member, each holding a null element
+        var json = SpdxDocument(SpdxPackage("App", ",\"x-foo\":[null,1]"), string.Empty, extra: "\"x-top\":[null],");
+
+        // Act
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: both members are kept with their null elements
+        Assert.Equal("[null]", model.Extensions!.Members["x-top"]);
+        Assert.Equal("[null,1]", model.Components["SPDXRef-App"].Extensions!.Members["x-foo"]);
     }
 }

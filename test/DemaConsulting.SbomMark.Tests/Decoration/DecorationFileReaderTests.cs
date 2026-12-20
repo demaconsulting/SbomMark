@@ -780,4 +780,26 @@ public class DecorationFileReaderTests
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
+
+    /// <summary>
+    ///     Proves that a files glob and a name pattern with so many wildcards that the matcher cannot compile them are
+    ///     invalid values (SBM4009) at their positions, while a pattern with five hundred wildcards is accepted.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_PatternWithTooManyWildcards_IsSbm4009()
+    {
+        // Arrange: patterns of a thousand wildcards, and one of five hundred
+        var tooMany = string.Concat(Enumerable.Repeat("*a", 1000));
+        var accepted = string.Concat(Enumerable.Repeat("*a", 500));
+
+        // Act
+        var diagnostics = Fail(Header +
+            "components:\n  - id: a\n    name: A\n    files: [\"" + tooMany + "\"]\n" +
+            "overrides:\n  - match: { name: \"" + tooMany + "\" }\n    supplier: { organization: X }\n");
+        var read = Read(Header + "overrides:\n  - match: { name: \"" + accepted + "\" }\n    supplier: { organization: X }\n");
+
+        // Assert: one SBM4009 for each pattern, with its line
+        Assert.Equal(2, diagnostics.Count(d => d.Code == "SBM4009" && d.Message.Contains("too many wildcards", StringComparison.Ordinal)));
+        Assert.Single(read.Overrides);
+    }
 }

@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "targets": {
+    "net8.0": { "Fuzz.Dep/1.0.0": { "type": "package" } },
+    "net10.0": {
+      "Fuzz.Dep/1.0.0": { "type": "package", "runtime": { "lib/net10.0/Fuzz.Dep.dll": {} } }
+    }
+  },
+  "libraries": {
+    "Fuzz.Dep/1.0.0": {
+      "sha512": "x",
+      "type": "package",
+      "path": "fuzz.dep/1.0.0",
+      "files": ["fuzz.dep.nuspec", "lib/net10.0/Fuzz.Dep.dll"]
+    }
+  },
+  "packageFolders": { "/fuzz/packages\\": {} },
+  "project": {
+    "version": "1.0.0",
+    "restore": { "projectName": "Fuzz.App", "frameworks": { "net10.0": { "projectReferences": {} } } },
+    "frameworks": { "net10.0": { "dependencies": { "Fuzz.Dep": { "target": "Package", "version": "[1.0.0, )" } } } }
+  }
+}

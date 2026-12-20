@@ -1,0 +1,16 @@
+{
+  "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0/linux-x64" },
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {},
+    ".NETCoreApp,Version=v10.0/linux-x64": {
+      "Fuzz.App/1.0.0": { "dependencies": { "Fuzz.Dep": "1.0.0", "runtimepack.Microsoft.NETCore.App.Runtime.linux-x64": "10.0.0" }, "runtime": { "Fuzz.App.dll": {} } },
+      "Fuzz.Dep/1.0.0": { "runtime": { "lib/net10.0/Fuzz.Dep.dll": { "assemblyVersion": "1.0.0.0" } }, "native": { "runtimes/linux-x64/native/native.so": {} } },
+      "runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/10.0.0": { "runtime": { "System.Private.CoreLib.dll": {} } }
+    }
+  },
+  "libraries": {
+    "Fuzz.App/1.0.0": { "type": "project", "serviceable": false, "sha512": "" },
+    "Fuzz.Dep/1.0.0": { "type": "package", "serviceable": true, "sha512": "sha512-AAAA", "path": "fuzz.dep/1.0.0" },
+    "runtimepack.Microsoft.NETCore.App.Runtime.linux-x64/10.0.0": { "type": "runtimepack", "serviceable": false, "sha512": "" }
+  }
+}

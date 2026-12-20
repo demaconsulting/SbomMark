@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D72. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D73. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -27,7 +27,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D72, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D73, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -264,6 +264,18 @@ The summary lists every decision, D1 to D72, in order, each with the status that
   under the default base when that is not an absolute http or https URI without a query or a fragment;
   `extract --namespace-base` and `SbomExtractOptions.NamespaceBase` of `NupkgSbom.Extract` set the base explicitly
   (SBM3011 when invalid, no file written); the CycloneDX revision is unchanged (refines D19 and D21; D8 unchanged).
+- **D73** (**Accepted (orchestrator, owner-delegated)**, 2026-12-20; hostile input): Damaged and hostile input is
+  reported with its diagnostic code, and the internal error SBM9001 is always a defect, never a design outcome. Fixed
+  limits: a license expression nests at most 64 levels of parentheses (deeper is an invalid expression), and an SBOM
+  embedded in a package is read for at most 16 MiB, and at most 32 SBOMs and 32 MiB of them from one package, only the
+  SBOMs that are used being read (beyond is SBM3007). Chains of one license operator are balanced
+  trees; strings with an unpaired surrogate escape are SBM1002 and a null element of an array that a format defines
+  SBM1003 (a member that the format does not define keeps it); every zip reader failure
+  is SBM3007; glob and policy patterns are matched by the non-backtracking engine (a pattern too large for it is an
+  invalid value); assets and dependency manifest entries without an identity are malformed; purl subpath segments that
+  decode to dots are dropped. Readers of untrusted input are fuzz tested with SharpFuzz and libFuzzer. No new diagnostic
+  code and no public API change. The direct reads of files that the caller names (an SBOM to load, a decoration or
+  license policy file, the dependency manifests of a payload folder) are not size-limited yet (GitHub issue #71).
 
 ## Decisions
 
@@ -3400,6 +3412,89 @@ The summary lists every decision, D1 to D72, in order, each with the status that
   the default base gives the same bytes as before. CycloneDX sidecars are unchanged: they keep the serial number and
   increment the version. `extract --namespace-base` lets a release move the SPDX sidecar to another base, for example
   the address of the release assets.
+
+### D73. Hostile input: containment, fixed limits and fuzz testing
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-20. It refines D12 (the reads of untrusted package
+  data), D19 (the reading, verification and extraction of embedded SBOMs) and D71 (the bounds of untrusted input). It
+  adds no diagnostic code and changes no public API.
+- **Context**: SbomMark reads files that its caller does not control: the SBOMs and packages of suppliers, the restore
+  files of a build, and decoration, variable and license policy files. A fuzz campaign with SharpFuzz and libFuzzer
+  (see `fuzz/README.md`) over sixteen targets found inputs that ended the process with a stack overflow (a license
+  expression nested twenty thousand levels deep, and a chain of ten thousand licenses whose rendering recursed once per
+  term), inputs that escaped the API as an undocumented exception (an escaped surrogate without its pair in a variable
+  file; an entry that the zip reader of .NET 11 refuses with `NotSupportedException`; an SBOM entry of a package that
+  expands beyond 2 GiB, which exhausts a `MemoryStream`), and inputs that ended in the internal error SBM9001 (a null
+  array element and an unpaired surrogate in an SBOM, a CycloneDX timestamp that is not a date, a glob or policy
+  pattern whose backtracking match timed out, and an assets file or dependency manifest whose library has no name or
+  no version, which made an invalid package URL). The final campaign found two more: a glob or policy pattern with
+  about a thousand wildcards, which the non-backtracking engine of item 5 cannot compile, and a package URL subpath
+  segment `%2E`, whose canonical text was not stable.
+- **Decision**:
+  1. **SBM9001 is a defect.** The safety nets of the public API that turn an unexpected exception into SBM9001 stay,
+     but no input may reach them by design: every damaged or hostile input is reported with the code of its problem.
+     The fuzz targets treat SBM9001, and any exception that the API does not document, as a crash.
+  2. **License expressions.** Parentheses nest at most 64 levels, the nesting limit of the JSON and YAML inputs (D71);
+     a deeper expression is invalid, which every caller already reports (an SBOM replaces it by NOASSERTION with
+     SBM1104, a decoration or a policy refuses it). A chain of one operator is built as a balanced tree, by the parser
+     and by the CycloneDX reader that joins a list of licenses, so every recursive walk over a tree is as deep as the
+     logarithm of its terms. The canonical text is unchanged: operands of one operator are never parenthesized.
+  3. **Values that no SBOM format admits.** Before any reader runs, the format detector refuses a string or a name
+     that escapes a surrogate without its pair (SBM1002, as text that is not valid). The readers refuse a null element
+     of an array that the format types define (SBM1003): their read type descriptions check every list that the types
+     define, so the refusal stays where the schema applies. A null element in a member that the types do not define
+     (an extension of another tool) is kept in the extension bag and written back by the same-family writer (amended
+     2026-12-20 after review: the detector first refused a null element of any array, extensions included). A
+     CycloneDX timestamp that is not a date and time is a value of the wrong type (SBM1003). The variable file reader
+     reports an unpaired surrogate as SBM4010.
+  4. **Archives.** Every failure of the zip reader on a damaged archive (`InvalidDataException`, and the
+     `NotSupportedException` and `EndOfStreamException` of an entry that cannot be decoded) is SBM3007 for the
+     generation, the reading, the verification and the extraction. The SBOM entries of the manifest folder of a package
+     are selected by name before any is read: the owned CycloneDX and SPDX SBOMs when the package has either, else the
+     other SBOMs of the folder. An SBOM is read for at most 16 MiB, the limit of an SBOM that a dependency package
+     carries (D32), and at most 32 SBOMs and 32 MiB of SBOMs in total are read from one package, all checked on the
+     bytes that the entries deliver; beyond a limit is SBM3007 that names the limit (and the entry, for one SBOM). The
+     owned SBOMs never reach the package limits (amended 2026-12-20 after review: every SBOM entry of the folder was
+     read before the selection, so a package of many SBOMs just under the limit could exhaust memory).
+  5. **Patterns.** Decoration globs and license policy exception patterns are matched with the non-backtracking regular
+     expression engine, in time linear in the text; their timeouts stay as a second guard. The engine bounds the size of
+     its automaton, so a pattern with so many wildcards that it cannot be compiled is an invalid value when the file is
+     read: SBM4009 in a decoration, SBM7305 in a license policy.
+  6. **Restore files.** An assets file whose library key is not `name/version` (a name or a version that is empty or
+     white space), or whose dependency has no id, is malformed (SBM3001); a dependency manifest whose library has no
+     name is not read (SBM3019). NuGet never writes either, and no component can be identified from them.
+  7. **Package URLs.** A subpath segment that decodes to `.` or `..` is dropped like the plain segments, so the
+     canonical text of a package URL parses again to itself (D27).
+  8. **Fuzz testing.** The readers of untrusted input are fuzz tested by a harness outside the solution, a scheduled
+     workflow, and a replay of every committed seed in the normal test run; every finding is kept as a regression seed
+     and a unit test.
+  9. **Scope.** The size limits cover the reads from packages and trusted package folders, the restore files, the
+     variable files and the input SBOMs (D71, D73), and the parsers bound the structure of every JSON and YAML text and
+     of license expressions. The direct reads of files that the caller names are not size-limited: `SbomDocument.Load`
+     (a path or a stream), `SbomDecoration.Load`, `LicensePolicy.Load`, and `DepsFile.Read` for the dependency
+     manifests of a payload folder read the whole file. Bounding them, and the time of the reference view of a loaded
+     SBOM (`SbomDocument.BuildView`), which grows with the square of the number of elements, is tracked in GitHub issue
+     #71, after 0.2.0 (amended 2026-12-20 after review: the first text claimed that every read of untrusted input is
+     bounded).
+- **Alternatives considered**: catching `InvalidOperationException` and `NullReferenceException` in the readers
+  (rejected: it would hide real defects; the values are refused before the readers instead); a limit on the number of
+  terms of a license expression (rejected: balanced trees make any number of terms safe, and real SBOMs join hundreds of
+  licenses); a new diagnostic code for an oversize embedded SBOM (rejected: SBM3007, an unreadable payload source, names
+  the entry and the limit, and the code that callers already handle stays the same); iterative walks of the license
+  tree (rejected: five walkers would change, where balanced construction changes two places).
+- **Consequences**: An SBOM with a null element in an array that its format defines, an unpaired surrogate escape or a
+  CycloneDX timestamp that is not a date is now SBM1003 or SBM1002 instead of SBM9001, while a null element in an
+  extension member is kept; a license expression nested deeper than 64 levels is an invalid
+  license; an embedded SBOM larger than 16 MiB, and a package with more than 32 SBOMs or 32 MiB of SBOMs to read, is
+  SBM3007, while an SBOM that is not used is no longer read; a package whose entries the zip reader cannot decode is
+  SBM3007 instead of an undocumented exception; a variable file with an unpaired surrogate is SBM4010; an assets file or
+  dependency manifest whose library has no identity is SBM3001 or SBM3019 instead of SBM9001. A pattern with many
+  wildcards no longer times out, and one with about a thousand wildcards is SBM4009 or SBM7305. The tree shape of a
+  parsed license expression changes; its text does not. A package URL whose subpath has a segment `%2E` or `%2E%2E`
+  loses that segment. A file that the caller names directly can still be as large as the memory of the process allows
+  until GitHub issue #71 bounds it; the user guide says so.
+- **Not changed**: the diagnostic codes and their texts, the public API, the canonical text of license expressions, and
+  every limit of D71.
 
 ## Review Disposition
 

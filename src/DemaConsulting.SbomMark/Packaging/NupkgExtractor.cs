@@ -68,7 +68,8 @@ internal static class NupkgExtractor
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the format list holds a value that is not defined.</exception>
     /// <exception cref="SbomException">
     ///     Thrown with SBM3011 when the namespace base is invalid (checked before the package is read), with SBM3007 when
-    ///     the package is missing or not a zip archive, with SBM6001 when it embeds no SBOM of a requested format, and
+    ///     the package is missing or not a readable zip archive, an embedded SBOM is larger than 16 MiB or the SBOMs to
+    ///     read are more than 32 files or 32 MiB in total, with SBM6001 when it embeds no SBOM of a requested format, and
     ///     with SBM1002 to SBM1004 when an embedded SBOM is invalid. No file is written then.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> Extract(

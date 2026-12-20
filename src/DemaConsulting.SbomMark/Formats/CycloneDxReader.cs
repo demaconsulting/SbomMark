@@ -21,6 +21,7 @@
 
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using DemaConsulting.SbomMark.Model;
 using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
@@ -61,14 +62,20 @@ internal static class CycloneDxReader
     private const string ComponentScopeCategory = "component scope";
 
     /// <summary>
+    ///     The read type description of the document, which refuses a null element in every array that the CycloneDX
+    ///     types define (decision D73).
+    /// </summary>
+    private static readonly JsonTypeInfo<CdxBom> ReadType = ModeledArrays.ReadTypeInfo<CdxBom>(CycloneDxJsonContext.Default);
+
+    /// <summary>
     ///     Reads a detected CycloneDX document.
     /// </summary>
     /// <param name="detected">The detected format (CycloneDX 1.4 to 1.7) and the JSON text. Must not be null.</param>
     /// <param name="diagnostics">The list that receives the load diagnostics. Must not be null.</param>
     /// <returns>The loaded model (not yet canonicalized).</returns>
     /// <exception cref="JsonException">
-    ///     Thrown when the JSON does not match the CycloneDX JSON types (a value of the wrong kind or an enumerated value
-    ///     outside the specification).
+    ///     Thrown when the JSON does not match the CycloneDX JSON types (a value of the wrong kind, an enumerated value
+    ///     outside the specification, or a null element in an array that the CycloneDX types define).
     /// </exception>
     /// <exception cref="FormatException">Thrown when the metadata timestamp is not a date and time.</exception>
     public static SbomModel Read(DetectedFormat detected, DiagnosticList diagnostics)
@@ -76,7 +83,7 @@ internal static class CycloneDxReader
         ArgumentNullException.ThrowIfNull(detected);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        var bom = JsonSerializer.Deserialize(detected.Json, CycloneDxJsonContext.Default.CdxBom) ?? throw new JsonException();
+        var bom = JsonSerializer.Deserialize(detected.Json, ReadType) ?? throw new JsonException();
         var model = new SbomModel
         {
             Origin = ModelOrigin.Loaded,
@@ -1434,9 +1441,7 @@ internal static class CycloneDxReader
                 return values.Exists(v => v.Kind == LicenseValueKind.None) ? LicenseValue.None : LicenseValue.NoAssertion;
             }
 
-            return LicenseValue.Of(expressions.Skip(1).Aggregate(
-                expressions[0],
-                (left, right) => new CompoundExpression(LicenseOperator.And, left, right)));
+            return LicenseValue.Of(LicenseExpression.Join(LicenseOperator.And, expressions));
         }
 
         /// <summary>

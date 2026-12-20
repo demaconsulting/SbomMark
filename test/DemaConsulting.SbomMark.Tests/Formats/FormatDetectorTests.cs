@@ -132,4 +132,45 @@ public class FormatDetectorTests
             Assert.Equal(SbomSeverity.Error, exception.Diagnostics[0].Severity);
         }
     }
+
+    /// <summary>
+    ///     Proves that a string or a member name whose escapes hold a surrogate without its pair is refused as not
+    ///     valid JSON (SBM1002), in the values that the detector reads and in any other part of the document.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"bomFormat\":\"\\uD800\",\"specVersion\":\"1.6\"}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"name\":\"a\\uDFFF\"}]}")]
+    [InlineData("{\"spdxVersion\":\"SPDX-2.3\",\"x\\uD800\":1}")]
+    public void FormatDetector_Detect_UnpairedSurrogateEscape_ThrowsSbm1002(string json)
+    {
+        // Arrange
+        var bytes = Encoding.UTF8.GetBytes(json);
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => FormatDetector.Detect(bytes));
+
+        // Assert
+        Assert.Equal("SBM1002", exception.Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves that the detector leaves null values to the readers: a null element of a nested array and a null
+    ///     member value are both detected as the format of the document, so that the readers can refuse a null element
+    ///     only in the arrays that the format types define.
+    /// </summary>
+    [Fact]
+    public void FormatDetector_Detect_NullValues_Detected()
+    {
+        // Arrange: a null element of a nested array, and a null member value
+        var nullElement = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"name\":\"a\",\"hashes\":[null]}]}");
+        var nullMember = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":null}");
+
+        // Act
+        var withElement = FormatDetector.Detect(nullElement);
+        var withMember = FormatDetector.Detect(nullMember);
+
+        // Assert
+        Assert.Equal(new FormatId(FormatFamily.CycloneDx, "1.6"), withElement.Format);
+        Assert.Equal(new FormatId(FormatFamily.CycloneDx, "1.6"), withMember.Format);
+    }
 }

@@ -1,0 +1,20 @@
+# build-tools/arm-compiler.yaml (after)
+schema: sbommark-decoration/1
+components:
+  - id: arm-compiler
+    name: Example ARM Compiler
+    version: ${arm}
+    kind: application
+    supplier: { organization: Example Tools AB }
+    license: LicenseRef-example-eula
+    license-text: The Example ARM Compiler is licensed under the Example Tools end user license agreement.
+  - id: nuget
+    name: NuGet
+    version: ${nuget}
+    kind: application
+    supplier: { organization: Microsoft Corporation, url: "https://www.nuget.org" }
+    license: Apache-2.0
+    purl: pkg:nuget/NuGet.CommandLine@${nuget}
+relationships:
+  - { from: subject, type: depends-on, to: arm-compiler, scope: build }
+  - { from: subject, type: depends-on, to: nuget, scope: build }

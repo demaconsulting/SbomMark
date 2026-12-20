@@ -76,3 +76,27 @@ scenario is tested by `NupkgVerifier_Verify_ManyExtraFiles_OneFindingWithFiveExa
 **NupkgVerifier_Verify_PackageBytes_UnchangedAfterVerification**: The bytes of the package are compared before and after
 a verification that finds nothing and one that finds an extra file; both are identical. This scenario is tested by
 `NupkgVerifier_Verify_PackageBytes_UnchangedAfterVerification`.
+
+**NupkgVerifier_UnreadableEntries_ThrowSbm3007**: A package with embedded SBOMs whose entries are then marked as
+encrypted is read, verified against its own SBOMs and against a supplied document, and extracted. On .NET 11, whose zip
+reader refuses an encrypted entry with `NotSupportedException`, each operation fails with one SBM3007 and no output
+folder is written; on .NET 10, whose zip reader ignores the flag, each operation completes. This scenario is tested by
+`NupkgVerifier_UnreadableEntries_ThrowSbm3007`.
+
+**NupkgVerifier_ReadEmbedded_SbomLargerThanLimit_ThrowsSbm3007**: A package whose only SBOM entry expands to one byte
+more than 16 MiB is read and verified; each fails with one SBM3007 whose message names the entry and the limit of 16
+MiB. This scenario is tested by `NupkgVerifier_ReadEmbedded_SbomLargerThanLimit_ThrowsSbm3007`.
+
+**NupkgVerifier_ReadEmbedded_OwnedSbomsWithOversizeOther_ReadsOwnedOnly**: A package with both owned SBOMs and an SBOM
+of another tool that expands to one byte more than 16 MiB is read, verified and extracted; each succeeds, the
+verification has no finding and the extraction writes both files, because the other SBOM is never read. This scenario is
+tested by `NupkgVerifier_ReadEmbedded_OwnedSbomsWithOversizeOther_ReadsOwnedOnly`.
+
+**NupkgVerifier_ReadEmbedded_OtherSbomsBeyondTotalLimit_ThrowsSbm3007**: A package without owned SBOMs whose three other
+SBOMs expand to 12 MiB each is read and verified; each fails with one SBM3007 whose message names the total limit of
+32 MiB. This scenario is tested by `NupkgVerifier_ReadEmbedded_OtherSbomsBeyondTotalLimit_ThrowsSbm3007`.
+
+**NupkgVerifier_ReadEmbedded_TooManyOtherSboms_ThrowsSbm3007**: A package without owned SBOMs with 33 small other SBOMs,
+which are not valid SBOMs, is read and verified; each fails with one SBM3007 whose message names the limit of 32 SBOMs,
+not with the error of an invalid SBOM. This scenario is tested by
+`NupkgVerifier_ReadEmbedded_TooManyOtherSboms_ThrowsSbm3007`.

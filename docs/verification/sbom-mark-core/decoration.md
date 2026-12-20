@@ -164,3 +164,9 @@ test of the same name (decision D65).
 decoration adds with a supplier gets `sbommark:supplierSource=decoration`, a package that keeps its inferred supplier
 keeps `inferred`, and a package whose override sets only the manufacturer gets no `sbommark:supplierSource` property.
 This scenario is tested by the test of the same name (decision D65).
+
+**DecorationSubsystem_HostileInput_ReportedWithTheirCodes**: A variable file whose member name escapes a surrogate
+without its pair is loaded with `SbomDecoration.LoadVariables` and rejected with SBM4010; a decoration whose override
+name pattern has a thousand wildcards is refused with SBM4009; and an override whose name pattern has fifteen wildcards
+is applied to a package with a component of a 200-letter name and returns the information SBM4007 (the override matched
+nothing) without timing out. This scenario is tested by `DecorationSubsystem_HostileInput_ReportedWithTheirCodes`.

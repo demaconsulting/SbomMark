@@ -186,9 +186,19 @@ a `JsonException`. This scenario is tested by `CycloneDxReader_Read_ToolsOfWrong
 **CycloneDxReader_Read_TimestampWithOffset_UtcWholeSeconds**: The timestamp `2025-01-02T03:04:05.678+02:00` is read as
 `2025-01-02T01:04:05Z`. This scenario is tested by `CycloneDxReader_Read_TimestampWithOffset_UtcWholeSeconds`.
 
-**CycloneDxReader_Read_InvalidTimestamp_ThrowsFormatException**: A timestamp that is not a date fails the read with a
-`FormatException` (which the document API reports as SBM9001). This scenario is tested by
-`CycloneDxReader_Read_InvalidTimestamp_ThrowsFormatException`.
+**CycloneDxReader_Read_InvalidTimestamp_ThrowsJsonException**: A timestamp that is not a date fails the read with a
+`JsonException` (which the document API reports as SBM1003). This scenario is tested by
+`CycloneDxReader_Read_InvalidTimestamp_ThrowsJsonException`.
+
+**CycloneDxReader_Read_NullArrayElement_ThrowsJsonException**: Six documents each hold a null element in an array that
+the CycloneDX types define: the top-level `components`, the `hashes` of a component, the `dependsOn` of a dependency
+(strings), the `services` (opaque elements), the legacy `metadata.tools` array and the `components` of the tools
+object. Each fails the read with a `JsonException` (which the document API reports as SBM1003). This scenario is tested
+by `CycloneDxReader_Read_NullArrayElement_ThrowsJsonException`.
+
+**CycloneDxReader_Read_ExtensionArrayWithNull_KeptInBag**: A document with the unknown member `"x-top":[null]` and a
+component with the unknown member `"x-foo":[null,1]` is read; the document bag holds `[null]` and the component bag
+`[null,1]`. This scenario is tested by `CycloneDxReader_Read_ExtensionArrayWithNull_KeptInBag`.
 
 **CycloneDxReader_Read_EnumeratedValuesAnyCase_Mapped**: A document with the lifecycle phase `Post_Build`, the type
 `OPERATING-SYSTEM`, the scope `EXCLUDED`, the hash algorithms `sha-256`, `SHA3_512` and `Streebog-256`, the reference
@@ -224,3 +234,7 @@ holds `services`, `signature` and the unknown member, the component bag holds `e
 counted in the category `CycloneDX 1.7 only data`, which and the `hash algorithms` are unrestored, the pedigree is kept,
 and the 1.7-only members, the citation reference, the `citations` section and the patent assertions of the service are
 not in the bags. This scenario is tested by `CycloneDxReader_Read_Version17_Counts17OnlyData`.
+
+**CycloneDxReader_Read_ManyLicenses_ReadsWholeConjunction**: A component with 20,000 license entries of `MIT` is read;
+its license renders as one conjunction of the 20,000 identifiers, without overflowing the stack. This scenario is tested
+by `CycloneDxReader_Read_ManyLicenses_ReadsWholeConjunction`.

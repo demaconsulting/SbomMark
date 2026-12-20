@@ -91,6 +91,16 @@ Every problem of the file is an error diagnostic (SBM4001 to SBM4006, SBM4009) c
 in one `SbomException`. A YAML syntax error stops the read, as does a wrong schema identifier; the other errors are
 collected. Unexpected exceptions are wrapped as SBM9001 by `SbomDecoration`.
 
+The variable file reader (`VariableFileReader`) reports every problem of a variable file as SBM4010, including a name
+or a value whose escapes hold a surrogate without its pair: the JSON reader throws `InvalidOperationException` when it
+decodes such a name or value, which is the only source of that exception while the members are read, so it is caught
+around the member walk and reported as text that is not valid (decision D73).
+
+A files glob of a component or an override, and the name pattern of an override match, that `DecorationGlob.IsSupported`
+cannot compile (a pattern with so many wildcards that the automaton of the linear-time matcher would be too large) are
+invalid values (SBM4009) at their positions, so the application of a checked decoration never fails on a pattern
+(decision D73).
+
 #### Dependencies
 
 - **YamlLoader** (Decoration subsystem) — `ReadStrict`, the tree of `YamlNodes.cs`, the problems and the failure.

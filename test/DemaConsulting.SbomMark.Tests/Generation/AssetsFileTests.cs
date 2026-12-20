@@ -338,4 +338,38 @@ public class AssetsFileTests
         Assert.Single(file.Libraries);
         Assert.Equal(["A"], file.FindTarget("net10.0", null)!.Select(e => e.Name));
     }
+
+    /// <summary>
+    ///     Proves that an assets file with a library key that is not <c>name/version</c>, or with a dependency without
+    ///     an id, is malformed (SBM3001), since such an entry cannot identify a package.
+    /// </summary>
+    /// <param name="libraryKey">The key of the library, in the libraries and the target.</param>
+    /// <param name="dependencyId">The id of the dependency of the library.</param>
+    [Theory]
+    [InlineData("Fuzz.Dep", "Other")]
+    [InlineData("Fuzz.Dep/", "Other")]
+    [InlineData("/1.0.0", "Other")]
+    [InlineData("Fuzz.Dep/1.0.0", "")]
+    [InlineData("Fuzz.Dep/ ", "Other")]
+    [InlineData("Fuzz.Dep/1.0.0", " ")]
+    public void AssetsFile_Read_LibraryWithoutIdentity_ReportsSbm3001(string libraryKey, string dependencyId)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var path = Path.Join(fixture.Root, "project.assets.json");
+        File.WriteAllText(
+            path,
+            "{\"version\":3,\"targets\":{\"net10.0\":{\"" + libraryKey + "\":{\"type\":\"package\",\"dependencies\":{\"" + dependencyId +
+            "\":\"1.0.0\"}}}},\"libraries\":{\"" + libraryKey + "\":{\"type\":\"package\",\"path\":\"fuzz.dep/1.0.0\"}}}");
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        var file = AssetsFile.Read(path, diagnostics);
+
+        // Assert
+        Assert.Null(file);
+        var diagnostic = Assert.Single(diagnostics.ToList());
+        Assert.Equal("SBM3001", diagnostic.Code);
+        Assert.Contains("malformed", diagnostic.Message, StringComparison.Ordinal);
+    }
 }

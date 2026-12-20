@@ -1517,4 +1517,46 @@ public class GenerationSubsystemTests
         Assert.Equal(["SBM3048", "SBM3048"], packageException.Diagnostics.Select(d => d.Code));
         Assert.Equal(["SBM3048", "SBM3048"], folderException.Diagnostics.Select(d => d.Code));
     }
+
+    /// <summary>
+    ///     Proves that the generation reports damaged inputs with their codes and never as the internal error SBM9001: an
+    ///     assets file whose dependency has no id is malformed (SBM3001), a dependency manifest whose library has no name
+    ///     is not read (SBM3019), and a package whose entries the zip reader of .NET 11 cannot open is an unreadable
+    ///     payload source (SBM3007; the zip reader of .NET 10 ignores the encryption flag and reads such entries).
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_HostileInput_ReportedWithTheirCodes()
+    {
+        // Arrange: a valid package scenario whose assets file gets a dependency without an id, a folder with a
+        // nameless library, and a copy of the package whose entries are marked as encrypted
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        File.WriteAllText(assets, File.ReadAllText(assets).Replace("\"type\":\"package\"", "\"type\":\"package\",\"dependencies\":{\"\":\"1.0.0\"}", StringComparison.Ordinal));
+        var publish = Directory.CreateDirectory(Path.Join(fixture.Root, "publish")).FullName;
+        File.WriteAllBytes(Path.Join(publish, "App.dll"), PackageFixture.Binary("app"));
+        File.WriteAllText(Path.Join(publish, "App.deps.json"), """{"targets":{"t":{"/1.0.0":{}}},"libraries":{"/1.0.0":{"type":"package"}}}""");
+        var encrypted = Path.Join(fixture.Root, "encrypted.1.0.0.nupkg");
+        File.Copy(package, encrypted);
+        Packaging.HostileArchive.MarkEncrypted(encrypted);
+
+        // Act
+        var assetsError = Assert.Throws<SbomException>(() => SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Timestamp = Timestamp,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+        }));
+        var folder = SbomGenerator.Generate(new SbomGenerationOptions { PayloadDirectory = publish, SubjectName = "App", SubjectVersion = "1.0.0", Timestamp = Timestamp });
+        var archive = Record.Exception(() => SbomGenerator.Generate(new SbomGenerationOptions { PackagePath = encrypted, Timestamp = Timestamp }));
+
+        // Assert
+        Assert.Contains(assetsError.Diagnostics, d => d.Code == "SBM3001");
+        Assert.Contains(folder.Diagnostics, d => d.Code == "SBM3019");
+#if NET11_0_OR_GREATER
+        Assert.Contains(Assert.IsType<SbomException>(archive).Diagnostics, d => d.Code == "SBM3007");
+#else
+        Assert.Null(archive);
+#endif
+    }
 }

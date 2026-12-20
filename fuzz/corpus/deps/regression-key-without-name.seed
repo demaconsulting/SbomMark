@@ -1,0 +1,1 @@
+{"runtimeTarget":{"name":"t"},"targets":{"t":{"Fuzz.App/1.0.0":{"dependencies":{"":"1.0.0"},"runtime":{"Fuzz.App.dll":{}}},"/1.0.0":{"runtime":{"Fuzz.Dep.dll":{}}}}},"libraries":{"Fuzz.App/1.0.0":{"type":"project"},"/1.0.0":{"type":"package"}}}

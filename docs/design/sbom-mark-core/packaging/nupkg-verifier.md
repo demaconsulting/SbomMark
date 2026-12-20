@@ -13,8 +13,11 @@ The unit is in `NupkgVerifier.cs`, which also holds the data type `EmbeddedSbom`
 
 #### Data Model
 
-**NupkgVerifier**: `static class`, stateless and thread-safe. It holds the manifest folder `_manifest/` and the hash
-algorithms that can be compared (SHA-1, SHA-256 and SHA-512: those that the payload reader computes).
+**NupkgVerifier**: `static class`, stateless and thread-safe. It holds the manifest folder `_manifest/`, the hash
+algorithms that can be compared (SHA-1, SHA-256 and SHA-512: those that the payload reader computes), and the read
+limits of decision D73: `MaxSbomBytes` (16 MiB for one SBOM, `EmbeddedSbomDetector.MaxBytes`), `MaxTotalSbomBytes`
+(32 MiB for all the SBOMs of one package, the two SBOMs that SbomMark embeds) and `MaxSbomEntries` (32 SBOMs per
+package, `EmbeddedSbomDetector.MaxDiscoveredFiles`).
 
 **EmbeddedSbom**: `sealed record` of the entry name and the loaded `SbomDocument`.
 
@@ -24,8 +27,9 @@ algorithms that can be compared (SHA-1, SHA-256 and SHA-512: those that the payl
 
 - *Parameters*: `string packagePath`.
 - *Returns*: the first of `ReadAll`, or `null` when there is none.
-- *Errors*: `SbomException` SBM3007 (missing, or not a zip archive) and SBM1002 to SBM1004 (invalid SBOM, with the entry
-  name as the location); `ArgumentException` for an empty path.
+- *Errors*: `SbomException` SBM3007 (missing, not a readable zip archive, an SBOM entry larger than 16 MiB, or more
+  than 32 SBOMs or 32 MiB of SBOMs to read) and SBM1002 to SBM1004 (invalid SBOM, with the entry name as the location);
+  `ArgumentException` for an empty path.
 
 **Verify** (package): Verifies the payload against the embedded SBOMs.
 
@@ -50,16 +54,33 @@ The steps are:
 **Verify** (package and document): Verifies the payload against one SBOM that the caller supplies, with steps 2, 3
 and 5.
 
-**ReadAll** (internal): Reads the embedded SBOMs: the owned CycloneDX entry and the owned SPDX entry, in that order;
-when the package has neither, every other `.json` entry of `_manifest/` in ordinal order. The extractor uses it too.
+**ReadAll** (internal): Reads the embedded SBOMs. The extractor uses it too. The steps are:
+
+1. Select the entries by name, before any is read (`SelectEntries`): the first owned CycloneDX entry and the first
+   owned SPDX entry, in that order; when the package has neither, every other `.cdx.json` and `.spdx.json` entry of
+   `_manifest/`, CycloneDX first, in ordinal order. An SBOM that is not used is never read.
+2. More than `MaxSbomEntries` (32) selected entries is SBM3007 that names the limit: every entry that is read is also
+   loaded, so a flood of small entries is bounded too.
+3. Read each selected entry with `BoundedReader.ReadBytes` for at most `MaxSbomBytes` (16 MiB, the limit of the SBOM
+   of a dependency package) and at most what remains of `MaxTotalSbomBytes` (32 MiB), checked on the bytes that the
+   entry delivers: a package of a few megabytes can hold an entry, or many entries, that expand to gigabytes, which
+   would exhaust memory. Beyond either limit is SBM3007 that names the entry and the limit of one SBOM, or the total
+   limit (decision D73). The owned SBOMs (at most two of 16 MiB) never reach the total limit.
+4. Load every entry that was read. Every entry is read before any is loaded, so a damaged archive is reported before
+   an invalid SBOM.
 
 **Matches**: Two hash sets match when they share at least one of the compared algorithms and every shared algorithm is
 equal. A pair without a shared algorithm does not match, because the SBOM cannot confirm the file.
 
 #### Interactions
 
-- Calls `PayloadReader` (Generation subsystem) for the payload, `SbomDocument.Load` (Api and Formats subsystems) for the
-  embedded SBOMs, and `DiagnosticCatalog` and `DiagnosticList` for SBM3007, SBM3008, SBM3012 and SBM6001 to SBM6005.
+- Calls `PayloadReader` (Generation subsystem) for the payload and for `IsUnreadableArchive`, `BoundedReader` and
+  `EmbeddedSbomDetector.MaxBytes` (Generation subsystem) for the bounded read of an embedded SBOM, `SbomDocument.Load`
+  (Api and Formats subsystems) for the embedded SBOMs, and `DiagnosticCatalog` and `DiagnosticList` for SBM3007,
+  SBM3008, SBM3012 and SBM6001 to SBM6005.
+- Every failure of the zip reader while the SBOMs or the payload are read (`PayloadReader.IsUnreadableArchive`) is
+  SBM3007 with the reason of the reader, so a damaged or hostile package never escapes as an exception that the API
+  does not document (decision D73).
 - Is called by `NupkgSbom` and by `NupkgExtractor`, which reads the SBOMs with `ReadAll`.
 
 #### Design Decisions

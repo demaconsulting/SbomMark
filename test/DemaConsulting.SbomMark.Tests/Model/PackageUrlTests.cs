@@ -134,4 +134,22 @@ public class PackageUrlTests
         Assert.Equal("1.0.0+5", purl.Version);
         Assert.Equal("hello world", purl.Qualifiers["title"]);
     }
+
+    /// <summary>
+    ///     Proves that a subpath segment that decodes to "." or ".." is discarded like the plain segments, so that the
+    ///     canonical text parses again to itself and to the same key.
+    /// </summary>
+    [Fact]
+    public void PackageUrl_TryParse_EncodedDotSubpathSegment_Discarded()
+    {
+        // Act
+        Assert.True(PackageUrl.TryParse("pkg:npm/a@1.0.0#b/%2E/c/%2e%2E/d", out var purl));
+        Assert.True(PackageUrl.TryParse(purl!.ToString(), out var again));
+
+        // Assert: the segments that decode to dots are gone, and the canonical text is stable
+        Assert.Equal(["b", "c", "d"], purl.Subpath);
+        Assert.Equal("pkg:npm/a@1.0.0#b/c/d", purl.ToString());
+        Assert.Equal(purl.ToString(), again!.ToString());
+        Assert.Equal(purl.Key, again.Key);
+    }
 }

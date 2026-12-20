@@ -64,8 +64,9 @@ and `+ < > & ' "` escaped as upper-case `\uXXXX`). Reading is strict JSON and ca
 
 - `CdxTimestampConverter` (on `metadata.timestamp`): reads any date and time text with the invariant culture, applies
   an offset, and stores UTC (a time without an offset is taken as UTC); writes `yyyy-MM-ddTHH:mm:ssZ`.
-- `CdxToolsConverter` (on `metadata.tools`): reads an array into `LegacyTools` and an object into `CdxTools`; writes
-  the object.
+- `CdxToolsConverter` (on `metadata.tools`): reads an array into `LegacyTools` and an object into `CdxTools` with the
+  caller's options, so that the read type descriptions of the reader apply inside the tools, and refuses a null legacy
+  tool with a `JsonException` (decision D73); writes the object.
 - One `EnumeratedStringConverter` subclass per enumeration (`CdxComponentTypeConverter`, `CdxScopeConverter`,
   `CdxHashAlgorithmConverter`, `CdxExternalReferenceTypeConverter`, `CdxAggregateConverter`,
   `CdxLifecyclePhaseConverter`, `CdxAcknowledgementConverter`), each with its value list from the 1.6 schema. The hash

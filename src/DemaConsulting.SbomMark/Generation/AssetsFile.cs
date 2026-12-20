@@ -367,12 +367,23 @@ internal sealed class AssetsFile
     /// <summary>
     ///     Splits a <c>name/version</c> key at its last slash.
     /// </summary>
+    /// <remarks>
+    ///     NuGet writes every library of an assets file as <c>id/version</c>; a key without a name or a version cannot
+    ///     identify a package, so the file is malformed.
+    /// </remarks>
     /// <param name="key">The key.</param>
-    /// <returns>The name and the version (empty when there is no slash).</returns>
+    /// <returns>The name and the version, both not empty or white space.</returns>
+    /// <exception cref="FormatException">Thrown when the key has no name or no version (empty or white space).</exception>
     private static (string Name, string Version) SplitKey(string key)
     {
         var slash = key.LastIndexOf('/');
-        return slash < 0 ? (key, string.Empty) : (key.Substring(0, slash), key.Substring(slash + 1));
+        var (name, version) = slash < 0 ? (key, string.Empty) : (key.Substring(0, slash), key.Substring(slash + 1));
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(version))
+        {
+            throw new FormatException("the library key '" + key + "' is not name/version");
+        }
+
+        return (name, version);
     }
 
     /// <summary>
@@ -460,6 +471,12 @@ internal sealed class AssetsFile
 
         foreach (var dependency in value.GetProperty(DependenciesProperty).EnumerateObject())
         {
+            // A dependency without an id cannot identify a package, so the file is malformed
+            if (string.IsNullOrWhiteSpace(dependency.Name))
+            {
+                throw new FormatException("a dependency has no id");
+            }
+
             dependencies[dependency.Name] = dependency.Value.ValueKind == JsonValueKind.String
                 ? dependency.Value.GetString() ?? string.Empty
                 : string.Empty;

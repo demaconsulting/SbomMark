@@ -104,3 +104,20 @@ one base is extracted with the namespace base of `SbomExtractOptions` `https://e
 sidecar namespace starts with that base followed by `/Fixture.Lib-1.0.0-` and its subject carries the SHA-512 of the
 package. The base `file:///tmp/sbom` is SBM3011 and no folder is created. This scenario is tested by
 `PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid`.
+
+**PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007**: A package whose SPDX SBOM expands to one byte more
+than 16 MiB is read, verified and extracted, also under the namespace base of `SbomExtractOptions`; each operation
+fails with one SBM3007 and the extraction writes no folder.
+This scenario is tested by `PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007`.
+
+**PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007**: A package with embedded SBOMs whose entries are marked as
+encrypted is read, verified and extracted, also under the namespace base of `SbomExtractOptions`; on .NET 11 each
+operation fails with one SBM3007 and the extractions write no folder, and on .NET 10, whose zip reader ignores the flag,
+each completes. This scenario is tested by
+`PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007`.
+
+**PackagingSubsystem_Read_ManyEmbeddedSboms_OnlyUsedReadOrRejectedSbm3007**: A package with both owned SBOMs and an SBOM
+of another tool that expands beyond 16 MiB is read, verified and extracted without a finding or an error, and a package
+without owned SBOMs whose three other SBOMs of 12 MiB each are beyond 32 MiB in total is read, verified and extracted,
+also under the namespace base of `SbomExtractOptions`; each operation on it fails with one SBM3007 and the extraction
+writes no folder. This scenario is tested by `PackagingSubsystem_Read_ManyEmbeddedSboms_OnlyUsedReadOrRejectedSbm3007`.

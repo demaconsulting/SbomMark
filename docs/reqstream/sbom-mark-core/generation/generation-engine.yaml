@@ -99,3 +99,13 @@ sections:
                   - GenerationSubsystem_CustomAssemblyName_OwnBinaryAttributed
                   - GenerationSubsystem_BundledProjectWithCustomAssemblyName_Attributed
                   - GenerationSubsystem_CreationInfo_AuthorUrlAndContext
+
+              - id: SbomMarkCore-GenerationEngine-UnreadableArchive
+                title: >-
+                  The GenerationEngine class shall report a package whose entries the zip reader cannot open, including
+                  an entry with an encryption or compression method that the reader does not support, as SBM3007.
+                justification: |
+                  Every failure of the zip reader on a damaged archive means that the payload source cannot be read
+                  (decision D73).
+                tests:
+                  - GenerationEngine_Run_UnreadableEntries_ReportsSbm3007

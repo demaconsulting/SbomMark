@@ -1,0 +1,230 @@
+{
+  "files": [
+    {
+      "fileName": "./lib/net10.0/Vendor.Lib.dll",
+      "SPDXID": "SPDXRef-File--lib-net10.0-Vendor.Lib.dll-8F0EF536B372CC428F568D1C12CB2F6A4B6CF4F2",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "97a8df6e893858aeda94be061dde53b13567a033be6d5212d34d9bc8df23d8b2"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "8f0ef536b372cc428f568d1c12cb2f6a4b6cf4f2"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./README.md",
+      "SPDXID": "SPDXRef-File--README.md-1B2A7E3C5D4F60718293A4B5C6D7E8F901234567",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "5f1d7c0a9b8e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a29181716"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "1b2a7e3c5d4f60718293a4b5c6d7e8f901234567"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./[Content_Types].xml",
+      "SPDXID": "SPDXRef-File---Content-Types-.xml-56F3C4FFD2D136B70BC85BCEBEAEAE4CFC8020FA",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d2063fbe89f8726a57334fdadfd3da559f1e9ece452d80b3855c59e833428d14"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "56f3c4ffd2d136b70bc85bcebeaeae4cfc8020fa"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    }
+  ],
+  "packages": [
+    {
+      "name": "Microsoft.Sbom.Targets",
+      "SPDXID": "SPDXRef-Package-187EFE2F1CB79DC28F70C62C1D8E0B6D840AF97A56D8D381EC4C4E7A968129CB",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "4.1.5",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Microsoft.Sbom.Targets@4.1.5"
+        }
+      ],
+      "supplier": "NOASSERTION"
+    },
+    {
+      "name": "Vendor.Core",
+      "SPDXID": "SPDXRef-Package-3C5E7A9B1D2F4A6C8E0B1D3F5A7C9E1B3D5F7A9C1E3B5D7F9A1C3E5B7D9F1A3C",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.0.0",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Vendor.Core@1.0.0"
+        }
+      ],
+      "supplier": "Organization: Core Authors"
+    },
+    {
+      "name": "Core.Helper",
+      "SPDXID": "SPDXRef-Package-9A8B7C6D5E4F30211203F4E5D6C7B8A998877665544332211FFEEDDCCBBAA99",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "3.1.0",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Core.Helper@3.1.0"
+        }
+      ],
+      "supplier": "Organization: Helper Authors"
+    },
+    {
+      "name": "Vendor.Lib",
+      "SPDXID": "SPDXRef-Package-0EC2E59245CA370F647201BBD3C8FB3B19363859AF1006DE1AC946211897B910",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.0.0",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Vendor.Lib@2.0.0"
+        }
+      ],
+      "supplier": "Organization: Vendor Inc"
+    },
+    {
+      "name": "zlib",
+      "SPDXID": "SPDXRef-Package-zlib-1.3.1",
+      "downloadLocation": "https://zlib.net/zlib-1.3.1.tar.gz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Zlib",
+      "licenseDeclared": "Zlib",
+      "copyrightText": "Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler",
+      "versionInfo": "1.3.1",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:generic/zlib@1.3.1"
+        }
+      ],
+      "supplier": "Organization: zlib"
+    },
+    {
+      "name": "Vendor.Lib",
+      "SPDXID": "SPDXRef-RootPackage",
+      "downloadLocation": "NOASSERTION",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "ec53735968ba6b923a30dee4b10d992939637a13"
+      },
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoFromFiles": [
+        "NOASSERTION"
+      ],
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "2.0.0",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:swid/Vendor%20Inc/spdx.org/Vendor.Lib@2.0.0?tag_id=3d6ac0a1-6f0b-4c64-9a53-0c3f2f4f1c11"
+        }
+      ],
+      "supplier": "Organization: Vendor Inc",
+      "hasFiles": [
+        "SPDXRef-File--lib-net10.0-Vendor.Lib.dll-8F0EF536B372CC428F568D1C12CB2F6A4B6CF4F2",
+        "SPDXRef-File--README.md-1B2A7E3C5D4F60718293A4B5C6D7E8F901234567",
+        "SPDXRef-File---Content-Types-.xml-56F3C4FFD2D136B70BC85BCEBEAEAE4CFC8020FA"
+      ]
+    }
+  ],
+  "externalDocumentRefs": [],
+  "relationships": [
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-187EFE2F1CB79DC28F70C62C1D8E0B6D840AF97A56D8D381EC4C4E7A968129CB",
+      "spdxElementId": "SPDXRef-RootPackage"
+    },
+    {
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-RootPackage",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-3C5E7A9B1D2F4A6C8E0B1D3F5A7C9E1B3D5F7A9C1E3B5D7F9A1C3E5B7D9F1A3C",
+      "spdxElementId": "SPDXRef-RootPackage"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-0EC2E59245CA370F647201BBD3C8FB3B19363859AF1006DE1AC946211897B910",
+      "spdxElementId": "SPDXRef-RootPackage"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-9A8B7C6D5E4F30211203F4E5D6C7B8A998877665544332211FFEEDDCCBBAA99",
+      "spdxElementId": "SPDXRef-Package-3C5E7A9B1D2F4A6C8E0B1D3F5A7C9E1B3D5F7A9C1E3B5D7F9A1C3E5B7D9F1A3C"
+    },
+    {
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-zlib-1.3.1",
+      "spdxElementId": "SPDXRef-RootPackage"
+    }
+  ],
+  "spdxVersion": "SPDX-2.2",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "Vendor.Lib 2.0.0",
+  "documentNamespace": "http://spdx.org/spdxdocs/Vendor.Lib/Vendor.Lib/2.0.0/aB3dEfGhIjKlMnOpQrStUw",
+  "creationInfo": {
+    "created": "2026-08-15T08:39:43Z",
+    "creators": [
+      "Organization: Vendor Inc",
+      "Tool: Microsoft.SBOMTool-4.1.5"
+    ]
+  },
+  "documentDescribes": [
+    "SPDXRef-RootPackage"
+  ]
+}

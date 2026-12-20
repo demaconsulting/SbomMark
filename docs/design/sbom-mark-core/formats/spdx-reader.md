@@ -197,8 +197,11 @@ unknown members. Invalid hash values are counted and kept nowhere.
 
 - `Read` throws `ArgumentNullException` when an argument is null.
 - The deserializer throws `System.Text.Json.JsonException` when the JSON does not match the SPDX JSON types (a value
-  of the wrong kind, or an enumerated value outside the specification); `SbomDocument.Load` turns it into SBM1003, and
-  wraps any other unexpected exception in SBM9001 (see *Api Design*).
+  of the wrong kind, an enumerated value outside the specification, or a null element in an array that the SPDX types
+  define); `SbomDocument.Load` turns it into SBM1003, and wraps any other unexpected exception in SBM9001 (see *Api
+  Design*). The reader deserializes with a read type description from `ModeledArrays.ReadTypeInfo` (see *FormatShared
+  Design*), which refuses a null element in every list that the types define, while the extension members keep their
+  null elements in the bag and are written back (decision D73).
 - Mapping problems never fail the read: dangling references give SBM1101, duplicate SPDXIDs SBM1102 and invalid
   license expressions SBM1104, all warnings; unmapped data is counted.
 

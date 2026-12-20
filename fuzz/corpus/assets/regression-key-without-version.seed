@@ -1,0 +1,1 @@
+{"version":3,"targets":{"net10.0":{"Fuzz.Dep":{"type":"package","runtime":{"lib/net10.0/Fuzz.Dep.dll":{}}}}},"libraries":{"Fuzz.Dep":{"type":"package","path":"fuzz.dep/1.0.0"}},"project":{"version":"1.0.0","restore":{"projectName":"Fuzz.App"},"frameworks":{"net10.0":{"dependencies":{"Fuzz.Dep":{"target":"Package","version":"[1.0.0, )"}}}}}}

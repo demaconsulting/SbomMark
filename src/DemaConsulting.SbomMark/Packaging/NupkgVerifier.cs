@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.IO.Compression;
 using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
@@ -46,6 +47,26 @@ internal static class NupkgVerifier
     private const string ManifestFolder = "_manifest/";
 
     /// <summary>
+    ///     The largest SBOM that is read from the manifest folder of a package, in bytes: the limit of an SBOM that a
+    ///     dependency package carries (16 MiB). A small package can hold an entry that expands to gigabytes, so the read
+    ///     stops one byte after the limit.
+    /// </summary>
+    internal const long MaxSbomBytes = EmbeddedSbomDetector.MaxBytes;
+
+    /// <summary>
+    ///     The most bytes that are read from all the SBOMs of one package together: the two SBOMs that SbomMark embeds
+    ///     (32 MiB). A package can hold many other SBOMs, each just under <see cref="MaxSbomBytes"/>, so the total is
+    ///     bounded too.
+    /// </summary>
+    internal const long MaxTotalSbomBytes = 2 * MaxSbomBytes;
+
+    /// <summary>
+    ///     The most SBOMs that are read from one package (32), the number of files that the search of a dependency
+    ///     package examines. Every SBOM that is read is also loaded, so many small entries are bounded too.
+    /// </summary>
+    internal const int MaxSbomEntries = EmbeddedSbomDetector.MaxDiscoveredFiles;
+
+    /// <summary>
     ///     The hash algorithms that the payload reader computes, which are the only ones that can be compared.
     /// </summary>
     private static readonly HashAlgorithmId[] ComparableAlgorithms =
@@ -56,7 +77,7 @@ internal static class NupkgVerifier
     /// </summary>
     /// <param name="packagePath">The package path.</param>
     /// <returns>The CycloneDX SBOM, else the SPDX SBOM, else another SBOM of the manifest folder; null when there is none.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a zip archive, or with SBM1002 to SBM1004 when the SBOM is invalid.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a readable zip archive, an SBOM entry is larger than <see cref="MaxSbomBytes"/>, or the package has more than <see cref="MaxSbomEntries"/> SBOMs to read or more than <see cref="MaxTotalSbomBytes"/> of them; or with SBM1002 to SBM1004 when the SBOM is invalid.</exception>
     public static SbomDocument? ReadEmbedded(string packagePath)
     {
         var sboms = ReadAll(RequireFile(packagePath));
@@ -68,7 +89,7 @@ internal static class NupkgVerifier
     /// </summary>
     /// <param name="packagePath">The package path.</param>
     /// <returns>The findings SBM6001 to SBM6005, the payload findings SBM3008 and SBM3012; empty when the SBOMs describe the package.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a zip archive, or with SBM1002 to SBM1004 when an embedded SBOM is invalid.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a readable zip archive, an SBOM entry is larger than <see cref="MaxSbomBytes"/>, or the package has more than <see cref="MaxSbomEntries"/> SBOMs to read or more than <see cref="MaxTotalSbomBytes"/> of them; or with SBM1002 to SBM1004 when an embedded SBOM is invalid.</exception>
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath)
     {
         var fullPath = RequireFile(packagePath);
@@ -116,7 +137,7 @@ internal static class NupkgVerifier
     /// <param name="packagePath">The package path.</param>
     /// <param name="document">The SBOM to check the payload against.</param>
     /// <returns>The findings SBM6002 to SBM6004, and the payload findings SBM3008 and SBM3012.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a zip archive.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or not a readable zip archive.</exception>
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath, SbomDocument document)
     {
         var fullPath = RequireFile(packagePath);
@@ -132,47 +153,99 @@ internal static class NupkgVerifier
     /// <summary>
     ///     Reads every SBOM that the verification or the extraction uses.
     /// </summary>
+    /// <remarks>
+    ///     The entries are selected by name before any is read, so an SBOM that is not used is never read: the owned
+    ///     CycloneDX and SPDX entries when the package has either, else the other SBOMs of the manifest folder. At most
+    ///     <see cref="MaxSbomEntries"/> entries are read, each for at most <see cref="MaxSbomBytes"/> and together for at
+    ///     most <see cref="MaxTotalSbomBytes"/>, checked on the bytes that the entries deliver. Every entry is read before
+    ///     any is loaded, so a damaged archive is reported before an invalid SBOM.
+    /// </remarks>
     /// <param name="fullPath">The full path of an existing package.</param>
     /// <returns>
     ///     The owned CycloneDX and SPDX SBOMs, in that order; when the package has neither, the files that the globs
     ///     <c>_manifest/**/*.cdx.json</c> and <c>_manifest/**/*.spdx.json</c> find, CycloneDX first, in ordinal order.
     /// </returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a zip archive, or with SBM1002 to SBM1004 when an SBOM is invalid.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM3007 when the package is not a readable zip archive, an SBOM entry is larger than
+    ///     <see cref="MaxSbomBytes"/>, or the package has more than <see cref="MaxSbomEntries"/> SBOMs to read or more
+    ///     than <see cref="MaxTotalSbomBytes"/> of them; or with SBM1002 to SBM1004 when an SBOM is invalid.
+    /// </exception>
     internal static IReadOnlyList<EmbeddedSbom> ReadAll(string fullPath)
     {
         var contents = new List<(string Name, byte[] Content)>();
         try
         {
             using var archive = ZipFile.OpenRead(fullPath);
-            foreach (var entry in archive.Entries.Where(e =>
-                         e.FullName.StartsWith(ManifestFolder, StringComparison.OrdinalIgnoreCase) &&
-                         (e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ||
-                          e.FullName.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase))))
+            var selected = SelectEntries(archive);
+            if (selected.Count > MaxSbomEntries)
             {
+                throw DiagnosticCatalog.Exception(
+                    "SBM3007",
+                    fullPath + " (the package has more than " + MaxSbomEntries.ToString(CultureInfo.InvariantCulture) +
+                    " SBOMs in " + ManifestFolder + ")",
+                    null,
+                    null);
+            }
+
+            long total = 0;
+            foreach (var entry in selected)
+            {
+                // The sizes are checked on the bytes that the entry delivers, never on the size its header claims
+                var limit = Math.Min(MaxSbomBytes, MaxTotalSbomBytes - total);
                 using var stream = entry.Open();
-                using var buffer = new MemoryStream();
-                stream.CopyTo(buffer);
-                contents.Add((entry.FullName, buffer.ToArray()));
+                var content = BoundedReader.ReadBytes(stream, limit) ??
+                              throw DiagnosticCatalog.Exception(
+                                  "SBM3007",
+                                  fullPath + (limit == MaxSbomBytes
+                                      ? " (the entry " + entry.FullName + " is larger than the limit of " + WholeMiB(MaxSbomBytes) + " MiB for an SBOM)"
+                                      : " (the SBOMs of the package are larger than the limit of " + WholeMiB(MaxTotalSbomBytes) + " MiB in total)"),
+                                  null,
+                                  null);
+                total += content.Length;
+                contents.Add((entry.FullName, content));
             }
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (PayloadReader.IsUnreadableArchive(ex))
         {
             throw DiagnosticCatalog.Exception("SBM3007", fullPath + " (" + ex.Message + ")", null, ex);
         }
 
-        var owned = new[] { NupkgEmbedder.CycloneDxPath, NupkgEmbedder.SpdxPath }
-            .Select(path => contents.FirstOrDefault(c => IsEntry(c.Name, path)))
-            .Where(c => c.Name != null)
-            .ToList();
-        var chosen = owned.Count > 0
-            ? owned
-            : contents
-                .OrderBy(c => c.Name.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-                .ThenBy(c => c.Name, StringComparer.Ordinal)
-                .ToList();
-        return [.. chosen.Select(c => new EmbeddedSbom(c.Name, LoadEntry(c.Name, c.Content)))];
+        return [.. contents.Select(c => new EmbeddedSbom(c.Name, LoadEntry(c.Name, c.Content)))];
     }
 
+    /// <summary>
+    ///     Selects the SBOM entries of a package that are read, by name only.
+    /// </summary>
+    /// <param name="archive">The open package.</param>
+    /// <returns>
+    ///     The first entry of the owned CycloneDX SBOM and of the owned SPDX SBOM, in that order, when the package has
+    ///     either; else every other <c>.cdx.json</c> and <c>.spdx.json</c> entry of the manifest folder, CycloneDX first,
+    ///     in ordinal order.
+    /// </returns>
+    private static List<ZipArchiveEntry> SelectEntries(ZipArchive archive)
+    {
+        var candidates = archive.Entries.Where(e =>
+                e.FullName.StartsWith(ManifestFolder, StringComparison.OrdinalIgnoreCase) &&
+                (e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ||
+                 e.FullName.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        var owned = new[] { NupkgEmbedder.CycloneDxPath, NupkgEmbedder.SpdxPath }
+            .Select(path => candidates.FirstOrDefault(e => IsEntry(e.FullName, path)))
+            .OfType<ZipArchiveEntry>()
+            .ToList();
+        return owned.Count > 0
+            ? owned
+            : [.. candidates
+                .OrderBy(e => e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(e => e.FullName, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    ///     Gets a size in whole MiB as text.
+    /// </summary>
+    /// <param name="bytes">The size in bytes.</param>
+    /// <returns>The size in MiB.</returns>
+    private static string WholeMiB(long bytes) => (bytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture);
     /// <summary>
     ///     Checks that a package exists and gets its full path.
     /// </summary>
@@ -223,7 +296,7 @@ internal static class NupkgVerifier
     /// <param name="fullPath">The full path of the package.</param>
     /// <param name="findings">Receives the payload findings.</param>
     /// <returns>The payload files by path.</returns>
-    /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a zip archive.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a readable zip archive.</exception>
     private static Dictionary<string, PayloadEntry> ReadPayload(string fullPath, DiagnosticList findings)
     {
         PayloadContent content;
@@ -231,7 +304,7 @@ internal static class NupkgVerifier
         {
             content = PayloadReader.Read(fullPath, findings);
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (PayloadReader.IsUnreadableArchive(ex))
         {
             throw DiagnosticCatalog.Exception("SBM3007", fullPath + " (" + ex.Message + ")", null, ex);
         }

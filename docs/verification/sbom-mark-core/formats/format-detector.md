@@ -43,3 +43,12 @@ throws SBM1003. This scenario is tested by `FormatDetector_Detect_PlainJson_Sbm1
 **FormatDetector_Detect_NotJson_Sbm1002**: The SPDX tag-value text `SPDXVersion: SPDX-2.3`, empty content and the XML
 text `<bom/>` are detected; each throws SBM1002 with error severity. This scenario is tested by
 `FormatDetector_Detect_NotJson_Sbm1002`.
+
+**FormatDetector_Detect_UnpairedSurrogateEscape_ThrowsSbm1002**: Three documents escape a surrogate without its pair: in
+the `bomFormat` value that the detector reads, in the name of a nested component, and in a member name of an SPDX
+document. Each is rejected with SBM1002. This scenario is tested by
+`FormatDetector_Detect_UnpairedSurrogateEscape_ThrowsSbm1002`.
+
+**FormatDetector_Detect_NullValues_Detected**: A CycloneDX document whose nested `hashes` array holds a null element and
+a document whose `components` member is null are both detected as CycloneDX 1.6, because the readers judge null values.
+This scenario is tested by `FormatDetector_Detect_NullValues_Detected`.

@@ -349,4 +349,135 @@ public class NupkgVerifierTests
         // Assert
         Assert.Equal(SbomFormat.CycloneDx, document!.Format);
     }
+
+    /// <summary>
+    ///     Proves that a package whose entries the zip reader cannot open (encrypted entries, which the zip reader of
+    ///     .NET 11 refuses with <see cref="NotSupportedException"/>) is reported as an unreadable archive (SBM3007) by the
+    ///     read, both verifications and the extraction, instead of escaping as another exception. The zip reader of .NET
+    ///     10 ignores the encryption flag and reads such entries as they are.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_UnreadableEntries_ThrowSbm3007()
+    {
+        // Arrange: a package with embedded SBOMs whose entries are then marked as encrypted
+        using var fixture = new EmbedFixture();
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+        HostileArchive.MarkEncrypted(fixture.Package);
+        var output = Path.Join(fixture.Folder, "out");
+
+        // Act
+        var read = Record.Exception(() => NupkgSbom.ReadEmbedded(fixture.Package));
+        var verify = Record.Exception(() => NupkgSbom.Verify(fixture.Package));
+        var verifyAgainst = Record.Exception(() => NupkgSbom.Verify(fixture.Package, fixture.Document));
+        var extract = Record.Exception(() => NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx]));
+
+        // Assert
+#if NET11_0_OR_GREATER
+        Assert.All([read, verify, verifyAgainst, extract], ex => Assert.Equal("SBM3007", Assert.Single(Assert.IsType<SbomException>(ex).Diagnostics).Code));
+        Assert.False(Directory.Exists(output));
+#else
+        Assert.All([read, verify, verifyAgainst, extract], Assert.Null);
+#endif
+    }
+
+    /// <summary>
+    ///     Proves that an embedded SBOM that expands beyond the limit of 16 MiB is reported as SBM3007 that names the
+    ///     entry and the limit, and is not read into memory.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_ReadEmbedded_SbomLargerThanLimit_ThrowsSbm3007()
+    {
+        // Arrange: a package whose only SBOM expands to one byte more than the limit
+        using var fixture = new EmbedFixture();
+        HostileArchive.AddExpandingEntry(fixture.Package, "_manifest/cyclonedx_1.6/manifest.cdx.json", NupkgVerifier.MaxSbomBytes + 1);
+
+        // Act
+        var read = Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(fixture.Package));
+        var verify = Assert.Throws<SbomException>(() => NupkgSbom.Verify(fixture.Package));
+
+        // Assert
+        foreach (var diagnostic in new[] { read, verify }.Select(ex => Assert.Single(ex.Diagnostics)))
+        {
+            Assert.Equal("SBM3007", diagnostic.Code);
+            Assert.Contains("_manifest/cyclonedx_1.6/manifest.cdx.json", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("16 MiB", diagnostic.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the SBOMs of a package are selected by name before any is read: a package with both owned SBOMs
+    ///     and another SBOM that expands beyond the limit of 16 MiB is read, verified and extracted, because the other
+    ///     SBOM is never read.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_ReadEmbedded_OwnedSbomsWithOversizeOther_ReadsOwnedOnly()
+    {
+        // Arrange: a package with both owned SBOMs and an oversize SBOM of another tool
+        using var fixture = new EmbedFixture();
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+        HostileArchive.AddExpandingEntry(fixture.Package, "_manifest/vendor/other.cdx.json", NupkgVerifier.MaxSbomBytes + 1);
+        var output = Path.Join(fixture.Folder, "out");
+
+        // Act
+        var read = NupkgSbom.ReadEmbedded(fixture.Package);
+        var findings = NupkgSbom.Verify(fixture.Package);
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+
+        // Assert: the owned SBOMs are used and the oversize SBOM is not read
+        Assert.NotNull(read);
+        Assert.Empty(findings);
+        Assert.Equal(2, Directory.GetFiles(output).Length);
+    }
+
+    /// <summary>
+    ///     Proves that the SBOMs of a package without owned SBOMs are read for at most 32 MiB in total: three other SBOMs
+    ///     of 12 MiB each are refused with SBM3007 that names the total limit.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_ReadEmbedded_OtherSbomsBeyondTotalLimit_ThrowsSbm3007()
+    {
+        // Arrange: a package with three other SBOMs, each under the limit of one SBOM, together beyond the total
+        using var fixture = new EmbedFixture();
+        for (var i = 0; i < 3; i++)
+        {
+            HostileArchive.AddExpandingEntry(fixture.Package, $"_manifest/vendor/sbom{i}.cdx.json", 12L * 1024 * 1024);
+        }
+
+        // Act
+        var read = Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(fixture.Package));
+        var verify = Assert.Throws<SbomException>(() => NupkgSbom.Verify(fixture.Package));
+
+        // Assert
+        foreach (var diagnostic in new[] { read, verify }.Select(ex => Assert.Single(ex.Diagnostics)))
+        {
+            Assert.Equal("SBM3007", diagnostic.Code);
+            Assert.Contains("32 MiB in total", diagnostic.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a package without owned SBOMs is read for at most 32 SBOMs: thirty-three small other SBOMs are
+    ///     refused with SBM3007 that names the limit, before any of them is loaded.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_ReadEmbedded_TooManyOtherSboms_ThrowsSbm3007()
+    {
+        // Arrange: a package with one SBOM more than the limit
+        using var fixture = new EmbedFixture();
+        HostileArchive.AddEntries(
+            fixture.Package,
+            Enumerable.Range(0, NupkgVerifier.MaxSbomEntries + 1).Select(i => $"_manifest/vendor/{i:D2}.cdx.json"),
+            "{}");
+
+        // Act
+        var read = Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(fixture.Package));
+        var verify = Assert.Throws<SbomException>(() => NupkgSbom.Verify(fixture.Package));
+
+        // Assert: the limit, not the invalid content, is reported
+        foreach (var diagnostic in new[] { read, verify }.Select(ex => Assert.Single(ex.Diagnostics)))
+        {
+            Assert.Equal("SBM3007", diagnostic.Code);
+            Assert.Contains("more than 32 SBOMs", diagnostic.Message, StringComparison.Ordinal);
+        }
+    }
 }

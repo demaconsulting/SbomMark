@@ -348,4 +348,46 @@ public class ModelSubsystemTests
         Assert.Equal(original, identityChanged);
         Assert.NotEqual(original, fieldChanged);
     }
+
+    /// <summary>
+    ///     Proves that the model refuses a license expression nested deeper than 64 levels of parentheses as an invalid
+    ///     license value, and accepts one at the limit.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_LicenseExpression_NestedBeyondLimit_Invalid()
+    {
+        // Arrange
+        var atLimit = new string('(', 64) + "Apache-2.0" + new string(')', 64);
+        var beyond = "(" + atLimit + ")";
+
+        // Act
+        var accepted = LicenseExpression.TryParse(atLimit, out var expression, out _);
+        var refused = LicenseExpression.TryParse(beyond, out _, out var error);
+
+        // Assert
+        Assert.True(accepted);
+        Assert.Equal("Apache-2.0", expression!.ToString());
+        Assert.False(refused);
+        Assert.Contains("nested deeper than 64", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the model holds, renders and walks a license expression of many thousands of terms, in the
+    ///     order of its terms, without ending the process.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_LicenseExpression_ManyTerms_RenderedInOrder()
+    {
+        // Arrange: 25,000 license references joined by OR inside a conjunction
+        var text = "MIT AND (" + string.Join(" OR ", Enumerable.Range(0, 25000).Select(i => "LicenseRef-" + i)) + ")";
+
+        // Act
+        var expression = LicenseExpression.Parse(text);
+        var references = expression.GetLicenseRefs().ToList();
+
+        // Assert
+        Assert.Equal(text, expression.ToString());
+        Assert.Equal(25000, references.Count);
+        Assert.Equal("LicenseRef-24999", references[^1]);
+    }
 }

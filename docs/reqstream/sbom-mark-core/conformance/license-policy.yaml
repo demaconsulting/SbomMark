@@ -63,3 +63,15 @@ sections:
                   A reviewed legacy component must not fail every build, and the reason on each exception records why.
                 tests:
                   - LicensePolicy_Evaluate_ExceptionMatches_ExemptComponent
+
+              - id: SbomMarkCore-LicensePolicy-LinearPatterns
+                title: >-
+                  The LicensePolicy class shall evaluate an exception pattern against a long component name without the
+                  match timing out, and shall report a pattern with so many wildcards that the matcher cannot compile it
+                  as SBM7305.
+                justification: |
+                  A backtracking match of a pattern such as *a*a*a*b grows exponentially with the length of the name and
+                  would time out as an internal error (decision D73).
+                tests:
+                  - LicensePolicy_Evaluate_ManyWildcardsLongName_EvaluatesWithoutTimeout
+                  - LicensePolicy_Parse_PatternWithTooManyWildcards_IsSbm7305

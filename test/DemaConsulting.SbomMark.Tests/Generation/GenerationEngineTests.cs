@@ -110,4 +110,33 @@ public class GenerationEngineTests
         Assert.Equal("a b", GenerationEngine.Clean("  a b "));
         Assert.Null(GenerationEngine.Clean("   "));
     }
+
+    /// <summary>
+    ///     Proves that a package whose entries the zip reader cannot open (encrypted entries, which the zip reader of
+    ///     .NET 11 refuses with <see cref="NotSupportedException"/>) is reported as an unreadable payload source (SBM3007)
+    ///     instead of an internal error. The zip reader of .NET 10 ignores the encryption flag and reads such entries.
+    /// </summary>
+    [Fact]
+    public void GenerationEngine_Run_UnreadableEntries_ReportsSbm3007()
+    {
+        // Arrange: a package whose entries are marked as encrypted
+        using var fixture = new PackageFixture();
+        var package = fixture.WriteNupkg(
+            "encrypted.1.0.0.nupkg",
+            PackageFixture.Nuspec("Encrypted", "1.0.0"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Encrypted.dll"] = PackageFixture.Binary("encrypted") },
+            "Encrypted.nuspec");
+        Packaging.HostileArchive.MarkEncrypted(package);
+
+        // Act
+        var exception = Record.Exception(() => GenerationEngine.Run(new SbomGenerationOptions { PackagePath = package }));
+
+        // Assert
+#if NET11_0_OR_GREATER
+        var diagnostic = Assert.Single(Assert.IsType<SbomException>(exception).Diagnostics, d => d.Code == "SBM3007");
+        Assert.Contains("encrypted.1.0.0.nupkg", diagnostic.Message, StringComparison.Ordinal);
+#else
+        Assert.Null(exception);
+#endif
+    }
 }

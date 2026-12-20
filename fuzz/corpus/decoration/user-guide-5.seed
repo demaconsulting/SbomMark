@@ -1,0 +1,24 @@
+# sbom-decoration.yaml
+schema: sbommark-decoration/1
+components:
+  - id: lexicon
+    name: Contoso.Lexicon.Data
+    version: "1.0.0"
+    kind: data
+    purl: pkg:generic/contoso.lexicon.data@1.0.0
+    manufacturer: { organization: Contoso, url: "https://www.contoso.example" }
+    license: MIT
+    concluded-license: MIT
+    dependencies-complete: true
+  - id: wordlist
+    name: Contoso.Wordlist
+    version: "2024"
+    kind: data
+    purl: pkg:generic/contoso.wordlist@2024
+    manufacturer: { organization: Contoso Research, url: "https://research.contoso.example" }
+    license: CC-BY-4.0
+    concluded-license: CC-BY-4.0
+    dependencies-complete: true
+relationships:
+  - { from: subject, type: contains, to: lexicon, comment: Compiled into the assembly as the embedded resource lexicon.bin }
+  - { from: lexicon, type: derived-from, to: wordlist, comment: Adapted and compiled into the binary lexicon format }

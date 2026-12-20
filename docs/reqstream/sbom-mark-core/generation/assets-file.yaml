@@ -69,3 +69,13 @@ sections:
                   framework in different forms, and a binding to the short name must find the target (decision D39).
                 tests:
                   - AssetsFile_NormalizeFramework_NativeSpellings_AreOneName
+
+              - id: SbomMarkCore-AssetsFile-LibraryIdentity
+                title: >-
+                  The AssetsFile class shall report an assets file with a library key whose name or version is empty or
+                  white space, or a dependency without an id, as malformed (SBM3001).
+                justification: |
+                  Such an entry cannot identify a package, so no component or package URL can be built from it
+                  (decision D73).
+                tests:
+                  - AssetsFile_Read_LibraryWithoutIdentity_ReportsSbm3001

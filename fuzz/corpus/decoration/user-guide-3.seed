@@ -1,0 +1,12 @@
+# build-tools/msvc.yaml
+schema: sbommark-decoration/1
+components:
+  - id: msvc
+    name: Microsoft Visual C++ Toolset
+    version: ${msvc}
+    kind: application
+    supplier: { organization: Microsoft Corporation }
+    license: LicenseRef-visual-studio-license
+    license-text: The toolset is licensed under the license terms of the Visual Studio edition that built the package.
+relationships:
+  - { from: subject, type: depends-on, to: msvc, scope: build }

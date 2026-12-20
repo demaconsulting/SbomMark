@@ -1,0 +1,6 @@
+schema: sbommark-decoration/1
+overrides:
+  - match: { name: Contoso.Legacy.Codec }
+    license: MIT
+  - match: { name: Contoso.Platform }       # the package itself
+    license: Apache-2.0

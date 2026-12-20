@@ -47,6 +47,9 @@ is ignored. The hash is read from `sha512-` followed by base64 and must be 64 by
   information instead of an error. A library without a recognized hash keeps a null hash.
 - An entry of the selected target that has no library in `libraries` is kept as a library of type `package`, with the
   name and version split from its key, so that its files are still attributed.
+- A key without a name (`/1.0.0`, or a white-space name) throws `FormatException`, which `Read` catches like the other
+  content failures and returns `null` for: no component can be identified from such a library (decision D73). A key
+  without a version is read, with an empty version.
 - No error is propagated to the caller, so no exception type is documented for this unit.
 
 #### Dependencies

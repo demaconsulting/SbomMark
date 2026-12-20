@@ -336,6 +336,44 @@ See the subsystem documents for the detail of each step.
   scope (with the lexical check as the pre-check) [D12],
   XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
   and the package is replaced atomically.
+- **Hostile input** [D73]: a damaged or hostile input is reported with the diagnostic code of its problem, never with
+  the internal error SBM9001, which the safety nets of the public API keep for defects. An unpaired surrogate escape,
+  which no SBOM format admits, is refused by the format detector before any reader runs; a null element of an array
+  that the format types define is refused by the readers (SBM1003), while a null element in a member that the types do
+  not define is kept in the extension bag; every failure of the zip reader is SBM3007; chains of one license operator
+  are balanced trees, so the recursive walks over a license expression stay shallow; glob and policy patterns are
+  matched by the non-backtracking engine.
+  The readers of untrusted input are fuzz tested (SharpFuzz and libFuzzer, see `fuzz/README.md`); every finding is a
+  regression seed that the core library tests replay.
+- **Fixed limits**: the reads from a package and from a trusted package folder, the restore files, the variable files
+  and the input SBOMs are bounded by fixed, non-configurable limits, enforced on the bytes actually read, and the
+  parsers bound the structure of every JSON and YAML text (nesting, alias expansion) and of license expressions; input
+  beyond a limit is reported as an ordinary diagnostic (see the table). The direct reads of files that the caller names
+  (`SbomDocument.Load`, `SbomDecoration.Load`, `LicensePolicy.Load`, and `DepsFile.Read` for the dependency manifests
+  of a payload folder) read the whole file and are not size-limited yet; only their structure is bounded (GitHub issue
+  #71, decision D73):
+
+  | Limit | Value | Owner | Beyond the limit |
+  | :---- | :---- | :---- | :--------------- |
+  | JSON nesting | 64 levels | FormatDetector, AssetsFile, DepsFile | SBM1002, SBM3001, SBM3019 |
+  | YAML nesting | 64 levels | YamlLoader [D71] | SBM4001, SBM7305 |
+  | Policy alias expansion | 100,000 nodes | YamlLoader [D71] | SBM7305 |
+  | License expression nesting | 64 levels | LicenseExpression [D73] | invalid (SBM1104) |
+  | Variable file | 1 MiB | DecorationFileReader | SBM4010 |
+  | Assets file | 128 MiB | AssetsFile | SBM3001 |
+  | Nuspec | 4 MiB | PackageMetadataResolver, PayloadReader | treated as missing; SBM3007 for the package of the run |
+  | `packages.config` | 4 MiB | PackagesConfigDetector | SBM3036 |
+  | License or notice text | 4 MiB | PayloadReader | treated as absent |
+  | Dependency SBOM | 16 MiB | EmbeddedSbomDetector | SBM3029 |
+  | Input SBOM | 16 MiB | InputSbomDetector | SBM3041 |
+  | Embedded SBOM read back | 16 MiB | NupkgVerifier [D73] | SBM3007 |
+  | SBOMs read back from one package | 32 files, 32 MiB in total | NupkgVerifier [D73] | SBM3007 |
+  | Glob match | 5 s, linear time | DecorationEngine [D73] | not reached |
+  | Policy pattern match | 1 s, linear time | LicensePolicy [D73] | not reached |
+
+  JSON nesting applies to SBOMs, assets files and dependency manifests, and YAML nesting to decoration and license
+  policy files. The embedded SBOM limits apply when the SBOMs of a package are read, verified or extracted; the SBOMs
+  are selected by name before any is read, so an SBOM that is not used is never read.
 - **Format facts**: SbomMark's own JSON types bound the formats (CycloneDX 1.6 write, SPDX 2.3 write) [D29]. JSON
   members the types do not model are kept in the extension bags and written back by the same-family writer. The readers
   count the data they cannot map, so that the loss is reported, never silent.

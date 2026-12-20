@@ -149,6 +149,9 @@ source [D7].
   error, and each step reports all its own errors.
 - The warnings and information are returned with the model, aggregated by code.
 - An unknown subject kind throws `ArgumentException`; a null `options` is rejected by `SbomGenerator`.
+- Every failure of the zip reader on the package (`PayloadReader.IsUnreadableArchive`: an `InvalidDataException`, or a
+  `NotSupportedException` or `EndOfStreamException` of an entry that cannot be decoded) is the error SBM3007 with the
+  reason of the reader (decision D73).
 - Any other exception propagates to `SbomGenerator.Generate`, which wraps it as SBM9001.
 
 #### Dependencies

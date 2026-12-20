@@ -107,6 +107,7 @@ This document covers the verification design for the following software items:
 - **FileAssert** — document assertion tool
 - **FileScope** — confined file access library of the core library (`net10.0` and `net11.0`)
 - **HelpCards** — built-in help library
+- **LibFuzzer** — fuzzing driver (`libfuzzer-dotnet`) of the scheduled fuzz campaign
 - **LintMark** — Markdown lint and auto-fix tool
 - **NJsonSchema** — JSON Schema engine that validates the written SBOMs in process against the official schemas
 - **Pandoc** — Markdown-to-HTML conversion tool
@@ -116,6 +117,7 @@ This document covers the verification design for the following software items:
 - **ReviewMark** — file review enforcement tool
 - **SarifMark** — SARIF report conversion tool
 - **Sbomqs** — SBOM quality scoring tool, a downstream consumer of the CycloneDX output
+- **SharpFuzz** — assembly instrumentation tool and library of the fuzz harness
 - **SharpYaml** — YAML parser of the YamlLoader unit (`net10.0` and `net11.0`)
 - **SonarMark** — SonarCloud quality report tool
 - **SonarScanner** — SonarCloud static-analysis submission tool
@@ -134,6 +136,15 @@ libraries of the core library) and HelpCards and TestResults (the libraries of t
 (SpdxTools, PythonJsonSchema and Sbomqs) are verified by the evidence of their CI run: FileAssert checks the logs that
 `build.ps1 -Validators` writes, including the rejection of negative controls. NJsonSchema is verified by the core
 library schema system tests that use it, which contain negative controls, on every target framework.
+
+The readers of untrusted input are fuzz tested (`Quality-FuzzTesting`). A harness outside the solution
+(`fuzz/DemaConsulting.SbomMark.Fuzz`, see `fuzz/README.md`) drives sixteen targets, each a real code path of the core
+library that reads untrusted input; SharpFuzz instruments the core library, SharpYaml and FileScope, and libFuzzer
+mutates the inputs. A target treats any exception that the API does not document, and any internal error SBM9001, as a
+crash. The scheduled workflow `.github/workflows/fuzz.yaml` runs the campaign weekly and on demand; it is not part of
+the pull request build. Every committed seed, including the `regression-*.seed` input of every finding, is replayed
+through its target on every build by `Fuzz/FuzzCorpusReplayTests.cs` of the core library tests, which compile the target
+sources, so a finding cannot return unnoticed; these tests are the evidence of the SharpFuzz and LibFuzzer OTS items.
 
 The licenses of the package dependencies (`Quality-DependencyLicenses`) are verified by the `licenses` check of
 `lint.ps1`, which runs in the CI merge gate. It reads the license metadata of the restored packages: every package
@@ -162,6 +173,7 @@ test/
 │   ├── Api/, Model/, Formats/, Generation/, Decoration/, Conformance/, Reporting/, Packaging/ — subsystem and unit tests,
 │   │                                                one folder per subsystem
 │   ├── Corpus/                                    — corpus models and shared test support
+│   ├── Fuzz/                                      — replay of the fuzz corpora through the fuzz targets
 │   └── Fixtures/                                  — foreign, unsupported, golden and report SBOM and Markdown files
 ├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
 ├── DemaConsulting.SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests

@@ -1,0 +1,1 @@
+{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"n","dataLicense":"CC0-1.0","documentNamespace":"https://x/n","x-top":[null,1],"creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: x"],"x-info":[null]},"packages":[{"SPDXID":"SPDXRef-a","name":"a","downloadLocation":"NOASSERTION","x-foo":[null,1]}]}

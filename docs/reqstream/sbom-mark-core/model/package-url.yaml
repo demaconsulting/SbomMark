@@ -20,6 +20,7 @@ sections:
                   D27, see the Design Decisions document).
                 tests:
                   - PackageUrl_Parse_GithubMixedCase_Lowercased
+                  - PackageUrl_TryParse_EncodedDotSubpathSegment_Discarded
                   - PackageUrl_Key_NuGetCaseVariants_Equal
                   - PackageUrl_Key_NuGetEquivalentVersions_Equal
                   - PackageUrl_Key_NuGetDistinctVersions_Differ

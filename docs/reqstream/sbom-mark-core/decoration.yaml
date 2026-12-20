@@ -213,3 +213,19 @@ sections:
             tests:
               - DecorationSubsystem_OverrideSourceAndDescription_WrittenToCycloneDxAndSpdx
               - DecorationSubsystem_SupplierSource_AddedComponentAndManufacturerOnly_TaggedBySupplier
+
+          - id: SbomMarkCore-Decoration-HostileInput
+            title: >-
+              The Decoration subsystem shall report a variable file whose names or values are not valid text as SBM4010,
+              shall report a glob or name pattern with too many wildcards to compile as SBM4009, and shall match a glob
+              pattern in time linear in the length of the name or path that it is matched against.
+            justification: |
+              Variable files and decoration files may come from authors that the caller does not control; a hostile
+              file must be an ordinary error, and a pattern with many wildcards must not stall the build or end in an
+              internal error (decision D73).
+            children:
+              - SbomMarkCore-DecorationFileReader-UnreadableVariables
+              - SbomMarkCore-DecorationFileReader-ComplexPatterns
+              - SbomMarkCore-DecorationEngine-LinearGlobs
+            tests:
+              - DecorationSubsystem_HostileInput_ReportedWithTheirCodes

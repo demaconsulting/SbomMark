@@ -193,4 +193,29 @@ public class VariableFileReaderTests
         Assert.Equal("1", variables["a"]);
         Assert.Contains("larger than 1024 KiB", Assert.Single(ex.Diagnostics).Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves that a name or a value whose escapes hold a surrogate without its pair, which is not text, is SBM4010
+    ///     and does not escape as another exception.
+    /// </summary>
+    /// <param name="content">The file content.</param>
+    [Theory]
+    [InlineData("{ \"a\\uD800\": \"1\" }")]
+    [InlineData("{ \"a\": \"\\uDFFF\" }")]
+    [InlineData("{ \"Versions\": { \"a\": \"1\\uD800\" } }")]
+    [InlineData("{ \"x\\uD800\": 1, \"Versions\": { \"a\": \"1\" } }")]
+    public void VariableFileReader_UnpairedSurrogate_IsSbm4010(string content)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var path = Write(fixture, content);
+
+        // Act
+        var ex = Assert.Throws<SbomException>(() => SbomDecoration.LoadVariables(path));
+
+        // Assert
+        var diagnostic = Assert.Single(ex.Diagnostics);
+        Assert.Equal("SBM4010", diagnostic.Code);
+        Assert.Contains("not valid text", diagnostic.Message, StringComparison.Ordinal);
+    }
 }

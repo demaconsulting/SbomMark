@@ -73,3 +73,12 @@ must hold one YAML mapping". This scenario is tested by `LicensePolicy_Parse_Sec
 
 **LicensePolicy_Load_FileAndMissingFile_ReadsOrThrows**: A policy file with one exception is loaded, and a missing file
 is SBM7305. This scenario is tested by `LicensePolicy_Load_FileAndMissingFile_ReadsOrThrows`.
+
+**LicensePolicy_Evaluate_ManyWildcardsLongName_EvaluatesWithoutTimeout**: A policy that allows MIT and exempts the
+pattern `*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b` is evaluated over a GPL component whose name is 200 letters `a`; the component
+is not exempt and is reported as SBM7302, without a timeout. This scenario is tested by
+`LicensePolicy_Evaluate_ManyWildcardsLongName_EvaluatesWithoutTimeout`.
+
+**LicensePolicy_Parse_PatternWithTooManyWildcards_IsSbm7305**: A policy whose exception pattern has a thousand wildcards
+is refused with one SBM7305 that says the pattern has too many wildcards. This scenario is tested by
+`LicensePolicy_Parse_PatternWithTooManyWildcards_IsSbm7305`.

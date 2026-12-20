@@ -1,0 +1,7 @@
+schema: sbommark-decoration/1
+variables:
+  a: "$${x}${b}"
+  b: ${a}
+components:
+  - name: ${a}
+    version: "1"

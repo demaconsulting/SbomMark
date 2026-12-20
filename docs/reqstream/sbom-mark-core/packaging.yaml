@@ -203,3 +203,42 @@ sections:
               - SbomMarkCore-NupkgExtractor-InvalidNamespaceBase
             tests:
               - PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid
+
+          - id: SbomMarkCore-Packaging-UnreadableArchive
+            title: >-
+              The Packaging subsystem shall report a package whose entries the zip reader cannot open as SBM3007 when it
+              reads, verifies or extracts the SBOMs of the package, and shall then write no file.
+            justification: |
+              A damaged or hostile package must be an ordinary error that names the package, not an exception that the
+              API does not document (decision D73).
+            children:
+              - SbomMarkCore-NupkgVerifier-UnreadableArchive
+            tests:
+              - PackagingSubsystem_Read_UnreadableEntries_RejectedSbm3007
+
+          - id: SbomMarkCore-Packaging-EmbeddedSbomLimit
+            title: >-
+              The Packaging subsystem shall refuse a package whose embedded SBOM is larger than 16 MiB with SBM3007 that
+              names the entry and the limit, when it reads, verifies or extracts the SBOMs of the package.
+            justification: |
+              A package of a few megabytes can hold an entry that expands to gigabytes; the limit is the one of an SBOM
+              that a dependency package carries (decision D73).
+            children:
+              - SbomMarkCore-NupkgVerifier-SbomSizeLimit
+            tests:
+              - PackagingSubsystem_Read_EmbeddedSbomBeyondLimit_RejectedSbm3007
+
+          - id: SbomMarkCore-Packaging-EmbeddedSbomTotalLimit
+            title: >-
+              The Packaging subsystem shall read from a package only the SBOMs that it uses (the CycloneDX and SPDX
+              SBOMs that SbomMark embeds when the package has either, else the other SBOMs of the manifest folder), and
+              shall refuse a package with more than 32 such SBOMs or more than 32 MiB of them in total with SBM3007 that
+              names the limit, when it reads, verifies or extracts the SBOMs.
+            justification: |
+              A package can hold many SBOMs, each just under the limit of one SBOM; reading only the SBOMs that are used
+              and bounding their number and total size keeps the memory of a read bounded (decision D73). The owned
+              SBOMs of a package that SbomMark embeds never reach either limit.
+            children:
+              - SbomMarkCore-NupkgVerifier-SbomSelection
+            tests:
+              - PackagingSubsystem_Read_ManyEmbeddedSboms_OnlyUsedReadOrRejectedSbm3007

@@ -250,3 +250,34 @@ sections:
               - FormatsSubsystem_SaveSpdx22_WritesSpdx23NewNamespace
               - FormatsSubsystem_SaveCycloneDx17_Writes16WithWarnings
               - FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores
+
+          - id: SbomMarkCore-Formats-UnreadableValues
+            title: >-
+              The Formats subsystem shall refuse an SBOM with a string that escapes a surrogate without its pair as not
+              valid JSON (SBM1002), and an SBOM with a null element in an array that the format defines or a CycloneDX
+              timestamp that is not a date and time as data of the wrong shape, and shall keep a null element of an
+              array in a member that the format does not define and write it back in the same family.
+            justification: |
+              JSON admits these values but no SBOM format does, and the readers cannot represent them; refusing them
+              keeps a damaged document an ordinary load error (decision D73). A member that the format does not define
+              is kept as it is, null elements included, so that the extensions of other tools survive a round trip.
+            children:
+              - SbomMarkCore-FormatDetector-UnreadableValues
+              - SbomMarkCore-CycloneDxReader-NullArrayElement
+              - SbomMarkCore-SpdxReader-NullArrayElement
+              - SbomMarkCore-CycloneDxReader-InvalidTimestamp
+            tests:
+              - FormatsSubsystem_Read_UnreadableValues_Refused
+              - FormatsSubsystem_ExtensionArrayWithNull_RoundTrips
+
+          - id: SbomMarkCore-Formats-ManyLicenses
+            title: >-
+              The Formats subsystem shall read a CycloneDX component with any number of licenses as one conjunction and
+              write it in both formats with every license.
+            justification: |
+              A component can list thousands of licenses; the reader must not build a structure whose walks overflow
+              the stack (decision D73).
+            children:
+              - SbomMarkCore-CycloneDxReader-ManyLicenses
+            tests:
+              - FormatsSubsystem_ReadCycloneDx_ManyLicenses_WrittenWhole

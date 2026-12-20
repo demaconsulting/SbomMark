@@ -102,6 +102,13 @@ every other character matches itself.
 The errors SBM4005, SBM4006 and SBM4009 are collected in phase 1 and thrown together in one `SbomException`, with the
 decoration's source name as the location. Phase 2 cannot fail for a checked decoration. The warnings are returned.
 
+`DecorationGlob` compiles a pattern with `RegexOptions.NonBacktracking`, which matches in time linear in the length of
+the text: the translation uses only `.*`, `[^/]*`, `[^/]`, `(?:.*/)?` and escaped characters, all of which the engine
+supports, so a pattern with many wildcards (`*a*a*a*b`) cannot make a match explode against a long path or name and time
+out as an internal error. The timeout of 5 seconds stays as a second guard (decision D73). The engine bounds the size of
+its automaton: a pattern with about a thousand wildcards cannot be compiled (`NotSupportedException`), so
+`DecorationGlob.IsSupported` lets the file reader refuse such a pattern as an invalid value before the engine sees it.
+
 #### Dependencies
 
 - **SbomModel**, **Component**, **Relationship**, **PackageUrl**, **LicenseValue** (Model subsystem).

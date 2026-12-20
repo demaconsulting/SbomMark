@@ -161,9 +161,12 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
     <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
   </ItemGroup>
 
-  <!-- The Tool and MSBuild projects use only the public API, so no InternalsVisibleTo is granted to them -->
+  <!-- The Tool and MSBuild projects use only the public API, so no InternalsVisibleTo is granted to them. The fuzz
+       harness (fuzz/DemaConsulting.SbomMark.Fuzz, test only, never shipped and outside the solution) drives the
+       internal readers of untrusted input directly, like the tests. -->
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.SbomMark.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.SbomMark.Fuzz" />
   </ItemGroup>
 
   <ItemGroup>

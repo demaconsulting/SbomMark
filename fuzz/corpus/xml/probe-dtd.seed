@@ -1,0 +1,1 @@
+<!DOCTYPE packages [<!ENTITY x "y">]><packages>&x;</packages>

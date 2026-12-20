@@ -68,3 +68,8 @@ case, leading zeros of numeric labels (also beyond 64 bits), a zero fourth part 
 **AssetsFile_NormalizeFramework_NativeSpellings_AreOneName**: `native`, `native0.0`, `Native,Version=v0.0`,
 `native,Version=v0.0,Profile=x` and `native,Version=v1.0` are `native`; `natively` and `native0.0.x` are not changed.
 This scenario is tested by `AssetsFile_NormalizeFramework_NativeSpellings_AreOneName`.
+
+**AssetsFile_Read_LibraryWithoutIdentity_ReportsSbm3001**: Assets files whose library key is `Fuzz.Dep` (no version),
+`Fuzz.Dep/` (an empty version), `Fuzz.Dep/ ` (a white-space version) or `/1.0.0` (an empty name), or whose dependency
+has an empty or white-space id, are each read as null with one SBM3001 whose message says that the file is malformed.
+This scenario is tested by `AssetsFile_Read_LibraryWithoutIdentity_ReportsSbm3001`.

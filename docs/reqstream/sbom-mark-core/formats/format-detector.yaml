@@ -34,3 +34,14 @@ sections:
                   - FormatDetector_Detect_UnsupportedCycloneDxVersion_Sbm1004
                   - FormatDetector_Detect_PlainJson_Sbm1003
                   - FormatDetector_Detect_NotJson_Sbm1002
+
+              - id: SbomMarkCore-FormatDetector-UnreadableValues
+                title: >-
+                  The FormatDetector class shall reject a document with a string or a member name that escapes a
+                  surrogate without its pair, anywhere in the document, as not valid JSON (SBM1002).
+                justification: |
+                  No reader can represent such a string, so it is refused once, before any reader runs (decision D73).
+                  A null element of an array is left to the readers, which refuse it only in the arrays that the format
+                  defines.
+                tests:
+                  - FormatDetector_Detect_UnpairedSurrogateEscape_ThrowsSbm1002

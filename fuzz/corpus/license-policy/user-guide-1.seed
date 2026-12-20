@@ -1,0 +1,7 @@
+schema: sbommark-license-policy/1
+allow: [MIT, Apache-2.0, BSD-3-Clause]
+deny: [GPL-3.0-only, AGPL-3.0-only]
+noassertion: warning
+exceptions:
+  - match: "Legacy.*"
+    reason: Reviewed by legal on the date of the review

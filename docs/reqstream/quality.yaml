@@ -161,6 +161,24 @@ sections:
           - SbomMark-OTS-PythonJsonSchema-Validate
           - SbomMark-OTS-NJsonSchema-Validate
           - SbomMark-OTS-Sbomqs-Consume
+      - id: Quality-FuzzTesting
+        title: >-
+          The readers of untrusted input shall be exercised by continuous fuzz testing, and every defect found shall be
+          kept as a regression test.
+        tags: [quality]
+        justification: |
+          SbomMark reads SBOMs, packages, restore files and decoration and policy files that its caller does not
+          control, and a defect in one of its readers can crash or stall a build pipeline. Hand-written tests only
+          cover the inputs that someone thought of. Fuzzing generates inputs guided by the code they reach,
+          repeatedly, against the same entry points that the library uses, and keeping every input that exposed a
+          defect as a regression test makes sure that the defect cannot return. The evidence is the scheduled fuzz
+          campaign and the replay of the kept inputs in every build. This requirement is satisfied by its children:
+          it is a non-requirement grouping node, and verification evidence is carried by each atomic child
+          requirement's tests.
+        children:
+          - SbomMark-OTS-SharpFuzz-Instrumentation
+          - SbomMark-OTS-LibFuzzer-CrashDetection
+
       - id: Quality-DependencyLicenses
         title: >-
           Every CI run shall fail when a package that the SbomMark packages bring to their consumers is not under an

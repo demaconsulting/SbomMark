@@ -511,3 +511,18 @@ sections:
               - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
               - SbomGenerator_Generate_FlatUpstreamSbom_ClassifiesLabelsAndInfersSuppliers
               - SbomGenerator_Generate_FlatUpstreamSbom_Sbm3031AndSbm3050CountsMatch
+
+          - id: SbomMarkCore-Generation-MalformedInput
+            title: >-
+              The Generation subsystem shall report an assets file with a library key that is not name/version or a
+              dependency without an id as SBM3001, a dependency manifest with a library without a name as SBM3019, and
+              a package whose entries the zip reader cannot open as SBM3007.
+            justification: |
+              NuGet never writes such restore files, and no component can be identified from them; a damaged restore
+              file or package must be an ordinary diagnostic, not an internal error (decision D73).
+            children:
+              - SbomMarkCore-AssetsFile-LibraryIdentity
+              - SbomMarkCore-DepsFile-LibraryName
+              - SbomMarkCore-GenerationEngine-UnreadableArchive
+            tests:
+              - GenerationSubsystem_HostileInput_ReportedWithTheirCodes

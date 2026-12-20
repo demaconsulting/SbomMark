@@ -1,0 +1,6 @@
+schema: sbommark-license-policy/1
+a: &a [MIT, MIT, MIT, MIT, MIT, MIT, MIT, MIT, MIT, MIT]
+b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]
+c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]
+d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]
+e: [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d, *d, *d]

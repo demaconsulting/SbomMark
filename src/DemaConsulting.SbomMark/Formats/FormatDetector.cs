@@ -55,8 +55,9 @@ internal static class FormatDetector
     /// <param name="content">The raw bytes of the document (UTF-8, with or without a byte order mark).</param>
     /// <returns>The detected format and the decoded JSON text.</returns>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM1002 when the content is not JSON, SBM1003 when it is JSON but not an SBOM, and SBM1004 when
-    ///     it is an SBOM of an unsupported format or version (the message names the detected format and version).
+    ///     Thrown with SBM1002 when the content is not JSON or a string escapes a surrogate without its pair, SBM1003
+    ///     when it is JSON but not an SBOM, and SBM1004 when it is an SBOM of an unsupported format or version (the
+    ///     message names the detected format and version).
     /// </exception>
     public static DetectedFormat Detect(byte[] content)
     {
@@ -83,7 +84,51 @@ internal static class FormatDetector
                 throw DiagnosticCatalog.Exception("SBM1003", "the JSON root is not an object", null, null);
             }
 
+            RequireReadableValues(json);
             return new DetectedFormat(DetectFamily(root), json);
+        }
+    }
+
+    /// <summary>
+    ///     Checks the strings that JSON allows but that no SBOM format does and the readers cannot represent: an escaped
+    ///     surrogate without its pair in a string or a name.
+    /// </summary>
+    /// <remarks>
+    ///     JSON permits any <c>\uXXXX</c> escape, but a lone surrogate is not text, so .NET cannot read such a string.
+    ///     It is refused here, once, so that every reader can rely on readable strings. A null element of an array is
+    ///     left to the readers, which refuse it only in the arrays that the format types define, so that a member that
+    ///     the types do not define keeps it (decision D73). The check reads the text token by token without recursion;
+    ///     the parse before it has already bounded the nesting.
+    /// </remarks>
+    /// <param name="json">The JSON text, already parsed successfully.</param>
+    /// <exception cref="SbomException">Thrown with SBM1002 for a string with an unpaired surrogate escape.</exception>
+    private static void RequireReadableValues(string json)
+    {
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json));
+        while (reader.Read())
+        {
+            if (reader.TokenType is JsonTokenType.String or JsonTokenType.PropertyName && reader.ValueIsEscaped)
+            {
+                RequireText(ref reader);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Checks that an escaped string or name decodes to text.
+    /// </summary>
+    /// <param name="reader">The reader positioned on the string or name.</param>
+    /// <exception cref="SbomException">Thrown with SBM1002 when the escapes hold a surrogate without its pair.</exception>
+    private static void RequireText(ref Utf8JsonReader reader)
+    {
+        try
+        {
+            _ = reader.GetString();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The only failure of GetString on a string token: an escape that is not valid UTF-16
+            throw DiagnosticCatalog.Exception("SBM1002", ex.Message, null, ex);
         }
     }
 

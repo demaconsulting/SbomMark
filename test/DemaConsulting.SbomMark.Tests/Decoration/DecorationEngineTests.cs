@@ -571,4 +571,23 @@ public class DecorationEngineTests
         // Act / Assert: the pattern decides
         Assert.Equal(expected, DecorationGlob.IsMatch(pattern, text));
     }
+
+    /// <summary>
+    ///     Proves that a glob with many wildcards is matched against a long path without the match timing out: the
+    ///     pattern is matched in time linear in the path.
+    /// </summary>
+    [Fact]
+    public void DecorationGlob_IsMatch_ManyWildcardsLongPath_ReturnsWithoutTimeout()
+    {
+        // Arrange: a path of 200 letters a, which a backtracking match of the pattern would explore exponentially
+        var path = new string('a', 200);
+
+        // Act
+        var single = DecorationGlob.IsMatch("*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b", path);
+        var crossing = DecorationGlob.IsMatch("**a**a**a**a**a**a**a**a**a**a**b", path);
+
+        // Assert: neither matches, and neither times out
+        Assert.False(single);
+        Assert.False(crossing);
+    }
 }

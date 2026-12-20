@@ -317,3 +317,9 @@ with the scope `excluded` are left out as build-only, and the two entries that n
 suppliers come from the authors (a comma list normalized, an email-only author ignored) and are written as
 `sbommark:supplierSource=inferred` in both formats, the npm packages keep none, and the supplier of the restore graph
 wins. These scenarios are tested by the tests of the same names.
+
+**GenerationSubsystem_HostileInput_ReportedWithTheirCodes**: The generation of a package whose assets file has a
+dependency with an empty id fails with SBM3001; the generation of a folder whose dependency manifest has a library key
+without a name succeeds with the warning SBM3019; and the generation of a package whose entries are marked as encrypted
+fails with SBM3007 on .NET 11 (on .NET 10, whose zip reader ignores the flag, it completes). This scenario is tested by
+`GenerationSubsystem_HostileInput_ReportedWithTheirCodes`.

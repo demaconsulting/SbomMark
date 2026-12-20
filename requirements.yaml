@@ -117,3 +117,5 @@ includes:
   - docs/reqstream/ots/tools/sbomqs.yaml
   - docs/reqstream/ots/tools/python-jsonschema.yaml
   - docs/reqstream/ots/tools/njsonschema.yaml
+  - docs/reqstream/ots/tools/sharpfuzz.yaml
+  - docs/reqstream/ots/tools/libfuzzer.yaml

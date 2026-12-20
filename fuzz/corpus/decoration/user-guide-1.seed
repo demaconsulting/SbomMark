@@ -1,0 +1,4 @@
+schema: sbommark-decoration/1
+overrides:
+  - match: { name: My.Platform.headers }
+    dependencies-complete: true

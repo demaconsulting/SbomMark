@@ -38,3 +38,8 @@ This scenario is tested by `PackageUrl_Parse_Invalid_Fails`.
 mixed-case qualifier keys, an empty qualifier and a subpath is parsed; the canonical text is
 `pkg:nuget/Foo@1.0.0%2B5?b=2&title=hello%20world#lib/net10.0`, the decoded version is `1.0.0+5`, and the decoded
 `title` qualifier is `hello world`. This scenario is tested by `PackageUrl_Parse_QualifiersAndEncoding_Canonical`.
+
+**PackageUrl_TryParse_EncodedDotSubpathSegment_Discarded**: `pkg:npm/a@1.0.0#b/%2E/c/%2e%2E/d` is parsed; the segments
+that decode to `.` and `..` are discarded, the subpath is `b`, `c`, `d`, the canonical text is `pkg:npm/a@1.0.0#b/c/d`,
+and it parses again to the same text and key. This scenario is tested by
+`PackageUrl_TryParse_EncodedDotSubpathSegment_Discarded`.

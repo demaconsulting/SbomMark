@@ -12,7 +12,8 @@
   `DemaConsulting.SbomMark.MSBuild` (MSBuild extension, `src/DemaConsulting.SbomMark.MSBuild`, a `DevelopmentDependency`
   with props and targets in `build/` and `buildTransitive/` and the task assemblies in `tools/netstandard2.0/`);
   `DemaConsulting.SbomMark.Tool` (.NET tool, `src/DemaConsulting.SbomMark.Tool`, command `sbommark`). The MSBuild
-  extension and the tool use only the public API of the core library (no `InternalsVisibleTo`);
+  extension and the tool use only the public API of the core library (no `InternalsVisibleTo`; only the tests and the
+  fuzz harness `fuzz/DemaConsulting.SbomMark.Fuzz`, which is outside the solution and the build, get it);
   `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks it in `src/DemaConsulting.SbomMark/PublicAPI.Shipped.txt` and
   `PublicAPI.Unshipped.txt`
 - **dotnet**: core library `net10.0` and `net11.0` (decision D52); MSBuild task
@@ -52,6 +53,7 @@
 │   ├── sysml2/
 │   ├── user_guide/
 │   └── verification/
+├── fuzz/                       # fuzz harness (outside the solution), seed corpora, dictionaries, run-fuzz.ps1
 ├── scripts/
 ├── src/
 │   ├── DemaConsulting.SbomMark/
