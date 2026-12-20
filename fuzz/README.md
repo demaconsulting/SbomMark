@@ -58,9 +58,10 @@ becomes a path. Every target is stateless, so an input reproduces in every mode.
   `Extract` runs without options, with default `SbomExtractOptions` (same outcome and bytes), and with a
   `SbomExtractOptions.NamespaceBase` taken from the input: the text after the last NUL byte of its final 512 bytes,
   which is the zip comment of a package, or `https://example.com/releases/1.0.0` when that text is empty. A blank base
-  must give the outcome and bytes of the extraction without options, an invalid one SBM3011 with no file written, and a
-  valid one the same outcome and CycloneDX bytes with the SPDX namespace under the base. Handled by design: SBM3007,
-  SBM1002 to SBM1004, SBM6001, SBM3011 and SBM5007.
+  must give the outcome and bytes of the extraction without options, one that is invalid by the documented rule (after
+  trimming, not an absolute http or https URI, or with a `?` or `#`; decided by the target itself) exactly SBM3011 with
+  no file written, and a valid one the same outcome and CycloneDX bytes with the SPDX namespace under the base. Handled
+  by design: SBM3007, SBM1002 to SBM1004, SBM6001, SBM3011 and SBM5007.
 - `generate`: `SbomGenerator.Generate` of the input as a package.
 - `assets`: the generation of a fixed folder with the input as its `project.assets.json`.
 - `deps`: the generation of a fixed folder with the input as its `*.deps.json`.
@@ -236,6 +237,9 @@ The runs, in order (each later run continued from the working corpora of the ear
    its working corpus of run 4: **no crash, hang, out-of-memory or slow input**, 667,258 executions (row `nupkg` of run
    5 below); its working corpus (531 inputs) was then replayed against the plain harness with no failure. The other
    targets did not change with the rebase and were not run again.
+6. After the target gained its own check of the namespace base validity rule (an invalid base must be exactly SBM3011,
+   a valid one never SBM3011), the `nupkg` target ran five minutes alone, continuing from its working corpus of run 5:
+   **no crash, hang, out-of-memory or slow input**, 160,388 executions (row `nupkg` of run 6 below).
 
 | Target | Run | Executions | Exec/s | ft | Corpus |
 | :----- | :-- | ---: | ---: | ---: | :----- |
@@ -251,6 +255,7 @@ The runs, in order (each later run continued from the working corpora of the ear
 | license-policy | 16 min | 2,258,426 | 2,350 | 22,903 | 1699 / 419Kb |
 | nupkg | 16 min | 342,000 | 355 | 16,824 | 132 / 441Kb |
 | nupkg (run 5, rebased) | 15 min | 667,258 | 740 | 24,394 | 393 / 1787Kb |
+| nupkg (run 6, validity oracle) | 5 min | 160,388 | 532 | 25,026 | 368 / 1636Kb |
 | purl | 16 min | 5,697,876 | 5,929 | 910 | 245 / 8688b |
 | spdx | 16 min | 1,175,489 | 1,223 | 41,884 | 2192 / 20Mb |
 | variables | 16 min | 2,634,121 | 2,741 | 2,739 | 228 / 45Kb |

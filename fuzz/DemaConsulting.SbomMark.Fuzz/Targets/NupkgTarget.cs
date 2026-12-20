@@ -44,9 +44,10 @@ namespace DemaConsulting.SbomMark.Fuzz.Targets;
 ///         <see cref="SbomExtractOptions"/>, and with a namespace base taken from the input, the text after the last
 ///         NUL byte of its final <see cref="NamespaceBaseWindow"/> bytes (where the zip comment of a package is), or a
 ///         fixed valid base when that text is empty. The invariants: the default options give the outcome and the
-///         bytes of the overload without options; a blank base does too; an invalid base is SBM3011 with no file
-///         written; any other base gives the outcome of the default extraction, the same CycloneDX bytes, and an SPDX
-///         namespace under the trimmed base.
+///         bytes of the overload without options; a blank base does too; a base that is invalid by the documented
+///         rule (checked independently by <see cref="IsValidNamespaceBase"/>) is exactly SBM3011 with no file
+///         written, and a valid one is never refused with SBM3011; a valid base gives the outcome of the default
+///         extraction, the same CycloneDX bytes, and an SPDX namespace under the trimmed base.
 ///     </para>
 /// </remarks>
 internal static class NupkgTarget
@@ -103,7 +104,7 @@ internal static class NupkgTarget
         var defaults = scratch.Folder("out-default");
         RequireSame(plain, output, Extract(() => NupkgSbom.Extract(package, defaults, Formats, new SbomExtractOptions())), defaults, "default options");
 
-        // A namespace base from the input: blank is not set, invalid is SBM3011, valid moves only the SPDX namespace
+        // A namespace base from the input: blank is not set, invalid is exactly SBM3011, valid moves only the SPDX namespace
         var namespaceBase = NamespaceBaseOf(data);
         var based = scratch.Folder("out-base");
         var outcome = Extract(() => NupkgSbom.Extract(package, based, Formats, new SbomExtractOptions { NamespaceBase = namespaceBase }));
@@ -112,12 +113,21 @@ internal static class NupkgTarget
         {
             RequireSame(plain, output, outcome, based, "a blank namespace base");
         }
-        else if (outcome.Failure == "SBM3011")
+        else if (!IsValidNamespaceBase(trimmed))
         {
+            if (outcome.Failure != "SBM3011")
+            {
+                throw new FuzzCrashException($"The extraction under the invalid namespace base {trimmed} gave {outcome}, not SBM3011.");
+            }
+
             if (Directory.EnumerateFileSystemEntries(based).Any())
             {
                 throw new FuzzCrashException("The extraction refused the namespace base with SBM3011 but wrote a file.");
             }
+        }
+        else if (outcome.Failure == "SBM3011")
+        {
+            throw new FuzzCrashException($"The extraction refused the valid namespace base {trimmed} with SBM3011.");
         }
         else
         {
@@ -147,6 +157,19 @@ internal static class NupkgTarget
         var text = TargetSupport.Decode(window[(window.LastIndexOf((byte)0) + 1)..]);
         return text.Length == 0 ? FixedNamespaceBase : text;
     }
+
+    /// <summary>
+    ///     Decides, independently of SbomMark, whether a trimmed namespace base is valid by the documented rule of
+    ///     <see cref="SbomExtractOptions.NamespaceBase"/>: an absolute http or https URI without a query or a fragment.
+    /// </summary>
+    /// <remarks>An unescaped <c>?</c> or <c>#</c> in an absolute http or https URI always starts a query or a fragment.</remarks>
+    /// <param name="trimmed">The base, trimmed of surrounding white space and not empty.</param>
+    /// <returns>True when the base is valid.</returns>
+    internal static bool IsValidNamespaceBase(string trimmed) =>
+        Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+        !trimmed.Contains('?') &&
+        !trimmed.Contains('#');
 
     /// <summary>
     ///     Requires an extraction to give the outcome and the files of the extraction without options.
