@@ -20,8 +20,8 @@ failed rule, and its `SbomMarkConformance` property chooses the profiles (requir
 `SbomMarkMsbuild-System-ConformanceDiagnostics`).
 
 The subsystem holds these units: `RuleEngine`, the three profiles (`NtiaProfile`, `CisaProfile` and `BsiProfile`) and
-`LicensePolicy`. `Conformance` is one of the two subsystems that reference YamlDotNet (the other is *Decoration*), for
-the license policy file.
+`LicensePolicy`. `Conformance` reads the license policy file through the `YamlLoader` unit of *Decoration*, the only
+code of the library that references SharpYaml (decision D71).
 
 ### Interfaces
 
@@ -277,6 +277,7 @@ is SBM7302. The license policy's own diagnostics use the SBM73xx range (SBM7301 
 - **CisaProfile**: the rules SBM7101 to SBM7104. See *CisaProfile Design*.
 - **BsiProfile**: the rules SBM7201 to SBM7216, each with a clause reference, including the format rule for SPDX 2.x
   input. See *BsiProfile Design*.
-- **LicensePolicy**: reads the policy file with YamlDotNet, validates its schema, and evaluates allow, deny,
+- **LicensePolicy**: reads the policy file through `YamlLoader` (YAML 1.2 within fixed bounds), validates its schema,
+  and evaluates allow, deny,
   `noassertion` and exceptions over the SPDX expression tree. It reports the SBM73xx diagnostics. See *LicensePolicy
   Design*.

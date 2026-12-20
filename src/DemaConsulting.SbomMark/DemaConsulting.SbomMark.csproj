@@ -105,9 +105,13 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
   <!-- Runtime Dependencies: FileScope (MIT) confines the reads of untrusted package paths (decision D12). It is a
        stable FileScope release, so a stable SbomMark package can depend on it (NU5104, see ROADMAP.md).
        System.Text.Json, the serializer and the source generator of SbomMark's own CycloneDX and SPDX JSON types
-       (decision D29), is part of the framework; no SBOM format library is referenced. -->
+       (decision D29), is part of the framework; no SBOM format library is referenced. SharpYaml (MIT) reads the
+       decoration and license policy YAML through the YamlLoader unit only (decision D71). It is an exact pin: a new
+       version changes parsing behavior, so it is bumped deliberately together with its OTS evidence, and the pin test
+       SharpYaml_Assembly_IsTheReviewedVersion fails on any other version. -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
+    <PackageReference Include="SharpYaml" Version="[3.19.1]" />
   </ItemGroup>
 
   <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) and the JSON Schema of
@@ -126,7 +130,6 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.6.2" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

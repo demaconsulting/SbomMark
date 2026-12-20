@@ -22,6 +22,22 @@ sections:
                   - LicensePolicy_Parse_InvalidFile_ThrowsSbm7305
                   - LicensePolicy_Load_FileAndMissingFile_ReadsOrThrows
 
+              - id: SbomMarkCore-LicensePolicy-BoundedYaml
+                title: >-
+                  The LicensePolicy class shall reject a policy file nested deeper than 64 levels, whose aliases expand
+                  to more than 100,000 nodes, with a repeated key, with a tag outside the YAML 1.2 Core schema, with a
+                  character that YAML 1.2 does not allow, with an alias before its anchor, with a malformed or second
+                  document, with SBM7305 that names the reason (and the line and column of a YAML error), and shall
+                  read a policy that uses anchors and aliases within the bound.
+                justification: |
+                  A policy file from an untrusted author must fail with a diagnostic that names where it is wrong,
+                  never by ending the process or exhausting memory, while a policy that reuses a list through an alias
+                  stays valid (decision D71, see the Design Decisions document).
+                tests:
+                  - LicensePolicy_Parse_HostileYaml_ThrowsSbm7305WithPosition
+                  - LicensePolicy_Parse_AliasesWithinBound_Accepted
+                  - LicensePolicy_Parse_SecondDocument_ThrowsSbm7305
+
               - id: SbomMarkCore-LicensePolicy-Evaluate
                 title: >-
                   The LicensePolicy class shall evaluate the concluded license of each component, or its declared

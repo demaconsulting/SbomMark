@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using System.Text;
 using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Model;
 
@@ -169,6 +170,120 @@ public class DecorationFileReaderTests
         Assert.StartsWith("test.yaml(", broken.Location);
         Assert.Equal("SBM4001", empty.Code);
         Assert.Equal("SBM4001", explicitEmpty.Code);
+    }
+
+    /// <summary>
+    ///     Proves that a file nested deeper than 64 levels is SBM4001 at the level that exceeds the limit, so that a
+    ///     hostile file fails cleanly instead of overflowing the stack.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_NestingBeyondLimit_RejectedSbm4001WithPosition()
+    {
+        // Act: a top-level value of 64 nested flow sequences (65 levels with the top-level mapping)
+        var diagnostic = Assert.Single(Fail(Header + "x: " + YamlLoaderTests.Nested(64) + "\n"));
+
+        // Assert: SBM4001 at the 64th bracket, naming the limit
+        Assert.Equal("SBM4001", diagnostic.Code);
+        Assert.Equal("test.yaml(2,67)", diagnostic.Location);
+        Assert.Contains("maximum nesting depth of 64", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a file nested exactly 64 levels is read and reaches the validation of its keys.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_NestingAtLimit_ReachesValidation()
+    {
+        // Act: a top-level value of 63 nested flow sequences (64 levels with the top-level mapping)
+        var diagnostic = Assert.Single(Fail(Header + "x: " + YamlLoaderTests.Nested(63) + "\n"));
+
+        // Assert: the YAML is read, and the unknown key is the finding
+        Assert.Equal("SBM4003", diagnostic.Code);
+        Assert.Contains("unknown key 'x'", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a control character that YAML 1.2 does not allow is SBM4001 at its position, even in a quoted
+    ///     value.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_ControlCharacter_RejectedSbm4001WithPosition()
+    {
+        // Act: a component name with the control character U+0001
+        var diagnostic = Assert.Single(Fail(Header + "components:\n  - id: a\n    name: \"A\u0001\"\n"));
+
+        // Assert: SBM4001 at the character
+        Assert.Equal("SBM4001", diagnostic.Code);
+        Assert.Equal("test.yaml(4,13)", diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that an alias bomb is SBM4003 for every anchor and alias, and that no alias is expanded.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_AliasBomb_RejectedSbm4003WithoutExpansion()
+    {
+        // Act: the alias bomb after the schema line
+        var diagnostics = Fail(Header + YamlLoaderTests.AliasBomb());
+
+        // Assert: 7 anchors and 54 aliases, each SBM4003 with its position, and nothing else
+        Assert.Equal(61, diagnostics.Count);
+        Assert.All(diagnostics, d => Assert.Equal("SBM4003", d.Code));
+        Assert.Equal(54, diagnostics.Count(d => d.Message.Contains("an alias is not allowed", StringComparison.Ordinal)));
+        Assert.Equal("test.yaml(8,50)", diagnostics[^1].Location);
+    }
+
+    /// <summary>
+    ///     Proves that a JSON decoration whose members are indented with tabs is accepted (tabs are white space
+    ///     between JSON tokens).
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_JsonWithTabs_Accepted()
+    {
+        // Act: a JSON decoration indented with tabs
+        var data = Read("{\n\t\"schema\": \"sbommark-decoration/1\",\n\t\"components\": [\n\t\t{ \"id\": \"a\",\t\"name\": \"A\" }\n\t]\n}\n");
+
+        // Assert: read like the YAML form
+        Assert.Equal("A", Assert.Single(data.Components).Name);
+    }
+
+    /// <summary>
+    ///     Proves that a decoration text that starts with a byte order mark is read, so that text read without a
+    ///     decoder that removes the mark is not rejected for a key it cannot see.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_LeadingByteOrderMark_Accepted()
+    {
+        // Act: a decoration text with a leading U+FEFF
+        var data = Read(char.ConvertFromUtf32(0xFEFF) + Header + "components:\n  - id: a\n    name: A\n");
+
+        // Assert: the schema key is found and the component is read
+        Assert.Equal("A", Assert.Single(data.Components).Name);
+    }
+
+    /// <summary>
+    ///     Proves that a decoration file with a byte that is not UTF-8 is read with the replacement character instead
+    ///     of failing.
+    /// </summary>
+    [Fact]
+    public void SbomDecoration_Load_InvalidUtf8_ReadWithReplacementCharacters()
+    {
+        // Arrange: a file whose description holds the byte 0xFF
+        var path = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".yaml");
+        var head = Encoding.UTF8.GetBytes(Header + "components:\n  - id: a\n    name: A\n    description: x");
+        File.WriteAllBytes(path, [.. head, 0xFF, (byte)'y', (byte)'\n']);
+        try
+        {
+            // Act: load it
+            var decoration = SbomDecoration.Load(path);
+
+            // Assert: the byte became the replacement character
+            Assert.Equal("x" + char.ConvertFromUtf32(0xFFFD) + "y", decoration.Data.Components[0].Description);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>

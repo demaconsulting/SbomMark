@@ -225,6 +225,45 @@ public class DecorationSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a decoration file nested deeper than 64 levels is rejected by the subsystem with SBM4001 at the
+    ///     level that exceeds the limit, so that a hostile file cannot overflow the stack.
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_NestingBeyondLimit_RejectedSbm4001WithPosition()
+    {
+        // Act: parse a file whose components value is 64 nested flow sequences (65 levels with the top level)
+        var exception = Assert.Throws<SbomException>(() => SbomDecoration.Parse(
+            Header + "components: " + YamlLoaderTests.Nested(64) + "\n",
+            "deep.yaml",
+            null));
+
+        // Assert: SBM4001 at the 64th bracket
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM4001", diagnostic.Code);
+        Assert.Equal("deep.yaml(2,76)", diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that an alias bomb in a decoration file is rejected by the subsystem with SBM4003 for each anchor and
+    ///     alias with its position, without expanding an alias.
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_AliasBomb_RejectedSbm4003WithoutExpansion()
+    {
+        // Act: parse a file that is an alias bomb
+        var exception = Assert.Throws<SbomException>(() => SbomDecoration.Parse(
+            Header + YamlLoaderTests.AliasBomb(),
+            "bomb.yaml",
+            null));
+
+        // Assert: one SBM4003 per anchor (7) and alias (54), each with its position
+        Assert.Equal(61, exception.Diagnostics.Count);
+        Assert.All(exception.Diagnostics, d => Assert.Equal("SBM4003", d.Code));
+        Assert.All(exception.Diagnostics, d => Assert.StartsWith("bomb.yaml(", d.Location));
+        Assert.Equal(54, exception.Diagnostics.Count(d => d.Message.Contains("an alias is not allowed", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
     ///     Proves that a variable value with YAML syntax is not read as structure.
     /// </summary>
     [Fact]
@@ -502,36 +541,39 @@ public class DecorationSubsystemTests
         SbomMark.Decoration.DecorationFileReader.Read(text, "schema.json", null);
 
     /// <summary>
-    ///     Proves that only the Decoration subsystem and the license policy of the Conformance subsystem reference
-    ///     YamlDotNet (an architecture rule of the YamlDotNet design): no other type uses a YamlDotNet type in a
-    ///     signature, a field, a base type or a call in its compiled code, while the Decoration types do.
+    ///     Proves that YAML is parsed in one place only: the YamlLoader unit of the Decoration subsystem is the only
+    ///     code of the library that references SharpYaml (an architecture rule of the SharpYaml design), so no other
+    ///     type uses a SharpYaml type in a signature, a field, a base type or a call in its compiled code, while the
+    ///     loader does.
     /// </summary>
     [Fact]
-    public void DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration()
+    public void DecorationSubsystem_SharpYaml_ReferencedOnlyByYamlLoader()
     {
-        // Arrange: every type of the library assembly, with the types of the Decoration namespace and the license
-        // policy (the Conformance type that reads the policy file, with its nested types) set apart
-        const string decorationNamespace = "DemaConsulting.SbomMark.Decoration";
-        const string licensePolicy = "DemaConsulting.SbomMark.Conformance.LicensePolicy";
+        // Arrange: every type of the library assembly, with the loader (and its nested and compiler-generated types)
+        // set apart
+        const string yamlLoader = "DemaConsulting.SbomMark.Decoration.YamlLoader";
         var types = typeof(SbomDecoration).Assembly.GetTypes();
-        static bool IsDecoration(Type type) => (type.Namespace ?? string.Empty).StartsWith(decorationNamespace, StringComparison.Ordinal);
-        static bool IsLicensePolicy(Type type) => (type.FullName ?? string.Empty).StartsWith(licensePolicy, StringComparison.Ordinal);
+        static bool IsYamlLoader(Type type)
+        {
+            var name = type.FullName ?? string.Empty;
+            return name == yamlLoader || name.StartsWith(yamlLoader + "+", StringComparison.Ordinal);
+        }
 
-        // Act: find the types that use YamlDotNet
-        var users = types.Where(UsesYamlDotNet).ToList();
+        // Act: find the types that use SharpYaml
+        var users = types.Where(UsesSharpYaml).ToList();
 
-        // Assert: the reader does, and nothing outside Decoration and the license policy does
-        Assert.Contains(users, IsDecoration);
-        Assert.Empty(users.Where(t => !IsDecoration(t) && !IsLicensePolicy(t)).Select(t => t.FullName));
+        // Assert: the loader does, and nothing else does
+        Assert.Contains(users, IsYamlLoader);
+        Assert.Empty(users.Where(t => !IsYamlLoader(t)).Select(t => t.FullName));
     }
 
     /// <summary>
-    ///     Checks whether a type uses a YamlDotNet type in its base type, interfaces, fields, signatures or the
+    ///     Checks whether a type uses a SharpYaml type in its base type, interfaces, fields, signatures or the
     ///     member references of its compiled code.
     /// </summary>
     /// <param name="type">The type.</param>
     /// <returns>True when it does.</returns>
-    private static bool UsesYamlDotNet(Type type)
+    private static bool UsesSharpYaml(Type type)
     {
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
                                  BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -548,11 +590,11 @@ public class DecorationSubsystemTests
         var methods = type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all));
         return methods.Any(m => m.GetParameters().Any(p => IsYaml(p.ParameterType)) ||
                                 (m is MethodInfo info && IsYaml(info.ReturnType)) ||
-                                CallsYamlDotNet(m));
+                                CallsSharpYaml(m));
     }
 
     /// <summary>
-    ///     Checks whether a type, or a type argument of it, comes from the YamlDotNet assembly.
+    ///     Checks whether a type, or a type argument of it, comes from the SharpYaml assembly.
     /// </summary>
     /// <param name="type">The type, or null.</param>
     /// <returns>True when it does.</returns>
@@ -560,34 +602,34 @@ public class DecorationSubsystemTests
         type != null && (IsYamlAssembly(type) || HasYamlElementType(type) || HasYamlTypeArgument(type));
 
     /// <summary>
-    ///     Checks whether a type is declared in the YamlDotNet assembly.
+    ///     Checks whether a type is declared in the SharpYaml assembly.
     /// </summary>
     /// <param name="type">The type.</param>
     /// <returns>True when it is.</returns>
     private static bool IsYamlAssembly(Type type) =>
-        string.Equals(type.Assembly.GetName().Name, "YamlDotNet", StringComparison.Ordinal);
+        string.Equals(type.Assembly.GetName().Name, "SharpYaml", StringComparison.Ordinal);
 
     /// <summary>
-    ///     Checks whether the element type of an array, pointer or reference type comes from YamlDotNet.
+    ///     Checks whether the element type of an array, pointer or reference type comes from SharpYaml.
     /// </summary>
     /// <param name="type">The type.</param>
-    /// <returns>True when it has an element type from YamlDotNet.</returns>
+    /// <returns>True when it has an element type from SharpYaml.</returns>
     private static bool HasYamlElementType(Type type) => type.HasElementType && IsYaml(type.GetElementType());
 
     /// <summary>
-    ///     Checks whether a type argument of a generic type comes from YamlDotNet.
+    ///     Checks whether a type argument of a generic type comes from SharpYaml.
     /// </summary>
     /// <param name="type">The type.</param>
-    /// <returns>True when it has a type argument from YamlDotNet.</returns>
+    /// <returns>True when it has a type argument from SharpYaml.</returns>
     private static bool HasYamlTypeArgument(Type type) => type.IsGenericType && type.GetGenericArguments().Any(IsYaml);
 
     /// <summary>
     ///     Scans the IL of a method for member tokens (calls, object creation, field and type access) that resolve
-    ///     to a YamlDotNet member.
+    ///     to a SharpYaml member.
     /// </summary>
     /// <param name="method">The method.</param>
-    /// <returns>True when a token resolves to YamlDotNet.</returns>
-    private static bool CallsYamlDotNet(MethodBase method)
+    /// <returns>True when a token resolves to SharpYaml.</returns>
+    private static bool CallsSharpYaml(MethodBase method)
     {
         var il = method.GetMethodBody()?.GetILAsByteArray();
         if (il == null)
@@ -599,7 +641,7 @@ public class DecorationSubsystemTests
         // (0x01 TypeRef, 0x02 TypeDef, 0x04 Field, 0x06 MethodDef, 0x0A MemberRef, 0x1B TypeSpec, 0x2B MethodSpec). The
         // opcode is checked too (the calls, object creation, casts, field access, boxing, array and type token opcodes,
         // and the opcodes that follow the 0xFE prefix), because bytes of other operands can look like a token and
-        // resolve to a YamlDotNet member by chance when the metadata changes
+        // resolve to a SharpYaml member by chance when the metadata changes
         var tables = new byte[] { 0x01, 0x02, 0x04, 0x06, 0x0A, 0x1B, 0x2B };
         var tokenOpcodes = new byte[] { 0x27, 0x28, 0x6F, 0x70, 0x71, 0x73, 0x74, 0x75, 0x79, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x8C, 0x8D, 0x8F, 0xA3, 0xA4, 0xA5, 0xC2, 0xC6, 0xD0 };
         var prefixedTokenOpcodes = new byte[] { 0x06, 0x07, 0x15, 0x16, 0x1C };

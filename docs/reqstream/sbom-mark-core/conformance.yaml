@@ -118,3 +118,23 @@ sections:
               - SbomMarkCore-LicensePolicy-Exceptions
             tests:
               - ConformanceSubsystem_OrExpressionOneAllowed_Passes
+
+          - id: SbomMarkCore-Conformance-PolicyYaml
+            title: >-
+              The Conformance subsystem shall read the license policy file as YAML 1.2 with at most 64 levels of
+              nesting and aliases that expand to at most 100,000 nodes, and shall reject a file beyond these bounds,
+              with a repeated key, with a tag outside the YAML 1.2 Core schema, or that is not valid YAML with SBM7305
+              that names the line and column.
+            justification: |
+              A license policy may be shared between projects and come from an author that the caller does not
+              control; it may use anchors and aliases to reuse lists, so aliases are expanded, but only within a fixed
+              bound. A policy that is silently misread would allow what it should deny, so a repeated key or an
+              unknown tag is an error rather than a guess (decision D71, see the Design Decisions document).
+            children:
+              - SbomMarkCore-LicensePolicy-BoundedYaml
+              - SbomMarkCore-YamlLoader-BoundedTree
+              - SbomMarkCore-YamlLoader-NestingLimit
+              - SbomMarkCore-YamlLoader-Failures
+            tests:
+              - ConformanceSubsystem_HostilePolicyYaml_RejectedSbm7305WithPosition
+              - ConformanceSubsystem_PolicyAliasesWithinBound_Evaluated

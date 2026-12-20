@@ -21,8 +21,6 @@
 
 using System.Globalization;
 using System.Text;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
 
 namespace DemaConsulting.SbomMark.Decoration;
 
@@ -31,15 +29,17 @@ namespace DemaConsulting.SbomMark.Decoration;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The reader uses only the parsing events of YamlDotNet and builds its own tree of strings, mappings and
-///         sequences, so it sees (and rejects) anchors, aliases, tags, merge keys, complex keys, duplicate keys and
-///         several documents, which a typed deserializer would hide, and every scalar stays a string. Variables are
+///         The reader gets its own tree of strings, mappings and sequences from <see cref="YamlLoader.ReadStrict"/>,
+///         which reads the parsing events (never a typed deserializer, which would hide them) and reports anchors,
+///         aliases, tags, merge keys, complex keys, duplicate keys and several documents with their positions, never
+///         expands an alias, refuses text nested deeper than <see cref="YamlLoader.MaxNestingDepth"/> levels or
+///         holding a character that YAML 1.2 does not allow, and keeps every scalar a string. Variables are
 ///         substituted inside the parsed scalar values, never in keys or structure. The validated tree becomes a
 ///         <see cref="DecorationData"/> through <see cref="DecorationValidator"/>.
 ///     </para>
 ///     <para>
-///         Stateless and thread-safe. Together with the Conformance license policy this is the only code that
-///         references YamlDotNet (an architecture rule).
+///         Stateless and thread-safe. The reader does not reference the YAML library itself; only
+///         <see cref="YamlLoader"/> does (an architecture rule).
 ///     </para>
 /// </remarks>
 internal static class DecorationFileReader
@@ -102,155 +102,36 @@ internal static class DecorationFileReader
     /// <summary>
     ///     Parses the text and builds the tree of the single document.
     /// </summary>
+    /// <remarks>
+    ///     A construct outside the strict profile is collected as SBM4003 at its position; the caller throws the
+    ///     collected errors before it reads the tree.
+    /// </remarks>
     /// <param name="content">The text.</param>
     /// <param name="errors">The error collector.</param>
     /// <returns>The root node.</returns>
-    /// <exception cref="SbomException">Thrown with SBM4001 for invalid YAML or an empty file.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM4001 for text that is not valid YAML 1.2 (including the nesting limit and characters outside
+    ///     the YAML character set), with the position, or for an empty file.
+    /// </exception>
     private static YamlNode BuildTree(string content, DecorationErrors errors)
     {
-        var events = new List<ParsingEvent>();
-        try
+        var document = YamlLoader.ReadStrict(content);
+        if (document.Failure is { } failure)
         {
-            using var reader = new StringReader(content);
-            var parser = new Parser(reader);
-            while (parser.MoveNext())
-            {
-                events.Add(parser.Current!);
-            }
-        }
-        catch (YamlException ex)
-        {
-            throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, (int)ex.Start.Line, (int)ex.Start.Column, ex.Message);
+            throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, failure.Line, failure.Column, failure.Reason);
         }
 
-        var cursor = new EventCursor(events);
-        cursor.Next(); // stream start
-        cursor.Next(); // document start, or the end of an empty stream
-        if (cursor.Current is not DocumentStart)
+        if (document.Root == null)
         {
             throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, 1, 1, "the file is empty");
         }
 
-        cursor.Next();
-        if (cursor.Current is DocumentEnd empty)
+        foreach (var problem in document.Problems)
         {
-            // An explicit empty document ("---" alone)
-            throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, (int)empty.Start.Line, (int)empty.Start.Column, "the document is empty");
-        }
-        var root = BuildNode(cursor, errors);
-        cursor.Next(); // document end
-        if (cursor.Current is DocumentStart extra)
-        {
-            errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)extra.Start.Line, (int)extra.Start.Column, "a second YAML document is not allowed");
+            errors.Add(DiagnosticCatalog.DecorationUnknownKey, problem.Line, problem.Column, problem.Detail);
         }
 
-        return root;
-    }
-
-    /// <summary>
-    ///     Builds the node that starts at the current event and leaves the cursor after it.
-    /// </summary>
-    /// <param name="cursor">The event cursor.</param>
-    /// <param name="errors">The error collector.</param>
-    /// <returns>The node.</returns>
-    private static YamlNode BuildNode(EventCursor cursor, DecorationErrors errors)
-    {
-        var current = cursor.Current;
-        switch (current)
-        {
-            case Scalar scalar:
-                CheckDecorations(scalar.Anchor, scalar.Tag, scalar, errors);
-                cursor.Next();
-                return new YamlScalarNode
-                {
-                    Value = scalar.Value,
-                    IsPlain = scalar.Style == ScalarStyle.Plain,
-                    Line = (int)scalar.Start.Line,
-                    Column = (int)scalar.Start.Column,
-                };
-
-            case MappingStart mappingStart:
-                CheckDecorations(mappingStart.Anchor, mappingStart.Tag, mappingStart, errors);
-                cursor.Next();
-                return BuildMapping(cursor, errors, mappingStart);
-
-            case SequenceStart sequenceStart:
-                CheckDecorations(sequenceStart.Anchor, sequenceStart.Tag, sequenceStart, errors);
-                cursor.Next();
-                var sequence = new YamlSequenceNode { Line = (int)sequenceStart.Start.Line, Column = (int)sequenceStart.Start.Column };
-                while (cursor.Current is not SequenceEnd)
-                {
-                    sequence.Items.Add(BuildNode(cursor, errors));
-                }
-
-                cursor.Next();
-                return sequence;
-
-            case AnchorAlias alias:
-                errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)alias.Start.Line, (int)alias.Start.Column, "an alias is not allowed");
-                cursor.Next();
-                return new YamlScalarNode { Line = (int)alias.Start.Line, Column = (int)alias.Start.Column };
-
-            default:
-                throw new InvalidOperationException("Unexpected YAML event " + current?.GetType().Name + ".");
-        }
-    }
-
-    /// <summary>
-    ///     Builds a mapping whose start event was consumed, rejecting complex, merge and duplicate keys.
-    /// </summary>
-    /// <param name="cursor">The event cursor.</param>
-    /// <param name="errors">The error collector.</param>
-    /// <param name="start">The mapping start event.</param>
-    /// <returns>The mapping node.</returns>
-    private static YamlMappingNode BuildMapping(EventCursor cursor, DecorationErrors errors, MappingStart start)
-    {
-        var mapping = new YamlMappingNode { Line = (int)start.Start.Line, Column = (int)start.Start.Column };
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        while (cursor.Current is not MappingEnd)
-        {
-            var key = BuildNode(cursor, errors);
-            var value = BuildNode(cursor, errors);
-            if (key is not YamlScalarNode scalarKey)
-            {
-                errors.Add(DiagnosticCatalog.DecorationUnknownKey, key.Line, key.Column, "a complex mapping key is not allowed");
-            }
-            else if (scalarKey.IsPlain && scalarKey.Value == "<<")
-            {
-                errors.Add(DiagnosticCatalog.DecorationUnknownKey, key.Line, key.Column, "a merge key (<<) is not allowed");
-            }
-            else if (!seen.Add(scalarKey.Value))
-            {
-                errors.Add(DiagnosticCatalog.DecorationUnknownKey, key.Line, key.Column, $"the key '{scalarKey.Value}' is a duplicate");
-            }
-            else
-            {
-                mapping.Entries.Add(new KeyValuePair<YamlScalarNode, YamlNode>(scalarKey, value));
-            }
-        }
-
-        cursor.Next();
-        return mapping;
-    }
-
-    /// <summary>
-    ///     Reports an anchor or a tag on a node.
-    /// </summary>
-    /// <param name="anchor">The anchor of the event.</param>
-    /// <param name="tag">The tag of the event.</param>
-    /// <param name="node">The event, for the position.</param>
-    /// <param name="errors">The error collector.</param>
-    private static void CheckDecorations(AnchorName anchor, TagName tag, NodeEvent node, DecorationErrors errors)
-    {
-        if (!anchor.IsEmpty)
-        {
-            errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)node.Start.Line, (int)node.Start.Column, "an anchor is not allowed");
-        }
-
-        if (!tag.IsEmpty)
-        {
-            errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)node.Start.Line, (int)node.Start.Column, "a tag is not allowed");
-        }
+        return document.Root;
     }
 
     /// <summary>
@@ -418,28 +299,6 @@ internal static class DecorationFileReader
         }
 
         return result.ToString();
-    }
-
-    /// <summary>
-    ///     A forward cursor over the parsing events.
-    /// </summary>
-    /// <param name="events">The events.</param>
-    private sealed class EventCursor(List<ParsingEvent> events)
-    {
-        /// <summary>
-        ///     The index of the current event.
-        /// </summary>
-        private int _index = -1;
-
-        /// <summary>
-        ///     Gets the current event, or null after the last one.
-        /// </summary>
-        public ParsingEvent? Current => _index >= 0 && _index < events.Count ? events[_index] : null;
-
-        /// <summary>
-        ///     Moves to the next event.
-        /// </summary>
-        public void Next() => _index++;
     }
 }
 

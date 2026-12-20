@@ -7,8 +7,8 @@ build sample SBOMs with `ConformanceFixtures`: a conformant model that satisfies
 one defect per rule (`ConformanceFixtures.Defects`) that makes exactly that rule fail. The samples are wrapped in
 documents through the public `SbomDocument.Check`, saved and loaded as CycloneDX and SPDX, and checked with the rule
 engine, the profiles and the license policy working together. No mocking is applied: the subsystem has no external
-dependencies beyond the .NET BCL and YamlDotNet, which reads the policy files that the tests write to the temporary
-folder.
+dependencies beyond the .NET BCL and SharpYaml, which the YamlLoader unit uses to read the policy files that the tests
+write to the temporary folder.
 
 ### Test Environment
 
@@ -24,6 +24,9 @@ N/A - standard test environment of the core test project.
   the count and at most five names.
 - An `OR` license expression with one allowed license passes the policy, and an `AND` expression with a license that is
   not allowed fails it.
+- A policy file nested deeper than 64 levels, an alias bomb, a repeated key and a tag outside the YAML 1.2 Core schema
+  each make the check throw SBM7305 that names the reason and a line and column, while a policy that shares values
+  through anchors and aliases within the bound is evaluated.
 - An SPDX 2.3 document gets SBM7210 and no other BSI finding, while the NTIA profile still evaluates its content.
 - By default every profile skips a component that does not ship, in generation and in a check, with one SBM7307
   information; a CycloneDX `scope: excluded` component and an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`,
@@ -56,6 +59,15 @@ scenario is tested by `ConformanceSubsystem_ManyFailures_OneDiagnosticPerRule`.
 **ConformanceSubsystem_OrExpressionOneAllowed_Passes**: A component licensed `GPL-3.0-only OR MIT` and one licensed
 `GPL-3.0-only AND MIT` are checked against a policy that allows MIT; only the `AND` component is reported, as SBM7302.
 This scenario is tested by `ConformanceSubsystem_OrExpressionOneAllowed_Passes`.
+
+**ConformanceSubsystem_HostilePolicyYaml_RejectedSbm7305WithPosition**: A conformant document is checked through
+`SbomDocument.Check` against a policy file nested 65 levels deep, an alias bomb, a policy with `allow` twice and a
+policy with a `!custom` tag; each throws one SBM7305 located at the policy file whose message names the reason and
+`(line L, column C)`. This scenario is tested by `ConformanceSubsystem_HostilePolicyYaml_RejectedSbm7305WithPosition`.
+
+**ConformanceSubsystem_PolicyAliasesWithinBound_Evaluated**: A GPL dependency is checked against a policy whose deny
+list is anchored and whose two exceptions share a reason through an alias; the one finding is SBM7301 for the GPL
+dependency. This scenario is tested by `ConformanceSubsystem_PolicyAliasesWithinBound_Evaluated`.
 
 **ConformanceSubsystem_Spdx23_BsiFormatFindingOnly_NtiaEvaluated**: The conformant sample is saved as SPDX and loaded;
 the BSI profile reports SBM7210 only, and the NTIA profile reports nothing. This scenario is tested by

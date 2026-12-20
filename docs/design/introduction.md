@@ -50,6 +50,7 @@ OTS items:
 - **ReviewMark**: integration and usage design.
 - **SarifMark**: integration and usage design.
 - **Sbomqs**: integration and usage design.
+- **SharpYaml**: integration and usage design of the YAML library that reads decoration and license policy files.
 - **SonarMark**: integration and usage design.
 - **SonarScanner**: integration and usage design.
 - **SpdxTools**: integration and usage design.
@@ -59,7 +60,6 @@ OTS items:
 - **VersionMark**: integration and usage design.
 - **WeasyPrint**: integration and usage design.
 - **xUnit**: integration and usage design.
-- **YamlDotNet**: integration and usage design.
 - **YamlLint**: integration and usage design.
 
 The third-party material that the packages embed or redistribute is acknowledged in `THIRD-PARTY-NOTICES.md` at the
@@ -83,7 +83,7 @@ The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The systems capture the shipped runtime composition only: their
-subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): YamlDotNet and FileScope in
+subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): SharpYaml and FileScope in
 SbomMarkCore, Polyfill (source compiled into the `netstandard2.0` task assembly) in SbomMarkMsbuild, and
 HelpCards and TestResults in SbomMarkTool.
 The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the

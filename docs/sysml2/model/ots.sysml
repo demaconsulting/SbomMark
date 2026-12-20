@@ -3,13 +3,14 @@ package OtsDependencies {
 
     doc /* Off-the-shelf (OTS) runtime dependencies used by SbomMark. */
 
-    part def YamlDotNet {
-        doc /* OTS: YamlDotNet, YAML parser whose parsing events carry source marks, anchors, tags and scalar styles. */
+    part def SharpYaml {
+        doc /* OTS: SharpYaml, YAML 1.2 parser whose parsing events and bounded node tree carry source marks, anchors, tags and scalar styles, with a nesting limit and an alias expansion limit. */
 
         metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/yamldotnet.md");
-            verificationFiles = ("docs/verification/ots/yamldotnet.md");
-            requirementFiles = ("docs/reqstream/ots/yamldotnet.yaml");
+            testFiles = ("test/OtsSoftwareTests/SharpYamlTests.cs");
+            designFiles = ("docs/design/ots/sharpyaml.md");
+            verificationFiles = ("docs/verification/ots/sharpyaml.md");
+            requirementFiles = ("docs/reqstream/ots/sharpyaml.yaml");
         }
     }
 

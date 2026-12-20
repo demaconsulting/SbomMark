@@ -12,25 +12,26 @@ generates its third-party notices from its own SBOMs.
 | Component | Shipped in | License | Copyright |
 | --- | --- | --- | --- |
 | Polyfill | the MSBuild extension package (compiled into its task assembly) | MIT | `Copyright (c) Simon Cropp` |
-| YamlDotNet | the core library (package dependency) | MIT | `Copyright (c) Antoine Aubry and contributors` |
+| SharpYaml | the tool and MSBuild packages, and the core library (dependency) | MIT | see the note below |
 | FileScope | the tool package, and the core library package as a dependency | MIT | `Copyright (c) DEMA Consulting` |
 | SPDX License List (identifiers only) | every package that contains the core library | CC-BY-3.0 | The SPDX project |
 
 Polyfill is source code compiled into the task assembly of the MSBuild extension rather than a separate assembly.
-FileScope is the DEMA
-Consulting library that confines the reads of untrusted package paths: the tool package carries its assembly, and the
-core library package depends on it.
+FileScope is the DEMA Consulting library that confines the reads of untrusted package paths. SharpYaml is the YAML
+library that reads the decoration file and the license policy file. It is a fork of YamlDotNet, and its license keeps
+the MIT notice of YamlDotNet next to its own, so two copyright notices apply to it:
+`Copyright (c) 2013-2026 SharpYaml - Alexandre Mutel` and `Copyright (c) 2008, 2009, 2010, 2011, 2012 Antoine Aubry`.
 
-The packages redistribute no third-party assemblies of their own, apart from the FileScope assembly that the tool
-package carries. SbomMark reads and writes CycloneDX and SPDX through its own JSON types. The `DemaConsulting.SbomMark`
-package depends on the YamlDotNet package (MIT), which reads the decoration file and the license policy file, and on
-FileScope (MIT); NuGet restores both for the consumer as package
-dependencies with their own licenses and copyright notices, listed in the table above. The core library uses the
-System.Text.Json of the .NET runtime.
+The packages redistribute no third-party assemblies apart from the FileScope and SharpYaml assemblies, which the tool
+package and the MSBuild extension package carry with the bundled tool. SbomMark reads and writes CycloneDX and SPDX
+through its own JSON types. The `DemaConsulting.SbomMark` package depends on the SharpYaml package (MIT) and on
+FileScope (MIT); NuGet restores both for the consumer as package dependencies with their own licenses and copyright
+notices, listed in the table above. The core library uses the System.Text.Json of the .NET runtime.
 
 ## MIT License
 
-Applies to Polyfill, YamlDotNet and FileScope. The copyright notices are those listed in the Components table above.
+Applies to Polyfill, SharpYaml and FileScope. The copyright notices are those listed in the Components table above,
+and for SharpYaml the two notices in the note on SharpYaml.
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy

@@ -67,6 +67,7 @@ input-files:
   - docs/verification/sbom-mark-core/decoration.md
   - docs/verification/sbom-mark-core/decoration/decoration-file-reader.md
   - docs/verification/sbom-mark-core/decoration/decoration-engine.md
+  - docs/verification/sbom-mark-core/decoration/yaml-loader.md
   - docs/verification/sbom-mark-core/conformance.md
   - docs/verification/sbom-mark-core/conformance/rule-engine.md
   - docs/verification/sbom-mark-core/conformance/ntia-profile.md
@@ -91,7 +92,7 @@ input-files:
   - docs/verification/sbom-mark-tool/utilities.md
   - docs/verification/sbom-mark-tool/utilities/path-helpers.md
   - docs/verification/ots.md
-  - docs/verification/ots/yamldotnet.md
+  - docs/verification/ots/sharpyaml.md
   - docs/verification/ots/polyfill.md
   - docs/verification/ots/tools/apimark.md
   - docs/verification/ots/tools/buildmark.md

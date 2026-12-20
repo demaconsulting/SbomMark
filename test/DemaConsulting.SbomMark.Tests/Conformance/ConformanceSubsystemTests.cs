@@ -150,6 +150,85 @@ public class ConformanceSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a license policy file with hostile or unbounded YAML is rejected by the check with SBM7305 that
+    ///     names the reason, the line and the column, and that the check does not end the process.
+    /// </summary>
+    /// <param name="kind">The kind of input (see the cases).</param>
+    /// <param name="reason">Text that the message must contain.</param>
+    [Theory]
+    [InlineData("nesting", "maximum nesting depth of 64")]
+    [InlineData("alias-bomb", "100000")]
+    [InlineData("repeated-key", "the key 'allow' is a duplicate")]
+    [InlineData("unknown-tag", "the tag '!custom' is not allowed")]
+    public void ConformanceSubsystem_HostilePolicyYaml_RejectedSbm7305WithPosition(string kind, string reason)
+    {
+        // Arrange: a conformant document and a policy file of the kind
+        const string head = "schema: sbommark-license-policy/1\n";
+        var text = kind switch
+        {
+            "nesting" => head + "allow: " + Decoration.YamlLoaderTests.Nested(64) + "\n",
+            "alias-bomb" => head + Decoration.YamlLoaderTests.AliasBomb(),
+            "repeated-key" => head + "allow: [MIT]\nallow: [MIT]\n",
+            "unknown-tag" => head + "allow: !custom [MIT]\n",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+        var document = Document(ConformanceFixtures.ConformantModel());
+        var policy = Path.Join(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        File.WriteAllText(policy, text);
+        try
+        {
+            // Act: check the policy
+            var exception = Assert.Throws<SbomException>(() => document.Check(new SbomCheckOptions { LicensePolicyPath = policy }));
+
+            // Assert: SBM7305 with the reason and a line and column, at the policy file
+            var diagnostic = Assert.Single(exception.Diagnostics);
+            Assert.Equal("SBM7305", diagnostic.Code);
+            Assert.Contains(reason, diagnostic.Message, StringComparison.Ordinal);
+            Assert.Matches(@"\(line \d+, column \d+\)", diagnostic.Message);
+            Assert.Equal(policy, diagnostic.Location);
+        }
+        finally
+        {
+            File.Delete(policy);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a license policy file that shares values through anchors and aliases within the bound is
+    ///     evaluated like the same file written out.
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_PolicyAliasesWithinBound_Evaluated()
+    {
+        // Arrange: a GPL dependency, and a policy whose deny list is an alias of an anchored list
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddDependency(model, "Gpl.Dependency", c =>
+        {
+            c.DeclaredLicense = LicenseValue.Parse("GPL-3.0-only");
+            c.ConcludedLicense = LicenseValue.Parse("GPL-3.0-only");
+        }, true, true);
+        var policy = Path.Join(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        File.WriteAllText(
+            policy,
+            "schema: sbommark-license-policy/1\ndeny: &copyleft [GPL-3.0-only, AGPL-3.0-only]\n" +
+            "exceptions:\n  - match: Not.Present\n    reason: &why Reviewed\n  - match: Also.Not.Present\n    reason: *why\n");
+        try
+        {
+            // Act: check the policy
+            var findings = Document(model).Check(new SbomCheckOptions { LicensePolicyPath = policy });
+
+            // Assert: the denied dependency is the one finding
+            var finding = Assert.Single(findings);
+            Assert.Equal("SBM7301", finding.Code);
+            Assert.Contains("Gpl.Dependency", finding.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(policy);
+        }
+    }
+
+    /// <summary>
     ///     Proves that an SPDX 2.3 document gets the BSI format finding and nothing else from the BSI profile, while
     ///     the NTIA profile still evaluates its content.
     /// </summary>

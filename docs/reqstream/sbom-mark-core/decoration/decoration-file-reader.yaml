@@ -28,6 +28,24 @@ sections:
                   - DecorationFileReader_Read_UnknownKeys_RejectedSbm4003
                   - DecorationFileReader_Read_Json_Accepted
 
+              - id: SbomMarkCore-DecorationFileReader-BoundedYaml
+                title: >-
+                  The DecorationFileReader class shall reject a decoration nested deeper than 64 levels, or holding a
+                  character that YAML 1.2 does not allow, with SBM4001 and its line and column, shall report every
+                  anchor and alias with SBM4003 without expanding an alias, shall accept JSON indented with tabs, and
+                  shall read a file with bytes that are not UTF-8 with replacement characters.
+                justification: |
+                  A decoration file from an untrusted author must fail with a diagnostic that names where it is wrong,
+                  never by ending the process or exhausting memory, and a stray byte must not make a file unreadable
+                  (decision D71, see the Design Decisions document).
+                tests:
+                  - DecorationFileReader_Read_NestingBeyondLimit_RejectedSbm4001WithPosition
+                  - DecorationFileReader_Read_NestingAtLimit_ReachesValidation
+                  - DecorationFileReader_Read_ControlCharacter_RejectedSbm4001WithPosition
+                  - DecorationFileReader_Read_AliasBomb_RejectedSbm4003WithoutExpansion
+                  - DecorationFileReader_Read_JsonWithTabs_Accepted
+                  - SbomDecoration_Load_InvalidUtf8_ReadWithReplacementCharacters
+
               - id: SbomMarkCore-DecorationFileReader-SchemaVersion
                 title: >-
                   The DecorationFileReader class shall accept only the schema identifier sbommark-decoration/1 and

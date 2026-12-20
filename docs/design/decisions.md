@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D70. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D71. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -22,10 +22,12 @@ requirements.
 - **Accepted for 0.1.5**: a decision that the owner approved as a bug fix for the 0.1.5 patch release on 2026-12-17
   (D68).
 - **Accepted for 0.1.6**: a decision that the owner approved for the 0.1.6 release on 2026-12-17 (D69).
+- **Accepted (owner)**: a decision that the owner accepted when it was recorded, outside a release-wide approval (for
+  example D71, 2026-12-19).
 
 ## Summary
 
-The summary lists every decision, D1 to D70, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D71, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -251,6 +253,12 @@ The summary lists every decision, D1 to D70, in order, each with the status that
   the package comment line `sbommark:dependencyScope`, which the reader gives back to those relationships. A component
   with complete dependencies and no runtime dependency states `DEPENDS_ON NONE` even when tools relate to it, as the
   `complete` composition of CycloneDX does (refines D6 and D20).
+- **D71** (**Accepted (owner)**, 2026-12-19): YAML parsing with SharpYaml. The decoration file and the license policy
+  file are read with SharpYaml (exact pin) instead of YamlDotNet, only through the `YamlLoader` unit, within fixed
+  bounds: at most 64 levels of nesting, no alias ever expanded in a decoration (the strict profile rejects them from
+  the parsing events), at most 100,000 alias-expanded nodes in a license policy (the bounded deserializer, never the
+  model loader); text only, positions converted in one place, repeated keys detected by SbomMark, and tags outside the
+  YAML 1.2 Core schema rejected in a policy. No new diagnostic code and no public API change (amends D3).
 
 ## Decisions
 
@@ -308,6 +316,9 @@ The summary lists every decision, D1 to D70, in order, each with the status that
   - **Identification**: `schema: sbommark-decoration/1`, with a published JSON Schema.
 - **Why**: Comments and the fleet's YAML habit (unchanged). The typing and rejection rules remove YAML's ambiguity,
   which the design review flagged.
+- **Amended by D71**: The file is parsed by SharpYaml through the `YamlLoader` unit, nested at most 64 levels, and a
+  NUL or another control character outside the YAML 1.2 character set is SBM4001 with its position. The profile is
+  unchanged: aliases are still rejected, and an alias is never expanded.
 
 ### D4. SPDX version string and 2.2 input
 
@@ -3265,6 +3276,66 @@ The summary lists every decision, D1 to D70, in order, each with the status that
   `sbommark:dependencyScope`. A complete component without runtime dependencies, such as a library whose only
   dependencies are its build tools, now has `DEPENDS_ON NONE`. Reading an older SbomMark SPDX file gives the same model
   as before, and saving it writes the corrected relationships.
+
+### D71. YAML parsing with SharpYaml, within fixed bounds
+
+- **Status**: **Accepted (owner)**, 2026-12-19. It amends D3 (the parser of the decoration file and its bounds) and
+  changes the third-party notices of D25 (SharpYaml replaces YamlDotNet). It adds no diagnostic code and changes no
+  public API.
+- **Context**: Decoration files and license policy files may come from authors that the caller does not control (a
+  shared toolchain repository, a pull request). YamlDotNet, the parser until now, has crash classes found by fuzzing
+  (YamlDotNet issues 1180, a stack overflow, and 541). With it, a decoration nested 100,000 levels deep and a license
+  policy nested a few thousand levels deep ended the process with a stack overflow, which cannot be caught. SharpYaml
+  is the YAML library that the organization chose; it takes a nesting limit in its event parser and in its
+  deserializer, and an alias expansion limit in its deserializer.
+- **Decision**:
+  1. **One library, one unit.** SharpYaml replaces YamlDotNet as an exact-pin package reference of the core library.
+     Only the `YamlLoader` unit of the Decoration subsystem references it (an architecture test checks the compiled
+     library); no SharpYaml type leaves the unit, and the license policy of the Conformance subsystem reads its file
+     through it.
+  2. **Fixed limits, stated in the code.** The nesting limit is 64 levels of mappings and sequences, on the event
+     parser and on the deserializer; the alias expansion limit of the deserializer is 100,000 nodes; the schema is the
+     YAML 1.2 Core schema. The limits are constants, never the defaults of the library.
+  3. **Two read paths.** A decoration is read from the parsing events under the strict profile of D3: every anchor,
+     alias, tag, merge key, complex key, repeated key and later document is reported with its position, and an alias is
+     replaced by an empty placeholder and **never expanded**. A license policy, which may reuse values through anchors
+     and aliases, is read in two passes: an events pass over the whole text (syntax, limits and characters in every
+     document, an alias that names no earlier anchor of its document, the number of documents), then the bounded
+     `YamlSerializer.Deserialize<YamlElement>` of the first document. The model loader of SharpYaml (`YamlStream.Load`),
+     which has no expansion limit, is never used.
+  4. **Why the decoration does not use the deserializer.** The rule that untrusted YAML is loaded only through the
+     bounded deserializer exists to cap alias expansion. The strict decoration read rejects every alias at the event
+     level and expands none, which is stronger than a cap of 100,000 nodes; an expanded alias is a copy that carries the
+     position of its anchor, so the positions of aliases and anchors can only be reported from the events (the policy
+     path makes an events pass for the same reason). The event parser enforces the same nesting limit of 64 as the
+     deserializer, so both paths have the same bound.
+  5. **Text, positions and keys.** The text is parsed from a string, never from a stream (the stream overloads decode
+     strictly; SbomMark's file reads replace a byte that is not UTF-8 with U+FFFD). SharpYaml's zero-based marks become
+     the 1-based positions of SbomMark's messages in one place. SharpYaml loads a mapping with a repeated key and then
+     throws on every keyed lookup, so the loader detects a repeated key itself and mappings are read by enumeration. A
+     text that cannot be read is returned as data (the reason and the position), so callers never handle a SharpYaml
+     exception.
+  6. **Diagnostics.** No new code: a failure of a decoration is SBM4001 with its position and the reason of the parser,
+     a construct outside the profile is SBM4003 as before, and a failure of a policy is SBM7305 whose message ends with
+     `(line L, column C)`. In a policy, a repeated key, a key that is not a scalar and a tag outside the Core schema are
+     failures. The existing messages and positions are unchanged.
+- **Alternatives considered**: keeping YamlDotNet with a depth check of SbomMark's own (rejected: the crashes are inside
+  the library, and the organization chose SharpYaml); reading decorations with the bounded deserializer (rejected: it
+  hides aliases and anchors and their positions, and a bounded expansion is weaker than none); an internal exception
+  type for the failures (rejected: the static analysis requires exceptions to be public, and a public type would change
+  the public API); a version range instead of an exact pin (rejected: the bounds and the lenient places that SbomMark
+  guards are pinned by tests, and a new version must be reviewed on purpose).
+- **Consequences**: A decoration or policy file nested deeper than 64 levels is now SBM4001 or SBM7305 with its
+  position (before, it was accepted, and a file nested a few thousand levels deep ended the process). A control
+  character outside the YAML 1.2 character set, quoted or not, is now SBM4001 or SBM7305 (a NUL was already rejected).
+  In a policy, a tag outside the Core schema and aliases that expand beyond 100,000 nodes are now SBM7305. The reason
+  text of a YAML syntax error comes from SharpYaml and can differ from before, and SBM7305 messages for YAML errors
+  name the line and column. A decoration text given to `SbomDecoration.Parse` that starts with a byte order mark is
+  now read (before, the mark became part of the first key). The exact pin is an exact-version package dependency of
+  `DemaConsulting.SbomMark`. The YAML 1.1 typing changes of YAML 1.2 (`yes`, `no`, `on`, `off`, octal `010`) do not
+  apply: SbomMark reads every value as text.
+- **Not changed**: the strict profile of D3, the JSON Schema of decoration files, the diagnostic codes, and the public
+  API.
 
 ## Review Disposition
 

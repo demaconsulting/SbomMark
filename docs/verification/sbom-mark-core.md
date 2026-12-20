@@ -88,10 +88,12 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 - The dependency report and the third-party notices of the tool scenario match their golden files, and the options of
   the report list what they promise and no more.
 - The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `net10.0` and `net11.0` and for
-  no other target framework, depends on YamlDotNet and FileScope for every target framework (no SBOM format library,
+  no other target framework, depends on SharpYaml and FileScope for every target framework (no SBOM format library,
   not on Polyfill or System.Text.Json), and holds
   `THIRD-PARTY-NOTICES.md`, its readme and an SPDX SBOM under `_manifest/`.
 - Generation evaluates the BSI profile on the generated SBOM and reports each failed rule once, as a warning.
+- A decoration file nested beyond 64 levels (even 100,000 levels) is SBM4001 at its position and a license policy file
+  whose aliases expand beyond 100,000 nodes is SBM7305 with the limit and a line and column; the test process survives.
 - Checking an SBOM against the BSI profile reports an SPDX 2.3 document by format only (SBM7210), the NTIA profile
   reports a component without a supplier by name, and a license policy reports a denied license as an error.
 
@@ -243,6 +245,11 @@ tested by `SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected`.
 rejected with two SBM4003 errors, one for each, with their positions. This scenario is tested by
 `SbomMarkCore_Apply_YamlAnchor_Rejected`.
 
+**SbomMarkCore_Apply_DecorationNestedBeyondLimit_RejectedSbm4001**: A decoration whose component name is nested 65
+levels deep, and one nested 100,000 levels deep, are parsed through `SbomDecoration.Parse`; each gives one SBM4001 at
+line 4, column 72 (the level that exceeds the limit), the message names the limit of 64, and the process survives. This
+scenario is tested by `SbomMarkCore_Apply_DecorationNestedBeyondLimit_RejectedSbm4001`.
+
 **SbomMarkCore_Apply_LoadedDocument_SavesAsRevision**: A loaded CycloneDX document is decorated with a bundled
 component; the saved document lists it, the read-only view shows it, and the document version is the next one (a
 revision). This scenario is tested by `SbomMarkCore_Apply_LoadedDocument_SavesAsRevision`.
@@ -299,6 +306,11 @@ the test of the same name (decision D50 skips a component whose concluded licens
 **SbomMarkCore_Check_DeniedLicense_Error**: An MIT package with a GPL-3.0-only dependency is saved as CycloneDX, loaded
 and checked against a policy that denies GPL-3.0-only; the only finding is the error SBM7301, naming
 `Gpl.Dependency (GPL-3.0-only)`. This scenario is tested by `SbomMarkCore_Check_DeniedLicense_Error`.
+
+**SbomMarkCore_Check_PolicyAliasBomb_RejectedSbm7305**: A loaded document is checked through `SbomDocument.Check`
+against a license policy file whose aliases expand to more than half a million nodes; the check throws one SBM7305 at
+the policy file whose message names the limit of 100,000 and a line and column. This scenario is tested by
+`SbomMarkCore_Check_PolicyAliasBomb_RejectedSbm7305`.
 
 **SbomMarkCore_Generate_PublishFolder_ListsDepsJsonPackages**: The SBOM of a small publish folder, generated through the
 public API, has the folder as its subject, the packages of the deps file as its components (with their versions) and the

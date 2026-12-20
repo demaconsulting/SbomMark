@@ -532,10 +532,29 @@ sections:
         children:
           - SbomMarkCore-Decoration-StrictYaml
           - SbomMarkCore-Decoration-Variables
-          - SbomMark-OTS-YamlDotNet-NodeModel
         tests:
           - SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected
           - SbomMarkCore_Apply_YamlAnchor_Rejected
+
+      - id: SbomMarkCore-System-BoundedYaml
+        title: >-
+          The library shall read decoration files and license policy files within fixed bounds (at most 64 levels of
+          nesting, no alias expanded in a decoration file, at most 100,000 alias-expanded nodes in a license policy
+          file), and shall report a file beyond them, or one that is not valid YAML 1.2, as SBM4001 or SBM7305 with
+          its line and column, without ending the process.
+        tags: [system]
+        justification: |
+          Decoration and license policy files may come from authors that the caller does not control, such as a
+          shared toolchain repository or a pull request. A file nested a few thousand levels deep overflows the stack,
+          which ends the process and cannot be caught, and a few hundred bytes of aliases can expand to billions of
+          nodes. Fixed bounds turn both into an ordinary diagnostic that names where the file is wrong. The rule
+          follows decision D71 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Decoration-BoundedYaml
+          - SbomMarkCore-Conformance-PolicyYaml
+        tests:
+          - SbomMarkCore_Apply_DecorationNestedBeyondLimit_RejectedSbm4001
+          - SbomMarkCore_Check_PolicyAliasBomb_RejectedSbm7305
 
       - id: SbomMarkCore-System-ExposeNtiaView
         title: >-

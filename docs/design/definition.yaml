@@ -64,6 +64,7 @@ input-files:
   - docs/design/sbom-mark-core/decoration.md
   - docs/design/sbom-mark-core/decoration/decoration-file-reader.md
   - docs/design/sbom-mark-core/decoration/decoration-engine.md
+  - docs/design/sbom-mark-core/decoration/yaml-loader.md
   - docs/design/sbom-mark-core/packaging.md
   - docs/design/sbom-mark-core/packaging/nupkg-embedder.md
   - docs/design/sbom-mark-core/packaging/nupkg-verifier.md
@@ -94,7 +95,7 @@ input-files:
   - docs/design/sbom-mark-tool/utilities.md
   - docs/design/sbom-mark-tool/utilities/path-helpers.md
   - docs/design/ots.md
-  - docs/design/ots/yamldotnet.md
+  - docs/design/ots/sharpyaml.md
   - docs/design/ots/polyfill.md
   - docs/design/ots/tools/apimark.md
   - docs/design/ots/tools/buildmark.md

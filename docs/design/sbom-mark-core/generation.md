@@ -373,7 +373,7 @@ packages of one release agree with each other.
   (unresolved) is written without a version in its purl and reported as SBM3017, never as `0.0.0`.
 - **Worked example**, the three packages of SbomMark:
 
-  - *Core*: depends on YamlDotNet and FileScope.
+  - *Core*: depends on SharpYaml and FileScope.
   - *Tool*: contains Core as `pkg:nuget/DemaConsulting.SbomMark@{version}` and the Core dependencies.
   - *MSBuild*: contains the Tool as `pkg:nuget/DemaConsulting.SbomMark.Tool@{version}`, Core and the Core dependencies.
 

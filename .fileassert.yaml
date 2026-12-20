@@ -76,18 +76,20 @@ tests:
               min: 1
               max: 1
               text:
-                # YamlDotNet and FileScope are the dependencies of every build (YamlDotNet reads the decoration reader
-                # and the license policy file, FileScope confines the reads of untrusted package paths, decision D12);
-                # System.Text.Json is part of the framework and no other package is a dependency (decisions D29 and D52)
+                # FileScope and SharpYaml are the dependencies of every build (FileScope confines the reads of untrusted
+                # package paths, decision D12; SharpYaml reads the decoration file and the license policy file,
+                # decision D71); System.Text.Json is part of the framework and no other package is a dependency
+                # (decisions D29 and D52)
                 - matches: '<group targetFramework="net10\.0">\s*<dependency id="DemaConsulting\.FileScope"
-                    version="[^"]+" exclude="Build,Analyzers" />\s*<dependency id="YamlDotNet"
+                    version="[^"]+" exclude="Build,Analyzers" />\s*<dependency id="SharpYaml"
                     version="[^"]+" exclude="Build,Analyzers" />\s*</group>'
                 - matches: '<group targetFramework="net11\.0">\s*<dependency id="DemaConsulting\.FileScope"
-                    version="[^"]+" exclude="Build,Analyzers" />\s*<dependency id="YamlDotNet"
+                    version="[^"]+" exclude="Build,Analyzers" />\s*<dependency id="SharpYaml"
                     version="[^"]+" exclude="Build,Analyzers" />\s*</group>'
                 - does-not-contain: "NETStandard"
+                - does-not-contain: "YamlDotNet"
                 - does-not-contain-regex: '<dependency
-                    id="(?!DemaConsulting\.FileScope"|YamlDotNet")'
+                    id="(?!DemaConsulting\.FileScope"|SharpYaml")'
                 - does-not-contain: "id=\"CycloneDX"
                 - does-not-contain: "Polyfill"
             - pattern: "THIRD-PARTY-NOTICES.md"
@@ -95,7 +97,7 @@ tests:
               max: 1
               text:
                 - contains: "Polyfill"
-                - contains: "YamlDotNet"
+                - contains: "SharpYaml"
                 - contains: "FileScope"
                 - does-not-contain: "CycloneDX.Core"
                 - does-not-contain: "JsonSchema.Net"
@@ -189,6 +191,12 @@ tests:
             - pattern: "tools/net10.0/DemaConsulting.SbomMark.Tool.runtimeconfig.json"
               min: 1
               max: 1
+            # The YAML parser of the bundled core library (decision D71)
+            - pattern: "tools/net10.0/SharpYaml.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/**/YamlDotNet*.dll"
+              max: 0
             - pattern: "tools/netstandard2.0/**"
               max: 0
             - pattern: "tools/**/CycloneDX*.dll"
@@ -244,6 +252,15 @@ tests:
             - pattern: "tools/net11.0/any/DemaConsulting.FileScope.dll"
               min: 1
               max: 1
+            # The YAML parser of the bundled core library (decision D71)
+            - pattern: "tools/net10.0/any/SharpYaml.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net11.0/any/SharpYaml.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/**/YamlDotNet*.dll"
+              max: 0
             # No third-party SBOM format library or its dependencies is bundled any more (decision D29)
             - pattern: "tools/**/CycloneDX*.dll"
               max: 0
@@ -259,6 +276,7 @@ tests:
               text:
                 - contains: "Polyfill"
                 - contains: "FileScope"
+                - contains: "SharpYaml"
                 - contains: "MIT License"
                 - does-not-contain: "CycloneDX.Core"
                 - does-not-contain: "JsonSchema.Net"
@@ -429,7 +447,8 @@ tests:
           - contains: "rejected: 0"
           - contains: "Negative control rejected: end-user license agreement package"
           - contains: "Negative control rejected: GPL package"
-          - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net10.0 YamlDotNet "
+          - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net10.0 SharpYaml "
+          - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net11.0 SharpYaml "
           - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net10.0 DemaConsulting.FileScope
               "
           - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net11.0 DemaConsulting.FileScope

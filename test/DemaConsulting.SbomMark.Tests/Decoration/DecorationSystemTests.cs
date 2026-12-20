@@ -242,6 +242,30 @@ public class DecorationSystemTests
     }
 
     /// <summary>
+    ///     Proves that a decoration file nested beyond the limit, even a hundred thousand levels deep, is rejected through
+    ///     the public API with SBM4001 at its position, without ending the process (decision D71).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Apply_DecorationNestedBeyondLimit_RejectedSbm4001()
+    {
+        // Arrange: a component name nested 65 levels deep (with the top level and the list), and 100,000 levels
+        const string head = "schema: sbommark-decoration/1\ncomponents:\n  - id: a\n    name: ";
+        var justBeyond = head + new string('[', 62) + new string(']', 62) + "\n";
+        var farBeyond = head + new string('[', 100_000) + new string(']', 100_000) + "\n";
+
+        // Act: parse both through the public API
+        var near = Assert.Throws<SbomException>(() => SbomDecoration.Parse(justBeyond, "deep.yaml", null));
+        var far = Assert.Throws<SbomException>(() => SbomDecoration.Parse(farBeyond, "deeper.yaml", null));
+
+        // Assert: SBM4001 at the level that exceeds the limit, which the message names
+        var nearDiagnostic = Assert.Single(near.Diagnostics);
+        var farDiagnostic = Assert.Single(far.Diagnostics);
+        Assert.Equal(("SBM4001", "deep.yaml(4,72)"), (nearDiagnostic.Code, nearDiagnostic.Location));
+        Assert.Equal(("SBM4001", "deeper.yaml(4,72)"), (farDiagnostic.Code, farDiagnostic.Location));
+        Assert.Contains("maximum nesting depth of 64", farDiagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that applying a decoration to a loaded foreign document is a revision: the saved document has the
     ///     next document version, contains the added component, and keeps the source family.
     /// </summary>

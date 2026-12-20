@@ -9,10 +9,12 @@ the build inputs: bundled third-party tools such as a Pandoc binary, corrected s
 conclusions about licenses, and extra relationships. It works on a generated model (see *Generation Design*) and on a
 loaded foreign model alike, so the same file can correct either.
 
-The subsystem holds two units, `DecorationFileReader` and `DecorationEngine`, which have their own design documents
-(*DecorationFileReader Design* and *DecorationEngine Design*). The file format is decision D3: YAML 1.2 (JSON accepted)
-with a strict v1 profile, identified by `schema: sbommark-decoration/1`. `Decoration` is one of the two subsystems that
-reference YamlDotNet (the other is *Conformance*, for the license policy file).
+The subsystem holds three units, `DecorationFileReader`, `DecorationEngine` and `YamlLoader`, which have their own
+design documents (*DecorationFileReader Design*, *DecorationEngine Design* and *YamlLoader Design*). The file format is
+decision D3: YAML 1.2 (JSON accepted) with a strict v1 profile, identified by `schema: sbommark-decoration/1`. YAML is
+parsed in one place: `YamlLoader` is the only code of the library that references SharpYaml, within fixed bounds (at
+most 64 levels of nesting, no alias expanded in a decoration, at most 100,000 alias-expanded nodes in a license policy;
+decision D71), and the *Conformance* subsystem reads the license policy file through it.
 
 **Implementation state (PR 14c)**: several decorations in one run, the variable file and the decoration key `linkage`
 (`static`, `dynamic`, `embedded-source` and `none` on components and overrides, with the basis `declared`; `none`
@@ -263,11 +265,15 @@ The result in each format:
 
 #### Units
 
-- **DecorationFileReader** (see *DecorationFileReader Design*): parses the YAML or JSON text into events with source
-  marks, builds its own tree of strings, mappings and sequences while it enforces the strict profile (scalar typing,
-  the rejected constructs), substitutes the variables inside parsed scalars, validates the result against schema v1,
-  canonicalizes purls per type [D27], and produces the data of an `SbomDecoration`. It reports SBM4001 to SBM4006 and
-  SBM4009 with file, line and column.
+- **DecorationFileReader** (see *DecorationFileReader Design*): gets the tree of strings, mappings and sequences of
+  the YAML or JSON text from `YamlLoader` and the constructs that the strict profile rejects, substitutes the variables
+  inside parsed scalars, validates the result against schema v1, canonicalizes purls per type [D27], and produces the
+  data of an `SbomDecoration`. It reports SBM4001 to SBM4006 and SBM4009 with file, line and column.
+- **YamlLoader** (see *YamlLoader Design*): the only code of the library that references SharpYaml. It reads a
+  decoration file strictly from the parsing events (reporting every anchor, alias, tag, merge key, complex key,
+  repeated key and later document with its position, and never expanding an alias) and a license policy file with the
+  bounded deserializer, both within the nesting limit of 64 levels and with 1-based positions; a text it cannot read is
+  returned as a failure with the reason and the position.
 - **DecorationEngine** (see *DecorationEngine Design*): applies the data to a model in the order of *Semantics*:
   components, `files` globs, overrides (including reclassification), and relationships. It also tells generation which
   packages a decoration names (`Names`). It sets the provenance
