@@ -1,0 +1,153 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:3f1c2d4e-5a6b-47c8-9d0e-1f2a3b4c5d6e",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-09T10:00:00Z",
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Acme.Toolkit@1.2.0",
+      "name": "Acme.Toolkit",
+      "version": "1.2.0",
+      "purl": "pkg:nuget/Acme.Toolkit@1.2.0",
+      "supplier": { "name": "Acme Inc" }
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Acme.Services@1.2.0",
+      "name": "Acme.Services",
+      "version": "1.2.0",
+      "purl": "pkg:nuget/Acme.Services@1.2.0",
+      "authors": [ { "name": "Acme Services Team" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Acme.Runtime@1.2.0",
+      "name": "Acme.Runtime",
+      "version": "1.2.0",
+      "purl": "pkg:nuget/Acme.Runtime@1.2.0",
+      "authors": [ { "name": "Acme Runtime Team" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Acme.Interop@1.2.0",
+      "name": "Acme.Interop",
+      "version": "1.2.0",
+      "purl": "pkg:nuget/Acme.Interop@1.2.0",
+      "authors": [ { "name": "Acme Interop Team" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Acme.Native@1.2.0",
+      "name": "Acme.Native",
+      "version": "1.2.0",
+      "purl": "pkg:nuget/Acme.Native@1.2.0",
+      "authors": [ { "name": "Native Team Of The Upstream" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Acme.DevOnly@1.2.0",
+      "name": "Acme.DevOnly",
+      "version": "1.2.0",
+      "purl": "pkg:nuget/Acme.DevOnly@1.2.0",
+      "authors": [ { "name": "Acme Dev Team" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Legacy.Text@4.1.0",
+      "name": "Legacy.Text",
+      "version": "4.1.0",
+      "purl": "pkg:nuget/Legacy.Text@4.1.0",
+      "authors": [ { "name": "Ada Lovelace,  Bob Smith" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Legacy.Collections@4.0.0",
+      "name": "Legacy.Collections",
+      "version": "4.0.0",
+      "purl": "pkg:nuget/Legacy.Collections@4.0.0",
+      "authors": [ { "email": "collections@example.org" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Build.Tools.Cecil@0.11.0",
+      "name": "Build.Tools.Cecil",
+      "version": "0.11.0",
+      "purl": "pkg:nuget/Build.Tools.Cecil@0.11.0",
+      "author": "Cecil Authors"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Compiler.Core@3.0.0",
+      "name": "Compiler.Core",
+      "version": "3.0.0",
+      "purl": "pkg:nuget/Compiler.Core@3.0.0",
+      "authors": [ { "name": "Compiler Team" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Test.Harness@2.0.0",
+      "name": "Test.Harness",
+      "version": "2.0.0",
+      "purl": "pkg:nuget/Test.Harness@2.0.0",
+      "scope": "excluded",
+      "authors": [ { "name": "Harness Team" } ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/mobx@6.0.0",
+      "name": "mobx",
+      "version": "6.0.0",
+      "purl": "pkg:npm/mobx@6.0.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/loose-envify@1.4.0",
+      "name": "loose-envify",
+      "version": "1.4.0",
+      "purl": "pkg:npm/loose-envify@1.4.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/js-tokens@4.0.0",
+      "name": "js-tokens",
+      "version": "4.0.0",
+      "purl": "pkg:npm/js-tokens@4.0.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "binary:Acme.Toolkit.Views.dll",
+      "name": "Acme.Toolkit.Views.dll",
+      "version": "1.2.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "binary:Acme.Toolkit.Controls.dll",
+      "name": "Acme.Toolkit.Controls.dll",
+      "version": "1.2.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:nuget/Acme.Toolkit@1.2.0",
+      "dependsOn": [
+        "pkg:nuget/Acme.Services@1.2.0",
+        "pkg:nuget/Acme.Runtime@1.2.0",
+        "pkg:nuget/Acme.Interop@1.2.0",
+        "pkg:nuget/Acme.Native@1.2.0",
+        "pkg:nuget/Acme.DevOnly@1.2.0",
+        "pkg:nuget/Legacy.Text@4.1.0",
+        "pkg:nuget/Legacy.Collections@4.0.0",
+        "pkg:nuget/Build.Tools.Cecil@0.11.0",
+        "pkg:nuget/Compiler.Core@3.0.0",
+        "pkg:nuget/Test.Harness@2.0.0",
+        "pkg:npm/mobx@6.0.0",
+        "pkg:npm/loose-envify@1.4.0",
+        "pkg:npm/js-tokens@4.0.0"
+      ]
+    }
+  ]
+}

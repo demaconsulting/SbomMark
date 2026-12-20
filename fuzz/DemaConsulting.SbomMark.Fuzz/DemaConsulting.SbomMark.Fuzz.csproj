@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Fuzz harness for SbomMark. This project is deliberately outside SbomMark.slnx and outside the project roots of
+       build.ps1, so the normal build and test runs never see it. Build it with 'pwsh ./fuzz/run-fuzz.ps1 -Mode Build',
+       which always passes -p:TargetFrameworks=net10.0: the SbomMark core library multi-targets net10.0 and net11.0,
+       and the harness needs one framework only. The core library uses C# 15 language features, so the .NET 11 SDK is
+       required to build it (the .NET 10 runtime runs the harness). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>DemaConsulting.SbomMark.Fuzz</RootNamespace>
+
+    <!-- Code Quality Configuration (the same as the test project) -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+
+  <!-- Fuzzing Dependencies -->
+  <ItemGroup>
+    <!-- SharpFuzz is pinned to an exact version: it must match the pinned sharpfuzz.commandline tool of
+         .config/dotnet-tools.json that instruments the assemblies (run-fuzz.ps1 refuses to run when they differ), and
+         is bumped together with it. Only this executable references it; the code under test and the replay tests do
+         not. -->
+    <PackageReference Include="SharpFuzz" Version="2.3.0" />
+  </ItemGroup>
+
+  <!-- Code Analysis Dependencies -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Banned-API analyzer (build-only): BannedSymbols.txt bans Path.Combine (CodeQL cs/path-combine); the target
+       sources are also compiled into the core library tests, which apply the same ban -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <AdditionalFiles Include="..\..\BannedSymbols.txt" />
+  </ItemGroup>
+
+  <!-- Project References -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DemaConsulting.SbomMark\DemaConsulting.SbomMark.csproj" />
+  </ItemGroup>
+
+</Project>

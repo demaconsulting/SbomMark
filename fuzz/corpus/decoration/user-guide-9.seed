@@ -1,0 +1,29 @@
+schema: sbommark-decoration/1
+variables:
+  pandoc-version: "0.0.0"
+components:
+  - id: pandoc
+    name: Pandoc
+    version: ${pandoc-version}
+    kind: application
+    supplier: { person: John MacFarlane, url: "https://pandoc.org/" }
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later   # recorded with the provenance "decoration"
+    purl: pkg:github/jgm/pandoc@${pandoc-version}
+    dependencies-complete: false
+    files: [ "win-x64/**" ]               # payload files that Pandoc contains
+relationships:
+  - { from: subject, type: depends-on, scope: runtime, to: pandoc }
+overrides:
+  - match: { name: "Microsoft.*" }
+    supplier: { organization: Microsoft Corporation }
+  - match: { purl: "pkg:nuget/Some.SourceGenerator@1.0.0" }
+    scope: runtime                        # a build-only package that actually ships
+  - match: { name: Contoso.Wrapper }      # a component that an input SBOM described, whose files the SBOM did not
+    files: [ "tools/**/Contoso.Wrapper.dll" ]
+  - match: { name: Polyfill }             # a source-only package: credit the author, say what it does
+    supplier: { organization: Contoso Source Authors, url: "https://github.com/contoso" }
+    source: https://github.com/contoso/Polyfill
+    description: >-
+      Source-only package that adds newer APIs to older target frameworks;
+      it is compiled into the assembly and not shipped as a separate binary.

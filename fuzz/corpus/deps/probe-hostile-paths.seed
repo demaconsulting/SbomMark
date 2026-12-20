@@ -1,0 +1,1 @@
+{"runtimeTarget":{"name":"t"},"targets":{"t":{"Evil/1.0.0":{"runtime":{"../../x.dll":{},"/abs.dll":{},"":{}}}}},"libraries":{"Evil/1.0.0":{"type":"package","path":"../.."}}}

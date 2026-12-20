@@ -1,0 +1,214 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:7b0d3f2e-5a41-4c8e-9a2b-1f6c0d9e8a37",
+  "version": 3,
+  "metadata": {
+    "timestamp": "2026-12-09T02:52:04Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "authors": [
+            {
+              "name": "CycloneDX"
+            }
+          ],
+          "name": "CycloneDX module for .NET",
+          "version": "6.4.0.0",
+          "externalReferences": [
+            {
+              "url": "https://github.com/CycloneDX/cyclonedx-dotnet",
+              "type": "website"
+            }
+          ]
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "Example.Tool@2.1.0",
+      "supplier": {
+        "name": "Example Org"
+      },
+      "name": "Example.Tool",
+      "version": "2.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "url": "https://github.com/example/tool",
+          "type": "vcs"
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "Example Org"
+    },
+    "distributionConstraints": {
+      "tlp": "CLEAR"
+    },
+    "properties": [
+      {
+        "name": "example:pipeline",
+        "value": "nightly"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Example.Core@1.4.0",
+      "authors": [
+        {
+          "name": "Example Authors"
+        }
+      ],
+      "name": "Example.Core",
+      "version": "1.4.0",
+      "description": "A core library with data that only CycloneDX 1.7 has.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "548fd0c805d28a20333e6880ebbf43f72cae0f361773f9175ed76ffcd8d50dbbc4278b6c7ccdae267134acc0e405ba603c1c2e59d3e028e061945a2bd9b8b3cc"
+        },
+        {
+          "alg": "Streebog-256",
+          "content": "9d151eefd8590b89daa6ba6cb74af9275dd051026bb149a452fd84e5e57b5500"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0",
+          "acknowledgement": "declared",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "MIT"
+            },
+            {
+              "licenseIdentifier": "Apache-2.0"
+            }
+          ]
+        }
+      ],
+      "copyright": "Copyright Example Org",
+      "purl": "pkg:nuget/Example.Core@1.4.0",
+      "isExternal": false,
+      "versionRange": "[1.4.0,2.0.0)",
+      "externalReferences": [
+        {
+          "url": "https://github.com/example/core",
+          "type": "website"
+        },
+        {
+          "url": "https://example.com/papers/core",
+          "type": "citation"
+        },
+        {
+          "url": "https://example.com/security",
+          "type": "advisories",
+          "comment": "Advisories of the core library"
+        }
+      ],
+      "properties": [
+        {
+          "name": "example:ring",
+          "value": "inner"
+        }
+      ],
+      "pedigree": {
+        "notes": "Rebuilt from the upstream sources."
+      },
+      "evidence": {
+        "identity": [
+          {
+            "field": "purl",
+            "confidence": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Example.Util@0.9.1",
+      "name": "Example.Util",
+      "version": "0.9.1",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Example.Util@0.9.1"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "Example.Tool@2.1.0",
+      "dependsOn": [
+        "pkg:nuget/Example.Core@1.4.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Example.Core@1.4.0",
+      "dependsOn": [
+        "pkg:nuget/Example.Util@0.9.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Example.Util@0.9.1",
+      "dependsOn": []
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "complete",
+      "dependencies": [
+        "Example.Tool@2.1.0",
+        "pkg:nuget/Example.Core@1.4.0",
+        "pkg:nuget/Example.Util@0.9.1"
+      ]
+    }
+  ],
+  "services": [
+    {
+      "bom-ref": "service-api",
+      "name": "Example API",
+      "endpoints": [
+        "https://api.example.com/v1"
+      ],
+      "patentAssertions": [
+        {
+          "assertionType": "license",
+          "asserter": {
+            "organization": {
+              "name": "Example Org"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "citations": [
+    {
+      "bom-ref": "citation-1",
+      "note": "Reviewed by the example security team.",
+      "timestamp": "2026-12-01T10:00:00Z"
+    }
+  ]
+}

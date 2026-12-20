@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+  <metadata>
+    <id>Acme.Toolkit</id>
+    <version>1.2.0</version>
+    <authors>Acme Inc</authors>
+    <license type="expression">MIT</license>
+    <description>A toolkit whose SBOM lists every component flat</description>
+    <dependencies>
+      <group targetFramework="net10.0">
+        <dependency id="Acme.Services" version="1.2.0" exclude="Build,Analyzers" />
+        <dependency id="Acme.Runtime" version="1.2.0" exclude="Build,Analyzers" />
+        <dependency id="Acme.Interop" version="1.2.0" exclude="Build,Analyzers" />
+        <dependency id="Acme.Native" version="1.2.0" exclude="Build,Analyzers" />
+        <dependency id="Acme.DevOnly" version="1.2.0" exclude="Compile,Runtime,Native" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>

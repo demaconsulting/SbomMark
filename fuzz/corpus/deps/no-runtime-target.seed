@@ -1,0 +1,1 @@
+{"targets":{".NETCoreApp,Version=v10.0":{"A/1.0.0":{}},".NETCoreApp,Version=v10.0/win-x64":{"B/2.0.0":{"runtime":{"lib/net10.0/B.dll":{}}}}},"libraries":{"A/1.0.0":{"type":"package"},"B/2.0.0":{"type":"runtimepack","sha512":"not a hash"}}}

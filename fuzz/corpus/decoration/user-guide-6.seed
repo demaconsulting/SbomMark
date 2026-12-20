@@ -1,0 +1,4 @@
+schema: sbommark-decoration/1
+overrides:
+  - match: { name: Contoso.Data }
+    concluded-license: "MIT AND CC-BY-4.0"
