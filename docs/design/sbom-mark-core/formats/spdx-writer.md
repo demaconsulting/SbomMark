@@ -10,7 +10,7 @@ with `SpdxJsonContext`; it never converts a CycloneDX document. The
 output satisfies the semantic rules that the official SPDX validator checks: a SHA-1 on every file, `filesAnalyzed`
 true only with files, a verification code only with files, at least one creator, `DESCRIBES` relationships, prefixed
 suppliers, whole-second timestamps, and an extracted-licensing entry for every `LicenseRef-`. Dependency scopes map to
-relationship types [D6] and completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` [D20].
+relationship types [D6, D70] and completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` [D20].
 
 The unit is in `SpdxWriter.cs`. The unit also uses the shared helpers of the FormatShared unit (see *FormatShared
 Design*).
@@ -24,7 +24,8 @@ The writer is a stateless static class; it only reads the model and is thread-sa
 - **None**: `const string` — `NONE`.
 
 The per-write state is held in local collections: the SPDXID of each key, the set of `LicenseRef-` identifiers used,
-the files that could not be written, and the packages written with `filesAnalyzed: true`.
+the files that could not be written, the packages written with `filesAnalyzed: true`, the components that do not ship,
+and the `sbommark:dependencyScope` line of each component whose scope no relationship type carries [D70].
 
 #### Key Methods
 
@@ -118,9 +119,10 @@ Each item names the model data and the SPDX 2.3 package field that receives it:
 The package `comment` holds sorted `name=value` lines (ordinal order, joined with LF) for the data that SPDX has no
 field for: the BSI classification (`bsi:component:executable`, `bsi:component:archive` and `bsi:component:structured`
 with the taxonomy values), `sbommark:supplierSource=inferred`, `embedded-sbom` or `decoration`,
-`sbommark:sourceRepository={url}`, the CycloneDX-only kind, the non-URL home page and download location, and every entry
-of `Properties`. The `Group`, the hashes of the distribution and a manufacturer next to an originator have no SPDX place
-and are not written.
+`sbommark:sourceRepository={url}`, the CycloneDX-only kind, the non-URL home page and download location,
+`sbommark:dependencyScope` for a component whose scope no relationship type carries [D70] (see *Relationships*), and
+every entry of `Properties`. The `Group`, the hashes of the distribution and a manufacturer next to an originator have
+no SPDX place and are not written.
 
 The `licenseComments` of a component with a concluded provenance are one sentence that explains the basis, followed by
 the line `sbommark:licenseProvenance={value}`:
@@ -171,8 +173,16 @@ Each item names the model data and the SPDX 2.3 relationship that is written:
   always outranks a link type that the loaded document carried: `linkage: none` writes `DEPENDS_ON` where `STATIC_LINK`
   was loaded, and `linkage: static` writes `STATIC_LINK` where `DYNAMIC_LINK` or `RUNTIME_DEPENDENCY_OF` was loaded
   (decision D46). A loaded type of another kind is kept while the target has no linkage.
-- Depends-on `Development`: `{B} DEV_DEPENDENCY_OF {A}` [D6].
-- Depends-on `Build`: `{B} BUILD_TOOL_OF {A}` [D6].
+- Depends-on `Development`: `{B} DEV_DEPENDENCY_OF {A}` [D6], when A ships.
+- Depends-on `Build`: `{B} BUILD_TOOL_OF {A}` [D6], when A ships.
+- Depends-on `Development` or `Build` from a component A that does not ship: `{A} DEPENDS_ON {B}` [D70]. A component
+  does not ship when some relationship reaches it and every relationship that reaches it is a build or development
+  depends-on (`BuildOnlyComponents`, the rule by which the CycloneDX writer writes `scope: excluded`); the subject and
+  every other component that no relationship reaches ship. `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` say that B is used
+  to build or develop A, which is true only of a component that is built and delivered (the subject, a contained
+  project, a published sibling); what a build tool or a test framework itself needs is its dependency. When B does
+  not ship either, its package comment gets the line `sbommark:dependencyScope=build` (or `development` when no
+  such edge is a build edge), so that the reader gives the scope back to these relationships.
 - Derived-from: `{D} DESCENDANT_OF {O}` from the derived component to its origin [D60]. The comment of any relationship
   is its `comment` [D59].
 - Dependency completeness `Complete` and no depends-on: `{A} DEPENDS_ON NONE` (known-empty) [D20].

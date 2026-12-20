@@ -37,7 +37,9 @@ namespace DemaConsulting.SbomMark.Formats;
 ///         2.3 alike, and mapped per the Formats design. The
 ///         described elements are the union of <c>documentDescribes</c>, <c>DESCRIBES</c> and <c>DESCRIBED_BY</c>;
 ///         <c>hasFiles</c>, <c>CONTAINS</c> and <c>CONTAINED_BY</c> read as contains; the dependency relationship
-///         types map onto the runtime, development and build scopes (decision D6); and <c>DEPENDS_ON NONE</c> and
+///         types map onto the runtime, development and build scopes (decision D6), with the scope of the
+///         <c>DEPENDS_ON</c> relationships to a component that does not ship from its comment line
+///         <c>sbommark:dependencyScope</c> (decision D70); and <c>DEPENDS_ON NONE</c> and
 ///         <c>DEPENDS_ON NOASSERTION</c> read as completeness (decision D20).
 ///     </para>
 ///     <para>
@@ -386,6 +388,12 @@ internal static class SpdxReader
         ///     The components that have <c>DEPENDS_ON NOASSERTION</c>.
         /// </summary>
         private readonly HashSet<string> _noAssertion = [with(StringComparer.Ordinal)];
+
+        /// <summary>
+        ///     The scope that the comment line <c>sbommark:dependencyScope</c> gives the <c>DEPENDS_ON</c> relationships
+        ///     that reach a component that does not ship (decision D70).
+        /// </summary>
+        private readonly Dictionary<string, DependencyScope> _commentScopes = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The package file lists, applied once every file is known.
@@ -814,6 +822,7 @@ internal static class SpdxReader
                 _model.DescribedKeys.Add(_model.Components.Keys.First());
             }
 
+            ApplyCommentScopes();
             // A document that states its known unknowns (SPDX clause 11.1) knows the dependencies of every element it
             // does not mark; a document without any statement says nothing about completeness
             var statesCompleteness = _knownEmpty.Count + _noAssertion.Count > 0;
@@ -832,6 +841,29 @@ internal static class SpdxReader
                 else if (statesCompleteness)
                 {
                     component.DependencyCompleteness = Completeness.Complete;
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Gives the plain <c>DEPENDS_ON</c> relationships that reach a component with the comment line
+        ///     <c>sbommark:dependencyScope</c> the scope of that line (decision D70).
+        /// </summary>
+        /// <remarks>
+        ///     The writer relates a component that does not ship to its own dependencies with <c>DEPENDS_ON</c> and
+        ///     names the scope of a dependency that only such components reach in its comment, so the scope comes back
+        ///     to the relationships. A relationship with another source type (a link, <c>DEPENDENCY_OF</c>) states its
+        ///     own meaning and is left alone.
+        /// </remarks>
+        private void ApplyCommentScopes()
+        {
+            for (var i = 0; i < _model.Relationships.Count; i++)
+            {
+                var r = _model.Relationships[i];
+                if (r.Kind == RelationshipKind.DependsOn && r.Scope == DependencyScope.Runtime && r.SourceType == null &&
+                    _commentScopes.TryGetValue(r.To, out var scope))
+                {
+                    _model.Relationships[i] = r with { Scope = scope };
                 }
             }
         }
@@ -914,6 +946,13 @@ internal static class SpdxReader
                 {
                     other++;
                     rest.Add(line);
+                    continue;
+                }
+
+                // The scope of a component that does not ship belongs to the relationships that reach it (decision D70)
+                if (name == PropertyNames.DependencyScope && value is "build" or "development")
+                {
+                    _commentScopes[component.Key] = value == "build" ? DependencyScope.Build : DependencyScope.Development;
                     continue;
                 }
 

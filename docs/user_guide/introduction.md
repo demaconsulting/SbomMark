@@ -882,7 +882,10 @@ that SPDX cannot represent (`device-driver`, `platform` and so on) stay the warn
 - `contains`: `from` physically includes `to` (a resource, a bundled library). SPDX `CONTAINS`; CycloneDX `dependsOn`
   and `sbommark:containedBy`.
 - `depends-on`: `from` needs `to`, with a `scope` of `runtime`, `development` or `build`. SPDX `DEPENDS_ON` and the
-  types of the scopes; CycloneDX `dependsOn`, and `scope: excluded` for build or development.
+  types of the scopes; CycloneDX `dependsOn`, and `scope: excluded` for build or development. SPDX writes
+  `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` only toward a component that ships; what a build tool or a development
+  dependency itself needs is `DEPENDS_ON` from it, and a dependency that only such components reach carries the comment
+  line `sbommark:dependencyScope=build` (or `development`), so that its scope survives SPDX (decision D70).
 - `derived-from`: `from` was adapted or compiled from `to`. SPDX `DESCENDANT_OF`, from the derived component to its
   origin; CycloneDX `dependsOn` and `sbommark:derivedFrom`.
 

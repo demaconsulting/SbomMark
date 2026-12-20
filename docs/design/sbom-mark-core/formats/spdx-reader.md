@@ -28,6 +28,8 @@ The reader is a stateless static class and is thread-safe; each read creates its
   SPDXID (see *Formats Design*).
 - `_knownEmpty`: `HashSet<string>` — the components with `DEPENDS_ON NONE`.
 - `_noAssertion`: `HashSet<string>` — the components with `DEPENDS_ON NOASSERTION`.
+- `_commentScopes`: `Dictionary<string, DependencyScope>` — the scope that the comment line `sbommark:dependencyScope`
+  gives the plain `DEPENDS_ON` relationships that reach a component [D70].
 - `_hasFiles`: `List<(string Package, List<string> Files)>` — the package file lists, applied once every file is
   known.
 
@@ -47,7 +49,7 @@ is not yet canonical; the caller canonicalizes it.
 
 The read order is: the creation information, the extracted licenses, the files (so that the package file lists
 resolve), the packages, `documentDescribes`, the relationships, and last `Finish`, which applies the file lists, the
-describes default and the completeness statements, followed by the document-level unmapped data.
+describes default, the comment scopes and the completeness statements, followed by the document-level unmapped data.
 
 ##### Keys
 
@@ -121,6 +123,8 @@ mistaken for properties.
 - `sbommark:sourceRepository`: `SourceRepository`.
 - `sbommark:kind`: `Kind`, matched with `SpdxWriter.KindText`; an unknown value keeps the kind.
 - `sbommark:homepage`, `sbommark:distribution`: `Homepage`, `Distribution.Url` (values that are not URLs).
+- `sbommark:dependencyScope` with the value `build` or `development`: not a property; the scope of the plain
+  `DEPENDS_ON` relationships that reach the component, applied in `Finish` [D70].
 - Any other `sbommark:` or `bsi:` name: `Properties`.
 
 In the `licenseComments`, the first line that starts with `sbommark:licenseProvenance=` gives the provenance. A
@@ -153,11 +157,16 @@ Each item names the SPDX relationship and the model data that it gives:
 Relationship comments are kept. An edge from a file, or a *depends-on* edge to a file, breaks a model invariant and is
 counted as `file relationships` instead.
 
-##### Finish: file lists, describes default and completeness
+##### Finish: file lists, describes default, comment scopes and completeness
 
 - The package file lists become *contains* relationships.
 - A document without any described element that has exactly one package and no files describes that package, as the
   SPDX validator assumes.
+- **Scope of the dependencies of a component that does not ship** [D70]: every *depends-on* `Runtime` relationship
+  without a source type (a plain `DEPENDS_ON`, not a link or `DEPENDENCY_OF`) to a component with the comment line
+  `sbommark:dependencyScope` gets the scope of that line. The writer relates a build tool or a development dependency
+  to its own dependencies with `DEPENDS_ON` and writes the line on a dependency that only such components reach, so the
+  model reads back with the build or development scope, and what does not ship stays build-only in both formats.
 - **Completeness** [D20]: `X DEPENDS_ON NONE` gives X `Complete` dependencies (known-empty). `X DEPENDS_ON NOASSERTION`
   gives `Incomplete` when X has *depends-on* relationships, else `Unknown`. For the components without a statement,
   the reader applies the "known unknowns" convention of SPDX clause 11.1: in a document that has at least one

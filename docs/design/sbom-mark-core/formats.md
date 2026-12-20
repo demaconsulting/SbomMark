@@ -291,6 +291,11 @@ SBM1004 (see *FormatDetector Design*).
 - **depends-on Development** maps to `B DEV_DEPENDENCY_OF A`.
 - **depends-on Build** maps to `B BUILD_TOOL_OF A` [D6]. A loaded relationship keeps its source type
   (`Relationship.SourceType`) while that type still maps onto the kind and scope of the edge [D21].
+- **depends-on Development or Build from a component A that does not ship** (a build tool, a test framework: every
+  relationship that reaches A is a build or development dependency) maps to `A DEPENDS_ON B` [D70]: the tool types
+  relate a tool only to a component that is built and delivered, and what a tool needs to run is its dependency. When
+  B does not ship either, its package comment carries `sbommark:dependencyScope=build` or `development`, the property
+  that CycloneDX writes on the excluded component, so that the reader gives the scope back.
 - **derived-from (D to O)** maps to `D DESCENDANT_OF O` [D60]. SPDX 2.3 has no `DERIVED_FROM` (that name is SPDX 3);
   `DESCENDANT_OF` ("A is a descendant of B: same lineage but postdates") states a derivative work in the direction
   of the model edge, while `GENERATED_FROM` is the mechanical output of a generator and `VARIANT_OF` leaves the order
@@ -316,6 +321,8 @@ The `spdxVersion` is probed in the raw JSON first.
   target component (D39).
 - **`DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`, `DEV_TOOL_OF` and `TEST_TOOL_OF`** map to depends-on Development.
 - **`BUILD_TOOL_OF`** maps to depends-on Build.
+- **`A DEPENDS_ON B` where B has the comment line `sbommark:dependencyScope`** maps to depends-on with the scope of
+  that line (`build` or `development`) [D70].
 - **`DESCENDANT_OF` and `ANCESTOR_OF`** map to derived-from from the descendant to the ancestor (`ANCESTOR_OF` reads
   from the other side and keeps its type in `SourceType`) [D60]. The package comment line `sbommark:kind=data` maps to
   the data kind [D59].

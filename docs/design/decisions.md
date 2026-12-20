@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D69. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D70. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -25,7 +25,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D69, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D70, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -245,6 +245,10 @@ The summary lists every decision, D1 to D69, in order, each with the status that
   ignored) by the gate `SbomMarkUpstreamConformance` (`--upstream-conformance`, `SbomUpstreamConformance`); a finding
   about the project's own components keeps its rule code and the strict gate. SBM3031 counts build-only and unreached
   components apart, and SBM3050 reports the kept components (refines D6, D11, D32, D54 and D63; D67 and D68 unchanged).
+- **D70** (**Accepted (orchestrator, owner-delegated)**, 2026-12-19; bug fix): In SPDX, `BUILD_TOOL_OF` and
+  `DEV_DEPENDENCY_OF` relate a tool or development dependency only to a component that ships; a dependency of a
+  component that does not ship is `DEPENDS_ON`, and a dependency that only such components reach carries its scope in
+  the package comment line `sbommark:dependencyScope`, which the reader gives back to those relationships (refines D6).
 
 ## Decisions
 
@@ -362,7 +366,7 @@ The summary lists every decision, D1 to D69, in order, each with the status that
 - **Mapping**: Shipped runtime components map to CycloneDX `scope: required` and SPDX `DEPENDS_ON`. Build and
   development components map to CycloneDX `scope: excluded` plus `sbommark:dependencyScope=build` or `development`,
   and to SPDX **`BUILD_TOOL_OF`** (clause 11: `BUILD_DEPENDENCY_OF` means Maven compile scope, which ships) or
-  `DEV_DEPENDENCY_OF`.
+  `DEV_DEPENDENCY_OF`; a dependency of a build or development component itself is `DEPENDS_ON` (refined by D70).
 - **Direct and transitive**: Whether a component is a direct or a transitive dependency of the subject is kept
   internally and derived from the dependency graph (a component is direct when the subject depends on or contains it).
   It is not written as a new field, so it also works for SBOMs from other tools. The dependency report uses it (D25).
@@ -3206,6 +3210,45 @@ The summary lists every decision, D1 to D69, in order, each with the status that
   names the rule). A consumer that set `SbomMarkDetectors=project-assets` only to avoid these findings can remove it.
 - **Not changed**: the completeness that an embedded SBOM states about its package (D63), the completeness and hashes of
   bundled projects (D67), and the licenses of published projects (D68).
+
+### D70. SPDX relationships of what does not ship: a tool's own dependencies are `DEPENDS_ON`
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-19. Bug fix of GitHub issue #64, found in the SBOMs
+  that SbomMark.MSBuild 0.1.3 wrote for a library with `SbomMarkConformance=ntia-2021`. It refines the SPDX mapping of
+  D6; the model, CycloneDX and the conformance rules are unchanged.
+- **Context**: The model keeps the scope on the depends-on relationship, and the restore graph gives every edge the
+  scope of its target: a library that only a build tool needs (`System.IO.Hashing` under `Microsoft.Build.Tasks.Git`)
+  is itself build-only, so the edge from the tool to it has the scope `Build`. The SPDX writer derived the type from
+  that scope alone and wrote `System.IO.Hashing BUILD_TOOL_OF Microsoft.Build.Tasks.Git`, which says that the library
+  is used to build the tool. CycloneDX, which has the scope on the component (`scope: excluded`) and a plain
+  `dependsOn` for the edge, was right.
+- **Decision**:
+  1. **The tool types need a dependent that ships.** SPDX 2.3 11.1 defines `BUILD_TOOL_OF` as "used when SPDXRef-A is
+     used to build SPDXRef-B" and `DEV_DEPENDENCY_OF` as a development dependency of B; both describe the component
+     that is built and delivered: the subject, a contained project, a published sibling. A build or development
+     depends-on whose dependent does not ship (some relationship reaches it and every relationship that reaches it is
+     a build or development depends-on, the rule by which CycloneDX writes `scope: excluded`) is what that tool needs
+     to run and is written as `A DEPENDS_ON B`. A component that no relationship reaches ships, so the tools of the
+     subject stay `BUILD_TOOL_OF`.
+  2. **The scope stays in the document.** SPDX has no scope on a package, and a `DEPENDS_ON` reads as runtime, so a
+     library that only tools reach would read back as shipped (the CycloneDX conversion would write it `required`, and
+     the dependency report would list it as shipped). When the target of such a relationship does not ship either, its
+     package comment gets the line `sbommark:dependencyScope=build` (or `development` when no such edge is a build edge,
+     the precedence of the CycloneDX writer), the property that CycloneDX writes on the excluded component. The SPDX
+     reader gives that scope to every plain `DEPENDS_ON` (no link type, no other source type) that reaches the component
+     and does not keep the line as a property, so a generated model reads back with the same scopes. A target that
+     ships gets no line, because the reader applies it to every `DEPENDS_ON` that reaches the target.
+  3. **A loaded type is still kept** while it describes the edge (D21), and a document from another tool without the
+     line reads as before.
+- **Alternatives considered**: giving the edges of the restore graph the runtime scope (rejected: the scope of the edge
+  is the scope of the target in the model, so CycloneDX would write the library `required`); inferring the scope in
+  the reader from reachability alone (rejected: it cannot tell build from development, and a component that ships but
+  that only a tool depends on would read as build-only); writing the scope in the relationship comment (rejected: the
+  comment is model data, D59).
+- **Consequences**: The SPDX output of a package whose build tools or development dependencies have dependencies
+  changes: those edges are `DEPENDS_ON` from the tool, and the libraries that only tools need have the line
+  `sbommark:dependencyScope`. Reading an older SbomMark SPDX file gives the same model as before, and saving it writes
+  the corrected relationships.
 
 ## Review Disposition
 
