@@ -927,4 +927,51 @@ public class FormatsSubsystemTests
             .Single(c => c.GetProperty("name").GetString() == "Lib").GetProperty("licenses").EnumerateArray().ToList();
         Assert.Equal("Apache-2.0 OR BSD-3-Clause", Assert.Single(licenses).GetProperty("expression").GetString());
     }
+
+    /// <summary>
+    ///     Proves that the formats refuse the values that no SBOM format admits instead of failing unexpectedly: an
+    ///     escaped surrogate without its pair (SBM1002), an array with a null element (SBM1003), and a CycloneDX timestamp
+    ///     that is not a date and time (a JSON error of the reader).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_Read_UnreadableValues_Refused()
+    {
+        // Arrange
+        var surrogate = Encoding.UTF8.GetBytes("{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[{\"name\":\"\\uDFFF\"}]}");
+        var nullElement = Encoding.UTF8.GetBytes("{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[null]}");
+        var timestamp = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"metadata\":{\"timestamp\":\"tomorrow\"}}");
+
+        // Act
+        var surrogateCode = Assert.Throws<SbomException>(() => FormatDetector.Detect(surrogate)).Diagnostics[0].Code;
+        var nullCode = Assert.Throws<SbomException>(() => FormatDetector.Detect(nullElement)).Diagnostics[0].Code;
+        var detected = FormatDetector.Detect(timestamp);
+
+        // Assert
+        Assert.Equal("SBM1002", surrogateCode);
+        Assert.Equal("SBM1003", nullCode);
+        Assert.ThrowsAny<JsonException>(() => FormatRegistry.FindReader(detected.Format)!.Read(detected, new DiagnosticList()));
+    }
+
+    /// <summary>
+    ///     Proves that a CycloneDX component with many thousands of licenses is read as one conjunction and written in
+    ///     both formats with every license.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadCycloneDx_ManyLicenses_WrittenWhole()
+    {
+        // Arrange
+        var licenses = string.Join(",", Enumerable.Repeat("{\"license\":{\"id\":\"Apache-2.0\"}}", 20000));
+        var json = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"type\":\"library\",\"bom-ref\":\"a\",\"name\":\"a\",\"version\":\"1\",\"licenses\":[" + licenses + "]}]}";
+        var expected = string.Join(" AND ", Enumerable.Repeat("Apache-2.0", 20000));
+
+        // Act
+        var document = Load(Encoding.UTF8.GetBytes(json));
+        var spdx = Load(Save(document, SbomFormat.Spdx).Bytes);
+        var cycloneDx = Load(Save(document, SbomFormat.CycloneDx).Bytes);
+
+        // Assert: both outputs read back to the whole conjunction
+        Assert.Equal(expected, document.Components.Single(c => c.Name == "a").License);
+        Assert.Equal(expected, spdx.Components.Single(c => c.Name == "a").License);
+        Assert.Equal(expected, cycloneDx.Components.Single(c => c.Name == "a").License);
+    }
 }

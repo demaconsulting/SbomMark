@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using System.Text.Json;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -424,16 +425,17 @@ public class CycloneDxReaderTests
     }
 
     /// <summary>
-    ///     Proves that a timestamp that is not a date and time fails the read with a format error.
+    ///     Proves that a timestamp that is not a date and time fails the read with a JSON error, which the document API
+    ///     reports as not an SBOM (SBM1003) instead of an internal error.
     /// </summary>
     [Fact]
-    public void CycloneDxReader_Read_InvalidTimestamp_ThrowsFormatException()
+    public void CycloneDxReader_Read_InvalidTimestamp_ThrowsJsonException()
     {
         // Arrange: a timestamp that is not a date
         const string json = """{"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"timestamp":"not a date"}}""";
 
-        // Act / Assert: the read fails
-        Assert.Throws<FormatException>(() => ReadCycloneDx(json));
+        // Act / Assert: the read fails as a value of the wrong type
+        Assert.ThrowsAny<JsonException>(() => ReadCycloneDx(json));
     }
 
     /// <summary>
@@ -828,5 +830,25 @@ public class CycloneDxReaderTests
         Assert.DoesNotContain(nestedModel.Relationships, r => r.Kind == RelationshipKind.DependsOn);
         Assert.Equal(1, noSubjectModel.UnmappedCounts["component scope"]);
         Assert.Empty(noSubjectModel.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that a component with many thousands of licenses reads as one conjunction that is written and read
+    ///     again with every license, without overflowing the stack.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ManyLicenses_ReadsWholeConjunction()
+    {
+        // Arrange: one component with 20,000 license entries
+        var licenses = string.Join(",", Enumerable.Range(0, 20000).Select(_ => "{\"license\":{\"id\":\"MIT\"}}"));
+        var json = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"type\":\"library\",\"bom-ref\":\"a\",\"name\":\"a\",\"version\":\"1\",\"licenses\":[" + licenses + "]}]}";
+
+        // Act
+        var (model, _) = ReadCycloneDx(json);
+        var component = model.Components.Values.Single(c => c.Name == "a");
+        var license = component.DeclaredLicense.IsExpression ? component.DeclaredLicense : component.ConcludedLicense;
+
+        // Assert: one conjunction of every license, which renders without overflowing the stack
+        Assert.Equal(string.Join(" AND ", Enumerable.Repeat("MIT", 20000)), license.Expression!.ToString());
     }
 }

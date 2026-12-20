@@ -51,7 +51,9 @@ internal enum LicenseOperator
 ///         <c>with := simple ["WITH" exception] | "(" or ")"</c>, and <c>simple := id ["+"] | LicenseRef-x |
 ///         DocumentRef-y:LicenseRef-x</c>. Operators match in any letter case and identifiers match the list
 ///         case-insensitively; <see cref="ToString"/> returns the canonical spelling with uppercase operators and only
-///         the parentheses that precedence needs. Instances are immutable and thread-safe.
+///         the parentheses that precedence needs. A chain of one operator is built as a balanced tree, so the depth of
+///         a tree grows with the logarithm of its terms, and parentheses may nest at most
+///         <see cref="MaxNestingDepth"/> levels; a deeper expression is invalid. Instances are immutable and thread-safe.
 ///     </para>
 /// </remarks>
 internal abstract class LicenseExpression
@@ -65,6 +67,16 @@ internal abstract class LicenseExpression
     ///     The prefix of a reference to another SPDX document.
     /// </summary>
     public const string DocumentRefPrefix = "DocumentRef-";
+
+    /// <summary>
+    ///     The deepest nesting of parentheses that an expression may have.
+    /// </summary>
+    /// <remarks>
+    ///     The parser descends once per level of parentheses, so an expression nested many thousands of levels deep
+    ///     would overflow the stack and end the process, which no caller can catch. 64 levels is the nesting limit
+    ///     that SbomMark applies to its JSON and YAML inputs too, far beyond any real license expression.
+    /// </remarks>
+    internal const int MaxNestingDepth = 64;
 
     /// <summary>
     ///     Gets whether the expression is a single listed license identifier without <c>+</c> or an exception.
@@ -164,6 +176,42 @@ internal abstract class LicenseExpression
     }
 
     /// <summary>
+    ///     Joins operands with one operator into a balanced tree.
+    /// </summary>
+    /// <remarks>
+    ///     <c>AND</c> and <c>OR</c> are associative, so the shape of a chain does not change its meaning or its
+    ///     canonical text (operands of the same operator are never parenthesized). A balanced tree keeps the depth of a
+    ///     chain of n operands at log2(n), so the recursive walks over a tree (the rendering, the license policy, the
+    ///     writers) stay shallow even for an expression of many thousands of terms, where a chain built left to right
+    ///     would be n levels deep and could overflow the stack.
+    /// </remarks>
+    /// <param name="op">The operator.</param>
+    /// <param name="operands">The operands, in order; at least one.</param>
+    /// <returns>The single operand, or the balanced tree of the operands in their order.</returns>
+    /// <exception cref="ArgumentException">Thrown when there is no operand.</exception>
+    internal static LicenseExpression Join(LicenseOperator op, IReadOnlyList<LicenseExpression> operands)
+    {
+        if (operands.Count == 0)
+        {
+            throw new ArgumentException("At least one operand is required.", nameof(operands));
+        }
+
+        return JoinRange(0, operands.Count);
+
+        // Split the range in two halves until one operand remains; the recursion is log2(n) deep
+        LicenseExpression JoinRange(int start, int count)
+        {
+            if (count == 1)
+            {
+                return operands[start];
+            }
+
+            var half = count / 2;
+            return new CompoundExpression(op, JoinRange(start, half), JoinRange(start + half, count - half));
+        }
+    }
+
+    /// <summary>
     ///     Gets the canonical text of the expression.
     /// </summary>
     /// <returns>The canonical expression text.</returns>
@@ -220,6 +268,11 @@ internal abstract class LicenseExpression
         private int _position;
 
         /// <summary>
+        ///     The number of parentheses that are open at the current token.
+        /// </summary>
+        private int _depth;
+
+        /// <summary>
         ///     Gets whether every token was consumed.
         /// </summary>
         public bool AtEnd => _position >= tokens.Count;
@@ -232,45 +285,54 @@ internal abstract class LicenseExpression
         /// <summary>
         ///     Parses a disjunction (the lowest precedence).
         /// </summary>
-        /// <returns>The parsed node.</returns>
+        /// <returns>The parsed node: a balanced tree when several operands are joined.</returns>
         public LicenseExpression ParseOr()
         {
-            var left = ParseAnd();
+            var operands = new List<LicenseExpression> { ParseAnd() };
             while (IsOperator("OR"))
             {
                 _position++;
-                left = new CompoundExpression(LicenseOperator.Or, left, ParseAnd());
+                operands.Add(ParseAnd());
             }
 
-            return left;
+            return Join(LicenseOperator.Or, operands);
         }
 
         /// <summary>
         ///     Parses a conjunction.
         /// </summary>
-        /// <returns>The parsed node.</returns>
+        /// <returns>The parsed node: a balanced tree when several operands are joined.</returns>
         private LicenseExpression ParseAnd()
         {
-            var left = ParseWith();
+            var operands = new List<LicenseExpression> { ParseWith() };
             while (IsOperator("AND"))
             {
                 _position++;
-                left = new CompoundExpression(LicenseOperator.And, left, ParseWith());
+                operands.Add(ParseWith());
             }
 
-            return left;
+            return Join(LicenseOperator.And, operands);
         }
 
         /// <summary>
         ///     Parses a parenthesized expression or a simple license with an optional exception.
         /// </summary>
         /// <returns>The parsed node.</returns>
-        /// <exception cref="FormatException">Thrown on a syntax error or an unknown identifier.</exception>
+        /// <exception cref="FormatException">
+        ///     Thrown on a syntax error, an unknown identifier, or parentheses nested deeper than
+        ///     <see cref="MaxNestingDepth"/>.
+        /// </exception>
         private LicenseExpression ParseWith()
         {
-            // A parenthesized expression may not take an exception
+            // A parenthesized expression may not take an exception; its depth is bounded before the parser descends
             if (Peek == "(")
             {
+                if (++_depth > MaxNestingDepth)
+                {
+                    throw new FormatException(
+                        $"The license expression is nested deeper than {MaxNestingDepth} levels of parentheses.");
+                }
+
                 _position++;
                 var inner = ParseOr();
                 if (Peek != ")")
@@ -279,6 +341,7 @@ internal abstract class LicenseExpression
                 }
 
                 _position++;
+                _depth--;
                 return inner;
             }
 

@@ -132,4 +132,45 @@ public class FormatDetectorTests
             Assert.Equal(SbomSeverity.Error, exception.Diagnostics[0].Severity);
         }
     }
+
+    /// <summary>
+    ///     Proves that a string or a member name whose escapes hold a surrogate without its pair is refused as not
+    ///     valid JSON (SBM1002), in the values that the detector reads and in any other part of the document.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"bomFormat\":\"\\uD800\",\"specVersion\":\"1.6\"}")]
+    [InlineData("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"name\":\"a\\uDFFF\"}]}")]
+    [InlineData("{\"spdxVersion\":\"SPDX-2.3\",\"x\\uD800\":1}")]
+    public void FormatDetector_Detect_UnpairedSurrogateEscape_ThrowsSbm1002(string json)
+    {
+        // Arrange
+        var bytes = Encoding.UTF8.GetBytes(json);
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => FormatDetector.Detect(bytes));
+
+        // Assert
+        Assert.Equal("SBM1002", exception.Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves that an array with a null element, which no CycloneDX or SPDX array admits, is refused as not an SBOM
+    ///     (SBM1003), and that a null member value is still accepted.
+    /// </summary>
+    [Fact]
+    public void FormatDetector_Detect_NullArrayElement_ThrowsSbm1003()
+    {
+        // Arrange: a null element of a nested array, and a null member value
+        var nullElement = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"name\":\"a\",\"hashes\":[null]}]}");
+        var nullMember = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":null}");
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => FormatDetector.Detect(nullElement));
+        var detected = FormatDetector.Detect(nullMember);
+
+        // Assert
+        Assert.Equal("SBM1003", exception.Diagnostics[0].Code);
+        Assert.Contains("null element", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(new FormatId(FormatFamily.CycloneDx, "1.6"), detected.Format);
+    }
 }

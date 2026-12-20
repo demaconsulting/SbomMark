@@ -73,8 +73,7 @@ internal sealed partial class CycloneDxJsonContext : JsonSerializerContext
 internal sealed class CdxTimestampConverter : JsonConverter<DateTime?>
 {
     /// <inheritdoc/>
-    /// <exception cref="JsonException">Thrown when the token is neither a string nor null.</exception>
-    /// <exception cref="FormatException">Thrown when the text is not a date and time.</exception>
+    /// <exception cref="JsonException">Thrown when the token is neither a string nor null, or the text is not a date and time.</exception>
     public override DateTime? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.Null)
@@ -87,8 +86,13 @@ internal sealed class CdxTimestampConverter : JsonConverter<DateTime?>
             throw new JsonException();
         }
 
-        // Parse with the invariant culture; a time with an offset is local after parsing, one without is unspecified
-        var time = DateTime.Parse(reader.GetString()!, CultureInfo.InvariantCulture);
+        // Parse with the invariant culture; a time with an offset is local after parsing, one without is unspecified.
+        // A text that is not a date and time is a value of the wrong type, which the load reports as not an SBOM
+        if (!DateTime.TryParse(reader.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            throw new JsonException("The timestamp is not a date and time.");
+        }
+
         return time.Kind switch
         {
             DateTimeKind.Local => time.ToUniversalTime(),

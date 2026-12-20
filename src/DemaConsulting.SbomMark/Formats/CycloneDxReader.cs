@@ -1434,9 +1434,7 @@ internal static class CycloneDxReader
                 return values.Exists(v => v.Kind == LicenseValueKind.None) ? LicenseValue.None : LicenseValue.NoAssertion;
             }
 
-            return LicenseValue.Of(expressions.Skip(1).Aggregate(
-                expressions[0],
-                (left, right) => new CompoundExpression(LicenseOperator.And, left, right)));
+            return LicenseValue.Of(LicenseExpression.Join(LicenseOperator.And, expressions));
         }
 
         /// <summary>

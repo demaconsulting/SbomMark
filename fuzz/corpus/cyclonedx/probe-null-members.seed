@@ -1,0 +1,1 @@
+{"bomFormat":"CycloneDX","specVersion":"1.6","components":[null,{"type":"library","name":"a","licenses":[null,{"license":null}],"hashes":[null],"externalReferences":[null]}],"dependencies":[null,{"ref":null,"dependsOn":[null]}],"compositions":[null]}

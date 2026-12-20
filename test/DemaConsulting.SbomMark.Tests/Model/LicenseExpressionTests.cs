@@ -158,4 +158,53 @@ public class LicenseExpressionTests
         Assert.NotEqual(noAssertion, none);
         Assert.Equal(LicenseValue.Parse("mit"), expression);
     }
+
+    /// <summary>
+    ///     Proves that parentheses nested up to the limit of 64 levels parse, and that one level more is refused as
+    ///     invalid instead of overflowing the stack of the parser.
+    /// </summary>
+    [Fact]
+    public void LicenseExpression_TryParse_NestedBeyondLimit_Fails()
+    {
+        // Arrange: MIT in 64 and in 65 levels of parentheses, and in far more
+        var atLimit = new string('(', LicenseExpression.MaxNestingDepth) + "MIT" + new string(')', LicenseExpression.MaxNestingDepth);
+        var beyond = "(" + atLimit + ")";
+        var hostile = new string('(', 20000) + "MIT" + new string(')', 20000);
+
+        // Act
+        var atLimitParsed = LicenseExpression.TryParse(atLimit, out var expression, out _);
+        var beyondParsed = LicenseExpression.TryParse(beyond, out _, out var beyondError);
+        var hostileParsed = LicenseExpression.TryParse(hostile, out _, out _);
+
+        // Assert: the limit is accepted, anything deeper is an invalid expression with a message that names the limit
+        Assert.True(atLimitParsed);
+        Assert.Equal("MIT", expression!.ToString());
+        Assert.False(beyondParsed);
+        Assert.Contains("64", beyondError, StringComparison.Ordinal);
+        Assert.False(hostileParsed);
+    }
+
+    /// <summary>
+    ///     Proves that an expression of many thousands of terms parses, renders every term in its order and lists its
+    ///     license references, without overflowing the stack.
+    /// </summary>
+    [Fact]
+    public void LicenseExpression_ToString_LongChain_RendersEveryTerm()
+    {
+        // Arrange: 30,000 terms joined by OR, and 30,000 license references joined by AND
+        var orChain = string.Join(" OR ", Enumerable.Range(0, 30000).Select(i => i % 2 == 0 ? "MIT" : "Apache-2.0"));
+        var andChain = string.Join(" AND ", Enumerable.Range(0, 30000).Select(i => "LicenseRef-" + i));
+
+        // Act
+        var or = LicenseExpression.Parse(orChain);
+        var and = LicenseExpression.Parse(andChain);
+        var joined = LicenseExpression.Join(LicenseOperator.And, [.. Enumerable.Repeat<LicenseExpression>(LicenseExpression.Parse("MIT"), 30000)]);
+
+        // Assert: the canonical text is the input, and every reference is listed once in order
+        Assert.Equal(orChain, or.ToString());
+        Assert.Equal(andChain, and.ToString());
+        Assert.Equal(30000, and.GetLicenseRefs().Count());
+        Assert.Equal("LicenseRef-0", and.GetLicenseRefs().First());
+        Assert.Equal(string.Join(" AND ", Enumerable.Repeat("MIT", 30000)), joined.ToString());
+    }
 }

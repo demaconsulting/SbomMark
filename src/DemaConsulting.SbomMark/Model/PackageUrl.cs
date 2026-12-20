@@ -137,9 +137,12 @@ internal sealed class PackageUrl
         purl = null;
         var remainder = text?.Trim() ?? string.Empty;
 
-        // Split off the subpath and the qualifiers from the right, as the specification prescribes
+        // Split off the subpath and the qualifiers from the right, as the specification prescribes. A segment that is
+        // empty, "." or "..", before or after decoding, is discarded: the canonical text writes "." unencoded, so a
+        // segment "%2E" that was kept would be discarded when the canonical text is parsed again (decision D73)
         var subpath = SplitRight(ref remainder, '#')
-            ?.Split('/').Where(s => s.Length > 0 && s != "." && s != "..").Select(Decode).ToList() ?? [];
+            ?.Split('/').Where(s => s.Length > 0 && s != "." && s != "..").Select(Decode)
+            .Where(s => s.Length > 0 && s != "." && s != "..").ToList() ?? [];
         var qualifierText = SplitRight(ref remainder, '?');
 
         // The scheme is "pkg" in any case; slashes after the scheme are ignored
