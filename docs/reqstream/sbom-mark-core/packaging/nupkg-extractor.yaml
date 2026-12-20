@@ -2,7 +2,7 @@
 # Software Unit Requirements for the NupkgExtractor Unit
 #
 # The NupkgExtractor class writes the embedded SBOMs of a package as standalone files that carry the hash of the
-# package. The public entry point is NupkgSbom.Extract.
+# package. The public entry point is NupkgSbom.Extract, with its options SbomExtractOptions.
 
 sections:
   - title: SbomMarkCore Requirements
@@ -72,6 +72,28 @@ sections:
                   always valid (decision D72).
                 tests:
                   - NupkgExtractor_Extract_UnrecoverableNamespace_UsesDefaultBase
+
+              - id: SbomMarkCore-NupkgExtractor-NamespaceBaseOption
+                title: >-
+                  The NupkgExtractor class shall write the extracted SPDX document under a namespace base that the
+                  caller gives instead of the base of the embedded document, shall treat an empty or blank base as not
+                  given, and shall leave the extracted CycloneDX document unchanged by it.
+                justification: |
+                  A release may publish its SBOMs under another address than the embedded SBOMs; the option has the
+                  meaning of the base of the generation, which applies to SPDX only (decision D72).
+                tests:
+                  - NupkgExtractor_Extract_NamespaceBaseOption_OverridesEmbeddedBase
+                  - NupkgExtractor_Extract_BlankNamespaceBase_KeepsEmbeddedBase
+
+              - id: SbomMarkCore-NupkgExtractor-InvalidNamespaceBase
+                title: >-
+                  The NupkgExtractor class shall reject a namespace base that is not an absolute http or https URI, or
+                  that has a query or a fragment, with SBM3011 before it reads the package, and write no file.
+                justification: |
+                  An invalid base must fail as it does for the generation, and a failed request must not leave a
+                  partial set of release SBOMs (decision D72).
+                tests:
+                  - NupkgExtractor_Extract_InvalidNamespaceBase_ErrorSbm3011WritesNothing
 
               - id: SbomMarkCore-NupkgExtractor-Repeatable
                 title: >-

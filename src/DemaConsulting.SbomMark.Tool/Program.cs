@@ -254,7 +254,7 @@ internal static class Program
         context.WriteLine($"       {HelpCommand.ToolName} report <sbom|nupkg> [--output <md>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} check <sbom|nupkg> [--profile <name>] [--policy <file>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} verify <nupkg> [--sbom <file>]");
-        context.WriteLine($"       {HelpCommand.ToolName} extract <nupkg> --output <dir> [--format <cyclonedx|spdx|all>]");
+        context.WriteLine($"       {HelpCommand.ToolName} extract <nupkg> --output <dir> [--format <cyclonedx|spdx|all>] [--namespace-base <uri>]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
         context.WriteLine("Options:");

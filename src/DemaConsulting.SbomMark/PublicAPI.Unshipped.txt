@@ -151,6 +151,10 @@ DemaConsulting.SbomMark.SbomEmbedOptions.Formats.init -> void
 DemaConsulting.SbomMark.SbomEmbedOptions.Notices.get -> DemaConsulting.SbomMark.SbomNoticesOptions?
 DemaConsulting.SbomMark.SbomEmbedOptions.Notices.init -> void
 DemaConsulting.SbomMark.SbomEmbedOptions.SbomEmbedOptions() -> void
+DemaConsulting.SbomMark.SbomExtractOptions
+DemaConsulting.SbomMark.SbomExtractOptions.NamespaceBase.get -> string?
+DemaConsulting.SbomMark.SbomExtractOptions.NamespaceBase.init -> void
+DemaConsulting.SbomMark.SbomExtractOptions.SbomExtractOptions() -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedName.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedName.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedVersion.get -> string?
@@ -166,6 +170,7 @@ static DemaConsulting.SbomMark.NupkgSbom.ReadEmbedded(string! packagePath) -> De
 static DemaConsulting.SbomMark.NupkgSbom.Verify(string! packagePath) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 static DemaConsulting.SbomMark.NupkgSbom.Verify(string! packagePath, DemaConsulting.SbomMark.SbomDocument! document) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 static DemaConsulting.SbomMark.NupkgSbom.Extract(string! packagePath, string! outputDirectory, System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomFormat>! formats) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+static DemaConsulting.SbomMark.NupkgSbom.Extract(string! packagePath, string! outputDirectory, System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomFormat>! formats, DemaConsulting.SbomMark.SbomExtractOptions! options) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 DemaConsulting.SbomMark.SbomInstallerEvidence
 DemaConsulting.SbomMark.SbomInstallerEvidence.FallbackFolder = 3 -> DemaConsulting.SbomMark.SbomInstallerEvidence
 DemaConsulting.SbomMark.SbomInstallerEvidence.InstalledBytes = 1 -> DemaConsulting.SbomMark.SbomInstallerEvidence

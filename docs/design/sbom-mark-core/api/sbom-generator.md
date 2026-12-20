@@ -16,7 +16,7 @@ result, which are in the root namespace `DemaConsulting.SbomMark`: `SbomGenerati
 `ISbomDetector` with its `SbomDetectionContext`, `SbomDetection` and `SbomDetectedComponent` (see *Plugin interface*),
 and `SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`) and `SbomNoticesOptions` (the report
 methods of `SbomDocument`, see *SbomDocument Design*). The embedding class `NupkgSbom` and its options
-`SbomEmbedOptions` are the unit `NupkgSbom` (see *NupkgSbom Design*).
+`SbomEmbedOptions` and `SbomExtractOptions` are the unit `NupkgSbom` (see *NupkgSbom Design*).
 
 #### Data Model
 

@@ -74,7 +74,8 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 - An unchanged save keeps the identity and a signature; a modified or upgraded document is a revision (CycloneDX
   serial number kept and version incremented, SPDX namespace derived deterministically from the source namespace and
   the content), and a revision removes a signature with SBM2017.
-- The extracted SPDX document of a package is under the namespace base of the embedded document.
+- The extracted SPDX document of a package is under the namespace base of the embedded document, or under the base that
+  the caller gives; an invalid base is SBM3011 and nothing is written.
 - A CycloneDX 1.7 document is saved as valid CycloneDX 1.6, with SBM1106 and a warning that counts the 1.7-only data.
 - Each validator log ends with `Summary: N documents checked, 0 failed`, and the negative controls are rejected.
 - A PandocTool-shaped package decorated with the Pandoc decoration lists Pandoc, the wrapper and the SDK, moves the
@@ -330,6 +331,13 @@ CycloneDX version is 2, and that verify the package. This scenario is tested by
 namespace base `https://github.com/demaconsulting/FileScope/sbom` and embedded is extracted as SPDX; the namespaces of
 the embedded and the extracted document both start with that base followed by `/Fixture.Lib-1.0.0-`, and they differ
 (decision D72). This scenario is tested by `SbomMarkCore_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar`.
+
+**SbomMarkCore_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid**: A package whose SBOMs were generated under a
+project base is extracted as SPDX with the namespace base of `SbomExtractOptions`
+`https://github.com/demaconsulting/FileScope/releases/download/v1.0.0`; the namespace of the sidecar starts with that
+base followed by `/Fixture.Lib-1.0.0-`. The base `not a uri` throws an `SbomException` with the error SBM3011, and no
+folder is created (decision D72). This scenario is tested by
+`SbomMarkCore_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid`.
 
 **SbomMarkCore_Embed_Nupkg_OtherEntriesUnchanged**: A generated package gets both SBOMs and the notices embedded; the
 documented paths `_manifest/cyclonedx_1.6/manifest.cdx.json`, `_manifest/spdx_2.3/manifest.spdx.json` and

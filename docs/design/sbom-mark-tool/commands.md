@@ -71,10 +71,11 @@ holds only the Markdown. A command prints no banner.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 
-- *Synopsis*: `sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all]`.
+- *Synopsis*: `sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all] [--namespace-base <uri>]`.
 - *Behavior*: adds the SHA-512 of the package as the hash of the subject, as a revision (decision D19); the files are
-  named like the package. The SPDX file gets a new namespace under the namespace base of the embedded document
-  (decision D72). A requested format that the package does not embed is an error (SBM6001) and nothing is
+  named like the package. The SPDX file gets a new namespace under the namespace base of the embedded document, or
+  under the base of `--namespace-base`, which has the name and the rule of `generate --namespace-base` (decision D72;
+  an invalid base is SBM3011). A requested format that the package does not embed is an error (SBM6001) and nothing is
   written. See *ExtractCommand*.
 
 **report**: writes Markdown for inclusion in documentation: the dependency report, or the third-party notices

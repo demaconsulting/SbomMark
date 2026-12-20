@@ -190,3 +190,16 @@ sections:
               - SbomMarkCore-NupkgExtractor-NamespaceBaseFallback
             tests:
               - PackagingSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
+
+          - id: SbomMarkCore-Packaging-ExtractNamespaceBaseOption
+            title: >-
+              The Packaging subsystem shall write the extracted SPDX document under a namespace base that the caller
+              gives, and shall reject an invalid base with SBM3011 without writing a file.
+            justification: |
+              The caller's base wins over the base of the embedded document, and an invalid base fails like the base of
+              the generation (decision D72).
+            children:
+              - SbomMarkCore-NupkgExtractor-NamespaceBaseOption
+              - SbomMarkCore-NupkgExtractor-InvalidNamespaceBase
+            tests:
+              - PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid

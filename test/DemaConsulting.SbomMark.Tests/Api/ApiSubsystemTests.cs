@@ -185,6 +185,33 @@ public class ApiSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the package entry point writes the SPDX file under the namespace base that the caller names, and
+    ///     rejects an invalid base with a coded error without writing a file.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_Extract_NamespaceBase_WritesSpdxUnderBase()
+    {
+        // Arrange
+        using var fixture = new VerifyFixture();
+        var output = Path.Join(fixture.Folder, "based");
+        var rejected = Path.Join(fixture.Folder, "rejected");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "https://example.com/api" });
+        var exception = Assert.Throws<SbomException>(() =>
+            NupkgSbom.Extract(fixture.Package, rejected, [SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "https://example.com/api?x" }));
+
+        // Assert: the namespace is under the base, and the invalid base wrote nothing
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(output))));
+        Assert.StartsWith(
+            "https://example.com/api/",
+            json.RootElement.GetProperty("documentNamespace").GetString(),
+            StringComparison.Ordinal);
+        Assert.Equal("SBM3011", exception.Diagnostics[0].Code);
+        Assert.False(Directory.Exists(rejected));
+    }
+
+    /// <summary>
     ///     Proves that the package entry point rejects a null argument and an empty package path without touching the
     ///     package.
     /// </summary>

@@ -271,6 +271,6 @@ that ends with its location. This scenario is tested by
 the command, the package as the positional argument and the value of `--sbom`; `--format` is rejected as an option of
 another command. This scenario is tested by `Context_Create_VerifyCommand_ParsesInputAndSbomOption`.
 
-**Context_Create_ExtractCommand_ParsesInputAndOptions**: an `extract` command line with a package, `--output` and
-`--format` exposes the command, the package and both option values; `--sbom` is rejected as an option of another
-command. This scenario is tested by `Context_Create_ExtractCommand_ParsesInputAndOptions`.
+**Context_Create_ExtractCommand_ParsesInputAndOptions**: an `extract` command line with a package, `--output`,
+`--format` and `--namespace-base` exposes the command, the package and the three option values; `--sbom` is rejected as
+an option of another command. This scenario is tested by `Context_Create_ExtractCommand_ParsesInputAndOptions`.

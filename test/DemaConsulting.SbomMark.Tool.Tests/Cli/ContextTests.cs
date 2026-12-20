@@ -1060,19 +1060,21 @@ public class ContextTests
     }
 
     /// <summary>
-    ///     Test that the extract command is parsed with its package input and its --output and --format options.
+    ///     Test that the extract command is parsed with its package input and its --output, --format and
+    ///     --namespace-base options.
     /// </summary>
     [Fact]
     public void Context_Create_ExtractCommand_ParsesInputAndOptions()
     {
         // Act: parse the extract command
-        using var context = Context.Create(["extract", "a.nupkg", "--output", "out", "--format", "spdx"]);
+        using var context = Context.Create(["extract", "a.nupkg", "--output", "out", "--format", "spdx", "--namespace-base", "https://example.com/sbom"]);
 
         // Assert: the command, its input and its options
         Assert.Equal("extract", context.Command);
         Assert.Equal(["a.nupkg"], context.Arguments);
         Assert.Equal("out", context.GetOption("--output"));
         Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Equal("https://example.com/sbom", context.GetOption("--namespace-base"));
         Assert.Throws<ArgumentException>(() => Context.Create(["extract", "a.nupkg", "--sbom", "b.json"]));
     }
 

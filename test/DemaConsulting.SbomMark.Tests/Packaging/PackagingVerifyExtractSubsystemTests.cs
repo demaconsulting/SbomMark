@@ -186,4 +186,35 @@ public class PackagingVerifyExtractSubsystemTests
             Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Join(second, Path.GetFileName(file))));
         }
     }
+
+    /// <summary>
+    ///     Proves that a namespace base that the caller gives places the SPDX sidecar under it instead of the base of
+    ///     the embedded document, and that an invalid base is SBM3011 with nothing written.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid()
+    {
+        // Arrange: a package whose embedded SBOMs were generated under one base
+        using var fixture = new VerifyFixture("https://example.com/project/sbom");
+        var output = Path.Join(fixture.Folder, "release");
+        var rejected = Path.Join(fixture.Folder, "rejected");
+        var name = Path.GetFileNameWithoutExtension(fixture.Package);
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "https://example.com/releases/1.0.0" });
+        var exception = Assert.Throws<SbomException>(() =>
+            NupkgSbom.Extract(fixture.Package, rejected, [SbomFormat.CycloneDx, SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "file:///tmp/sbom" }));
+
+        // Assert: the SPDX sidecar is under the caller's base and still a revision of the embedded document
+        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Join(output, name + ".spdx.json")));
+        Assert.StartsWith(
+            "https://example.com/releases/1.0.0/Fixture.Lib-1.0.0-",
+            extractedSpdx.RootElement.GetProperty("documentNamespace").GetString(),
+            StringComparison.Ordinal);
+        Assert.Equal(fixture.PackageSha512(), SbomDocument.Load(Path.Join(output, name + ".spdx.json")).Model.Subject!.Hashes[HashAlgorithmId.Sha512]);
+
+        // Assert: an invalid base is a coded error and nothing is written
+        Assert.Equal("SBM3011", exception.Diagnostics[0].Code);
+        Assert.False(Directory.Exists(rejected));
+    }
 }

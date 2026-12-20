@@ -30,6 +30,8 @@ writes a file uses a unique name in the temporary folder and deletes it afterwar
 - The package entry point embeds both SBOMs of a document at their fixed paths, reads the embedded SBOM back (and
   returns nothing when there is none), reports a changed payload as a coded error, writes one file per requested format
   and rejects a bad call without touching the package.
+- The package entry point writes the SPDX file under a namespace base that the caller gives, and rejects an invalid base
+  with SBM3011 without writing a file.
 
 ### Test Scenarios
 
@@ -74,6 +76,11 @@ SBOMs and an SBM6003 error after a file that the SBOMs do not list is added. Thi
 **ApiSubsystem_Package_Extract_WritesOneFilePerFormat**: `NupkgSbom.Extract` with one requested format writes exactly
 one `.cdx.json` file into the folder that the caller names. This scenario is tested by
 `ApiSubsystem_Package_Extract_WritesOneFilePerFormat`.
+
+**ApiSubsystem_Package_Extract_NamespaceBase_WritesSpdxUnderBase**: `NupkgSbom.Extract` with
+`SbomExtractOptions.NamespaceBase` `https://example.com/api` writes one SPDX file whose namespace starts with that base
+followed by `/`, and the base `https://example.com/api?x` throws an `SbomException` with SBM3011 and creates no folder.
+This scenario is tested by `ApiSubsystem_Package_Extract_NamespaceBase_WritesSpdxUnderBase`.
 
 **ApiSubsystem_Package_InvalidCall_RejectedWithoutTouchingPackage**: A null document throws `ArgumentNullException`, an
 empty package path throws `ArgumentException` in `Embed`, `Verify` and `ReadEmbedded`, and the package is byte-identical

@@ -667,6 +667,19 @@ sections:
         tests:
           - SbomMarkTool_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
 
+      - id: SbomMarkTool-System-ExtractNamespaceBaseOption
+        title: >-
+          The tool shall let the extract command set the namespace base of the extracted SPDX document with
+          --namespace-base, and shall fail with SBM3011 and exit code 1 for an invalid base.
+        tags: [system]
+        justification: |
+          A release may publish its SBOMs under another address than the embedded SBOMs, and GitHub issue #65 asks for
+          the option with the name and rule of generate --namespace-base (decision D72).
+        children:
+          - SbomMarkTool-Commands-ExtractNamespaceBaseOption
+        tests:
+          - SbomMarkTool_Extract_NamespaceBaseOption_SetsBaseOrFailsWithSbm3011
+
       - id: SbomMarkTool-System-GenerateConcludeLicense
         title: >-
           The tool shall let the generate command conclude the license of single packages after a review, for a

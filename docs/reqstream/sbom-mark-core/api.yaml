@@ -115,6 +115,17 @@ sections:
             tests:
               - ApiSubsystem_Package_Extract_WritesOneFilePerFormat
 
+          - id: SbomMarkCore-Api-PackageExtractNamespaceBase
+            title: >-
+              The Api subsystem shall let a caller give, in the extraction options, the namespace base of the extracted
+              SPDX document, and shall reject an invalid base with a coded error without writing a file.
+            justification: |
+              Embedding tools that publish release SBOMs choose the address of the SPDX document (decision D72).
+            children:
+              - SbomMarkCore-NupkgSbom-ExtractNamespaceBase
+            tests:
+              - ApiSubsystem_Package_Extract_NamespaceBase_WritesSpdxUnderBase
+
           - id: SbomMarkCore-Api-PackageGuards
             title: >-
               The Api subsystem shall reject a package operation with a null argument or an empty package path before

@@ -364,7 +364,7 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal) { "--sbom" },
                     new HashSet<string>(StringComparer.Ordinal)),
                 ["extract"] = (
-                    new HashSet<string>(StringComparer.Ordinal) { "--output", "--format" },
+                    new HashSet<string>(StringComparer.Ordinal) { "--output", "--format", "--namespace-base" },
                     new HashSet<string>(StringComparer.Ordinal))
             };
 

@@ -117,4 +117,35 @@ public class VerifyExtractIntegrationTests
         Assert.StartsWith(namespaceBase + "/", extracted, StringComparison.Ordinal);
         Assert.NotEqual(embedded, extracted);
     }
+
+    /// <summary>
+    ///     Test that extract --namespace-base writes the SPDX file under that base, and that an invalid base exits with 1
+    ///     and SBM3011 without writing a file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Extract_NamespaceBaseOption_SetsBaseOrFailsWithSbm3011()
+    {
+        // Arrange: a package whose SBOMs were generated under the default base
+        Assert.True(File.Exists(_dllPath), $"Could not find SbomMark DLL at {_dllPath}");
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder);
+        var output = folder.Combine("release");
+        var rejected = folder.Combine("rejected");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var log, "dotnet", _dllPath, "extract", fixture.Package, "--output", output, "--namespace-base", "https://example.com/releases/v1");
+        var failedCode = Runner.Run(
+            out var failed, "dotnet", _dllPath, "extract", fixture.Package, "--output", rejected, "--namespace-base", "example.com/sbom");
+
+        // Assert: the base of the option is used, and the invalid base is a coded error
+        Assert.True(exitCode == 0, log);
+        Assert.StartsWith(
+            "https://example.com/releases/v1/",
+            PackageTools.SpdxNamespaceOf(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")),
+            StringComparison.Ordinal);
+        Assert.Equal(1, failedCode);
+        Assert.Contains("SBM3011", failed);
+        Assert.False(Directory.Exists(rejected));
+    }
 }

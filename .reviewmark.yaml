@@ -247,6 +247,7 @@ reviews:
       - "docs/verification/sbom-mark-core/api/nupkg-sbom.md"
       - "src/DemaConsulting.SbomMark/Api/NupkgSbom.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomEmbedOptions.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomExtractOptions.cs"
       - "test/DemaConsulting.SbomMark.Tests/Api/NupkgSbomTests.cs"
 
   - id: SbomMarkCore-Model-SbomModel

@@ -20,6 +20,9 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 - The CycloneDX file has the serial number of the embedded SBOM and version 2, and the SPDX file another namespace.
 - The new SPDX namespace is under the base of the embedded namespace (the namespace without its last path segment),
   and under the default base `https://spdx.org/spdxdocs` when the embedded namespace has no valid http or https base.
+- A namespace base that the caller gives wins for the SPDX file and leaves the CycloneDX file unchanged; an empty or
+  blank base is not given; an invalid base is SBM3011 for any requested format, before the package is read, and
+  nothing is written.
 - A signed package gives the hash of its signed bytes, and two extractions give identical bytes.
 - A format that is not embedded, a missing package, a missing format list or folder name are rejected and nothing is
   written.
@@ -55,6 +58,21 @@ This scenario is tested by `NupkgExtractor_Extract_PercentEncodedNamespace_Keeps
 segment (`https://example.com`, `https://example.com/`), is not an http or https URI (`urn:uuid:...`, `ftp://...`), or
 has a query or a fragment gives a sidecar namespace under the default base `https://spdx.org/spdxdocs`. This scenario is
 tested by `NupkgExtractor_Extract_UnrecoverableNamespace_UsesDefaultBase`.
+
+**NupkgExtractor_Extract_NamespaceBaseOption_OverridesEmbeddedBase**: A package whose SBOMs were generated under
+`https://example.com/embedded` is extracted with the namespace base of `SbomExtractOptions`
+`https://example.com/release/`, given with surrounding white space and a trailing slash; the SPDX namespace starts with
+`https://example.com/release/Fixture.Lib-1.0.0-`, and the CycloneDX file has the same bytes as an extraction without a
+base. This scenario is tested by `NupkgExtractor_Extract_NamespaceBaseOption_OverridesEmbeddedBase`.
+
+**NupkgExtractor_Extract_BlankNamespaceBase_KeepsEmbeddedBase**: A null, empty or blank namespace base of
+`SbomExtractOptions` gives an SPDX file under the embedded base, with the same bytes as an extraction without the
+argument. This scenario is tested by `NupkgExtractor_Extract_BlankNamespaceBase_KeepsEmbeddedBase`.
+
+**NupkgExtractor_Extract_InvalidNamespaceBase_ErrorSbm3011WritesNothing**: An `ftp` base, a relative base, and a base
+with a query or a fragment are each SBM3011, an error, for both formats, for CycloneDX alone and for a package that does
+not exist (so the base is checked before the package is read); no folder is created and the package is unchanged. This
+scenario is tested by `NupkgExtractor_Extract_InvalidNamespaceBase_ErrorSbm3011WritesNothing`.
 
 **NupkgExtractor_Extract_SignedPackage_HashIsOfSignedBytes**: After a signature entry is added, the hash differs from
 the hash of the unsigned package and equals that of the signed one. This scenario is tested by

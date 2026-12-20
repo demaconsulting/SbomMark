@@ -6,7 +6,7 @@ package SbomMarkTool_ExtractCommand {
     private import SbomMarkTool_GenerateCommand::*;
 
     part def ExtractCommand {
-        doc /* The extract command: writes the SBOMs of a final package as standalone files that carry the package hash. */
+        doc /* The extract command: writes the SBOMs of a final package as standalone files that carry the package hash; --namespace-base sets the namespace base of the SPDX file, else it keeps the base of the embedded document. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark.Tool/Commands/ExtractCommand.cs");

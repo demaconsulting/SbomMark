@@ -30,8 +30,9 @@ namespace DemaConsulting.SbomMark.Packaging;
 /// <remarks>
 ///     The package is read and never modified, so a signed package works. The extracted document is a revision of the
 ///     embedded one (decision D21): a CycloneDX document keeps its serial number and increments its version, and an
-///     SPDX document gets a new namespace under the namespace base of the embedded document (decision D72), so the
-///     sidecar stays in the address space that the publisher chose. Stateless and thread-safe.
+///     SPDX document gets a new namespace under the namespace base of the embedded document, or under the base that the
+///     caller gives (decision D72), so the sidecar stays in the address space that the publisher chose. Stateless and
+///     thread-safe.
 /// </remarks>
 internal static class NupkgExtractor
 {
@@ -55,16 +56,26 @@ internal static class NupkgExtractor
     /// <param name="packagePath">The package path.</param>
     /// <param name="outputDirectory">The folder that receives the files; it is created when it does not exist.</param>
     /// <param name="formats">The formats to write; not empty.</param>
+    /// <param name="options">
+    ///     The extraction options. <see cref="SbomExtractOptions.NamespaceBase"/> is the namespace base of the extracted
+    ///     SPDX document, which wins over the base of the embedded document (decision D72); null, empty or blank for the
+    ///     base of the embedded document. Surrounding white space is removed. It must be an absolute http or https URI
+    ///     without a query or a fragment, the rule of the generate command; it does not affect a CycloneDX document, but
+    ///     it is checked also when only CycloneDX is requested.
+    /// </param>
     /// <returns>The diagnostics of the writers.</returns>
     /// <exception cref="ArgumentException">Thrown when the path or the folder is empty or the format list is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the format list holds a value that is not defined.</exception>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM3007 when the package is missing or not a zip archive, with SBM6001 when it embeds no SBOM of a
-    ///     requested format, and with SBM1002 to SBM1004 when an embedded SBOM is invalid. No file is written then.
+    ///     Thrown with SBM3011 when the namespace base is invalid (checked before the package is read), with SBM3007 when
+    ///     the package is missing or not a zip archive, with SBM6001 when it embeds no SBOM of a requested format, and
+    ///     with SBM1002 to SBM1004 when an embedded SBOM is invalid. No file is written then.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> Extract(
         string packagePath,
         string outputDirectory,
-        IReadOnlyList<SbomFormat> formats)
+        IReadOnlyList<SbomFormat> formats,
+        SbomExtractOptions options)
     {
         if (string.IsNullOrWhiteSpace(outputDirectory))
         {
@@ -83,6 +94,13 @@ internal static class NupkgExtractor
                 nameof(formats),
                 formats.First(f => !Enum.IsDefined(f)),
                 "The format is not a defined SbomFormat value.");
+        }
+
+        // Check the caller's base by the rule of the generate command before the package is read, so nothing is written
+        var explicitBase = GenerationEngine.Clean(options.NamespaceBase);
+        if (explicitBase != null && !GenerationEngine.IsValidNamespaceBase(explicitBase))
+        {
+            throw DiagnosticCatalog.Exception("SBM3011", options.NamespaceBase, null, null);
         }
 
         var fullPath = NupkgVerifier.RequireFile(packagePath);
@@ -110,11 +128,11 @@ internal static class NupkgExtractor
                           throw DiagnosticCatalog.Exception("SBM1003", "the SBOM describes no component", sbom.EntryName, null);
             subject.Hashes.Add(HashAlgorithmId.Sha512, hash);
 
-            // The SPDX revision gets its new namespace under the base of the embedded document (decision D72); the
-            // base is not part of the revision digest, so the UUID of the new namespace does not depend on it
+            // The SPDX revision gets its new namespace under the caller's base, else under the base of the embedded
+            // document (decision D72); the base is not part of the revision digest, so the UUID does not depend on it
             if (format == SbomFormat.Spdx)
             {
-                model.NamespaceBase = NamespaceBaseOf(model.SourceIdentity?.SpdxNamespace);
+                model.NamespaceBase = explicitBase ?? NamespaceBaseOf(model.SourceIdentity?.SpdxNamespace);
             }
         }
 

@@ -56,15 +56,16 @@ and the zip entry part of D7 (determinism).
 
 - *Type*: In-process .NET static method of the public API (PR 9).
 - *Role*: Provider.
-- *Contract*: Accepts the package path, an output directory and the list of formats. Writes one sidecar file per
-  format, named like the package with the extension `.cdx.json` or `.spdx.json`. The sidecar contains the artifact's
-  SHA-512 as the hash of the subject, which makes it a revision of the embedded SBOM (see *Extraction*); the SPDX
-  sidecar keeps the namespace base of the embedded document. Backs the `extract` command.
+- *Contract*: Accepts the package path, an output directory, the list of formats and, in a second overload, an
+  `SbomExtractOptions` with the namespace base of the SPDX sidecar. Writes one sidecar file per format, named like the
+  package with the extension `.cdx.json` or `.spdx.json`. The sidecar contains the artifact's SHA-512 as the hash of the
+  subject, which makes it a revision of the embedded SBOM (see *Extraction*); the SPDX sidecar keeps the namespace base
+  of the embedded document unless the caller gives one. Backs the `extract` command.
 - *Constraints*: Does not modify the package, so it works on a signed package. A requested format that the package does
-  not embed is SBM6001 and nothing is written.
+  not embed is SBM6001, an invalid namespace base is SBM3011, and nothing is written.
 
-**Diagnostics emitted**: SBM5006, SBM5007, SBM5009, SBM5010 and SBM6001 to SBM6005. The Api subsystem's Diagnostic
-Catalog holds the complete catalog, including the SBM5xxx codes of the MSBuild layer.
+**Diagnostics emitted**: SBM3011, SBM5006, SBM5007, SBM5009, SBM5010 and SBM6001 to SBM6005. The Api subsystem's
+Diagnostic Catalog holds the complete catalog, including the SBM5xxx codes of the MSBuild layer.
 
 ### Design
 
@@ -156,12 +157,14 @@ increments `version` (so `version: 2` for a first revision), and an SPDX documen
 namespace is under the namespace base of the embedded document [D72]: the embedded namespace without its last path
 segment, which for an SbomMark document is exactly the base of the build (`SbomMarkNamespaceBaseUri`,
 `generate --namespace-base`). When the embedded namespace has no valid http or https base (missing, another scheme, a
-query or a fragment, or no path segment), the default base `https://spdx.org/spdxdocs` applies. The files are
-named like the package (`{package}.cdx.json` and `{package}.spdx.json`). The command is
-`sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all]`. Because extraction reads the final bytes,
-running it after signing gives a sidecar whose hash equals the signed package. Extraction does not convert: a requested
-format that the package does not embed is an error (SBM6001), checked before any file is written. A separate checksum
-file is not written; the hash is part of the SBOM.
+query or a fragment, or no path segment), the default base `https://spdx.org/spdxdocs` applies. A namespace base that
+the caller gives (`extract --namespace-base`, `NupkgSbom.Extract` with `SbomExtractOptions.NamespaceBase`) wins over
+both, with the rule of the generate command; an invalid one is SBM3011 before the package is read. The files are named
+like the package (`{package}.cdx.json` and `{package}.spdx.json`). The command is
+`sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all] [--namespace-base <uri>]`. Because extraction
+reads the final bytes, running it after signing gives a sidecar whose hash equals the signed package. Extraction does
+not convert: a requested format that the package does not embed is an error (SBM6001), checked before any file is
+written. A separate checksum file is not written; the hash is part of the SBOM.
 
 #### Units
 

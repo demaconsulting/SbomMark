@@ -880,6 +880,21 @@ sections:
         tests:
           - SbomMarkCore_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
 
+      - id: SbomMarkCore-System-ExtractNamespaceBaseOption
+        title: >-
+          The library shall let a caller set the namespace base of the extracted SPDX document, and shall reject an
+          invalid base with SBM3011 without writing a file.
+        tags: [system]
+        justification: |
+          A release may publish its SBOMs under another address than the embedded SBOMs, for example the address of
+          the release assets, and GitHub issue #65 asks for an explicit option. An invalid base must fail like the
+          base of the generation (decision D72, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Packaging-ExtractNamespaceBaseOption
+          - SbomMarkCore-Api-PackageExtractNamespaceBase
+        tests:
+          - SbomMarkCore_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid
+
       - id: SbomMarkCore-System-VerifyNupkg
         title: >-
           The library shall compare a package's payload with its embedded SBOM and report every missing, extra or

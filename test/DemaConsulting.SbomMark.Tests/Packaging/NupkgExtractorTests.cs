@@ -204,6 +204,89 @@ public class NupkgExtractorTests
     }
 
     /// <summary>
+    ///     Proves that a namespace base that the caller gives wins over the base of the embedded document for the SPDX
+    ///     sidecar, and that it does not change the CycloneDX sidecar (decision D72).
+    /// </summary>
+    [Fact]
+    public void NupkgExtractor_Extract_NamespaceBaseOption_OverridesEmbeddedBase()
+    {
+        // Arrange: a package whose SBOMs were generated under one base
+        using var fixture = new VerifyFixture("https://example.com/embedded");
+        var plain = Path.Join(fixture.Folder, "plain");
+        var based = Path.Join(fixture.Folder, "based");
+        var name = Path.GetFileNameWithoutExtension(fixture.Package);
+
+        // Act: extract without a base and with another base (with a trailing slash and white space)
+        NupkgSbom.Extract(fixture.Package, plain, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+        NupkgSbom.Extract(fixture.Package, based, [SbomFormat.CycloneDx, SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = " https://example.com/release/ " });
+
+        // Assert: the SPDX sidecar is under the caller's base, and the CycloneDX sidecar is the same as without it
+        Assert.StartsWith(
+            "https://example.com/release/Fixture.Lib-1.0.0-",
+            NamespaceOf(File.ReadAllText(Path.Join(based, name + ".spdx.json"))),
+            StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(Path.Join(plain, name + ".cdx.json")), File.ReadAllBytes(Path.Join(based, name + ".cdx.json")));
+    }
+
+    /// <summary>
+    ///     Proves that a null, empty or blank namespace base means "not set": the SPDX sidecar keeps the base of the
+    ///     embedded document and has the same bytes as an extraction without the argument.
+    /// </summary>
+    /// <param name="namespaceBase">The namespace base that means "not set".</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void NupkgExtractor_Extract_BlankNamespaceBase_KeepsEmbeddedBase(string? namespaceBase)
+    {
+        // Arrange
+        using var fixture = new VerifyFixture("https://example.com/embedded");
+        var plain = Path.Join(fixture.Folder, "plain");
+        var blank = Path.Join(fixture.Folder, "blank");
+        var file = Path.GetFileNameWithoutExtension(fixture.Package) + ".spdx.json";
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, plain, [SbomFormat.Spdx]);
+        NupkgSbom.Extract(fixture.Package, blank, [SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = namespaceBase });
+
+        // Assert
+        Assert.StartsWith("https://example.com/embedded/", NamespaceOf(File.ReadAllText(Path.Join(blank, file))), StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(Path.Join(plain, file)), File.ReadAllBytes(Path.Join(blank, file)));
+    }
+
+    /// <summary>
+    ///     Proves that an invalid namespace base is SBM3011 for any requested format, before the package is read, and
+    ///     that nothing is written.
+    /// </summary>
+    /// <param name="namespaceBase">The invalid namespace base.</param>
+    [Theory]
+    [InlineData("ftp://example.com/sbom")]
+    [InlineData("sbom/relative")]
+    [InlineData("https://example.com/sbom?x=1")]
+    [InlineData("https://example.com/sbom#f")]
+    public void NupkgExtractor_Extract_InvalidNamespaceBase_ErrorSbm3011WritesNothing(string namespaceBase)
+    {
+        // Arrange
+        using var fixture = new VerifyFixture();
+        var output = Path.Join(fixture.Folder, "invalid");
+        var before = File.ReadAllBytes(fixture.Package);
+
+        // Act: both formats, CycloneDX alone (which the base does not affect), and a package that does not exist
+        var both = Assert.Throws<SbomException>(() =>
+            NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = namespaceBase }));
+        var cyclonedx = Assert.Throws<SbomException>(() =>
+            NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx], new SbomExtractOptions { NamespaceBase = namespaceBase }));
+        var missing = Assert.Throws<SbomException>(() =>
+            NupkgSbom.Extract(Path.Join(fixture.Folder, "missing.nupkg"), output, [SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = namespaceBase }));
+
+        // Assert: each is SBM3011, an error, and nothing was written or changed
+        Assert.All(new[] { both, cyclonedx, missing }, e => Assert.Equal("SBM3011", e.Diagnostics[0].Code));
+        Assert.Equal(SbomSeverity.Error, both.Diagnostics[0].Severity);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
+    }
+
+    /// <summary>
     ///     Proves that an extraction does not write into the package: its bytes are the same before and after, also
     ///     when a requested format is missing.
     /// </summary>

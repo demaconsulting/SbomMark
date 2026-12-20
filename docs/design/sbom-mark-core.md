@@ -143,7 +143,7 @@ Units (each with its own unit design document):
 - **Api**: SbomDocument, ComponentInfo, SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the
   internal DiagnosticCatalog and DiagnosticList), SbomGenerator (with SbomGenerationOptions, SbomAssetsBinding,
   SbomGenerationResult, SbomInstallerEvidence, SbomReportOptions and SbomNoticesOptions) and NupkgSbom (with
-  SbomEmbedOptions).
+  SbomEmbedOptions and SbomExtractOptions).
 - **Model**: SbomModel (with its data types Component, FileEntry, Relationship, Party and Completeness), ContentHashes
   (with HashAlgorithmId), LicenseExpression (with LicenseValue), SpdxLicenseList, PackageUrl, SbomIdentity (with the
   `Uuid5` helper) and ModelOrdering.

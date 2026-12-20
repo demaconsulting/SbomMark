@@ -3,7 +3,7 @@
 #
 # The NupkgSbom class is the public facade of the Packaging subsystem: it moves SBOMs into NuGet packages and reads,
 # verifies and extracts them. It checks its arguments and hands each call to the Packaging unit that does the work
-# (NupkgEmbedder, NupkgVerifier or NupkgExtractor).
+# (NupkgEmbedder, NupkgVerifier or NupkgExtractor). Its options types are SbomEmbedOptions and SbomExtractOptions.
 
 sections:
   - title: SbomMarkCore Requirements
@@ -59,6 +59,21 @@ sections:
                   - SbomMarkCore-NupkgExtractor-Extract
                 tests:
                   - NupkgSbom_Extract_BothFormats_WritesOneFilePerFormat
+
+              - id: SbomMarkCore-NupkgSbom-ExtractNamespaceBase
+                title: >-
+                  The NupkgSbom class shall pass the namespace base of the SbomExtractOptions that the caller gives to
+                  the extraction through the NupkgExtractor unit, and default options shall extract as the overload
+                  without options does.
+                justification: |
+                  The facade is the one public entry point for extraction, so the option of the extraction must be
+                  reachable through it (decision D72). It is an options type, like SbomEmbedOptions for Embed, so a
+                  later extraction option is a property and not another overload.
+                children:
+                  - SbomMarkCore-NupkgExtractor-NamespaceBaseOption
+                tests:
+                  - NupkgSbom_Extract_NamespaceBase_WritesSpdxUnderBase
+                  - NupkgSbom_Extract_DefaultOptions_SameBytesAsWithoutOptions
 
               - id: SbomMarkCore-NupkgSbom-Guards
                 title: >-

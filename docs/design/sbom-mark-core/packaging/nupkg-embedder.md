@@ -10,7 +10,7 @@ responsibility is the change of one `.nupkg` file; it does not generate SBOMs an
 change.
 
 The unit is in `NupkgEmbedder.cs`. The public entry point `NupkgSbom.Embed` (in `Api/NupkgSbom.cs`) and its options
-`SbomEmbedOptions` (in `Api/SbomEmbedOptions.cs`) are the only public types of the subsystem; the Api design lists them.
+`SbomEmbedOptions` (in `Api/SbomEmbedOptions.cs`) are the public types of the embedding; the Api design lists them.
 
 #### Data Model
 

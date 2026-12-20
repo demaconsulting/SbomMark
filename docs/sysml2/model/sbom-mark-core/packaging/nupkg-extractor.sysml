@@ -14,6 +14,6 @@ package SbomMarkCore_NupkgExtractor {
         }
     }
 
-    // Checks the namespace base that it recovers from the embedded document with the rule of generate
+    // Cleans and checks the caller's namespace base, and checks the one that it recovers, with the rule of generate
     dependency NupkgExtractor to GenerationEngine;
 }
