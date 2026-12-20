@@ -1110,6 +1110,9 @@ exceptions:
   component with no license assertion.
 - An exception exempts the components that its `match` names (`*` and `?` wildcards, compared case-insensitively with
   the name, with `name@version` and with the package URL), and a `reason` says why.
+- The file is read as YAML 1.2 within fixed bounds (at most 64 levels of nesting, aliases that expand to at most
+  100,000 nodes, no repeated key, no tag outside the YAML 1.2 Core schema, one document); a file beyond them is
+  `SBM7305` with its line and column. See *YAML Version and Limits*.
 
 The concluded license of a component is checked when it has one, and its declared license otherwise.
 
@@ -2333,6 +2336,37 @@ JSON object or a VersionMark capture, which `Load` takes as its `variables`. The
 with a `scope`), or a relationship that names it by `purl:`, keeps that package so that the decoration can promote it to
 shipped. The decoration properties of the MSBuild extension arrive with the MSBuild integration.
 
+### YAML Version and Limits
+
+Decoration files and license policy files are read as YAML 1.2, and JSON is accepted. Both kinds of file may come from
+authors that you do not control, such as a shared toolchain repository or a pull request, so SbomMark reads them within
+fixed bounds and reports a file beyond them as an ordinary error that names its line and column:
+
+- A file may be nested at most 64 levels deep (mappings and sequences). A deeper decoration file is `SBM4001` and a
+  deeper license policy file is `SBM7305`, both at the level that exceeds the limit.
+- A character that YAML 1.2 does not allow, such as a NUL or another control character (`U+0001`, `U+007F`, quoted or
+  not), is `SBM4001` or `SBM7305` at its position. A byte that is not UTF-8 is read as the replacement character
+  `U+FFFD`, so a stray byte does not make a file unreadable.
+- In a decoration file an alias is rejected (`SBM4003`, as before) and never expanded, so an alias bomb is only a list
+  of findings.
+- In a license policy file anchors and aliases may be used to reuse a value, and the aliases may expand to at most
+  100,000 nodes. A repeated key, a key that is not a text, a tag outside the YAML 1.2 Core schema (for example
+  `!custom` or `!!binary`), an alias before its anchor, and a second document are `SBM7305`.
+- The message of a YAML error in a decoration file is the reason that the parser gives, with the position in the
+  location (`file(line,column)`); the message of a YAML error in a license policy file ends with
+  `(line L, column C)`.
+
+Every value is still read as text, so the YAML 1.2 rules for booleans and numbers (`yes` and `no` are not booleans,
+`010` is not octal) change nothing in these files.
+
+**Change in 0.2.0**: SbomMark reads YAML with SharpYaml instead of YamlDotNet. Before 0.2.0 a file nested deeper than 64
+levels was accepted, and a file nested a few thousand levels deep ended the process with a stack overflow; it is now
+`SBM4001` or `SBM7305`. A control character other than NUL was accepted and is now `SBM4001` or `SBM7305`. In a license
+policy file, a tag outside the Core schema and aliases that expand to more than 100,000 nodes were accepted and are now
+`SBM7305`. The reason text of a YAML syntax error can differ from 0.1.x, and a YAML error in a license policy file now
+names its line and column. A decoration text given to `SbomDecoration.Parse` that starts with a byte order mark is now
+read; before, the mark became part of the first key and the file was `SBM4002`.
+
 ## Detectors
 
 A detector turns one kind of evidence about the dependencies of a package into components and dependency edges. The
@@ -2964,8 +2998,9 @@ source format when the data matters, or to accept the loss.
 
 ## Decoration (SBM4xxx)
 
-- **SBM4001** (error): the decoration file was not found or is not valid YAML. Remedy: check the path and the YAML; the
-  message gives the line and column.
+- **SBM4001** (error): the decoration file was not found or is not valid YAML 1.2, including a file nested deeper than
+  64 levels and a NUL or another control character. Remedy: check the path and the YAML; the location gives the line
+  and column, and the message the reason (see *YAML Version and Limits*).
 - **SBM4002** (error): the schema is missing or is not `sbommark-decoration/1`. Remedy: start the file with
   `schema: sbommark-decoration/1`.
 - **SBM4003** (error): an unknown key or a forbidden YAML construct (an anchor, an alias, a tag, a merge key, a
@@ -3069,7 +3104,10 @@ as `SBM7308` (see *Upstream Findings*) instead of its own code.
   (`noassertion: error`). Remedy: set the license in a decoration.
 - **SBM7304** (warning): components have no license assertion (the default of `noassertion`). Remedy: set the license in
   a decoration.
-- **SBM7305** (error): the license policy file is missing or invalid. Remedy: fix the path or the YAML of the policy.
+- **SBM7305** (error): the license policy file is missing or invalid, including YAML beyond the bounds of *YAML Version
+  and Limits* (nesting deeper than 64 levels, aliases that expand beyond 100,000 nodes, a repeated key, a tag outside
+  the YAML 1.2 Core schema, a second document); a YAML error names its line and column. Remedy: fix the path or the
+  YAML of the policy.
 - **SBM7306** (error): the conformance profile is not known; the message lists the known names. Remedy: use
   `ntia-2021`, `cisa-2025`, `bsi-tr-03183-2` or `none`.
 - **SBM7307** (info): the component rules did not evaluate components that do not ship (build and development
