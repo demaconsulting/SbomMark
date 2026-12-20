@@ -231,6 +231,11 @@ The runs, in order (each later run continued from the working corpora of the ear
    the other thirteen ran clean.
 4. The final run below, sixteen minutes per target on the final code: **no crash, hang, out-of-memory or slow input in
    any target**, 30,454,803 executions in total.
+5. After the rebase onto the extraction options of decision D72 (`SbomExtractOptions`, `extract --namespace-base`), the
+   `nupkg` target, which now also extracts with options, ran fifteen minutes alone on the rebased code, continuing from
+   its working corpus of run 4: **no crash, hang, out-of-memory or slow input**, 667,258 executions (row `nupkg` of run
+   5 below); its working corpus (531 inputs) was then replayed against the plain harness with no failure. The other
+   targets did not change with the rebase and were not run again.
 
 | Target | Run | Executions | Exec/s | ft | Corpus |
 | :----- | :-- | ---: | ---: | ---: | :----- |
@@ -245,6 +250,7 @@ The runs, in order (each later run continued from the working corpora of the ear
 | license-expression | 16 min | 4,175,759 | 4,345 | 1,500 | 164 / 182Kb |
 | license-policy | 16 min | 2,258,426 | 2,350 | 22,903 | 1699 / 419Kb |
 | nupkg | 16 min | 342,000 | 355 | 16,824 | 132 / 441Kb |
+| nupkg (run 5, rebased) | 15 min | 667,258 | 740 | 24,394 | 393 / 1787Kb |
 | purl | 16 min | 5,697,876 | 5,929 | 910 | 245 / 8688b |
 | spdx | 16 min | 1,175,489 | 1,223 | 41,884 | 2192 / 20Mb |
 | variables | 16 min | 2,634,121 | 2,741 | 2,739 | 228 / 45Kb |
