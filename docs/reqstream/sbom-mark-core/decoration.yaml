@@ -5,7 +5,7 @@
 # - Define requirements for the SbomMarkCore Decoration subsystem: applying decoration files that add data to an
 #   SBOM that cannot be derived from the build inputs
 # - Subsystem requirements describe the externally visible behavior of the subsystem; its units
-#   (DecorationFileReader and DecorationEngine) have their own files
+#   (DecorationFileReader, DecorationEngine and YamlLoader) have their own files
 # - The MSBuild decoration properties are added with the MSBuild integration
 
 sections:
@@ -44,11 +44,32 @@ sections:
               - SbomMarkCore-DecorationFileReader-StrictProfile
               - SbomMarkCore-DecorationFileReader-Validation
               - SbomMarkCore-DecorationFileReader-SchemaVersion
+              - SbomMarkCore-YamlLoader-StrictTree
             tests:
               - DecorationSubsystem_VersionScalar110_StaysString
               - DecorationSubsystem_DuplicateKey_Rejected
               - DecorationSubsystem_EmbeddedJsonSchema_ValidatesDecorations
-              - DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration
+
+          - id: SbomMarkCore-Decoration-BoundedYaml
+            title: >-
+              The Decoration subsystem shall reject a decoration file nested deeper than 64 levels, or holding a
+              character that YAML 1.2 does not allow, with SBM4001 and its line and column, shall never expand an
+              alias, and shall parse YAML in one place only.
+            justification: |
+              Decoration files may come from authors that the caller does not control. The nesting limit keeps a
+              hostile file from overflowing the stack, and rejecting an alias without expanding it keeps an alias bomb
+              from exhausting memory, so both fail as ordinary diagnostics. Parsing YAML in one place keeps every read
+              of a YAML file under the same bounds (decision D71, see the Design Decisions document).
+            children:
+              - SbomMarkCore-DecorationFileReader-BoundedYaml
+              - SbomMarkCore-YamlLoader-StrictTree
+              - SbomMarkCore-YamlLoader-NestingLimit
+              - SbomMarkCore-YamlLoader-Failures
+              - SbomMarkCore-YamlLoader-NullArguments
+            tests:
+              - DecorationSubsystem_NestingBeyondLimit_RejectedSbm4001WithPosition
+              - DecorationSubsystem_AliasBomb_RejectedSbm4003WithoutExpansion
+              - DecorationSubsystem_SharpYaml_ReferencedOnlyByYamlLoader
 
           - id: SbomMarkCore-Decoration-Variables
             title: >-

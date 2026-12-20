@@ -67,11 +67,12 @@ the reporter, the decoration, the packaging and the conformance checks. Its targ
 `net11.0`.
 
 - **Core on `net10.0` and `net11.0`**: System.Text.Json is part of the framework and every build references the
-  YamlDotNet and FileScope packages (YamlDotNet reads the license policy file). SbomMark's own CycloneDX and SPDX JSON
+  SharpYaml and FileScope packages (SharpYaml reads the decoration and license policy files). SbomMark's own CycloneDX
+  and SPDX JSON
   types replace third-party SBOM format libraries [D29]. The framework supplies the language features and argument
   guards, so the core uses no polyfill package; the source-only package stays in the `netstandard2.0` MSBuild task.
 - **MSBuild stays out of process**: SbomMarkMsbuild runs the bundled tool as a separate process, so the core never
-  needs a `netstandard2.0` build. Loading System.Text.Json and YamlDotNet into the .NET Framework MSBuild of Visual
+  needs a `netstandard2.0` build. Loading System.Text.Json and SharpYaml into the .NET Framework MSBuild of Visual
   Studio is the version conflict to avoid (Microsoft ships separate `net472` binaries for the same reason). The tool
   needs .NET 10 on the build system, and it builds SBOMs for essentially anything (.NET Framework, native programs,
   firmware, installers).
@@ -126,8 +127,8 @@ flowchart TB
 **Architecture rules** (an architecture test checks them):
 
 - `Model` references no third-party library.
-- Only `Formats` knows the CycloneDX and SPDX serializations (its own JSON types [D29]). Only `Decoration` and
-  `Conformance` (the license policy file) reference YamlDotNet.
+- Only `Formats` knows the CycloneDX and SPDX serializations (its own JSON types [D29]). Only the `YamlLoader` unit of
+  `Decoration` references SharpYaml; `Conformance` reads the license policy file through it [D71].
 - `Conformance` evaluates the **model**, whose fields map one to one to the field placement that the CycloneDX writer
   produces, so the BSI rules check what is actually written (a test round-trips a conformant document through
   CycloneDX).
@@ -154,8 +155,8 @@ Units (each with its own unit design document):
   FolderEngine, DepsFile, DetectorSelection (with IDetector, DetectionState and PluginDetector), AssetsDetector,
   NuspecDetector, PackagesConfigDetector (with PackagesConfigFile and PackagesFolderLocator), DetectorCombiner,
   EmbeddedSbomDetector, EmbeddedSbomMerger and InputSbomDetector.
-- **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData, YamlNodes and VariableFileReader) and
-  DecorationEngine (with DecorationGlob).
+- **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and VariableFileReader),
+  DecorationEngine (with DecorationGlob) and YamlLoader (with YamlNodes).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.
 - **Conformance**: RuleEngine, NtiaProfile, CisaProfile, BsiProfile and LicensePolicy.
 - **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts) and MarkdownText.
@@ -259,8 +260,9 @@ integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platfor
 - **System.Text.Json** (.NET platform library, MIT): the serializer and source generator of the Formats JSON
   types, which read CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
   of the framework.
-- **YamlDotNet**: used by Decoration and by the Conformance license policy, with the node model with marks under the
-  strict parsing profile [D3]; it is a package dependency of the library and listed in the third-party notices.
+- **SharpYaml**: used only by the `YamlLoader` unit of Decoration, which reads the decoration file (parsing events with
+  marks under the strict profile [D3]) and the license policy file (the bounded node tree) within fixed limits [D71];
+  it is an exact-pin package dependency of the library and listed in the third-party notices.
 - **FileScope** (`DemaConsulting.FileScope`): used by the `ConfinedFiles` unit of the
   Generation subsystem, to confine the reads of untrusted package paths to the package cache folder [D12]. It is a
   package dependency of the library and listed in the third-party notices; no FileScope type is public.

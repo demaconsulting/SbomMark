@@ -6,16 +6,16 @@ The `Decoration` subsystem is verified by integration tests defined in `Decorati
 parses real decoration text with `SbomDecoration.Parse` and applies it with `SbomDocument.Apply` to a document built
 from the corpus model builders of the core test project (a small package with a subject and two files), so the reader,
 the engine and the Api, Model and Formats subsystems work together; the outputs are saved as CycloneDX and SPDX where
-the format matters. No mocking is applied: the subsystem has no dependency outside the library except YamlDotNet,
-which is the real parser. One test validates JSON decorations against the embedded JSON Schema with NJsonSchema, and
-one test checks that only the types of the Decoration namespace reference YamlDotNet.
+the format matters. No mocking is applied: the subsystem has no dependency outside the library except SharpYaml,
+which is the real parser behind the YamlLoader unit. One test validates JSON decorations against the embedded JSON
+Schema with NJsonSchema, and one test checks that only the YamlLoader unit references SharpYaml.
 
 ### Test Environment
 
 The tests run in the standard test environment of the core test project, on `net10.0` and
-`net11.0`. The `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration` test reflects over the types of the compiled
+`net11.0`. The `DecorationSubsystem_SharpYaml_ReferencedOnlyByYamlLoader` test reflects over the types of the compiled
 library: the base types, interfaces, fields, signatures and the member tokens of the compiled code (IL) of every type
-outside the Decoration namespace and the Conformance license policy are checked for YamlDotNet types.
+other than `YamlLoader` and its nested types are checked for SharpYaml types.
 
 ### Acceptance Criteria
 
@@ -24,6 +24,8 @@ outside the Decoration namespace and the Conformance license policy are checked 
   in the read-only view and in the saved documents, and a concluded license carries the provenance decoration in both
   formats.
 - An unquoted version `1.10` stays `1.10`; a duplicate key is rejected with SBM4003 and its line.
+- A decoration nested deeper than 64 levels is SBM4001 at the level that exceeds the limit, and an alias bomb gives one
+  SBM4003 per anchor and alias without expanding any alias.
 - A variable value that contains YAML syntax adds no structure; an undefined variable is SBM4004.
 - Applying a decoration twice gives byte-identical CycloneDX and SPDX output to applying it once.
 - A glob that matches no file gives SBM4008, and an override that matches nothing gives SBM4007.
@@ -31,7 +33,7 @@ outside the Decoration namespace and the Conformance license policy are checked 
 - A decoration that collides with an existing component is rejected with SBM4006 and the document is unchanged.
 - The embedded JSON Schema accepts a valid decoration and rejects an unknown key, another schema version and a
   boolean written as text.
-- Only types of the Decoration namespace reference YamlDotNet.
+- Only the YamlLoader unit (with its nested types) references SharpYaml, and it does.
 - A decoration in the generation options is applied with its warnings in the result, a colliding decoration fails the
   generation with SBM4006, and with build-only packages left out a purl override or a `purl:` relationship keeps the
   package it names (shipped after a `scope` override) while a name pattern without a scope keeps nothing.
@@ -77,10 +79,18 @@ valid against the embedded schema and is read by the reader; copies with an unkn
 boolean written as text are rejected by the schema. This scenario is tested by
 `DecorationSubsystem_EmbeddedJsonSchema_ValidatesDecorations`.
 
-**DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration**: The types of the compiled library are checked for
-YamlDotNet types in their base types, fields, signatures and compiled code; the reader uses it and no type outside the
-Decoration namespace and the license policy of the Conformance subsystem does. This scenario is tested by
-`DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration`.
+**DecorationSubsystem_SharpYaml_ReferencedOnlyByYamlLoader**: The types of the compiled library are checked for
+SharpYaml types in their base types, fields, signatures and compiled code; `YamlLoader` uses it and no other type does
+(the decoration reader and the license policy read YAML only through the loader). This scenario is tested by
+`DecorationSubsystem_SharpYaml_ReferencedOnlyByYamlLoader`.
+
+**DecorationSubsystem_NestingBeyondLimit_RejectedSbm4001WithPosition**: A file whose `components` value is 64 nested
+flow sequences (65 levels) is parsed through `SbomDecoration.Parse` and gives one SBM4001 at line 2, column 76, the
+64th bracket. This scenario is tested by `DecorationSubsystem_NestingBeyondLimit_RejectedSbm4001WithPosition`.
+
+**DecorationSubsystem_AliasBomb_RejectedSbm4003WithoutExpansion**: An alias bomb is parsed through
+`SbomDecoration.Parse` and gives 61 SBM4003 findings with positions in the file, 54 of them for aliases; no alias is
+expanded. This scenario is tested by `DecorationSubsystem_AliasBomb_RejectedSbm4003WithoutExpansion`.
 
 **DecorationSubsystem_VariableWithYamlSyntax_NotInterpretedAsStructure**: A variable value that would add a component
 and an anchor if it were YAML is used as a version; the component's version is the literal text and no extra component

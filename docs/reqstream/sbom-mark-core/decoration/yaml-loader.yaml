@@ -1,0 +1,103 @@
+---
+# Software Unit Requirements for the YamlLoader Unit
+#
+# The YamlLoader class reads YAML text, which may come from an untrusted author, into SbomMark's own tree of scalars,
+# mappings and sequences within fixed bounds: a strict read for decoration files and a bounded load for license
+# policy files. It is the only code of the library that references the YAML library.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Decoration Subsystem Requirements
+        sections:
+          - title: YamlLoader Unit Requirements
+            requirements:
+              - id: SbomMarkCore-YamlLoader-StrictTree
+                title: >-
+                  The YamlLoader class shall read YAML 1.2 or JSON text strictly into a tree of text scalars (with
+                  whether each was written plain), mappings and sequences at 1-based positions, and shall report each
+                  anchor, alias, tag, merge key, complex key, repeated key and later document with its position,
+                  without expanding any alias.
+                justification: |
+                  The strict decoration profile must see every construct that makes a file ambiguous, with a position
+                  for the diagnostic, and an alias that is never expanded cannot become an alias bomb (decisions D3 and
+                  D71, see the Design Decisions document).
+                children:
+                  - SbomMark-OTS-SharpYaml-Events
+                  - SbomMark-OTS-SharpYaml-TextInput
+                tests:
+                  - YamlLoader_ReadStrict_Scalars_TextStyleAndOneBasedPositions
+                  - YamlLoader_ReadStrict_ForbiddenConstructs_ReportedWithPositions
+                  - YamlLoader_ReadStrict_AliasBomb_ReportedWithoutExpansion
+                  - YamlLoader_ReadStrict_SecondDocument_Reported
+                  - YamlLoader_ReadStrict_EmptyCommentOnlyAndMarkerOnly_NoRootOrEmptyScalar
+                  - YamlLoader_ReadStrict_Json_ReadAsFlowStyle
+
+              - id: SbomMarkCore-YamlLoader-BoundedTree
+                title: >-
+                  The YamlLoader class shall read the first document of a text into the same tree, expanding aliases
+                  to at most 100,000 nodes and counting the documents, and shall fail on a repeated key, a key that is
+                  not a scalar, a tag outside the YAML 1.2 Core schema, an alias to an anchor that is not defined
+                  before it, and a malformed later document.
+                justification: |
+                  A license policy may reuse values through anchors and aliases, so aliases are expanded, but only
+                  within a fixed bound. A repeated key or an unknown tag would let a policy say something other than
+                  what its author meant, and a defect in a later document must not pass because only the first one is
+                  read (decision D71, see the Design Decisions document).
+                children:
+                  - SbomMark-OTS-SharpYaml-NodeModel
+                  - SbomMark-OTS-SharpYaml-Limits
+                tests:
+                  - YamlLoader_Load_OrdinaryDocument_ReturnsTree
+                  - YamlLoader_Load_AliasesWithinBound_Expanded
+                  - YamlLoader_Load_AliasExpansionBomb_Fails
+                  - YamlLoader_Load_DuplicateKey_FailsAtSecondKey
+                  - YamlLoader_Load_ComplexKey_Fails
+                  - YamlLoader_Load_UnknownTag_FailsAndCoreTagsAccepted
+                  - YamlLoader_Load_UnknownOrForwardAlias_Fails
+                  - YamlLoader_Load_MultipleDocuments_CountedAndFirstReturned
+                  - YamlLoader_Load_MalformedLaterDocument_Fails
+
+              - id: SbomMarkCore-YamlLoader-NestingLimit
+                title: >-
+                  The YamlLoader class shall read text nested 64 levels deep, and shall fail text nested deeper with
+                  the position of the level that exceeds the limit, without exhausting the stack even at 100,000
+                  levels.
+                justification: |
+                  A deeply nested text overflows the stack, which ends the process and cannot be caught; a fixed limit
+                  turns it into an ordinary failure while every real decoration or policy file stays far below it
+                  (decision D71, see the Design Decisions document).
+                children:
+                  - SbomMark-OTS-SharpYaml-Limits
+                tests:
+                  - YamlLoader_Limits_AreSixtyFourAndOneHundredThousand
+                  - YamlLoader_ReadStrict_NestingAtLimit_Loads
+                  - YamlLoader_ReadStrict_NestingBeyondLimit_FailsWithPosition
+                  - YamlLoader_Load_NestingBeyondLimit_FailsWithPosition
+                  - YamlLoader_ReadStrict_NestingOneHundredThousand_FailsWithoutStackOverflow
+
+              - id: SbomMarkCore-YamlLoader-Failures
+                title: >-
+                  The YamlLoader class shall report text that is not valid YAML 1.2, including a NUL or another
+                  control character outside the YAML character set, with the reason and the 1-based line and column,
+                  and shall read the replacement character U+FFFD as text.
+                justification: |
+                  Every failure must tell the author what is wrong and where. A decoder replaces a byte that is not
+                  UTF-8 with U+FFFD, which must stay readable, while a control character in a configuration file is a
+                  mistake or an attack.
+                children:
+                  - SbomMark-OTS-SharpYaml-Events
+                  - SbomMark-OTS-SharpYaml-TextInput
+                tests:
+                  - YamlLoader_ReadStrict_SyntaxError_ReasonAndOneBasedPosition
+                  - YamlLoader_ReadStrict_ControlCharacter_Fails
+                  - YamlLoader_ReadStrict_ReplacementCharacter_Loads
+                  - YamlLoader_Failure_Message_HasReasonLineAndColumn
+
+              - id: SbomMarkCore-YamlLoader-NullArguments
+                title: The YamlLoader class shall reject null text with ArgumentNullException.
+                justification: |
+                  Null text is a programming error of the caller, which must be reported as such and not as a YAML
+                  problem of a file.
+                tests:
+                  - YamlLoader_NullText_ThrowsArgumentNullException

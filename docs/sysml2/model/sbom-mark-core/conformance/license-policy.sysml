@@ -1,6 +1,6 @@
 package SbomMarkCore_LicensePolicy {
     private import SoftwareItemMetadata::*;
-    private import OtsDependencies::*;
+    private import SbomMarkCore_YamlLoader::*;
 
     part def LicensePolicy {
         doc /* The license policy: reads the YAML policy file and evaluates it over the SPDX expression tree of each license. */
@@ -14,6 +14,6 @@ package SbomMarkCore_LicensePolicy {
         }
     }
 
-    // The policy file is read with the YamlDotNet node model
-    dependency LicensePolicy to YamlDotNet;
+    // The policy file is read with the bounded node model of the YAML loader
+    dependency LicensePolicy to YamlLoader;
 }

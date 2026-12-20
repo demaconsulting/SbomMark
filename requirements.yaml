@@ -62,6 +62,7 @@ includes:
   - docs/reqstream/sbom-mark-core/decoration.yaml
   - docs/reqstream/sbom-mark-core/decoration/decoration-file-reader.yaml
   - docs/reqstream/sbom-mark-core/decoration/decoration-engine.yaml
+  - docs/reqstream/sbom-mark-core/decoration/yaml-loader.yaml
   - docs/reqstream/sbom-mark-core/conformance.yaml
   - docs/reqstream/sbom-mark-core/conformance/rule-engine.yaml
   - docs/reqstream/sbom-mark-core/conformance/ntia-profile.yaml
@@ -91,7 +92,7 @@ includes:
   - docs/reqstream/sbom-mark-tool/utilities/path-helpers.yaml
   - docs/reqstream/sbom-mark-tool/platform-requirements.yaml
   - docs/reqstream/ots/polyfill.yaml
-  - docs/reqstream/ots/yamldotnet.yaml
+  - docs/reqstream/ots/sharpyaml.yaml
   - docs/reqstream/ots/filescope.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml

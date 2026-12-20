@@ -3,11 +3,11 @@
 #### Verification Approach
 
 `DecorationFileReader` is verified with unit tests defined in `DecorationFileReaderTests.cs`. Each test passes
-decoration text to `DecorationFileReader.Read` (or to `SbomDecoration.Parse` and `Load`, which forward to it) and
-checks the returned `DecorationData` or the diagnostics of the `SbomException`: their codes, messages and locations.
-The reader uses the real YamlDotNet parser, the real `PackageUrl`, `LicenseValue` and `ContentHashes` of the Model
-subsystem, and the real diagnostic catalog; no mocking or test doubles are required. The tests that load a file write
-it to a unique name in the temporary folder and delete it afterwards.
+decoration text to `DecorationFileReader.Read` (or to `SbomDecoration.Parse` and `Load`, which forward to it) and checks
+the returned `DecorationData` or the diagnostics of the `SbomException`: their codes, messages and locations. The reader
+uses the real YamlLoader unit and SharpYaml parser, the real `PackageUrl`, `LicenseValue` and `ContentHashes` of the
+Model subsystem, and the real diagnostic catalog; no mocking or test doubles are required. The tests that load a file
+write it to a unique name in the temporary folder and delete it afterwards.
 
 #### Test Environment
 
@@ -21,6 +21,10 @@ N/A - standard test environment.
 - A duplicate key, an anchor, an alias, a tag, a merge key, a complex key, a second document and an unknown key are
   each rejected with SBM4003 and a position; JSON is accepted.
 - A missing, unsupported or foreign `schema` is SBM4002; invalid YAML, an empty file and a missing file are SBM4001.
+- A file nested deeper than 64 levels and a control character outside the YAML character set are SBM4001 at their
+  position, while 64 levels are read; an alias bomb gives one SBM4003 per anchor and alias and no alias is expanded;
+  JSON indented with tabs and a text with a leading byte order mark are read; a file with a byte that is not UTF-8 is
+  read with U+FFFD.
 - Variables are substituted in scalar values only, the caller's values win over the file's defaults, `$${` gives `${`,
   an undefined variable is SBM4004, and a variable value is never read as YAML.
 - Invalid purls, license expressions, hashes, kinds, addresses, CPEs, globs, parties and a `LicenseRef-` license
@@ -53,6 +57,32 @@ party gives three SBM4003 findings. This scenario is tested by `DecorationFileRe
 
 **DecorationFileReader_Read_Json_Accepted**: A JSON decoration with a boolean is read like the YAML form. This
 scenario is tested by `DecorationFileReader_Read_Json_Accepted`.
+
+**DecorationFileReader_Read_NestingBeyondLimit_RejectedSbm4001WithPosition**: A top-level value of 64 nested flow
+sequences (65 levels) is one SBM4001 at line 2, column 67 (the 64th bracket) that names the limit of 64. This scenario
+is tested by `DecorationFileReader_Read_NestingBeyondLimit_RejectedSbm4001WithPosition`.
+
+**DecorationFileReader_Read_NestingAtLimit_ReachesValidation**: A top-level value of 63 nested flow sequences (64
+levels) is read, and the only finding is the unknown key `x` (SBM4003). This scenario is tested by
+`DecorationFileReader_Read_NestingAtLimit_ReachesValidation`.
+
+**DecorationFileReader_Read_ControlCharacter_RejectedSbm4001WithPosition**: A quoted component name with U+0001 is one
+SBM4001 at line 4, column 13, the character. This scenario is tested by
+`DecorationFileReader_Read_ControlCharacter_RejectedSbm4001WithPosition`.
+
+**DecorationFileReader_Read_AliasBomb_RejectedSbm4003WithoutExpansion**: An alias bomb (seven anchored levels, nine
+aliases each) gives 61 SBM4003 findings, 54 of them for aliases, the last at line 8, column 50; nothing is expanded.
+This scenario is tested by `DecorationFileReader_Read_AliasBomb_RejectedSbm4003WithoutExpansion`.
+
+**DecorationFileReader_Read_JsonWithTabs_Accepted**: A JSON decoration indented with tabs is read with its component.
+This scenario is tested by `DecorationFileReader_Read_JsonWithTabs_Accepted`.
+
+**DecorationFileReader_Read_LeadingByteOrderMark_Accepted**: A decoration text that starts with U+FEFF is read with its
+component. This scenario is tested by `DecorationFileReader_Read_LeadingByteOrderMark_Accepted`.
+
+**SbomDecoration_Load_InvalidUtf8_ReadWithReplacementCharacters**: A file whose description holds the byte 0xFF is
+loaded, and the description holds U+FFFD in its place. This scenario is tested by
+`SbomDecoration_Load_InvalidUtf8_ReadWithReplacementCharacters`.
 
 **DecorationFileReader_Read_SchemaVersion_UnsupportedSbm4002**: A file without `schema`, with
 `sbommark-decoration/2` and with `other/1` each give one SBM4002. This scenario is tested by

@@ -69,6 +69,7 @@ This document covers the verification design for the following software items:
   - **Decoration** subsystem
     - **DecorationFileReader** — reading and validation of a decoration file
     - **DecorationEngine** — applying a decoration to a model
+    - **YamlLoader** — reading YAML within fixed bounds, for the decoration file and the license policy file
   - **Conformance** subsystem
     - **RuleEngine** — evaluation of the conformance rules
     - **NtiaProfile**, **CisaProfile** and **BsiProfile** — the conformance profiles
@@ -115,6 +116,7 @@ This document covers the verification design for the following software items:
 - **ReviewMark** — file review enforcement tool
 - **SarifMark** — SARIF report conversion tool
 - **Sbomqs** — SBOM quality scoring tool, a downstream consumer of the CycloneDX output
+- **SharpYaml** — YAML parser of the YamlLoader unit (`net10.0` and `net11.0`)
 - **SonarMark** — SonarCloud quality report tool
 - **SonarScanner** — SonarCloud static-analysis submission tool
 - **SpdxTools** — SPDX validator (`pyspdxtools`)
@@ -124,11 +126,10 @@ This document covers the verification design for the following software items:
 - **VersionMark** — tool-version documentation tool
 - **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
-- **YamlDotNet** — YAML parser of the decoration reader and the license policy
 - **YamlLint** — YAML lint and auto-fix tool
 
 The runtime OTS libraries are verified by integration tests in the fixed project `test/OtsSoftwareTests/`, one test file
-per item: Polyfill (the library of the MSBuild task, with a `net481` leg on Windows), YamlDotNet and FileScope (the
+per item: Polyfill (the library of the MSBuild task, with a `net481` leg on Windows), SharpYaml and FileScope (the
 libraries of the core library) and HelpCards and TestResults (the libraries of the tool). The SBOM validators
 (SpdxTools, PythonJsonSchema and Sbomqs) are verified by the evidence of their CI run: FileAssert checks the logs that
 `build.ps1 -Validators` writes, including the rejection of negative controls. NJsonSchema is verified by the core

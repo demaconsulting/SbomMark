@@ -15,8 +15,9 @@ Runtime OTS items are linked into, or compiled into, the shipped packages. They 
 `docs/sysml2/model/ots.sysml`, and each unit that uses one declares a dependency on it (subsystems are containers and
 declare none):
 
-- YamlDotNet (*yamldotnet.md*) — YAML parsing events with source marks, used by the Decoration subsystem and the
-  Conformance license policy (node model)
+- SharpYaml (*sharpyaml.md*) — YAML 1.2 parsing events and bounded node tree with source marks, used only by the
+  `YamlLoader` unit of the Decoration subsystem, which reads the decoration files and, for the Conformance subsystem,
+  the license policy files within fixed limits (decision D71)
 - Polyfill (*polyfill.md*) — source-only language support compiled into the MSBuild task assembly for
   `netstandard2.0`, so it ships as embedded code
 - FileScope (*filescope.md*) — confined file access for the untrusted paths of package folders, a package dependency of

@@ -544,7 +544,6 @@ reviews:
       - "src/DemaConsulting.SbomMark/Decoration/DecorationFileReader.cs"
       - "src/DemaConsulting.SbomMark/Decoration/DecorationValidator.cs"
       - "src/DemaConsulting.SbomMark/Decoration/DecorationData.cs"
-      - "src/DemaConsulting.SbomMark/Decoration/YamlNodes.cs"
       - "src/DemaConsulting.SbomMark/Decoration/VariableFileReader.cs"
       - "src/DemaConsulting.SbomMark/Decoration/sbommark-decoration-1.schema.json"
       - "src/DemaConsulting.SbomMark/Api/SbomDecoration.cs"
@@ -566,6 +565,21 @@ reviews:
       - "src/DemaConsulting.SbomMark/Decoration/DecorationGlob.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationEngineTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationMultiAndLinkageTests.cs"
+
+  - id: SbomMarkCore-Decoration-YamlLoader
+    title: Review that SbomMarkCore Decoration YamlLoader Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/decoration.md
+      - docs/reqstream/sbom-mark-core/decoration.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/decoration/yaml-loader.yaml"
+      - "docs/design/sbom-mark-core/decoration/yaml-loader.md"
+      - "docs/verification/sbom-mark-core/decoration/yaml-loader.md"
+      - "src/DemaConsulting.SbomMark/Decoration/YamlLoader.cs"
+      - "src/DemaConsulting.SbomMark/Decoration/YamlNodes.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/YamlLoaderTests.cs"
 
   - id: SbomMarkCore-Packaging
     title: Review that SbomMarkCore Packaging Satisfies Subsystem Requirements
@@ -1363,13 +1377,13 @@ reviews:
       - "test/**/Utilities/PathHelpersTests.cs"
 
   # OTS Items
-  - id: OTS-YamlDotNet
-    title: Review that YamlDotNet Provides Required Functionality
+  - id: OTS-SharpYaml
+    title: Review that SharpYaml Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/yamldotnet.yaml"
-      - "docs/design/ots/yamldotnet.md"
-      - "docs/verification/ots/yamldotnet.md"
-      - "test/OtsSoftwareTests/YamlDotNetTests.cs"
+      - "docs/reqstream/ots/sharpyaml.yaml"
+      - "docs/design/ots/sharpyaml.md"
+      - "docs/verification/ots/sharpyaml.md"
+      - "test/OtsSoftwareTests/SharpYamlTests.cs"
 
   - id: OTS-Polyfill
     title: Review that Polyfill Provides Required Functionality

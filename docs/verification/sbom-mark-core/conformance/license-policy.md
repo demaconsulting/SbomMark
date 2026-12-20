@@ -5,7 +5,7 @@
 `LicensePolicy` is verified with unit tests defined in `LicensePolicyTests.cs`. The tests parse policy text with
 `Parse` (and one file with `Load`), build models with an MIT subject and dependencies with given licenses, call
 `Evaluate`, and compare the diagnostics with the expected codes, severities and messages. The policy files are YAML
-text, so the tests exercise the YamlDotNet reader. No mocking is applied.
+text, so the tests exercise the real YamlLoader unit and SharpYaml. No mocking is applied.
 
 #### Test Environment
 
@@ -22,6 +22,9 @@ N/A - standard test environment; one test writes a policy file to the temporary 
 - A license of NOASSERTION is SBM7303, SBM7304 or nothing, as `noassertion` says, and a warning by default.
 - An exception exempts a component by a name pattern, by name and version, or by package URL.
 - Each kind of invalid policy file is SBM7305 with its reason.
+- Hostile or unbounded YAML (65 levels of nesting, an alias bomb, a repeated key, an unknown tag, a control character,
+  a malformed second document, an alias before its anchor) is SBM7305 with the reason and its line and column, a second
+  valid document is SBM7305, and a policy that uses anchors and aliases within the bound is read.
 
 #### Test Scenarios
 
@@ -54,6 +57,19 @@ that names only `Not.Exempt`. This scenario is tested by `LicensePolicy_Evaluate
 `allow` that is not a list, an unknown license, a compound entry, a bad `noassertion`, an exception without a reason, an
 exception with an extra key, a root list and unclosed YAML) each throw SBM7305 with the reason and the source. This
 scenario is tested by `LicensePolicy_Parse_InvalidFile_ThrowsSbm7305`.
+
+**LicensePolicy_Parse_HostileYaml_ThrowsSbm7305WithPosition**: Seven policy texts each throw one SBM7305 located at
+the source whose message names the reason and the position: a `deny` value of 64 nested flow sequences (line 3,
+column 70), an alias bomb (the limit of 100,000), `allow` twice (line 3, column 1), a `!custom` tag (line 2, column 8),
+U+0001 in a flow sequence (line 2, column 12), a malformed second document (line 5, column 1) and an alias before its
+anchor (line 2, column 9). This scenario is tested by `LicensePolicy_Parse_HostileYaml_ThrowsSbm7305WithPosition`.
+
+**LicensePolicy_Parse_AliasesWithinBound_Accepted**: A policy with an anchored allow list and two exceptions that share
+a reason through an alias is read with two exceptions, and an MIT dependency passes it. This scenario is tested by
+`LicensePolicy_Parse_AliasesWithinBound_Accepted`.
+
+**LicensePolicy_Parse_SecondDocument_ThrowsSbm7305**: Two valid policy documents in one text are SBM7305, "the file
+must hold one YAML mapping". This scenario is tested by `LicensePolicy_Parse_SecondDocument_ThrowsSbm7305`.
 
 **LicensePolicy_Load_FileAndMissingFile_ReadsOrThrows**: A policy file with one exception is loaded, and a missing file
 is SBM7305. This scenario is tested by `LicensePolicy_Load_FileAndMissingFile_ReadsOrThrows`.

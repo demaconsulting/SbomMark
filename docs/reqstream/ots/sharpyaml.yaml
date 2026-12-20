@@ -1,0 +1,83 @@
+---
+# SharpYaml OTS Software Requirements
+#
+# Requirements for the SharpYaml library functionality consumed by SbomMarkCore: the parsing events that the strict
+# decoration read and the whole-text pass use, the node tree of the bounded license policy load, the nesting and alias
+# limits that make an untrusted text safe to read, and the reading of text rather than bytes. It ships as a package
+# dependency of the core library and inside the tool and MSBuild extension packages. The version is an exact pin;
+# the pin tests in test/OtsSoftwareTests/SharpYamlTests.cs (net10.0 and net11.0) record the behavior SbomMark depends
+# on, so a library upgrade fails them first.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SharpYaml Requirements
+        requirements:
+          - id: SbomMark-OTS-SharpYaml-Events
+            title: >-
+              SharpYaml shall parse YAML 1.2 and JSON text to parsing events that expose the zero-based start mark of
+              each event, the text and style of each scalar, the anchors, tags and aliases, and every document of the
+              stream; shall keep yes, no, on, off, 010 and 1.10 as plain text; and shall report malformed text, or a
+              character outside the YAML character set, as a YamlException with a reason and a position.
+            justification: |
+              The strict decoration profile must see the constructs that a typed deserializer would hide (anchors,
+              aliases, tags, repeated keys, later documents) and report each one with its position, and every value
+              must stay the text that the author wrote (decisions D3 and D71, see the Design Decisions document).
+            tags: [ots]
+            tests:
+              - SharpYaml_Assembly_IsTheReviewedVersion
+              - SharpYaml_Parser_Scalars_ExposeTextStyleAndZeroBasedMarks
+              - SharpYaml_Parser_AnchorsAliasesTagsAndDuplicateKeys_Exposed
+              - SharpYaml_Parser_DocumentsJsonAndErrors_Reported
+              - SharpYaml_Parser_YesNoOnOffAndVersion_StayPlainText
+              - SharpYaml_Parser_ControlCharacter_ThrowsYamlException
+
+          - id: SbomMark-OTS-SharpYaml-NodeModel
+            title: >-
+              SharpYaml shall deserialize the first document of a text into a node tree of scalars, sequences and
+              mappings that exposes the text, style and tag of each node and its zero-based start position, shall read
+              a key with no value as an empty plain scalar and a merge key as an ordinary key, shall load a mapping
+              that repeats a key, and shall ignore the documents after the first.
+            justification: |
+              The license policy reader reads the policy as a node tree with positions. The lenient behaviors (an
+              accepted unknown tag, a repeated key whose mapping then throws on every keyed lookup, later documents
+              that are never examined) are pinned because SbomMark must guard against each of them itself.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_NodeTree_HasScalarSequenceMappingAndZeroBasedMarks
+              - SharpYaml_Deserialize_KeyWithNoValue_IsEmptyPlainScalar
+              - SharpYaml_Deserialize_CustomTag_IsAcceptedAndExposedOnTheNode
+              - SharpYaml_Deserialize_MergeKey_IsAnOrdinaryKey
+              - SharpYaml_YamlMapping_DuplicateKey_LoadsButLookupThrowsArgumentException
+              - SharpYaml_Deserialize_MalformedSecondDocument_IsIgnored
+
+          - id: SbomMark-OTS-SharpYaml-Limits
+            title: >-
+              SharpYaml shall refuse, with a YamlException and without exhausting the stack or memory, a text nested
+              beyond the configured depth limit, both when parsing events and when deserializing, and a document whose
+              aliases expand to more nodes than the configured limit.
+            justification: |
+              A text nested a hundred thousand levels deep overflows the stack of the process, which ends it and
+              cannot be caught, and an alias bomb of a few hundred bytes expands to more than half a million nodes.
+              SbomMark reads files that it does not control, so both must be refused by the library as an ordinary
+              error. The limits are passed explicitly, never taken from the defaults of the library.
+            tags: [ots]
+            tests:
+              - SharpYaml_Deserialize_AliasFanOut_IsBoundedByMaxAliasExpansion
+              - SharpYaml_Deserialize_NestingBeyondSixtyFour_ThrowsYamlException
+              - SharpYaml_Deserialize_NestingOneHundredThousand_FailsWithoutStackOverflow
+              - SharpYaml_Parser_NestingBeyondSixtyFour_ThrowsYamlException
+              - SharpYaml_Parser_NestingOneHundredThousand_FailsWithoutStackOverflow
+
+          - id: SbomMark-OTS-SharpYaml-TextInput
+            title: >-
+              SharpYaml shall read YAML given as a string, including the replacement character U+FFFD, while its
+              stream overloads refuse a byte that is not UTF-8.
+            justification: |
+              SbomMark reads files with a decoder that replaces a byte that is not UTF-8 with U+FFFD, so it hands the
+              library a string; the strict decoding of the stream overloads is pinned because it is the reason they
+              are never used.
+            tags: [ots]
+            tests:
+              - SharpYaml_DeserializeStream_InvalidUtf8_ThrowsDecoderFallbackException
+              - SharpYaml_Parser_ControlCharacter_ThrowsYamlException

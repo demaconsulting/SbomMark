@@ -14,7 +14,9 @@ package is found, a dual-licensed component with one allowed license passes. The
 A `LicensePolicy` instance is immutable and thread-safe; it is created only by `Load` and `Parse`. It holds the allow
 list and the deny list (license terms in their canonical spelling), the code for a license of NOASSERTION (SBM7303 for
 `error`, SBM7304 for `warning`, none for `ignore`) and the exemptions, each a case-insensitive pattern with a reason.
-The file is read with the YamlDotNet node model, so no YAML type is constructed.
+The file is read as YAML 1.2 through the bounded node model of `YamlLoader.Load` (see *YamlLoader Design*), so no
+YAML type is constructed: at most 64 levels of nesting, aliases expanded to at most 100,000 nodes, no repeated key and
+no tag outside the YAML 1.2 Core schema. The keys are read from SbomMark's own tree by enumeration.
 
 #### Key Methods
 
@@ -48,16 +50,19 @@ with the deny list alone and SBM7302 otherwise. The finding names the component 
 #### Error Handling
 
 `Load` and `Parse` throw `SbomException` with SBM7305 (location: the file) for a missing file, a file that cannot be
-read, text that is not YAML, a root that is not a mapping, an unknown key, a wrong or missing schema, a value of the
-wrong kind, a `noassertion` that is not `error`, `warning` or `ignore`, an entry that is not a single license term, and
-an exception without a `match` or a `reason`. The message names the reason.
+read, text that `YamlLoader.Load` returns as a failure (not valid YAML 1.2, nested deeper than 64 levels, aliases that
+expand beyond 100,000 nodes or name no earlier anchor, a repeated key, a complex key, a tag outside the Core schema, a
+character outside the YAML character set, a malformed later document; the message is the reason followed by
+`(line L, column C)`), a text that is not exactly one document whose root is a mapping, an unknown key, a wrong or
+missing schema, a value of the wrong kind, a `noassertion` that is not `error`, `warning` or `ignore`, an entry that is
+not a single license term, and an exception without a `match` or a `reason`. The message names the reason.
 
 #### Dependencies
 
 - **RuleEngine** — `Aggregate`, and `ConformanceRule.Describe` for the component name.
 - **Model** — `SbomModel`, `Component`, `LicenseValue` and the `LicenseExpression` tree.
 - **SbomDiagnostic** — `DiagnosticCatalog` for the exception and the diagnostics.
-- **YamlDotNet** — `YamlStream` and the node classes (see *YamlDotNet Design*).
+- **YamlLoader** (Decoration subsystem) — `Load` and the tree of `YamlNodes.cs` (see *YamlLoader Design*).
 - **.NET BCL** — `File` and `Regex`.
 
 #### Callers

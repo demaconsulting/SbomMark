@@ -10,11 +10,10 @@ string, the YAML constructs that hide meaning are rejected, variables never chan
 file, line and column. The public entry points `SbomDecoration.Load` and `SbomDecoration.Parse` (Api subsystem) forward
 to it and wrap the result in an `SbomDecoration`.
 
-The unit is the static class `DecorationFileReader` (reading and variable substitution) with two helpers in the same
-folder: `DecorationValidator` (schema v1 validation) and the tree node types in `YamlNodes.cs`; `VariableFileReader`
-(the JSON file of variables, decisions D37 and D43) is a further helper. It is stateless and
-thread-safe, and it is the only code of the library, with the later license policy reader of the Conformance
-subsystem, that references YamlDotNet.
+The unit is the static class `DecorationFileReader` (reading and variable substitution) with its helper
+`DecorationValidator` (schema v1 validation) in the same folder; `VariableFileReader` (the JSON file of variables,
+decisions D37 and D43) is a further helper. It is stateless and thread-safe. It does not reference the YAML library:
+it reads the tree of `YamlNodes.cs` that the `YamlLoader` unit builds (see *YamlLoader Design*).
 
 #### Data Model
 
@@ -24,8 +23,9 @@ purls canonical, hashes valid hexadecimal, kinds and scopes resolved, and the ke
 `dynamic`, `embedded-source` or `none`, on a component or an override, else SBM4009; and, on an override, `source`
 an absolute http, https or git address and `description` a non-empty text, else SBM4009).
 
-**YamlNode**: the reader's own tree — `YamlScalarNode` (text and whether it was plain), `YamlMappingNode` (unique-key
-entries in file order) and `YamlSequenceNode` — each with its line and column.
+**YamlNode**: the tree that `YamlLoader.ReadStrict` returns (owned by the YamlLoader unit) — `YamlScalarNode` (text and
+whether it was plain), `YamlMappingNode` (unique-key entries in file order) and `YamlSequenceNode` — each with its
+1-based line and column. The reader substitutes variables in the scalar values of its own copy.
 
 **DecorationErrors**: collects the diagnostics with their positions (`file(line,column)`) and throws them together in
 one `SbomException`.
@@ -53,10 +53,13 @@ one `SbomException`.
 
 The steps:
 
-1. **Parse**: YamlDotNet's `Parser` produces the parsing events. A YAML syntax error (`YamlException`) is SBM4001 at
-   its position; an empty file is SBM4001.
-2. **Build the tree** from the events. Anchors, aliases, tags, merge keys (`<<`), complex keys, duplicate keys and a
-   second document are each SBM4003 at their position. Only strings, mappings and sequences enter the tree, so no YAML
+1. **Parse**: `YamlLoader.ReadStrict` reads the text (see *YamlLoader Design*). Text that is not valid YAML 1.2 is
+   SBM4001 at its position with the reason of the parser; this includes a text nested deeper than 64 levels and a
+   character outside the YAML character set (a NUL or another control character). An empty or comment-only file is
+   SBM4001 "the file is empty", and a document that holds only a marker (`---`) is SBM4001 "the document is empty".
+2. **Build the tree**: the loader returns the tree of the first document and the constructs outside the profile.
+   Anchors, aliases, tags, merge keys (`<<`), complex keys, duplicate keys and a second document are each SBM4003 at
+   their position; an alias is never expanded. Only strings, mappings and sequences enter the tree, so no YAML
    core-schema typing happens: `1.10` stays `"1.10"` and `NO` is text. JSON is YAML flow style and passes the same way.
 3. **Check the schema**: the top level must be a mapping with `schema: sbommark-decoration/1`. A missing key, another
    version (`sbommark-decoration/2`) or another identifier is SBM4002, and nothing else is read.
@@ -90,7 +93,7 @@ collected. Unexpected exceptions are wrapped as SBM9001 by `SbomDecoration`.
 
 #### Dependencies
 
-- **YamlDotNet** (OTS) — `Parser` and the parsing events with their marks, anchors, tags and scalar styles.
+- **YamlLoader** (Decoration subsystem) — `ReadStrict`, the tree of `YamlNodes.cs`, the problems and the failure.
 - **PackageUrl**, **LicenseValue** and **ContentHashes** (Model subsystem) — canonical purls, license expression
   parsing and hash validation.
 - **DiagnosticCatalog** (Api subsystem) — creates the diagnostics with their fixed severity.
