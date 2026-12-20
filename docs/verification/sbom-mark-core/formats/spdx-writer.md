@@ -114,6 +114,12 @@ written and read back with the SPDX reader; both the edge from the subject to th
 library are build depends-on relationships again, and the scope line is not kept as a property. This scenario is tested
 by `SpdxWriter_Write_BuildToolDependency_ReadsBackWithBuildScope`.
 
+**SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn**: A foreign SPDX document with
+`Tool BUILD_TOOL_OF App`, `Lib DEV_TOOL_OF Tool` and `Test TEST_DEPENDENCY_OF App` is read and written in the same
+family; the tool, which does not ship, has `DEPENDS_ON Lib` instead of the loaded `DEV_TOOL_OF`, the library has the
+comment line `sbommark:dependencyScope=development`, and `TEST_DEPENDENCY_OF` toward the application, which ships, is
+kept. This scenario is tested by `SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn`.
+
 **SpdxWriter_Write_Completeness_NoneAndNoAssertion**: The full package model is written; the known-empty `YamlDotNet`
 has `DEPENDS_ON NONE`, the unknown `xunit.v3` and the incomplete `Bundled.Tool` have `DEPENDS_ON NOASSERTION`, and the
 subject, which has dependencies, has no `DEPENDS_ON NONE`. This scenario is tested by

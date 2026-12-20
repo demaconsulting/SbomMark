@@ -346,6 +346,33 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that a loaded tool type of another tool is written as DEPENDS_ON when its dependent does not ship,
+    ///     and kept when its dependent ships (decisions D21 and D70).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn()
+    {
+        // Arrange: a foreign document with a build tool of the application, a development tool of that build tool,
+        // and a test dependency of the application
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Tool") + "," + SpdxPackage("Lib") + "," + SpdxPackage("Test"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("Tool", "BUILD_TOOL_OF", "App") + "," +
+            SpdxRelationship("Lib", "DEV_TOOL_OF", "Tool") + "," +
+            SpdxRelationship("Test", "TEST_DEPENDENCY_OF", "App"));
+        var (model, _) = ReadSpdx(json);
+
+        // Act: write it in the same family
+        var root = WriteSpdx(model).Root;
+
+        // Assert: the tool depends on its library, which carries its scope; the test dependency keeps its type
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Tool", "DEPENDS_ON", "SPDXRef-Lib"));
+        Assert.Empty(SpdxRelationships(root, "SPDXRef-Lib", "DEV_TOOL_OF", "SPDXRef-Tool"));
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Test", "TEST_DEPENDENCY_OF", "SPDXRef-App"));
+        Assert.Contains("sbommark:dependencyScope=development", Text(SpdxPackage(root, "Lib"), "comment"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that known-empty dependencies are DEPENDS_ON NONE and unknown or incomplete ones DEPENDS_ON
     ///     NOASSERTION (decision D20).
     /// </summary>

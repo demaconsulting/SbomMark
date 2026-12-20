@@ -672,7 +672,9 @@ internal static class SpdxWriter
     ///     written as a plain dependency. <c>BUILD_TOOL_OF</c> and <c>DEV_DEPENDENCY_OF</c> say that the dependency
     ///     is used to build or develop the dependent, which is true only of a dependent that ships; a dependency of a
     ///     component that does not ship (a build tool, a test framework) is what that component needs to run, so it
-    ///     is written as <c>DEPENDS_ON</c>, and its scope goes to the comment of the dependency (decision D70).
+    ///     is written as <c>DEPENDS_ON</c>, and its scope goes to the comment of the dependency (decision D70). This
+    ///     rule comes first, so a loaded tool type such as <c>DEV_TOOL_OF</c> is restored only while its dependent
+    ///     ships.
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="r">The relationship.</param>
@@ -687,6 +689,14 @@ internal static class SpdxWriter
         bool restore,
         out bool reversed)
     {
+        // A tool relationship needs a dependent that ships, whatever type a loaded document gave the edge (decision D70)
+        var scoped = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
+        if (scoped && buildOnly.Contains(r.From))
+        {
+            reversed = false;
+            return DependsOn;
+        }
+
         var linkage = LinkageOf(model, r);
         var linkType = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope, linkage);
         if (restore && r.SourceType != null && !SpdxRelationshipTypes.IsLink(r.SourceType) &&
@@ -695,13 +705,7 @@ internal static class SpdxWriter
             return r.SourceType;
         }
 
-        reversed = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
-        if (reversed && buildOnly.Contains(r.From))
-        {
-            reversed = false;
-            return DependsOn;
-        }
-
+        reversed = scoped;
         return linkType;
     }
 
@@ -747,22 +751,17 @@ internal static class SpdxWriter
     /// <param name="model">The model.</param>
     /// <param name="buildOnly">The components that do not ship (<see cref="BuildOnlyComponents"/>).</param>
     /// <returns>The value of the line for each component key that needs one.</returns>
-    private static Dictionary<string, string> CollectScopeLines(SbomModel model, HashSet<string> buildOnly)
-    {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var r in model.Relationships.Where(r =>
-                     r.Kind == RelationshipKind.DependsOn &&
-                     r.Scope is DependencyScope.Build or DependencyScope.Development &&
-                     buildOnly.Contains(r.From) && buildOnly.Contains(r.To)))
-        {
-            if (r.Scope == DependencyScope.Build || !result.ContainsKey(r.To))
-            {
-                result[r.To] = r.Scope == DependencyScope.Build ? "build" : "development";
-            }
-        }
-
-        return result;
-    }
+    private static Dictionary<string, string> CollectScopeLines(SbomModel model, HashSet<string> buildOnly) =>
+        model.Relationships
+            .Where(r =>
+                r.Kind == RelationshipKind.DependsOn &&
+                r.Scope is DependencyScope.Build or DependencyScope.Development &&
+                buildOnly.Contains(r.From) && buildOnly.Contains(r.To))
+            .GroupBy(r => r.To, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Any(r => r.Scope == DependencyScope.Build) ? "build" : "development",
+                StringComparer.Ordinal);
 
     /// <summary>
     ///     Adds the completeness statements: known-empty is DEPENDS_ON NONE, unknown or incomplete is DEPENDS_ON

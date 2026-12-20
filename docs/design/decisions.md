@@ -3244,8 +3244,10 @@ The summary lists every decision, D1 to D70, in order, each with the status that
      reader gives that scope to every plain `DEPENDS_ON` (no link type, no other source type) that reaches the component
      and does not keep the line as a property, so a generated model reads back with the same scopes. A target that
      ships gets no line, because the reader applies it to every `DEPENDS_ON` that reaches the target.
-  3. **A loaded type is still kept** while it describes the edge (D21), and a document from another tool without the
-     line reads as before.
+  3. **A loaded type is still kept** while it describes the edge (D21) and, for a tool type, while its dependent ships:
+     rule 1 comes first, so a foreign `DEV_TOOL_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF` toward a component that
+     does not ship is written as `DEPENDS_ON` from that component too. A document from another tool without the line
+     reads as before.
   4. **Known-empty is about what the component depends on.** A component with complete dependencies gets
      `DEPENDS_ON NONE` unless a written relationship states a dependency of it (`DEPENDS_ON`, a link type, or a kept
      runtime type such as `DEPENDENCY_OF`). `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` toward it are not its dependencies,

@@ -44,14 +44,15 @@ with `FormatText.ReportUnmapped`, and serialize.
 
 For a loaded SPDX document the writer restores the bags (decision D21): a package, file or extracted license gets its
 bag members (the comment lines join the written comment lines, the license comments follow the provenance comment, the
-original attribution texts are written again while the notice text is still their join, `NONE` is written for a
-download location or home page that the model lacks, and `licenseInfoFromFiles` is written only for a package whose
-files are analyzed), the document gets its members and the creators that are no tool or
-actor, a relationship keeps its source type while `SpdxRelationshipTypes.Describes` says that the type still maps onto
-the kind and scope of the edge and, for a runtime dependency, it is not a link type and the target has no linkage (the
-`sbommark:linkage` of the target is the single source of the link type, decision D46), and the residual relationships
-are written with the SPDXIDs of the model; one whose
-element is gone is dropped (SBM2016). The SPDX 2.2 members that SPDX 2.3 still has are kept as they are.
+original attribution texts are written again while the notice text is still their join, `NONE` is written for a download
+location or home page that the model lacks, and `licenseInfoFromFiles` is written only for a package whose files are
+analyzed), the document gets its members and the creators that are no tool or actor, a relationship keeps its source
+type while `SpdxRelationshipTypes.Describes` says that the type still maps onto the kind and scope of the edge, a build
+or development dependency keeps it only while its dependent ships (a tool type toward a component that does not ship is
+written as `DEPENDS_ON`, decision D70), and, for a runtime dependency, it is not a link type and the target has no
+linkage (the `sbommark:linkage` of the target is the single source of the link type, decision D46), and the residual
+relationships are written with the SPDXIDs of the model; one whose element is gone is dropped (SBM2016). The SPDX 2.2
+members that SPDX 2.3 still has are kept as they are.
 
 ##### Document and creation information
 

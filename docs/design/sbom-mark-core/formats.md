@@ -290,7 +290,8 @@ SBM1004 (see *FormatDetector Design*).
   `static` or `dynamic` (D36 and D39).
 - **depends-on Development** maps to `B DEV_DEPENDENCY_OF A`.
 - **depends-on Build** maps to `B BUILD_TOOL_OF A` [D6]. A loaded relationship keeps its source type
-  (`Relationship.SourceType`) while that type still maps onto the kind and scope of the edge [D21].
+  (`Relationship.SourceType`) while that type still maps onto the kind and scope of the edge [D21] and, for a build or
+  development dependency, A ships [D70].
 - **depends-on Development or Build from a component A that does not ship** (a build tool, a test framework: every
   relationship that reaches A is a build or development dependency) maps to `A DEPENDS_ON B` [D70]: the tool types
   relate a tool only to a component that is built and delivered, and what a tool needs to run is its dependency. When

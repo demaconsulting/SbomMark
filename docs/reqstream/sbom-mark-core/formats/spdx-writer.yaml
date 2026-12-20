@@ -71,6 +71,7 @@ sections:
                   - SpdxWriter_Write_DevelopmentDependencyDependency_DependsOnWithScopeLine
                   - SpdxWriter_Write_BuildToolOfContainedComponent_BuildToolOf
                   - SpdxWriter_Write_BuildToolDependency_ReadsBackWithBuildScope
+                  - SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn
                   - SpdxWriter_Write_Completeness_NoneAndNoAssertion
                   - SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone
                   - SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone
