@@ -34,6 +34,8 @@ collection.
   default, as SBM7309 errors that fail it with `--upstream-conformance error`, and as one SBM7310 information with
   `ignore` (decision D69).
 - An unknown command and an option of another command are errors with exit code 1.
+- `extract` writes the SPDX file under the namespace base of the embedded SPDX document, or under the base of
+  `--namespace-base`, and an invalid base is SBM3011 with exit code 1.
 - The report and notices files of generate, the payload and fallback evidence of an MSI, the report of an embedded SBOM,
   the report options and the match message of verify are reached through the tool.
 
@@ -126,6 +128,17 @@ passes for the fixture package that embeds its SBOMs; after a file is replaced, 
 **CommandsSubsystem_Extract_SignedPackage_WritesSidecars**: After a signature entry is added to the package, `extract
 --output` exits with 0, prints `Wrote` for each file, and both files carry the SHA-512 of the signed package. This
 scenario is tested by `CommandsSubsystem_Extract_SignedPackage_WritesSidecars`.
+
+**CommandsSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar**: Defined in `VerifyExtractSubsystemTests.cs`.
+For a package whose SBOMs were embedded with `generate --namespace-base`, `extract --output` exits with 0 and an empty
+standard error, and the namespace of the SPDX file starts with the base followed by `/` and differs from the embedded
+namespace. This scenario is tested by `CommandsSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar`.
+
+**CommandsSubsystem_Extract_NamespaceBaseOption_SetsBaseOrFails**: Defined in `VerifyExtractSubsystemTests.cs`.
+`extract --namespace-base https://example.com/subsystem` exits with 0 and an empty standard error, and the SPDX
+namespace starts with that base followed by `/`; `--namespace-base https://example.com/a#b` exits with 1, standard error
+holds `error SBM3011`, and no folder is written. This scenario is tested by
+`CommandsSubsystem_Extract_NamespaceBaseOption_SetsBaseOrFails`.
 
 **CommandsSubsystem_Generate_Folder_WritesBothFormats**: `generate --folder` is run on a small publish folder with its
 subject name and version; the exit code is 0, standard error is empty, and the output folder holds

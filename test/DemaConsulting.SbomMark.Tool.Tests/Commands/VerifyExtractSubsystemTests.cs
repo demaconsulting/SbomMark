@@ -74,6 +74,58 @@ public class VerifyExtractSubsystemTests
     }
 
     /// <summary>
+    ///     Test that extract writes the SPDX file under the namespace base of the embedded document.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar()
+    {
+        // Arrange: a package whose SBOMs were generated under a namespace base
+        const string namespaceBase = "https://example.com/subsystem/sbom";
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder, "--namespace-base", namespaceBase);
+        var output = folder.Combine("release");
+
+        // Act
+        var exitCode = InProcessTool.Run(out _, out var stderr, "extract", fixture.Package, "--output", output);
+
+        // Assert: a new namespace under the same base
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, stderr);
+        var extracted = PackageTools.SpdxNamespaceOf(Path.Join(output, GenerationFixture.BaseName + ".spdx.json"));
+        Assert.StartsWith(namespaceBase + "/", extracted, StringComparison.Ordinal);
+        Assert.NotEqual(PackageTools.EmbeddedSpdxNamespaceOf(fixture.Package), extracted);
+    }
+
+    /// <summary>
+    ///     Test that extract --namespace-base writes the SPDX file under that base, and that an invalid base exits with
+    ///     1 and an SBM3011 error on standard error without writing a file.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Extract_NamespaceBaseOption_SetsBaseOrFails()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder);
+        var output = folder.Combine("release");
+        var rejected = folder.Combine("rejected");
+
+        // Act
+        var exitCode = InProcessTool.Run(out _, out var stderr, "extract", fixture.Package, "--output", output, "--namespace-base", "https://example.com/subsystem");
+        var failedCode = InProcessTool.Run(out _, out var failed, "extract", fixture.Package, "--output", rejected, "--namespace-base", "https://example.com/a#b");
+
+        // Assert: the base of the option is used, and the invalid base is a coded error
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, stderr);
+        Assert.StartsWith(
+            "https://example.com/subsystem/",
+            PackageTools.SpdxNamespaceOf(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")),
+            StringComparison.Ordinal);
+        Assert.Equal(1, failedCode);
+        Assert.Contains("error SBM3011", failed);
+        Assert.False(Directory.Exists(rejected));
+    }
+
+    /// <summary>
     ///     Test that generate --folder writes both SBOMs of a publish folder.
     /// </summary>
     [Fact]

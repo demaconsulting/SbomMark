@@ -31,7 +31,9 @@ test. Windows and Linux differ in how a file is locked; both are exercised in CI
 - Owned entries are replaced once and every other entry keeps its bytes; a symbol package is refused and left as it was.
 - Verification and extraction never change the package, and a signed package verifies without a finding.
 - The extracted sidecars carry the SHA-512 of the package, keep the CycloneDX serial number with an incremented version
-  and have a new SPDX namespace.
+  and have a new SPDX namespace under the namespace base of the embedded document, with the same bytes on every run.
+- A namespace base that the caller gives places the SPDX sidecar under it, and an invalid one is SBM3011 with nothing
+  written.
 
 ### Test Scenarios
 
@@ -90,3 +92,15 @@ package. This scenario is tested by `PackagingSubsystem_Verify_PackageBytes_Unch
 package file as the hash of the subject; the extracted CycloneDX document has the serial number of the embedded one and
 its version plus one, and the extracted SPDX document has another namespace. This scenario is tested by
 `PackagingSubsystem_Extract_Sidecars_CarryPackageHashAndRevisionMetadata`.
+
+**PackagingSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar**: A package whose SBOMs were generated under a
+namespace base is extracted twice; the namespaces of the embedded and the extracted SPDX document both start with the
+base followed by `/` and differ, the CycloneDX sidecar keeps the serial number of the embedded document, and both runs
+give the same bytes (decision D72). This scenario is tested by
+`PackagingSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar`.
+
+**PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid**: A package whose SBOMs were generated under
+one base is extracted with the namespace base of `SbomExtractOptions` `https://example.com/releases/1.0.0`; the SPDX
+sidecar namespace starts with that base followed by `/Fixture.Lib-1.0.0-` and its subject carries the SHA-512 of the
+package. The base `file:///tmp/sbom` is SBM3011 and no folder is created. This scenario is tested by
+`PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid`.

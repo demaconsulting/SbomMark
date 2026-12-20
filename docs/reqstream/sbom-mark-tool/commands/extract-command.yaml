@@ -47,6 +47,27 @@ sections:
                 tests:
                   - ExtractCommand_Run_FormatOnSignedPackage_WritesOnlyThatFormat
 
+              - id: SbomMarkTool-ExtractCommand-NamespaceBase
+                title: >-
+                  The ExtractCommand class shall write the SPDX file with a new namespace under the namespace base of
+                  the embedded SPDX document.
+                justification: |
+                  The release SBOMs stay in the address space that the project chose for its embedded SBOMs (decision
+                  D72).
+                tests:
+                  - ExtractCommand_Run_EmbeddedNamespaceBase_KeptInSpdxSidecar
+
+              - id: SbomMarkTool-ExtractCommand-NamespaceBaseOption
+                title: >-
+                  The ExtractCommand class shall write the SPDX file under the namespace base that --namespace-base
+                  names, and shall fail with exit code 1 and SBM3011, writing no file, for an invalid base.
+                justification: |
+                  The option has the name and the rule of generate --namespace-base, so a project uses one value for
+                  both commands (decision D72).
+                tests:
+                  - ExtractCommand_Run_NamespaceBaseOption_SetsSpdxBase
+                  - ExtractCommand_Run_InvalidNamespaceBase_ExitsOneWithSbm3011
+
               - id: SbomMarkTool-ExtractCommand-InvalidInput
                 title: >-
                   The ExtractCommand class shall fail with exit code 1 and the code of the reason, writing no file, when

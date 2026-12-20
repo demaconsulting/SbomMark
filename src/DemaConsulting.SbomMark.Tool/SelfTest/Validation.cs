@@ -457,17 +457,19 @@ internal static class Validation
         });
 
     /// <summary>
-    ///     Runs a test that the extracted SBOMs carry the SHA-512 of the package.
+    ///     Runs a test that the extracted SBOMs carry the SHA-512 of the package, and that the SPDX file keeps the
+    ///     namespace base of the embedded document.
     /// </summary>
     /// <param name="context">The context for output.</param>
     /// <param name="testResults">The test results collection.</param>
     private static void RunExtractTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
         RunCheck(context, testResults, "SbomMarkTool_ExtractSidecars", directory =>
         {
-            // Embed, extract, and look for the hash of the package in the sidecar
+            // Embed under a namespace base of the project, extract, and look for the hash of the package in the sidecar
+            const string namespaceBase = "https://example.com/sbommark-validation";
             var fixture = CreateFixture(directory);
             var sidecars = Path.Join(directory, "sidecars");
-            if (RunProgram([.. GenerateArguments(fixture, Path.Join(directory, "out")), "--embed"]) != 0 ||
+            if (RunProgram([.. GenerateArguments(fixture, Path.Join(directory, "out")), "--embed", "--namespace-base", namespaceBase]) != 0 ||
                 RunProgram("extract", fixture.Package, "--output", sidecars) != 0)
             {
                 return "Embedding or extraction failed";
@@ -475,9 +477,17 @@ internal static class Validation
 
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA512.HashData(File.ReadAllBytes(fixture.Package))).ToLowerInvariant();
             var sidecar = File.ReadAllText(Path.Join(sidecars, FixtureCycloneDxName));
-            return sidecar.Contains(hash, StringComparison.Ordinal) && File.Exists(Path.Join(sidecars, FixtureSpdxName))
+            if (!sidecar.Contains(hash, StringComparison.Ordinal) || !File.Exists(Path.Join(sidecars, FixtureSpdxName)))
+            {
+                return "The sidecar does not carry the SHA-512 of the package";
+            }
+
+            // The SPDX sidecar is a new document, but under the base that the embedded document was generated with
+            using var spdx = JsonDocument.Parse(File.ReadAllText(Path.Join(sidecars, FixtureSpdxName)));
+            var documentNamespace = spdx.RootElement.TryGetProperty("documentNamespace", out var value) ? value.GetString() : null;
+            return documentNamespace != null && documentNamespace.StartsWith(namespaceBase + "/", StringComparison.Ordinal)
                 ? null
-                : "The sidecar does not carry the SHA-512 of the package";
+                : $"The SPDX sidecar namespace {documentNamespace} is not under the embedded base {namespaceBase}";
         });
 
     /// <summary>

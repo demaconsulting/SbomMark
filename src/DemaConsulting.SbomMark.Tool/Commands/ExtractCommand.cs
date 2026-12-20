@@ -26,9 +26,13 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 ///     The <c>extract</c> command: writes the SBOMs of a final package as standalone files with the package hash.
 /// </summary>
 /// <remarks>
-///     A thin caller of <see cref="NupkgSbom.Extract"/>: it names the files after the package, as the
-///     <c>generate</c> command does, and reports the files that were written. The package is only read, so the command
-///     works on a signed package. Stateless and thread-safe.
+///     A thin caller of
+///     <see cref="NupkgSbom.Extract(string, string, IReadOnlyList{SbomFormat}, SbomExtractOptions)"/>: it names the
+///     files after the package, as the <c>generate</c> command does, and reports the files that were written. The
+///     package is only read, so the command works on a signed package. <c>--namespace-base</c> sets the namespace base of
+///     the SPDX file (<see cref="SbomExtractOptions.NamespaceBase"/>), with the name and the rule of
+///     <c>generate --namespace-base</c>; without it the SPDX file keeps the base of the embedded document. Stateless and
+///     thread-safe.
 /// </remarks>
 internal static class ExtractCommand
 {
@@ -56,10 +60,12 @@ internal static class ExtractCommand
         var package = context.Arguments[0];
         var output = context.GetOption("--output") ?? throw new ArgumentException("extract requires --output <folder>");
         var formats = GenerateCommand.ParseFormats(context.GetOption("--format"));
+        var namespaceBase = context.GetOption("--namespace-base");
         IReadOnlyList<SbomDiagnostic> diagnostics;
         try
         {
-            diagnostics = NupkgSbom.Extract(package, output, formats);
+            // An invalid namespace base fails here with SBM3011, before the package is read
+            diagnostics = NupkgSbom.Extract(package, output, formats, new SbomExtractOptions { NamespaceBase = namespaceBase });
         }
         catch (SbomException ex)
         {

@@ -48,7 +48,9 @@ namespace DemaConsulting.SbomMark;
 ///         <see cref="NupkgSbom"/> embeds a document in a package (<see cref="NupkgSbom.Embed"/> with
 ///         <see cref="SbomEmbedOptions"/>), reads it back (<see cref="NupkgSbom.ReadEmbedded"/>), checks that it still
 ///         describes the package (<see cref="NupkgSbom.Verify(string)"/>) and writes sidecar files
-///         (<see cref="NupkgSbom.Extract"/>). <see cref="SbomMarkLibrary.Version"/> reports the version of the library.
+///         (<see cref="NupkgSbom.Extract(string, string, IReadOnlyList{SbomFormat}, SbomExtractOptions)"/> with
+///         <see cref="SbomExtractOptions"/>).
+///         <see cref="SbomMarkLibrary.Version"/> reports the version of the library.
 ///     </para>
 ///     <para>
 ///         Errors and findings: an operation that cannot produce a result throws an <see cref="SbomException"/>; one

@@ -177,3 +177,29 @@ sections:
               - SbomMarkCore-NupkgExtractor-PackageUnchanged
             tests:
               - PackagingSubsystem_Extract_Sidecars_PackageUnchangedAndSidecarsRoundTrip
+
+          - id: SbomMarkCore-Packaging-ExtractNamespaceBase
+            title: >-
+              The Packaging subsystem shall write the extracted SPDX document under the namespace base of the embedded
+              SPDX document, and under the default base when that namespace has no valid http or https base.
+            justification: |
+              The extracted document is new, but it stays in the address space of the publisher of the embedded
+              document (decision D72).
+            children:
+              - SbomMarkCore-NupkgExtractor-NamespaceBase
+              - SbomMarkCore-NupkgExtractor-NamespaceBaseFallback
+            tests:
+              - PackagingSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar
+
+          - id: SbomMarkCore-Packaging-ExtractNamespaceBaseOption
+            title: >-
+              The Packaging subsystem shall write the extracted SPDX document under a namespace base that the caller
+              gives, and shall reject an invalid base with SBM3011 without writing a file.
+            justification: |
+              The caller's base wins over the base of the embedded document, and an invalid base fails like the base of
+              the generation (decision D72).
+            children:
+              - SbomMarkCore-NupkgExtractor-NamespaceBaseOption
+              - SbomMarkCore-NupkgExtractor-InvalidNamespaceBase
+            tests:
+              - PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid

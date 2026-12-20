@@ -22,16 +22,20 @@ The unit is a static class and holds no state. `Name` is `extract`.
 - *Postconditions*: One file per requested format is in the folder of `--output`, and the command has printed
   `Wrote {path}` for each; or nothing was written and the exit code is 1.
 
-The method reads the one input and the options `--output` (required) and `--format` (`cyclonedx`, `spdx` or `all`, the
-default) before any work, with the same parser as the `generate` command. It calls `NupkgSbom.Extract`, writes the
-diagnostics of the writers with `Context.WriteDiagnostic`, and names the files after the package as `generate` does.
+The method reads the one input and the options `--output` (required), `--format` (`cyclonedx`, `spdx` or `all`, the
+default) and `--namespace-base` (optional) before any work, with the same parser as the `generate` command for the
+format. It calls `NupkgSbom.Extract` with an `SbomExtractOptions` whose `NamespaceBase` is the value of
+`--namespace-base`, writes the diagnostics of the writers with `Context.WriteDiagnostic`, and names the files after the
+package as `generate` does. The core library writes the SPDX file under the namespace base of `--namespace-base`, or
+else under the base of the embedded document (decision D72); the option has the name and the rule of
+`generate --namespace-base`.
 
 #### Error Handling
 
-An `SbomException` (SBM3007 for a missing package or a file that is not a package, SBM6001 when the package has no SBOM
-of a requested format, SBM1002 to SBM1004, SBM9001) is written with `Context.WriteFailure`, which sets the exit code
-to 1. A call without exactly one input, without `--output` or with an invalid `--format` throws `ArgumentException`,
-which `Program.Main` reports as `Error: {message}` with exit code 1.
+An `SbomException` (SBM3011 for an invalid `--namespace-base`, SBM3007 for a missing package or a file that is not a
+package, SBM6001 when the package has no SBOM of a requested format, SBM1002 to SBM1004, SBM9001) is written with
+`Context.WriteFailure`, which sets the exit code to 1. A call without exactly one input, without `--output` or with an
+invalid `--format` throws `ArgumentException`, which `Program.Main` reports as `Error: {message}` with exit code 1.
 
 #### Dependencies
 

@@ -100,7 +100,8 @@ sections:
               - id: SbomMarkTool-Validation-Extract
                 title: >-
                   The Validation class shall run a test that extracts the SBOMs of an embedded package and checks that
-                  they carry the SHA-512 of the package.
+                  they carry the SHA-512 of the package and that the SPDX file keeps the namespace base of the embedded
+                  document.
                 justification: |
                   Tool qualification evidence must exercise extraction, which the release process relies on, without
                   needing input files from the user.

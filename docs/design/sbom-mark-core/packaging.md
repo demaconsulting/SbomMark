@@ -56,15 +56,16 @@ and the zip entry part of D7 (determinism).
 
 - *Type*: In-process .NET static method of the public API (PR 9).
 - *Role*: Provider.
-- *Contract*: Accepts the package path, an output directory and the list of formats. Writes one sidecar file per
-  format, named like the package with the extension `.cdx.json` or `.spdx.json`. The sidecar contains the artifact's
-  SHA-512 as the hash of the subject, which makes it a revision of the embedded SBOM (see *Extraction*). Backs the
-  `extract` command.
+- *Contract*: Accepts the package path, an output directory, the list of formats and, in a second overload, an
+  `SbomExtractOptions` with the namespace base of the SPDX sidecar. Writes one sidecar file per format, named like the
+  package with the extension `.cdx.json` or `.spdx.json`. The sidecar contains the artifact's SHA-512 as the hash of the
+  subject, which makes it a revision of the embedded SBOM (see *Extraction*); the SPDX sidecar keeps the namespace base
+  of the embedded document unless the caller gives one. Backs the `extract` command.
 - *Constraints*: Does not modify the package, so it works on a signed package. A requested format that the package does
-  not embed is SBM6001 and nothing is written.
+  not embed is SBM6001, an invalid namespace base is SBM3011, and nothing is written.
 
-**Diagnostics emitted**: SBM5006, SBM5007, SBM5009, SBM5010 and SBM6001 to SBM6005. The Api subsystem's Diagnostic
-Catalog holds the complete catalog, including the SBM5xxx codes of the MSBuild layer.
+**Diagnostics emitted**: SBM3011, SBM5006, SBM5007, SBM5009, SBM5010 and SBM6001 to SBM6005. The Api subsystem's
+Diagnostic Catalog holds the complete catalog, including the SBM5xxx codes of the MSBuild layer.
 
 ### Design
 
@@ -152,12 +153,18 @@ installed bytes (PR 10), `verify` does not claim MSI payload verification.
 
 `NupkgExtractor` reads the embedded SBOMs and writes them to a folder, adding the SHA-512 of the artifact as the hash of
 the subject [D19]. This is a revision of the embedded SBOM [D21]: a CycloneDX document keeps its serial number and
-increments `version` (so `version: 2` for a first revision), and an SPDX document gets a new namespace. The files are
-named like the package (`{package}.cdx.json` and `{package}.spdx.json`). The command is
-`sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all]`. Because extraction reads the final bytes,
-running it after signing gives a sidecar whose hash equals the signed package. Extraction does not convert: a requested
-format that the package does not embed is an error (SBM6001), checked before any file is written. A separate checksum
-file is not written; the hash is part of the SBOM.
+increments `version` (so `version: 2` for a first revision), and an SPDX document gets a new namespace. The new SPDX
+namespace is under the namespace base of the embedded document [D72]: the embedded namespace without its last path
+segment, which for an SbomMark document is exactly the base of the build (`SbomMarkNamespaceBaseUri`,
+`generate --namespace-base`). When the embedded namespace has no valid http or https base (missing, another scheme, a
+query or a fragment, or no path segment), the default base `https://spdx.org/spdxdocs` applies. A namespace base that
+the caller gives (`extract --namespace-base`, `NupkgSbom.Extract` with `SbomExtractOptions.NamespaceBase`) wins over
+both, with the rule of the generate command; an invalid one is SBM3011 before the package is read. The files are named
+like the package (`{package}.cdx.json` and `{package}.spdx.json`). The command is
+`sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all] [--namespace-base <uri>]`. Because extraction
+reads the final bytes, running it after signing gives a sidecar whose hash equals the signed package. Extraction does
+not convert: a requested format that the package does not embed is an error (SBM6001), checked before any file is
+written. A separate checksum file is not written; the hash is part of the SBOM.
 
 #### Units
 
@@ -170,4 +177,5 @@ Each unit has its own design file.
 - **NupkgVerifier** (see its design file): reads the embedded SBOMs through the *Formats* subsystem, hashes the package
   payload with the *Generation* payload reader, and reports SBM6001 to SBM6005. It also provides `ReadEmbedded`.
 - **NupkgExtractor** (see its design file): reads the embedded SBOMs, adds the artifact SHA-512 to the subject as a
-  revision, and writes the sidecars through the *Formats* subsystem.
+  revision, keeps the namespace base of the embedded SPDX document with the namespace-base check of the *Generation*
+  engine, and writes the sidecars through the *Formats* subsystem.

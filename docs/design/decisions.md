@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D71. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D72. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -27,7 +27,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D71, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D72, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -259,6 +259,11 @@ The summary lists every decision, D1 to D71, in order, each with the status that
   the parsing events), at most 100,000 alias-expanded nodes in a license policy (the bounded deserializer, never the
   model loader); text only, positions converted in one place, repeated keys detected by SbomMark, and tags outside the
   YAML 1.2 Core schema rejected in a policy. No new diagnostic code and no public API change (amends D3).
+- **D72** (**Accepted (orchestrator, owner-delegated)**, 2026-12-20; bug fix): An extracted SPDX document gets its new
+  namespace under the namespace base of the embedded document, the embedded namespace without its last path segment, or
+  under the default base when that is not an absolute http or https URI without a query or a fragment;
+  `extract --namespace-base` and `SbomExtractOptions.NamespaceBase` of `NupkgSbom.Extract` set the base explicitly
+  (SBM3011 when invalid, no file written); the CycloneDX revision is unchanged (refines D19 and D21; D8 unchanged).
 
 ## Decisions
 
@@ -623,7 +628,7 @@ The summary lists every decision, D1 to D71, in order, each with the status that
 - **Sidecars**: Sidecars from MSBuild (`SbomMarkSidecarDirectory`) are byte copies of the embedded SBOMs, without the
   artifact hash, written after embedding. **SBOMs that contain the artifact's SHA-512 (BSI deployable hash) are produced
   only from the final artifact after signing**, by `sbommark extract <nupkg> --output <dir>` (a revision per D21:
-  CycloneDX `version: 2`, new SPDX namespace).
+  CycloneDX `version: 2`, new SPDX namespace under the base of the embedded document, refined by D72).
 
 ### D20. Input authority and completeness
 
@@ -669,7 +674,7 @@ The summary lists every decision, D1 to D71, in order, each with the status that
     `{base}/{name}-{version}-{UUIDv5(ns, "sbommark-revision/1\n" + sourceNamespace + "\n" + revisionDigest)}`, where
     `revisionDigest` is the SHA-256 of the RFC 8785 (JCS) canonical JSON of the canonical model projection,
     **including the extension payloads**. Different content gives a different namespace, and the same edit is
-    deterministic.
+    deterministic. The extraction writes the namespace under the base of the embedded document (refined by D72).
 - **No-op**: A same-format save with no trigger keeps the identity (the bytes may still be normalized: LF, order).
   `IsModified` is computed by comparing the revision digests, not by tracking calls.
 - **Foreign references**: Loaded `bom-ref`s and SPDXIDs are kept verbatim. Generated ids never collide with them
@@ -3336,6 +3341,65 @@ The summary lists every decision, D1 to D71, in order, each with the status that
   apply: SbomMark reads every value as text.
 - **Not changed**: the strict profile of D3, the JSON Schema of decoration files, the diagnostic codes, and the public
   API.
+
+### D72. An extracted SPDX document keeps the namespace base of the embedded document, and extract can set the base
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-20. Bug fix of GitHub issue #65, and the option
+  that the issue asks for. It refines D19 and D21; D8 is unchanged. The options type of item 4 is an owner decision of
+  2026-12-20.
+- **Context**: The embedded SPDX namespace uses the namespace base of the build (`SbomMarkNamespaceBaseUri`,
+  `generate --namespace-base`, D8). `sbommark extract` loads the embedded document and adds the SHA-512 of the package,
+  which makes a revision (D21) whose namespace is `{base}/{name}-{version}-{uuid}`. The base of a loaded model was never
+  known, because the base is a generation option and is not stored in the document, so the default
+  `https://spdx.org/spdxdocs` applied. The sidecar was unique, but it left the publisher's address space and no longer
+  matched the embedded document.
+- **Decision**:
+  1. **The sidecar keeps a new namespace.** SPDX 2.3 clause 6.5 requires a new URI for an updated document, and the
+     sidecar differs from the embedded document (it adds the subject SHA-512). The UUID rule of D21 is unchanged:
+     `UUIDv5(ns, "sbommark-revision/1\n" + embeddedNamespace + "\n" + revisionDigest)`.
+  2. **The base comes from the embedded document.** The base is the embedded `documentNamespace` without its last path
+     segment, after surrounding white space and trailing slashes are removed. SbomMark writes
+     `{base}/{uriEscape(name)}-{uriEscape(version)}-{uuid}`, and the escaped name and version hold no `/`, so for an
+     SbomMark document this is exactly the base of the build: the embedded
+     `https://github.com/demaconsulting/FileScope/sbom/DemaConsulting.FileScope-1.2.3-{uuid}` gives a sidecar under
+     `https://github.com/demaconsulting/FileScope/sbom`. For a namespace that another tool wrote, the sidecar goes under
+     the parent of the embedded document (`{base}/{name}/{version}/{guid}` gives `{base}/{name}/{version}`), in the same
+     address space.
+  3. **Fallback to the default base.** The default `https://spdx.org/spdxdocs` applies when the embedded namespace is
+     missing, is not an absolute http or https URI, has a query or a fragment, or has no path segment after the
+     authority (`https://host` or `https://host/`), or when the recovered base fails the validity rule of
+     `generate --namespace-base` (the rule behind SBM3011). A recovered base never raises SBM3011: the fallback is
+     silent, because the result is valid and clause 6.5 allows the default base.
+  4. **Explicit option.** `extract --namespace-base <uri>` and `SbomExtractOptions.NamespaceBase` set the base
+     explicitly and win over the embedded base. The option has the name and the validation of
+     `generate --namespace-base`: the value is trimmed, an empty or blank value means "not set" (the embedded base
+     applies), and an invalid value (not an absolute http or https URI, or with a query or a fragment) is SBM3011,
+     thrown after the argument checks and before the package is read, so no file is written. The option affects SPDX
+     only; it is validated also when only CycloneDX is requested, as `generate` does.
+     `NupkgSbom.Extract(packagePath, outputDirectory, formats, options)` takes the base as
+     `SbomExtractOptions.NamespaceBase`: an options type, as `NupkgSbom.Embed` takes `SbomEmbedOptions`, keeps the two
+     package operations alike and lets a later extraction option be a property instead of another overload (owner
+     decision, 2026-12-20). The three-argument overload stays and extracts with the default options.
+  5. **Determinism**: the base comes from the embedded bytes or from the caller, and the base is not part of the
+     revision digest, so the same package and options give the same bytes. An embedded namespace under the default
+     base gives the default base, so the sidecar of a package that was built without a namespace base has the same
+     bytes as before.
+  6. **MSBuild**: nothing changes. The extension never extracts; its sidecars (`SbomMarkSidecarDirectory`) are byte
+     copies of the embedded SBOMs and keep the embedded namespace.
+  7. **Scope**: only the extraction. Decorations and upgrades through `SbomDocument.Save` keep the default base for a
+     revision, because they may revise a document that another party published, under an address space that the
+     reviser does not own; the extraction revises the publisher's own embedded SBOM.
+- **Alternatives considered**: keeping the embedded namespace verbatim (rejected: clause 6.5, and two different
+  documents under one URI); always using the default base (rejected: this is the issue); storing the base in the
+  document, for example in a creator comment (rejected: it changes every generated document for information that the
+  namespace already carries); applying the derived base to every revision of a loaded document (rejected: decorations
+  and upgrades may revise a document that another party published); requiring the option (rejected: the default case of
+  the issue would stay wrong); a `string? namespaceBase` overload of `NupkgSbom.Extract` (rejected by the owner: it
+  differs from `Embed` and would need another overload for every later extraction option).
+- **Consequences**: The SPDX sidecar of a package built with a namespace base carries that base. A package built with
+  the default base gives the same bytes as before. CycloneDX sidecars are unchanged: they keep the serial number and
+  increment the version. `extract --namespace-base` lets a release move the SPDX sidecar to another base, for example
+  the address of the release assets.
 
 ## Review Disposition
 

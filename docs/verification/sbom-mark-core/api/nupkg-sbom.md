@@ -22,7 +22,8 @@ test.
   subject.
 - A consistent package verifies without findings against its embedded SBOMs and against a supplied document, and a
   changed payload file is reported by both forms.
-- `Extract` writes one file per requested format into a folder that it creates.
+- `Extract` writes one file per requested format into a folder that it creates, and passes the namespace base of
+  `SbomExtractOptions` to the extraction; default options extract as without options.
 - Every method rejects a null argument with `ArgumentNullException` and an empty package path with `ArgumentException`,
   before it touches the package.
 
@@ -40,6 +41,15 @@ report SBM6002. This scenario is tested by `NupkgSbom_Verify_EmbeddedAndSupplied
 writes a `.cdx.json` file and a `.spdx.json` file. This scenario is tested by
 `NupkgSbom_Extract_BothFormats_WritesOneFilePerFormat`.
 
+**NupkgSbom_Extract_NamespaceBase_WritesSpdxUnderBase**: Extracting SPDX with `SbomExtractOptions.NamespaceBase`
+`https://example.com/facade` writes one file whose namespace starts with that base followed by `/`. This scenario is
+tested by `NupkgSbom_Extract_NamespaceBase_WritesSpdxUnderBase`.
+
+**NupkgSbom_Extract_DefaultOptions_SameBytesAsWithoutOptions**: Default `SbomExtractOptions` have no namespace base, and
+extracting both formats of a package embedded under `https://example.com/embedded` with them writes the same bytes as
+the overload without options; the SPDX namespace stays under the embedded base. This scenario is tested by
+`NupkgSbom_Extract_DefaultOptions_SameBytesAsWithoutOptions`.
+
 **NupkgSbom_Methods_NullAndEmptyArguments_Rejected**: Every null argument of `Embed`, `ReadEmbedded`, `Verify` (both
-overloads) and `Extract` throws `ArgumentNullException`, and an empty package path throws `ArgumentException`. This
-scenario is tested by `NupkgSbom_Methods_NullAndEmptyArguments_Rejected`.
+overloads) and `Extract` (both overloads, and a null `SbomExtractOptions`) throws `ArgumentNullException`, and an empty
+package path throws `ArgumentException`. This scenario is tested by `NupkgSbom_Methods_NullAndEmptyArguments_Rejected`.

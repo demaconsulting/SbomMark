@@ -394,8 +394,8 @@ small fixture package in a temporary folder, so they need no network access and 
 - **`SbomMarkTool_ReportDependencies`** - `report` names the dependency of the fixture package.
 - **`SbomMarkTool_VerifyPackage`** - after `generate --embed`, `verify` passes on the package, and fails after the
   package is changed.
-- **`SbomMarkTool_ExtractSidecars`** - `extract` writes the sidecar SBOMs, and the CycloneDX file carries the SHA-512
-  of the package.
+- **`SbomMarkTool_ExtractSidecars`** - `extract` writes the sidecar SBOMs, the CycloneDX file carries the SHA-512
+  of the package, and the SPDX file keeps the namespace base of the embedded SBOM.
 - **`SbomMarkTool_GenerateSingleFormats`** - `generate --format cyclonedx` and `--format spdx` each write only the
   requested format.
 - **`SbomMarkTool_VerifyDetectsModifiedFile`** and **`SbomMarkTool_VerifyDetectsRemovedFile`** - `verify` fails with an
@@ -504,6 +504,27 @@ sbommark extract My.Lib.1.0.0.nupkg --output release --format all
 
 Each file is a revision of the embedded SBOM: a CycloneDX file keeps its serial number and increments its version, and
 an SPDX file gets a new namespace. A requested format that the package does not embed is an error (`SBM6001`).
+
+The new SPDX namespace stays under the namespace base of the embedded SBOM: the embedded namespace without its last
+path segment. A package built with `SbomMarkNamespaceBaseUri` (or `generate --namespace-base`) set to
+`https://github.com/demaconsulting/FileScope/sbom` embeds a namespace such as
+`https://github.com/demaconsulting/FileScope/sbom/DemaConsulting.FileScope-1.2.3-{uuid}`, and its SPDX sidecar gets
+`https://github.com/demaconsulting/FileScope/sbom/DemaConsulting.FileScope-1.2.3-{another uuid}`. For an SPDX document
+that another tool embedded, the sidecar goes under the parent of its namespace. When the embedded namespace has no
+valid `http` or `https` base (no path, another scheme, a query or a fragment), the default base
+`https://spdx.org/spdxdocs` applies. Extracting the same package always gives the same bytes.
+
+**Change in 0.2.0**: Before 0.2.0, `extract` wrote the SPDX file under the default base `https://spdx.org/spdxdocs`
+whatever the base of the embedded SBOM, so the SPDX file of a package built with a namespace base now has other bytes.
+
+`--namespace-base <uri>` sets the base of the SPDX file instead, for example the address of the release assets. It has
+the name and the rule of `generate --namespace-base`: an absolute `http` or `https` URI without a query or a fragment
+(`SBM3011` otherwise, before the package is read, so no file is written). An empty value keeps the base of the embedded
+SBOM, and the option does not change the CycloneDX file:
+
+```bash
+sbommark extract My.Lib.1.0.0.nupkg --output release --namespace-base https://example.com/releases/1.0.0
+```
 
 # SBOMs of a Folder
 
@@ -1173,7 +1194,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   license, for every package and without a review: a policy assertion ("we redistribute our dependencies under their
   declared licenses"), not an independent review. The license of a single package that a person reviewed is an
   `SbomMarkConclude` item (see *Reviewed License Conclusions*)
-- `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity` (default: SPDX default, `false`): the identity of the documents
+- `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity` (default: SPDX default, `false`): the identity of the documents;
+  `sbommark extract` keeps the namespace base in the SPDX sidecar
 - `SbomMarkSidecarDirectory` (default: none; for a project that is not SDK-style see *Visual C++ and Other Non-SDK
   Projects*): write byte copies of the embedded SBOMs to this folder
 - `SbomMarkEmbedNotices` (default: `false`): also embed `_manifest/notices/THIRD-PARTY-NOTICES.md`
@@ -2755,12 +2777,18 @@ byte for byte, and replaces the package atomically under an exclusive lock: a fa
 of the `_manifest/` folder), or returns `null`. `NupkgSbom.Verify` checks the payload of the package against the
 embedded SBOMs, or against a document that you pass, and returns the findings `SBM6001` to `SBM6005`; an empty list
 means that the SBOMs describe the package. `NupkgSbom.Extract` writes the embedded SBOMs of a final package as files
-with the SHA-512 of the package:
+with the SHA-512 of the package, and the SPDX file under the namespace base of the embedded SBOM (see *Verifying and
+Extracting*):
 
 ```csharp
 var findings = NupkgSbom.Verify(package);
 NupkgSbom.Extract(package, "release", [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+var site = new SbomExtractOptions { NamespaceBase = "https://example.com/releases/1.0.0" };
+NupkgSbom.Extract(package, "site", [SbomFormat.Spdx], site);
 ```
+
+`SbomExtractOptions.NamespaceBase` writes the SPDX file under that base instead of the base of the embedded SBOM; `null`
+(the default) or a blank value keeps the embedded base, and an invalid base throws `SBM3011` before the package is read.
 
 All three only read the package, so they work on a signed package. `Embed` and `Extract` throw
 `ArgumentOutOfRangeException` for a format that is not a defined `SbomFormat`. The options copy the lists that you give
@@ -2894,8 +2922,9 @@ source format when the data matters, or to accept the loss.
 - **SBM3009** (error): the timestamp is invalid. Remedy: use an ISO 8601 date and time in UTC, or whole epoch seconds.
 - **SBM3010** (warning): the package does not declare a license. Remedy: declare one in the project
   (`PackageLicenseExpression`) or set it with a decoration override on the subject.
-- **SBM3011** (error): the namespace base is invalid. Remedy: use an absolute `http` or `https` URI without a query or a
-  fragment.
+- **SBM3011** (error): the namespace base is invalid (`generate --namespace-base`, `SbomMarkNamespaceBaseUri`,
+  `SbomGenerationOptions.NamespaceBase`, `extract --namespace-base` or `SbomExtractOptions.NamespaceBase`).
+  Remedy: use an absolute `http` or `https` URI without a query or a fragment.
 - **SBM3012** (error): a payload path is unsafe (it leaves the package) or differs from another only by case. Remedy:
   fix the package; treat a package from an untrusted source with care.
 - **SBM3013** (info): build-only packages were left out of the SBOM, because of `--build-dependencies exclude`. Remedy:

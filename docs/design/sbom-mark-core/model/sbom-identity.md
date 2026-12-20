@@ -79,7 +79,8 @@ an *upgrade* when the target version differs from the source version. The rule i
   version (1 when absent) plus 1; `IsRevision` is true.
 - **SPDX revision** (same family, modified or upgraded): the namespace is `{base}/{name}-{version}-{uuid}` with
   `uuid = UUIDv5(Namespace, "sbommark-revision/1\n" + sourceNamespace + "\n" + currentDigest)`; the base is
-  `model.NamespaceBase` or the default base, and the name and version are those of the subject (escaped);
+  `model.NamespaceBase` or the default base (null for a loaded model unless the caller sets it, as the extraction does
+  with the base of the embedded document [D72]), and the name and version are those of the subject (escaped);
   `IsRevision` is true.
 - **CycloneDX to SPDX**: the namespace is `{base}/{name}-{version}-{uuid}`, where the UUID is the lowercased source
   serial UUID (without `urn:uuid:`), or, when the model was modified, `UUIDv5(Namespace, "sbommark-revision/1\n" +

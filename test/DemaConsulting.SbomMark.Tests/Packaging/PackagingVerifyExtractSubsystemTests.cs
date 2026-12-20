@@ -149,4 +149,72 @@ public class PackagingVerifyExtractSubsystemTests
             Assert.Equal(File.ReadAllBytes(file), stream.ToArray());
         }
     }
+
+    /// <summary>
+    ///     Proves that the SPDX sidecar of a package that was generated under a namespace base gets a new namespace
+    ///     under that base, the same bytes on every run, and that the CycloneDX sidecar keeps its serial number.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Extract_EmbeddedNamespaceBase_KeptInSpdxSidecar()
+    {
+        // Arrange: a package whose embedded SBOMs were generated under a namespace base
+        const string namespaceBase = "https://example.com/project/sbom";
+        using var fixture = new VerifyFixture(namespaceBase);
+        var first = Path.Join(fixture.Folder, "first");
+        var second = Path.Join(fixture.Folder, "second");
+        var name = Path.GetFileNameWithoutExtension(fixture.Package);
+
+        // Act: extract twice
+        NupkgSbom.Extract(fixture.Package, first, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+        NupkgSbom.Extract(fixture.Package, second, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+
+        // Assert: the SPDX sidecar is a new document under the base of the embedded document
+        using var embeddedSpdx = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.SpdxPath));
+        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Join(first, name + ".spdx.json")));
+        var embeddedNamespace = embeddedSpdx.RootElement.GetProperty("documentNamespace").GetString()!;
+        var extractedNamespace = extractedSpdx.RootElement.GetProperty("documentNamespace").GetString()!;
+        Assert.StartsWith(namespaceBase + "/", embeddedNamespace, StringComparison.Ordinal);
+        Assert.StartsWith(namespaceBase + "/", extractedNamespace, StringComparison.Ordinal);
+        Assert.NotEqual(embeddedNamespace, extractedNamespace);
+
+        // Assert: the CycloneDX sidecar keeps its serial number, and both runs give the same bytes
+        using var embedded = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.CycloneDxPath));
+        using var extracted = JsonDocument.Parse(File.ReadAllText(Path.Join(first, name + ".cdx.json")));
+        Assert.Equal(embedded.RootElement.GetProperty("serialNumber").GetString(), extracted.RootElement.GetProperty("serialNumber").GetString());
+        foreach (var file in Directory.GetFiles(first))
+        {
+            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Join(second, Path.GetFileName(file))));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a namespace base that the caller gives places the SPDX sidecar under it instead of the base of
+    ///     the embedded document, and that an invalid base is SBM3011 with nothing written.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Extract_NamespaceBaseOption_SetsBaseOrRejectsInvalid()
+    {
+        // Arrange: a package whose embedded SBOMs were generated under one base
+        using var fixture = new VerifyFixture("https://example.com/project/sbom");
+        var output = Path.Join(fixture.Folder, "release");
+        var rejected = Path.Join(fixture.Folder, "rejected");
+        var name = Path.GetFileNameWithoutExtension(fixture.Package);
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "https://example.com/releases/1.0.0" });
+        var exception = Assert.Throws<SbomException>(() =>
+            NupkgSbom.Extract(fixture.Package, rejected, [SbomFormat.CycloneDx, SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "file:///tmp/sbom" }));
+
+        // Assert: the SPDX sidecar is under the caller's base and still a revision of the embedded document
+        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Join(output, name + ".spdx.json")));
+        Assert.StartsWith(
+            "https://example.com/releases/1.0.0/Fixture.Lib-1.0.0-",
+            extractedSpdx.RootElement.GetProperty("documentNamespace").GetString(),
+            StringComparison.Ordinal);
+        Assert.Equal(fixture.PackageSha512(), SbomDocument.Load(Path.Join(output, name + ".spdx.json")).Model.Subject!.Hashes[HashAlgorithmId.Sha512]);
+
+        // Assert: an invalid base is a coded error and nothing is written
+        Assert.Equal("SBM3011", exception.Diagnostics[0].Code);
+        Assert.False(Directory.Exists(rejected));
+    }
 }

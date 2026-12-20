@@ -20,8 +20,8 @@ Reporting subsystem. The subsystem contains these units, each with its own unit 
   Design*)
 - `SbomDecoration` (implemented in PR 7; see *DecorationFileReader Design*)
 - `NupkgSbom` (the public facade of the Packaging subsystem: `Embed`, with `SbomEmbedOptions`, `ReadEmbedded`, `Verify`
-  and `Extract`; implemented; see *NupkgSbom Design*, and *NupkgEmbedder Design*, *NupkgVerifier Design* and
-  *NupkgExtractor Design* in the Packaging subsystem for the units behind it)
+  and `Extract`, with `SbomExtractOptions`; implemented; see *NupkgSbom Design*, and *NupkgEmbedder Design*,
+  *NupkgVerifier Design* and *NupkgExtractor Design* in the Packaging subsystem for the units behind it)
 - `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity` and `SbomFormat`, the internal
   `DiagnosticCatalog` and `DiagnosticList`; implemented, see *SbomDiagnostic Design*)
 
@@ -33,22 +33,22 @@ the core library PR (PR 3 and PR 4 for documents and formats, PR 5 for generatio
 PR 3 implements the public types `SbomFormat`, `SbomSeverity`, `SbomDiagnostic`, `SbomException`, `SbomDocument` and
 `ComponentInfo` with the members shown, except the `SbomDocument` members marked with a later PR. `SbomException` also
 has the three standard exception constructors (`SbomException()`, `SbomException(string)` and
-`SbomException(string, Exception)`), which create an exception without diagnostics; the library itself always throws
-it with diagnostics. PR 5 adds `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`,
-`SbomGenerationResult`, `SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`) and
-`SbomNoticesOptions`, and the two `SbomDocument` methods `WriteDependencyReport` and `WriteThirdPartyNotices`. The
-options of PR 5 are plain data: the subject kind is a string (`library` by default) because the neutral component kind
-stays internal, so the enumeration `SbomComponentKind` of the sketch is not added; the timestamps, the namespace base
-and the author and manufacturer URLs are strings; and the generator options hold no folder, MSI, decoration or
-conformance member yet (the sketch marks them with the PR that adds them). PR 6 adds `NupkgSbom.Embed` with
-`SbomEmbedOptions` (the formats, the optional notices and the cancellation token, which is a member of the options so
-that the method has no optional parameter), and the two cross-check members `ExpectedName` and `ExpectedVersion` of
-`SbomGenerationOptions`. PR 9 adds `NupkgSbom.ReadEmbedded`, `Verify` (with an overload that takes the `SbomDocument` to
-check against) and `Extract`, and the options `PayloadDirectory`, `SubjectName` and `SubjectVersion` of
-`SbomGenerationOptions` for the SBOM of a folder. The class `SbomMarkLibrary` (its `Version` property) is public:
-SbomMarkTool and SbomMarkMsbuild print its version (see *SbomMarkLibrary Design*). Every other type of the
-sketch is planned. `PublicAPI.Unshipped.txt` lists the implemented public API, so every public change shows in the
-diff [D15].
+`SbomException(string, Exception)`), which create an exception without diagnostics; the library itself always throws it
+with diagnostics. PR 5 adds `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`, `SbomGenerationResult`,
+`SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`) and `SbomNoticesOptions`, and the two
+`SbomDocument` methods `WriteDependencyReport` and `WriteThirdPartyNotices`. The options of PR 5 are plain data: the
+subject kind is a string (`library` by default) because the neutral component kind stays internal, so the enumeration
+`SbomComponentKind` of the sketch is not added; the timestamps, the namespace base and the author and manufacturer URLs
+are strings; and the generator options hold no folder, MSI, decoration or conformance member yet (the sketch marks them
+with the PR that adds them). PR 6 adds `NupkgSbom.Embed` with `SbomEmbedOptions` (the formats, the optional notices and
+the cancellation token, which is a member of the options so that the method has no optional parameter), and the two
+cross-check members `ExpectedName` and `ExpectedVersion` of `SbomGenerationOptions`. PR 9 adds `NupkgSbom.ReadEmbedded`,
+`Verify` (with an overload that takes the `SbomDocument` to check against) and `Extract`, and the options
+`PayloadDirectory`, `SubjectName` and `SubjectVersion` of `SbomGenerationOptions` for the SBOM of a folder.
+`SbomExtractOptions` (the namespace base of the SPDX file, D72) is the options type of `Extract`, as `SbomEmbedOptions`
+is of `Embed`. The class `SbomMarkLibrary` (its `Version` property) is public: SbomMarkTool and SbomMarkMsbuild print
+its version (see *SbomMarkLibrary Design*). Every other type of the sketch is planned. `PublicAPI.Unshipped.txt` lists
+the implemented public API, so every public change shows in the diff [D15].
 
 ```csharp
 namespace DemaConsulting.SbomMark;
@@ -189,9 +189,12 @@ public static class NupkgSbom
     // PR 9: SBM6001 to SBM6005; the overload checks against a document that the caller supplies
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath);
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath, SbomDocument document);
-    // PR 9; adds the artifact SHA-512 (a revision) [D19]
+    // PR 9; adds the artifact SHA-512 (a revision) [D19]; the SPDX file keeps the embedded namespace base [D72]
     public static IReadOnlyList<SbomDiagnostic> Extract(string packagePath, string outputDirectory,
         IReadOnlyList<SbomFormat> formats);
+    // the options choose the namespace base of the SPDX file, as SbomEmbedOptions does for Embed [D72]
+    public static IReadOnlyList<SbomDiagnostic> Extract(string packagePath, string outputDirectory,
+        IReadOnlyList<SbomFormat> formats, SbomExtractOptions options);
 }
 
 public sealed class SbomEmbedOptions                                                // PR 6
@@ -199,6 +202,11 @@ public sealed class SbomEmbedOptions                                            
     public IReadOnlyList<SbomFormat> Formats { get; init; } = [SbomFormat.CycloneDx, SbomFormat.Spdx];
     public SbomNoticesOptions? Notices { get; init; }     // not null: also embed the third-party notices [D25]
     public CancellationToken CancellationToken { get; init; }   // cancels before the package is replaced [D19]
+}
+
+public sealed class SbomExtractOptions                                              // D72
+{
+    public string? NamespaceBase { get; init; }   // SPDX only; null or blank: the embedded base; invalid: SBM3011
 }
 
 public sealed class SbomCheckOptions                                                // PR 8
@@ -351,7 +359,8 @@ The generation codes (3xxx):
 - **SBM3009** (error) *(PR 5)*: the timestamp is invalid.
 - **SBM3010** (warning) *(PR 5)*: the license of the package is not declared.
 - **SBM3011** (error) *(PR 5)*: the namespace base is invalid (not an absolute http or https URI, or with a query or
-  fragment).
+  fragment). Also raised by extract for an invalid namespace base of the SPDX file (`extract --namespace-base`,
+  `SbomExtractOptions.NamespaceBase`), before the package is read [D72].
 - **SBM3012** (error) *(PR 5)*: a payload path is unsafe or differs from another only by case [D12].
 - **SBM3013** (info) *(PR 5)*: build-only packages were left out of the SBOM because `IncludeBuildDependencies` is off
   (names listed) [D6].

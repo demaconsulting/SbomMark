@@ -93,6 +93,57 @@ public class NupkgSbomTests
     }
 
     /// <summary>
+    ///     Proves that the facade passes a namespace base to the extraction: the SPDX file is written under it.
+    /// </summary>
+    [Fact]
+    public void NupkgSbom_Extract_NamespaceBase_WritesSpdxUnderBase()
+    {
+        // Arrange: a package that embeds its SBOMs under the default base
+        using var fixture = new VerifyFixture();
+        var output = Path.Join(fixture.Folder, "based");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx], new SbomExtractOptions { NamespaceBase = "https://example.com/facade" });
+
+        // Assert: the one SPDX file has its namespace under the base
+        var file = Assert.Single(Directory.GetFiles(output));
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+        Assert.StartsWith(
+            "https://example.com/facade/",
+            json.RootElement.GetProperty("documentNamespace").GetString(),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that default extraction options keep the namespace base of the embedded document: the files have the
+    ///     same bytes as those of the overload without options.
+    /// </summary>
+    [Fact]
+    public void NupkgSbom_Extract_DefaultOptions_SameBytesAsWithoutOptions()
+    {
+        // Arrange: a package that embeds its SBOMs under a base, and default options
+        using var fixture = new VerifyFixture("https://example.com/embedded");
+        var plain = Path.Join(fixture.Folder, "plain");
+        var defaults = Path.Join(fixture.Folder, "defaults");
+        var options = new SbomExtractOptions();
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, plain, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+        NupkgSbom.Extract(fixture.Package, defaults, [SbomFormat.CycloneDx, SbomFormat.Spdx], options);
+
+        // Assert: no base is set by default, and both files are the same as without options
+        Assert.Null(options.NamespaceBase);
+        var name = Path.GetFileNameWithoutExtension(fixture.Package);
+        Assert.Equal(File.ReadAllBytes(Path.Join(plain, name + ".cdx.json")), File.ReadAllBytes(Path.Join(defaults, name + ".cdx.json")));
+        Assert.Equal(File.ReadAllBytes(Path.Join(plain, name + ".spdx.json")), File.ReadAllBytes(Path.Join(defaults, name + ".spdx.json")));
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(defaults, name + ".spdx.json")));
+        Assert.StartsWith(
+            "https://example.com/embedded/",
+            json.RootElement.GetProperty("documentNamespace").GetString(),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that every method of the facade rejects a null argument with an <see cref="ArgumentNullException"/>,
     ///     and an empty path with an <see cref="ArgumentException"/>, before it touches the package.
     /// </summary>
@@ -115,11 +166,17 @@ public class NupkgSbomTests
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(null!, "out", [SbomFormat.Spdx]));
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(missing, null!, [SbomFormat.Spdx]));
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(missing, "out", null!));
+        var based = new SbomExtractOptions { NamespaceBase = "https://example.com/sbom" };
+        Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(null!, "out", [SbomFormat.Spdx], based));
+        Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(missing, null!, [SbomFormat.Spdx], based));
+        Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(missing, "out", null!, based));
+        Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(missing, "out", [SbomFormat.Spdx], null!));
 
         // Act and assert: empty paths
         Assert.Throws<ArgumentException>(() => NupkgSbom.ReadEmbedded(" "));
         Assert.Throws<ArgumentException>(() => NupkgSbom.Verify(" "));
         Assert.Throws<ArgumentException>(() => NupkgSbom.Embed(" ", document, new SbomEmbedOptions()));
         Assert.Throws<ArgumentException>(() => NupkgSbom.Extract(" ", "out", [SbomFormat.Spdx]));
+        Assert.Throws<ArgumentException>(() => NupkgSbom.Extract(" ", "out", [SbomFormat.Spdx], new SbomExtractOptions()));
     }
 }

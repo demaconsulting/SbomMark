@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Security.Cryptography;
+using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Packaging;
@@ -29,7 +30,9 @@ namespace DemaConsulting.SbomMark.Packaging;
 /// <remarks>
 ///     The package is read and never modified, so a signed package works. The extracted document is a revision of the
 ///     embedded one (decision D21): a CycloneDX document keeps its serial number and increments its version, and an
-///     SPDX document gets a new namespace. Stateless and thread-safe.
+///     SPDX document gets a new namespace under the namespace base of the embedded document, or under the base that the
+///     caller gives (decision D72), so the sidecar stays in the address space that the publisher chose. Stateless and
+///     thread-safe.
 /// </remarks>
 internal static class NupkgExtractor
 {
@@ -53,16 +56,26 @@ internal static class NupkgExtractor
     /// <param name="packagePath">The package path.</param>
     /// <param name="outputDirectory">The folder that receives the files; it is created when it does not exist.</param>
     /// <param name="formats">The formats to write; not empty.</param>
+    /// <param name="options">
+    ///     The extraction options. <see cref="SbomExtractOptions.NamespaceBase"/> is the namespace base of the extracted
+    ///     SPDX document, which wins over the base of the embedded document (decision D72); null, empty or blank for the
+    ///     base of the embedded document. Surrounding white space is removed. It must be an absolute http or https URI
+    ///     without a query or a fragment, the rule of the generate command; it does not affect a CycloneDX document, but
+    ///     it is checked also when only CycloneDX is requested.
+    /// </param>
     /// <returns>The diagnostics of the writers.</returns>
     /// <exception cref="ArgumentException">Thrown when the path or the folder is empty or the format list is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the format list holds a value that is not defined.</exception>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM3007 when the package is missing or not a zip archive, with SBM6001 when it embeds no SBOM of a
-    ///     requested format, and with SBM1002 to SBM1004 when an embedded SBOM is invalid. No file is written then.
+    ///     Thrown with SBM3011 when the namespace base is invalid (checked before the package is read), with SBM3007 when
+    ///     the package is missing or not a zip archive, with SBM6001 when it embeds no SBOM of a requested format, and
+    ///     with SBM1002 to SBM1004 when an embedded SBOM is invalid. No file is written then.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> Extract(
         string packagePath,
         string outputDirectory,
-        IReadOnlyList<SbomFormat> formats)
+        IReadOnlyList<SbomFormat> formats,
+        SbomExtractOptions options)
     {
         if (string.IsNullOrWhiteSpace(outputDirectory))
         {
@@ -83,6 +96,13 @@ internal static class NupkgExtractor
                 "The format is not a defined SbomFormat value.");
         }
 
+        // Check the caller's base by the rule of the generate command before the package is read, so nothing is written
+        var explicitBase = GenerationEngine.Clean(options.NamespaceBase);
+        if (explicitBase != null && !GenerationEngine.IsValidNamespaceBase(explicitBase))
+        {
+            throw DiagnosticCatalog.Exception("SBM3011", options.NamespaceBase, null, null);
+        }
+
         var fullPath = NupkgVerifier.RequireFile(packagePath);
         var sboms = NupkgVerifier.ReadAll(fullPath);
 
@@ -101,11 +121,19 @@ internal static class NupkgExtractor
 
         // Add the hash of the final package as the hash of the deployable component, which makes a revision
         var hash = ContentHashes.ToHex(HashOf(fullPath));
-        foreach (var (_, sbom) in selected)
+        foreach (var (format, sbom) in selected)
         {
-            var subject = sbom.Document.Model.Subject ??
+            var model = sbom.Document.Model;
+            var subject = model.Subject ??
                           throw DiagnosticCatalog.Exception("SBM1003", "the SBOM describes no component", sbom.EntryName, null);
             subject.Hashes.Add(HashAlgorithmId.Sha512, hash);
+
+            // The SPDX revision gets its new namespace under the caller's base, else under the base of the embedded
+            // document (decision D72); the base is not part of the revision digest, so the UUID does not depend on it
+            if (format == SbomFormat.Spdx)
+            {
+                model.NamespaceBase = explicitBase ?? NamespaceBaseOf(model.SourceIdentity?.SpdxNamespace);
+            }
         }
 
         Directory.CreateDirectory(outputDirectory);
@@ -116,6 +144,44 @@ internal static class NupkgExtractor
         }
 
         return diagnostics;
+    }
+
+    /// <summary>
+    ///     Recovers the namespace base of an SPDX document from its namespace (decision D72).
+    /// </summary>
+    /// <remarks>
+    ///     The base is not stored in a document; SbomMark writes the namespace <c>{base}/{name}-{version}-{uuid}</c>
+    ///     with the name and version escaped, so they hold no <c>/</c> and the namespace without its last path segment
+    ///     is exactly the base of the build. For a namespace that another tool wrote, the result is the parent of the
+    ///     document, so the revision stays next to it in the same address space. The rule is deterministic: it reads
+    ///     only the text of the namespace. Pure and thread-safe.
+    /// </remarks>
+    /// <param name="documentNamespace">The namespace of the embedded SPDX document; null or blank when it has none.</param>
+    /// <returns>
+    ///     The namespace without its last path segment, after surrounding white space and trailing slashes are removed;
+    ///     null, which selects the default base, when the namespace is missing, is not an absolute http or https URI,
+    ///     has a query or a fragment, or has no path segment after the authority.
+    /// </returns>
+    internal static string? NamespaceBaseOf(string? documentNamespace)
+    {
+        // The namespace itself must be valid as a base: an absolute http or https URI without a query or a fragment
+        var text = documentNamespace?.Trim().TrimEnd('/');
+        if (string.IsNullOrEmpty(text) || !GenerationEngine.IsValidNamespaceBase(text))
+        {
+            return null;
+        }
+
+        // Cut the last path segment; a namespace whose only slashes are those of the scheme has none to cut
+        var authorityStart = text.IndexOf("://", StringComparison.Ordinal) + "://".Length;
+        var lastSlash = text.LastIndexOf('/');
+        if (lastSlash < authorityStart)
+        {
+            return null;
+        }
+
+        // The parent must still be a valid base, as the generate command requires of the base that it is given
+        var candidate = text[..lastSlash].TrimEnd('/');
+        return candidate.Length > authorityStart && GenerationEngine.IsValidNamespaceBase(candidate) ? candidate : null;
     }
 
     /// <summary>
