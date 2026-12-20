@@ -396,9 +396,8 @@ public class NupkgVerifierTests
         var verify = Assert.Throws<SbomException>(() => NupkgSbom.Verify(fixture.Package));
 
         // Assert
-        foreach (var ex in new[] { read, verify })
+        foreach (var diagnostic in new[] { read, verify }.Select(ex => Assert.Single(ex.Diagnostics)))
         {
-            var diagnostic = Assert.Single(ex.Diagnostics);
             Assert.Equal("SBM3007", diagnostic.Code);
             Assert.Contains("_manifest/cyclonedx_1.6/manifest.cdx.json", diagnostic.Message, StringComparison.Ordinal);
             Assert.Contains("16 MiB", diagnostic.Message, StringComparison.Ordinal);

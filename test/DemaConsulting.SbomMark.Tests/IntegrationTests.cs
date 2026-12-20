@@ -1132,10 +1132,15 @@ public partial class IntegrationTests
 
         // Act
         var codes = damaged.Keys
-            .Select(json => Assert.Throws<SbomException>(() => SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))))
+            .Select(json =>
+            {
+                using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+                return Assert.Throws<SbomException>(() => SbomDocument.Load(stream));
+            })
             .Select(ex => ex.Diagnostics.Single().Code)
             .ToList();
-        var document = SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(many)));
+        using var manyStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(many));
+        var document = SbomDocument.Load(manyStream);
         var saved = Save(document, SbomFormat.Spdx);
 
         // Assert
@@ -1158,9 +1163,12 @@ public partial class IntegrationTests
         using var fixture = new Packaging.EmbedFixture();
         Packaging.HostileArchive.AddExpandingEntry(fixture.Package, "_manifest/cyclonedx_1.6/manifest.cdx.json", (16L * 1024 * 1024) + 1);
 
+        using var beyondStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(65)));
+        using var atLimitStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(64)));
+
         // Act
-        var beyond = SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(65))));
-        var atLimit = SbomDocument.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Document(64))));
+        var beyond = SbomDocument.Load(beyondStream);
+        var atLimit = SbomDocument.Load(atLimitStream);
         var oversize = Assert.Throws<SbomException>(() => NupkgSbom.ReadEmbedded(fixture.Package));
 
         // Assert

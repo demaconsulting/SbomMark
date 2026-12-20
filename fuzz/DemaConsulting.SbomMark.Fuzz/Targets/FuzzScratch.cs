@@ -56,7 +56,7 @@ internal sealed class FuzzScratch : IDisposable
     public FuzzScratch()
     {
         var baseFolder = Environment.GetEnvironmentVariable(ScratchVariable) is { Length: > 0 } configured ? configured : Path.GetTempPath();
-        var number = Interlocked.Increment(ref _counter);
+        var number = NextNumber();
         Root = Path.Join(baseFolder, $"sbommark-fuzz-{Environment.ProcessId}-{number}");
         Directory.CreateDirectory(Root);
     }
@@ -65,6 +65,13 @@ internal sealed class FuzzScratch : IDisposable
     ///     Gets the full path of the scratch folder.
     /// </summary>
     public string Root { get; }
+
+    /// <summary>
+    ///     Gets the next number of a scratch folder of this process. The counter is process-wide, so scratch folders
+    ///     created in parallel (the replay tests) never share a name.
+    /// </summary>
+    /// <returns>The number, unique in this process.</returns>
+    private static int NextNumber() => Interlocked.Increment(ref _counter);
 
     /// <summary>
     ///     Writes bytes to a file of the scratch folder, creating its folders.
