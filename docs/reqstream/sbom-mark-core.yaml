@@ -945,7 +945,8 @@ sections:
         title: >-
           The library shall report a damaged or hostile SBOM, license expression, decoration variable file, decoration
           or license policy pattern, package, assets file or dependency manifest with a coded diagnostic other than the
-          internal error SBM9001, thrown or returned, without ending the process, stalling or exhausting memory.
+          internal error SBM9001, thrown or returned, without ending the process, and shall match decoration and license
+          policy patterns in time linear in the text that they are matched against.
         tags: [system]
         justification: |
           SbomMark reads files that its caller does not control: the SBOMs and packages of suppliers, the restore files
@@ -953,6 +954,11 @@ sections:
           be an error that names the file and its problem, never a crash of the build, a stall, or an internal error
           that hides what is wrong. Fuzz testing found the inputs that broke this rule; the rule follows decision D73
           (see the Design Decisions document).
+
+          The size of the input is limited only where SbomMarkCore-System-FixedInputLimits and the restore and variable
+          file limits name a limit: the reads from packages and trusted package folders, and the structure that the
+          parsers accept. A file that the caller names directly (an SBOM to load, a decoration or license policy file,
+          the dependency manifests of a payload folder) is read whole and is not size-limited yet (decision D73).
         children:
           - SbomMarkCore-Model-LongExpressions
           - SbomMarkCore-Formats-UnreadableValues

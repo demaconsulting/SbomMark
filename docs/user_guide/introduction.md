@@ -2801,10 +2801,14 @@ package, set `SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `Subjec
 
 SbomMark reads files that you may not control: the SBOMs and packages of your suppliers, the restore files of a build,
 and decoration, variable and license policy files from a shared repository or a pull request. A damaged or hostile file
-is reported with the diagnostic code of its problem, like any other invalid input, and never ends the process, stalls
-the build or exhausts its memory. The internal error `SBM9001` means a defect of SbomMark, never a property of your
-input; report it with the file that caused it. The readers are fuzz tested with SharpFuzz and libFuzzer, and every input
-that once broke them is part of the tests (see `fuzz/README.md` in the repository).
+is reported with the diagnostic code of its problem, like any other invalid input, and never ends the process; patterns
+cannot stall a run. The reads from packages and trusted package folders, and the restore, variable and input SBOM
+files, are limited in size, and the nesting of JSON and YAML is limited (see *Fixed Limits*). An SBOM that you load, a
+decoration file, a license policy file and the `*.deps.json` files of a folder that you describe are read whole and are
+not size-limited yet: check the size of such a file from an untrusted source before you pass it to SbomMark. The
+internal error `SBM9001` means a defect of SbomMark, never a property of your input; report it with the file that
+caused it. The readers are fuzz tested with SharpFuzz and libFuzzer, and every input that once broke them is part of
+the tests (see `fuzz/README.md` in the repository).
 
 - An SBOM whose strings escape a surrogate without its pair (`"\uD800"`, which JSON allows but which is not text) is
   `SBM1002`; an SBOM with a null element in an array that its format defines, or a CycloneDX timestamp that is not a
@@ -2851,8 +2855,9 @@ a file or an archive header claims), and input beyond it is reported with the co
 | SBOM embedded in a package that is read, verified or extracted | 16 MiB | `SBM3007` |
 | SBOMs read from one package that is read, verified or extracted | 32 files, 32 MiB in total | `SBM3007` |
 
-See *YAML Version and Limits* for the rules of the YAML files and *Embedded SBOMs of Dependencies* for the search of a
-dependency package.
+The files that you name directly (an SBOM that you load, a decoration file, a license policy file, and the `*.deps.json`
+files of a folder that you describe) have no size limit yet, only the nesting limits of the table. See *YAML Version and
+Limits* for the rules of the YAML files and *Embedded SBOMs of Dependencies* for the search of a dependency package.
 
 **Change in 0.2.0**: the limits of license expressions and of the SBOMs embedded in a package that is read, verified or
 extracted are new, and an SBOM of such a package that is not used is no longer read.

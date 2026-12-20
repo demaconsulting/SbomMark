@@ -551,10 +551,16 @@ package, accept every exported CycloneDX document and reject the negative contro
 independent evidence that the library writes valid CycloneDX 1.6. This scenario is tested by the FileAssert test
 `PythonJsonSchema_Corpus_Validated` in `.fileassert.yaml`.
 
+The hostile input scenarios below and the fixed limits scenario cover the coded diagnostics of damaged and hostile
+input, the structural limits of the parsers (nesting and license expressions) and the bounded reads from packages. The
+size of a file that the caller names directly (an SBOM to load, a decoration or license policy file, the dependency
+manifests of a payload folder) is not limited (decision D73), and no scenario tests it.
+
 **SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes**: A CycloneDX document with a null component, an SPDX document
-with a null package and a CycloneDX document whose timestamp holds NUL characters are each rejected with SBM1003, and one whose component name escapes a surrogate without
-its pair with SBM1002, never SBM9001; a component with 20,000 license entries loads, and the SPDX document saved from it
-holds the conjunction of the 20,000 licenses. This scenario is tested by
+with a null package and a CycloneDX document whose timestamp holds NUL characters are each rejected with SBM1003, and
+one whose component name escapes a surrogate without its pair with SBM1002, never SBM9001; a component with 20,000
+license entries loads, and the SPDX document saved from it holds the conjunction of the 20,000 licenses. This scenario
+is tested by
 `SbomMarkCore_Load_HostileSboms_ReportedWithTheirCodes`.
 
 **SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes**: A CycloneDX license expression in 65 levels of

@@ -274,7 +274,8 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   is SBM3007; glob and policy patterns are matched by the non-backtracking engine (a pattern too large for it is an
   invalid value); assets and dependency manifest entries without an identity are malformed; purl subpath segments that
   decode to dots are dropped. Readers of untrusted input are fuzz tested with SharpFuzz and libFuzzer. No new diagnostic
-  code and no public API change.
+  code and no public API change. The direct reads of files that the caller names (an SBOM to load, a decoration or
+  license policy file, the dependency manifests of a payload folder) are not size-limited yet (GitHub issue #71).
 
 ## Decisions
 
@@ -3467,6 +3468,14 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   8. **Fuzz testing.** The readers of untrusted input are fuzz tested by a harness outside the solution, a scheduled
      workflow, and a replay of every committed seed in the normal test run; every finding is kept as a regression seed
      and a unit test.
+  9. **Scope.** The size limits cover the reads from packages and trusted package folders, the restore files, the
+     variable files and the input SBOMs (D71, D73), and the parsers bound the structure of every JSON and YAML text and
+     of license expressions. The direct reads of files that the caller names are not size-limited: `SbomDocument.Load`
+     (a path or a stream), `SbomDecoration.Load`, `LicensePolicy.Load`, and `DepsFile.Read` for the dependency
+     manifests of a payload folder read the whole file. Bounding them, and the time of the reference view of a loaded
+     SBOM (`SbomDocument.BuildView`), which grows with the square of the number of elements, is tracked in GitHub issue
+     #71, after 0.2.0 (amended 2026-12-20 after review: the first text claimed that every read of untrusted input is
+     bounded).
 - **Alternatives considered**: catching `InvalidOperationException` and `NullReferenceException` in the readers
   (rejected: it would hide real defects; the values are refused before the readers instead); a limit on the number of
   terms of a license expression (rejected: balanced trees make any number of terms safe, and real SBOMs join hundreds of
@@ -3482,7 +3491,8 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   dependency manifest whose library has no identity is SBM3001 or SBM3019 instead of SBM9001. A pattern with many
   wildcards no longer times out, and one with about a thousand wildcards is SBM4009 or SBM7305. The tree shape of a
   parsed license expression changes; its text does not. A package URL whose subpath has a segment `%2E` or `%2E%2E`
-  loses that segment.
+  loses that segment. A file that the caller names directly can still be as large as the memory of the process allows
+  until GitHub issue #71 bounds it; the user guide says so.
 - **Not changed**: the diagnostic codes and their texts, the public API, the canonical text of license expressions, and
   every limit of D71.
 

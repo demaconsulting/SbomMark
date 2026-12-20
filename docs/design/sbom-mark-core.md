@@ -345,8 +345,13 @@ See the subsystem documents for the detail of each step.
   matched by the non-backtracking engine.
   The readers of untrusted input are fuzz tested (SharpFuzz and libFuzzer, see `fuzz/README.md`); every finding is a
   regression seed that the core library tests replay.
-- **Fixed limits**: every read of untrusted input is bounded by a fixed, non-configurable limit, enforced on the bytes
-  or the structure actually read and reported as an ordinary diagnostic:
+- **Fixed limits**: the reads from a package and from a trusted package folder, the restore files, the variable files
+  and the input SBOMs are bounded by fixed, non-configurable limits, enforced on the bytes actually read, and the
+  parsers bound the structure of every JSON and YAML text (nesting, alias expansion) and of license expressions; input
+  beyond a limit is reported as an ordinary diagnostic (see the table). The direct reads of files that the caller names
+  (`SbomDocument.Load`, `SbomDecoration.Load`, `LicensePolicy.Load`, and `DepsFile.Read` for the dependency manifests
+  of a payload folder) read the whole file and are not size-limited yet; only their structure is bounded (GitHub issue
+  #71, decision D73):
 
   | Limit | Value | Owner | Beyond the limit |
   | :---- | :---- | :---- | :--------------- |

@@ -24,6 +24,10 @@ library driven by one input:
   fails the test and names the seed) but do not isolate memory exhaustion: that is caught by the scheduled libFuzzer
   runs, not by the normal test run.
 
+An input is at most 256 KiB (`-max_len`, see *Running*), so the campaign does not exercise the size of a file. A small
+package can still expand to gigabytes, which the `nupkg` target covers; the size limits of decision D73 are proven by
+unit tests, and the reads that are not size-limited yet are listed under *Open Items*.
+
 **SharpFuzz** instruments the assemblies under test (the SbomMark core library, SharpYaml, FileScope), so that
 **libFuzzer** (`libfuzzer-dotnet`) can mutate inputs toward new branches. The assembly that holds the loop
 (`DemaConsulting.SbomMark.Fuzz`) must never be instrumented: that crashes the process at start-up. The target code is
@@ -216,6 +220,31 @@ Found by the first final campaign run (fixed, then the campaign was run again on
 The probes that the seed generator writes for the YAML bounds of decision D71 (nesting beyond 64 levels, an alias
 fan-out) are handled, as are the XML probes (a DTD, an undecodable encoding declaration).
 
+Found by the review of the pull request (fixed, then the affected targets were run again, run 7 below):
+
+- The detector refused a null element of any array, so an extension member such as `"x-top":[null]` was SBM1003
+  instead of being kept. Now only the arrays that the format types define refuse it. Probes:
+  `cyclonedx/probe-extension-null.seed`, `spdx/probe-extension-null.seed`.
+- The read of the embedded SBOMs of a package held every SBOM entry of `_manifest/` (each up to 16 MiB) before it
+  selected the ones to use, so a package of many SBOMs just under the limit could exhaust memory. Now the entries are
+  selected by name first and at most 32 SBOMs and 32 MiB in total are read (SBM3007). Seed:
+  `nupkg/many-manifest-sboms.seed`.
+
+## Open Items
+
+These items were found while hardening SbomMark against hostile input and need more than a local fix. They are
+tracked in GitHub issue #71, after 0.2.0 (decision D73, item 9):
+
+- The direct reads of files that the caller names are not size-limited: `SbomDocument.Load` (a path or a stream),
+  `SbomDecoration.Load`, `LicensePolicy.Load`, and `DepsFile.Read` for the `*.deps.json` files of a payload folder read
+  the whole file. Only their structure (nesting, alias expansion) is bounded.
+- The reference view of a loaded SBOM (`SbomDocument.BuildView`) takes time that grows with the square of the number of
+  elements, so a large SBOM is slow to load.
+- `NupkgSbom` has no safety net that turns an unexpected exception into SBM9001, unlike the other entry points of the
+  public API.
+- The bytes that a generation or a verification hashes are not budgeted: a package with large payload entries is
+  hashed whole.
+
 ## Campaign Results
 
 The campaign ran in WSL (Ubuntu 24.04 on WSL2, 28 cores, the .NET 11.0.101 SDK, the harness rolled forward to the .NET
@@ -242,11 +271,17 @@ The runs, in order (each later run continued from the working corpora of the ear
 6. After the target gained its own check of the namespace base validity rule (an invalid base must be exactly SBM3011,
    a valid one never SBM3011), the `nupkg` target ran five minutes alone, continuing from its working corpus of run 5:
    **no crash, hang, out-of-memory or slow input**, 160,388 executions (row `nupkg` of run 6 below).
+7. After the review fixes (null elements refused only in the arrays that the formats define, and the embedded SBOMs
+   of a package selected before they are read, with the package limits), the `cyclonedx`, `spdx` and `nupkg` targets
+   ran five minutes each, in parallel, continuing from their working corpora of the earlier runs plus the new seeds:
+   **no crash, hang, out-of-memory or slow input**, 1,214,741 executions in total (rows of run 7 below). Their working
+   corpora (4,652, 7,213 and 701 inputs) were then replayed against the plain harness with no failure.
 
 | Target | Run | Executions | Exec/s | ft | Corpus |
 | :----- | :-- | ---: | ---: | ---: | :----- |
 | assets | 16 min | 709,930 | 738 | 19,712 | 454 / 296Kb |
 | cyclonedx | 16 min | 1,059,220 | 1,102 | 41,781 | 1838 / 17Mb |
+| cyclonedx (run 7, review fixes) | 5 min | 508,306 | 1,688 | 43,037 | 1812 / 17Mb |
 | decoration | 16 min | 1,548,175 | 1,611 | 35,649 | 2482 / 1617Kb |
 | deps | 16 min | 335,818 | 349 | 15,396 | 399 / 371Kb |
 | embedded-sbom | 16 min | 199,458 | 207 | 17,617 | 815 / 3555Kb |
@@ -258,8 +293,10 @@ The runs, in order (each later run continued from the working corpora of the ear
 | nupkg | 16 min | 342,000 | 355 | 16,824 | 132 / 441Kb |
 | nupkg (run 5, rebased) | 15 min | 667,258 | 740 | 24,394 | 393 / 1787Kb |
 | nupkg (run 6, validity oracle) | 5 min | 160,388 | 532 | 25,026 | 368 / 1636Kb |
+| nupkg (run 7, review fixes) | 5 min | 142,032 | 471 | 27,299 | 398 / 1815Kb |
 | purl | 16 min | 5,697,876 | 5,929 | 910 | 245 / 8688b |
 | spdx | 16 min | 1,175,489 | 1,223 | 41,884 | 2192 / 20Mb |
+| spdx (run 7, review fixes) | 5 min | 564,403 | 1,875 | 43,252 | 2318 / 21Mb |
 | variables | 16 min | 2,634,121 | 2,741 | 2,739 | 228 / 45Kb |
 | version-range | 16 min | 5,540,304 | 5,765 | 1,224 | 257 / 9143b |
 | xml | 16 min | 1,953,580 | 2,032 | 1,887 | 357 / 911Kb |
