@@ -171,11 +171,10 @@ Found by the hand-written probes and the first runs (minutes):
   `license-expression/regression-deep-parentheses.seed`, `license-expression/regression-long-or-chain.seed`,
   `cyclonedx/regression-deep-license-parentheses.seed`, `cyclonedx/regression-many-licenses.seed`.
 - `NullReferenceException` (SBM9001) in both readers for a null array element. Now SBM1003. Repros:
-  `cyclonedx/probe-null-members.seed`, `spdx/probe-null-members.seed`.
+  `cyclonedx/regression-null-array-element.seed`, `spdx/regression-null-array-element.seed`.
 - `InvalidOperationException` (SBM9001) for an escaped surrogate without its pair in an extension member of an SPDX
   package, and escaping `SbomDecoration.LoadVariables` undocumented for one in a variable file. Now SBM1002 and SBM4010.
-  Repros: `spdx/regression-unpaired-surrogate.seed`, `variables/probe-lone-surrogate-name.seed`,
-  `variables/hostile-values.seed`.
+  Repros: `spdx/regression-unpaired-surrogate.seed`, `variables/regression-unpaired-surrogate-name.seed`.
 - `FormatException` (SBM9001) for a CycloneDX timestamp that is not a date. Now SBM1003. Repro:
   `cyclonedx/regression-invalid-timestamp.seed`.
 - `FormatException` (SBM9001) for an invalid package URL built from an assets file or a `*.deps.json` file whose
