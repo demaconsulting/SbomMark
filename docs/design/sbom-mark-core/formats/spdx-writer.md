@@ -185,8 +185,12 @@ Each item names the model data and the SPDX 2.3 relationship that is written:
   such edge is a build edge), so that the reader gives the scope back to these relationships.
 - Derived-from: `{D} DESCENDANT_OF {O}` from the derived component to its origin [D60]. The comment of any relationship
   is its `comment` [D59].
-- Dependency completeness `Complete` and no depends-on: `{A} DEPENDS_ON NONE` (known-empty) [D20].
-- Dependency completeness `Complete` with depends-on: no statement.
+- Dependency completeness `Complete` and no written dependency of A: `{A} DEPENDS_ON NONE` (known-empty) [D20]. A
+  written dependency is a relationship whose type maps onto a runtime depends-on from A (`DEPENDS_ON`, a link type, or
+  a kept source type such as `DEPENDENCY_OF`); `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` toward A are no dependency of A,
+  so a complete component that only build tools and development dependencies relate to states `DEPENDS_ON NONE`, as
+  CycloneDX lists it in a `complete` composition [D70].
+- Dependency completeness `Complete` with a written dependency: no statement.
 - Dependency completeness `Incomplete` or `Unknown`: `{A} DEPENDS_ON NOASSERTION` [D20].
 
 Relationship comments are written to the relationship `comment`.

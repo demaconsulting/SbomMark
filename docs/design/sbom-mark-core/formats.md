@@ -306,7 +306,9 @@ SBM1004 (see *FormatDetector Design*).
   relationships of files) are kept in the document bag with the keys of the model and written back; one whose element
   is gone is dropped (SBM2016).
 - **Completeness** [D20]: known-empty dependencies map to `A DEPENDS_ON NONE`; Unknown and Incomplete map to
-  `A DEPENDS_ON NOASSERTION`.
+  `A DEPENDS_ON NOASSERTION`. Known-empty means that no written relationship states a dependency of A: the tool types
+  `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` toward A do not count, so a complete component without runtime dependencies
+  states `DEPENDS_ON NONE` like the `complete` composition of CycloneDX [D70].
 
 #### SPDX reader (2.2 and 2.3)
 
@@ -327,7 +329,8 @@ The `spdxVersion` is probed in the raw JSON first.
   from the other side and keeps its type in `SourceType`) [D60]. The package comment line `sbommark:kind=data` maps to
   the data kind [D59].
 - **`X DEPENDS_ON NONE` and `X DEPENDS_ON NOASSERTION`** map to X DependencyCompleteness Complete and Unknown
-  (Incomplete when X also has dependencies).
+  (Incomplete when X also has dependencies). `DEPENDS_ON NONE` next to a `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF` toward X
+  is Complete with those build and development depends-on relationships, which is what the writer states [D70].
 - **Known unknowns**: a document that has at least one `DEPENDS_ON NONE` or `DEPENDS_ON NOASSERTION` statement has
   marked what it does not know (SPDX clause 11.1), so components without a statement read as Complete; in a document
   without any statement they read as Unknown.

@@ -167,7 +167,9 @@ counted as `file relationships` instead.
   `sbommark:dependencyScope` gets the scope of that line. The writer relates a build tool or a development dependency
   to its own dependencies with `DEPENDS_ON` and writes the line on a dependency that only such components reach, so the
   model reads back with the build or development scope, and what does not ship stays build-only in both formats.
-- **Completeness** [D20]: `X DEPENDS_ON NONE` gives X `Complete` dependencies (known-empty). `X DEPENDS_ON NOASSERTION`
+- **Completeness** [D20]: `X DEPENDS_ON NONE` gives X `Complete` dependencies (known-empty); a `BUILD_TOOL_OF` or
+  `DEV_DEPENDENCY_OF` toward X is kept as its build or development *depends-on*, because the writer states
+  `DEPENDS_ON NONE` for a complete component that only tools relate to [D70]. `X DEPENDS_ON NOASSERTION`
   gives `Incomplete` when X has *depends-on* relationships, else `Unknown`. For the components without a statement,
   the reader applies the "known unknowns" convention of SPDX clause 11.1: in a document that has at least one
   `DEPENDS_ON NONE` or `DEPENDS_ON NOASSERTION` statement, the author has marked what is not known, so every unmarked

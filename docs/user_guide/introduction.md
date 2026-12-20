@@ -885,7 +885,9 @@ that SPDX cannot represent (`device-driver`, `platform` and so on) stay the warn
   types of the scopes; CycloneDX `dependsOn`, and `scope: excluded` for build or development. SPDX writes
   `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` only toward a component that ships; what a build tool or a development
   dependency itself needs is `DEPENDS_ON` from it, and a dependency that only such components reach carries the comment
-  line `sbommark:dependencyScope=build` (or `development`), so that its scope survives SPDX (decision D70).
+  line `sbommark:dependencyScope=build` (or `development`), so that its scope survives SPDX (decision D70). A component
+  whose dependencies are complete and that needs nothing at run time states `DEPENDS_ON NONE` in SPDX even when build
+  tools or development dependencies relate to it, as CycloneDX lists it in a `complete` composition.
 - `derived-from`: `from` was adapted or compiled from `to`. SPDX `DESCENDANT_OF`, from the derived component to its
   origin; CycloneDX `dependsOn` and `sbommark:derivedFrom`.
 

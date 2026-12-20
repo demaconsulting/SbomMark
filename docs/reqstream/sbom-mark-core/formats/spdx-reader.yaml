@@ -43,6 +43,7 @@ sections:
                   - SpdxReader_Read_BuildToolOfAndBuildDependencyOf_Scopes
                   - SpdxReader_Read_DependencyScopeComment_ScopesDependsOn
                   - SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness
+                  - SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge
                   - SpdxReader_Read_NoStatements_UnknownCompleteness
                   - SpdxReader_Read_DescendantOfAndAncestorOf_DerivedFrom
                   - SpdxReader_Read_DataKindComment_RestoresDataKind

@@ -156,6 +156,30 @@ public class SpdxReaderTests
     }
 
     /// <summary>
+    ///     Proves that DEPENDS_ON NONE of a component that a build tool builds reads as complete dependencies, and that
+    ///     the build relationship is kept (GitHub issue #63).
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge()
+    {
+        // Arrange: an application without runtime dependencies, built by a tool
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Tool"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("Tool", "BUILD_TOOL_OF", "App") + "," +
+            SpdxRelationship("App", "DEPENDS_ON", "NONE") + "," +
+            SpdxRelationship("Tool", "DEPENDS_ON", "NOASSERTION"));
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the application is complete and keeps its build tool; the tool is not known
+        Assert.Equal(Completeness.Complete, model.Components["SPDXRef-App"].DependencyCompleteness);
+        Assert.Contains(new Relationship("SPDXRef-App", RelationshipKind.DependsOn, DependencyScope.Build, "SPDXRef-Tool"), model.Relationships);
+        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Tool"].DependencyCompleteness);
+    }
+
+    /// <summary>
     ///     Proves that a document without completeness statements leaves every element unknown.
     /// </summary>
     [Fact]

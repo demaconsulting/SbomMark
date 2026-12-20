@@ -34,7 +34,8 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 - A plain `DEPENDS_ON` to a package with the comment line `sbommark:dependencyScope` reads with the scope of that line,
   a link type keeps the runtime scope, and the line is not kept as a property (decision D70).
 - `DEPENDS_ON NONE` reads as known-empty and `DEPENDS_ON NOASSERTION` as unknown; in a document with such statements
-  unmarked components read as complete, and in a document without any statement every component stays unknown.
+  unmarked components read as complete, and in a document without any statement every component stays unknown; a
+  `DEPENDS_ON NONE` next to a `BUILD_TOOL_OF` toward the component reads as complete with the build relationship kept.
 - Duplicate SPDXIDs (SBM1102) and dangling references (SBM1101) are reported, and the model stays consistent.
 - Annotations, unsupported checksum algorithms and unmapped relationship types are counted.
 - The comment lines and the provenance line written by the SPDX writer are read back into fields.
@@ -76,6 +77,11 @@ link keeps the runtime scope, and the library has neither the property nor a kep
 `DEPENDS_ON NONE` is complete, the development tool with `DEPENDS_ON NOASSERTION` is unknown, and the application,
 which has no statement, is complete by the known-unknowns convention. This scenario is tested by
 `SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness`.
+
+**SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge**: An inline document with `App DEPENDS_ON NONE`,
+`Tool BUILD_TOOL_OF App` and `Tool DEPENDS_ON NOASSERTION` is read; the application has complete dependencies and keeps
+the build depends-on relationship to the tool, and the tool is unknown. This scenario is tested by
+`SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge`.
 
 **SpdxReader_Read_NoStatements_UnknownCompleteness**: The SPDX 2.2 Microsoft manifest, which states no completeness,
 is read; every component has unknown dependency completeness. This scenario is tested by

@@ -245,10 +245,12 @@ The summary lists every decision, D1 to D70, in order, each with the status that
   ignored) by the gate `SbomMarkUpstreamConformance` (`--upstream-conformance`, `SbomUpstreamConformance`); a finding
   about the project's own components keeps its rule code and the strict gate. SBM3031 counts build-only and unreached
   components apart, and SBM3050 reports the kept components (refines D6, D11, D32, D54 and D63; D67 and D68 unchanged).
-- **D70** (**Accepted (orchestrator, owner-delegated)**, 2026-12-19; bug fix): In SPDX, `BUILD_TOOL_OF` and
+- **D70** (**Accepted (orchestrator, owner-delegated)**, 2026-12-19; bug fixes): In SPDX, `BUILD_TOOL_OF` and
   `DEV_DEPENDENCY_OF` relate a tool or development dependency only to a component that ships; a dependency of a
   component that does not ship is `DEPENDS_ON`, and a dependency that only such components reach carries its scope in
-  the package comment line `sbommark:dependencyScope`, which the reader gives back to those relationships (refines D6).
+  the package comment line `sbommark:dependencyScope`, which the reader gives back to those relationships. A component
+  with complete dependencies and no runtime dependency states `DEPENDS_ON NONE` even when tools relate to it, as the
+  `complete` composition of CycloneDX does (refines D6 and D20).
 
 ## Decisions
 
@@ -640,7 +642,8 @@ The summary lists every decision, D1 to D70, in order, each with the status that
   - **CycloneDX**: known-empty is an empty `dependsOn` under a `complete` composition; unknown is
     `compositions[{aggregate: unknown}]`.
   - **SPDX**: known-empty is `X DEPENDS_ON NONE`; unknown is `X DEPENDS_ON NOASSERTION` (clause 11.1, "known
-    unknowns").
+    unknowns"). Known-empty means no runtime dependency: a `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF` toward X does not
+    prevent `DEPENDS_ON NONE` (refined by D70).
 
 ### D21. Revision and preservation
 
@@ -3211,17 +3214,20 @@ The summary lists every decision, D1 to D70, in order, each with the status that
 - **Not changed**: the completeness that an embedded SBOM states about its package (D63), the completeness and hashes of
   bundled projects (D67), and the licenses of published projects (D68).
 
-### D70. SPDX relationships of what does not ship: a tool's own dependencies are `DEPENDS_ON`
+### D70. SPDX relationships of what does not ship: a tool's own dependencies are `DEPENDS_ON`, and tools do not hide `DEPENDS_ON NONE`
 
-- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-19. Bug fix of GitHub issue #64, found in the SBOMs
-  that SbomMark.MSBuild 0.1.3 wrote for a library with `SbomMarkConformance=ntia-2021`. It refines the SPDX mapping of
-  D6; the model, CycloneDX and the conformance rules are unchanged.
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-19. Bug fixes of GitHub issues #64 and #63, found in
+  the SBOMs that SbomMark.MSBuild 0.1.3 wrote for a library with `SbomMarkConformance=ntia-2021`. It refines the SPDX
+  mapping of D6 and D20; the model, CycloneDX and the conformance rules are unchanged.
 - **Context**: The model keeps the scope on the depends-on relationship, and the restore graph gives every edge the
   scope of its target: a library that only a build tool needs (`System.IO.Hashing` under `Microsoft.Build.Tasks.Git`)
   is itself build-only, so the edge from the tool to it has the scope `Build`. The SPDX writer derived the type from
   that scope alone and wrote `System.IO.Hashing BUILD_TOOL_OF Microsoft.Build.Tasks.Git`, which says that the library
   is used to build the tool. CycloneDX, which has the scope on the component (`scope: excluded`) and a plain
-  `dependsOn` for the edge, was right.
+  `dependsOn` for the edge, was right. The same library had no runtime dependency, and CycloneDX stated its
+  dependencies `complete`, but the SPDX root had no `DEPENDS_ON NONE`: the writer omitted the statement for every
+  component with any depends-on, including the build tools that are written as `BUILD_TOOL_OF` toward it, so an SPDX
+  consumer could not tell "no dependencies" from "not known", and the formats disagreed.
 - **Decision**:
   1. **The tool types need a dependent that ships.** SPDX 2.3 11.1 defines `BUILD_TOOL_OF` as "used when SPDXRef-A is
      used to build SPDXRef-B" and `DEV_DEPENDENCY_OF` as a development dependency of B; both describe the component
@@ -3240,6 +3246,13 @@ The summary lists every decision, D1 to D70, in order, each with the status that
      ships gets no line, because the reader applies it to every `DEPENDS_ON` that reaches the target.
   3. **A loaded type is still kept** while it describes the edge (D21), and a document from another tool without the
      line reads as before.
+  4. **Known-empty is about what the component depends on.** A component with complete dependencies gets
+     `DEPENDS_ON NONE` unless a written relationship states a dependency of it (`DEPENDS_ON`, a link type, or a kept
+     runtime type such as `DEPENDENCY_OF`). `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` toward it are not its dependencies,
+     so they no longer hide the statement. This applies to every complete component, not only to the subject, because
+     the CycloneDX writer lists every complete component in its `complete` composition and the SPDX statement is the
+     same fact (D20). The reader already reads `DEPENDS_ON NONE` as complete and keeps the tool relationships as build
+     and development depends-on, so the model round-trips.
 - **Alternatives considered**: giving the edges of the restore graph the runtime scope (rejected: the scope of the edge
   is the scope of the target in the model, so CycloneDX would write the library `required`); inferring the scope in
   the reader from reachability alone (rejected: it cannot tell build from development, and a component that ships but
@@ -3247,8 +3260,9 @@ The summary lists every decision, D1 to D70, in order, each with the status that
   comment is model data, D59).
 - **Consequences**: The SPDX output of a package whose build tools or development dependencies have dependencies
   changes: those edges are `DEPENDS_ON` from the tool, and the libraries that only tools need have the line
-  `sbommark:dependencyScope`. Reading an older SbomMark SPDX file gives the same model as before, and saving it writes
-  the corrected relationships.
+  `sbommark:dependencyScope`. A complete component without runtime dependencies, such as a library whose only
+  dependencies are its build tools, now has `DEPENDS_ON NONE`. Reading an older SbomMark SPDX file gives the same model
+  as before, and saving it writes the corrected relationships.
 
 ## Review Disposition
 

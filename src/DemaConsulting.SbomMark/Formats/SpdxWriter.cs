@@ -630,6 +630,8 @@ internal static class SpdxWriter
             .Select(k => Edge(DocumentId, "DESCRIBES", ids[k], null))
             .ToList();
 
+        // The components that a written relationship states a dependency of; a tool relationship states none
+        var dependents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var r in model.Relationships)
         {
             // Files are related only to packages that list them (filesAnalyzed true)
@@ -641,9 +643,14 @@ internal static class SpdxWriter
 
             var type = ResolveRelationshipType(model, r, buildOnly, restore, out var reversed);
             result.Add(reversed ? Edge(ids[r.To], type, ids[r.From], r.Comment) : Edge(ids[r.From], type, ids[r.To], r.Comment));
+            if (r.Kind == RelationshipKind.DependsOn &&
+                SpdxRelationshipTypes.Map(type, out _, out var writtenScope, out _) && writtenScope == DependencyScope.Runtime)
+            {
+                dependents.Add(r.From);
+            }
         }
 
-        AddCompletenessStatements(result, model, ids);
+        AddCompletenessStatements(result, model, ids, dependents);
 
         if (restore && model.Extensions != null && model.Extensions.Members.TryGetValue("relationships", out var residual))
         {
@@ -761,16 +768,26 @@ internal static class SpdxWriter
     ///     Adds the completeness statements: known-empty is DEPENDS_ON NONE, unknown or incomplete is DEPENDS_ON
     ///     NOASSERTION (decision D20).
     /// </summary>
+    /// <remarks>
+    ///     Known-empty means that no written relationship states a dependency of the component: a component whose
+    ///     dependencies are complete and that only build tools and development dependencies reach through
+    ///     <c>BUILD_TOOL_OF</c> and <c>DEV_DEPENDENCY_OF</c> depends on nothing at run time, so it gets
+    ///     <c>DEPENDS_ON NONE</c>, as CycloneDX states its complete dependencies in a composition (decision D70).
+    ///     Without it an SPDX consumer could not tell "no dependencies" from "not known".
+    /// </remarks>
     /// <param name="result">The relationships, extended in place.</param>
     /// <param name="model">The model.</param>
     /// <param name="ids">The SPDXIDs.</param>
-    private static void AddCompletenessStatements(List<SpdxJsonRelationship> result, SbomModel model, Dictionary<string, string> ids)
+    /// <param name="dependents">The components that a written relationship states a dependency of.</param>
+    private static void AddCompletenessStatements(
+        List<SpdxJsonRelationship> result,
+        SbomModel model,
+        Dictionary<string, string> ids,
+        HashSet<string> dependents)
     {
         foreach (var component in model.Components.Values)
         {
-            var hasDependencies = model.Relationships.Exists(r =>
-                r.Kind == RelationshipKind.DependsOn && r.From == component.Key);
-            if (component.DependencyCompleteness == Completeness.Complete && !hasDependencies)
+            if (component.DependencyCompleteness == Completeness.Complete && !dependents.Contains(component.Key))
             {
                 result.Add(Edge(ids[component.Key], DependsOn, None, null));
             }

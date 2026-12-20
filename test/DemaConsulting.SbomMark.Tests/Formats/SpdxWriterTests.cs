@@ -364,6 +364,62 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that a complete component that only tool relationships reach, with no runtime dependency, gets
+    ///     DEPENDS_ON NONE, and that a build tool with a dependency of its own gets none (GitHub issue #63).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone()
+    {
+        // Arrange: a complete subject without runtime dependencies, with a test framework and a complete build tool that
+        // needs a library
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        model.Subject!.DependencyCompleteness = Completeness.Complete;
+        var framework = CorpusModels.AddPackage(model, "xunit.v3", "4.0.3", "xUnit Contributors");
+        framework.DependencyCompleteness = Completeness.Complete;
+        var tool = CorpusModels.AddPackage(model, "Microsoft.Build.Tasks.Git", "10.0.403", "Microsoft");
+        tool.DependencyCompleteness = Completeness.Complete;
+        var hashing = CorpusModels.AddPackage(model, "System.IO.Hashing", "10.0.14", "Microsoft");
+        hashing.DependencyCompleteness = Completeness.Complete;
+        CorpusModels.Depend(model, model.Subject.Key, framework.Key, DependencyScope.Development);
+        CorpusModels.Depend(model, model.Subject.Key, tool.Key, DependencyScope.Build);
+        CorpusModels.Depend(model, tool.Key, hashing.Key, DependencyScope.Build);
+
+        // Act: write the model
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Assert: the subject and the leaves state that they depend on nothing; the tool, which depends on the library,
+        // states nothing
+        Assert.Single(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NONE"));
+        Assert.Single(SpdxRelationships(root, Id("xunit.v3"), "DEPENDS_ON", "NONE"));
+        Assert.Single(SpdxRelationships(root, Id("System.IO.Hashing"), "DEPENDS_ON", "NONE"));
+        Assert.Empty(SpdxRelationships(root, Id("Microsoft.Build.Tasks.Git"), "DEPENDS_ON", "NONE"));
+        Assert.Empty(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NOASSERTION"));
+    }
+
+    /// <summary>
+    ///     Proves that a component with unknown dependencies that only tool relationships reach gets DEPENDS_ON
+    ///     NOASSERTION and no DEPENDS_ON NONE (decision D20).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone()
+    {
+        // Arrange: a subject of unknown completeness with only a build tool
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        model.Subject!.DependencyCompleteness = Completeness.Unknown;
+        var tool = CorpusModels.AddPackage(model, "Microsoft.SourceLink.GitHub", "10.0.403", "Microsoft");
+        CorpusModels.Depend(model, model.Subject.Key, tool.Key, DependencyScope.Build);
+
+        // Act: write the model
+        var root = WriteSpdx(model).Root;
+        string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
+
+        // Assert: the subject says that its dependencies are not known
+        Assert.Single(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NOASSERTION"));
+        Assert.Empty(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NONE"));
+    }
+
+    /// <summary>
     ///     Proves that a used license reference gets an extracted-licensing entry with its actual text.
     /// </summary>
     [Fact]
