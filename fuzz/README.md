@@ -90,6 +90,10 @@ tag and the SHA-256 are in the script; a mismatch stops it), and fuzzes each tar
 `fuzz/work/crashes/{target}`, the log under `fuzz/work/{target}.log`. The exit code is 1 when an artifact was saved, and
 the script prints the exact `replay` command for each.
 
+Dependabot updates the packages of the harness with its own entry (group `fuzz-nuget-dependencies`). That entry also
+finds the tools of the root `.config/dotnet-tools.json`, so a tool update can arrive twice, in that group and in the
+root group; merge one of them. Bump `SharpFuzz` and `sharpfuzz.commandline` together.
+
 The core library uses C# 15, so building the harness needs the **.NET 11 SDK** (the harness runs on .NET 10 or later).
 
 Where to run it:

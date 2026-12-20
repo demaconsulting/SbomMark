@@ -2840,7 +2840,8 @@ a file or an archive header claims), and input beyond it is reported with the co
 | Parentheses of a license expression | 64 levels | invalid license (`SBM1104` in an SBOM) |
 | Variable file | 1 MiB | `SBM4010` |
 | Assets file | 128 MiB | `SBM3001` |
-| Nuspec, `packages.config` | 4 MiB each | the nuspec is ignored, `SBM3036` |
+| Nuspec | 4 MiB | the nuspec is treated as missing (`SBM3007` for the package that is generated) |
+| `packages.config` | 4 MiB | `SBM3036` |
 | License or notice file in a package | 4 MiB | the text is ignored |
 | SBOM of a dependency package, input SBOM | 16 MiB | `SBM3029`, `SBM3041` |
 | SBOM embedded in a package that is read, verified or extracted | 16 MiB | `SBM3007` |

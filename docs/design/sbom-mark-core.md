@@ -354,7 +354,7 @@ See the subsystem documents for the detail of each step.
   | License expression nesting | 64 levels | LicenseExpression [D73] | invalid (SBM1104) |
   | Variable file | 1 MiB | DecorationFileReader | SBM4010 |
   | Assets file | 128 MiB | AssetsFile | SBM3001 |
-  | Nuspec | 4 MiB | PackageMetadataResolver | treated as malformed |
+  | Nuspec | 4 MiB | PackageMetadataResolver, PayloadReader | treated as missing; SBM3007 for the package of the run |
   | `packages.config` | 4 MiB | PackagesConfigDetector | SBM3036 |
   | License or notice text | 4 MiB | PayloadReader | treated as absent |
   | Dependency SBOM | 16 MiB | EmbeddedSbomDetector | SBM3029 |
