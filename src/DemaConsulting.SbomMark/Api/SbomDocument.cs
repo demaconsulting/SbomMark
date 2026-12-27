@@ -417,8 +417,10 @@ public sealed class SbomDocument
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="decoration"/> is null.</exception>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4005 for a relationship reference that matches nothing in the document, SBM4006 for a
-    ///     component that collides with an existing one, and SBM4009 for an override license without text. The
-    ///     document is unchanged then.
+    ///     component that collides with an existing one, SBM4009 for an override license without text, SBM4011 for a
+    ///     hash file that cannot be read, and SBM4012 for a component that takes its license text or copyright from a
+    ///     file of the package (<c>license-text-file</c>, <c>copyright-file</c>): a document has no package to read it
+    ///     from, so those keys work only while an SBOM is generated. The document is unchanged then.
     /// </exception>
     public IReadOnlyList<SbomDiagnostic> Apply(SbomDecoration decoration)
     {

@@ -305,6 +305,57 @@ public partial class MarkdownReporterTests
     }
 
     /// <summary>
+    ///     Proves that the notices print the text that the document carries for a listed license identifier, in place
+    ///     of the link to the license list and of the embedded standard text (decision D77), with the components that use
+    ///     it, and that the link is still printed for a license without any text.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Notices_ListedLicenseTextInTheDocument_PrintedInsteadOfLinkAndStandardText()
+    {
+        // Arrange: a bundled GPL package and a bundled MIT package, as a generated document
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage(
+            "Gpl.Pkg", "1.0.0", "<authors>A</authors><license type=\"expression\">GPL-2.0-or-later</license>",
+            new Dictionary<string, byte[]> { ["lib/net10.0/Gpl.Pkg.dll"] = PackageFixture.Binary("gpl") });
+        fixture.AddCachedPackage(
+            "Mit.Pkg", "1.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>",
+            new Dictionary<string, byte[]> { ["lib/net10.0/Mit.Pkg.dll"] = PackageFixture.Binary("mit") });
+        var assets = fixture.Assets("Fixture.Text")
+            .Package("Gpl.Pkg", "1.0.0", ["lib/net10.0/Gpl.Pkg.dll"], direct: true)
+            .Package("Mit.Pkg", "1.0.0", ["lib/net10.0/Mit.Pkg.dll"], direct: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.text.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Text", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]>
+            {
+                ["lib/net10.0/Fixture.Text.dll"] = PackageFixture.Binary("text-own"),
+                ["lib/net10.0/Gpl.Pkg.dll"] = PackageFixture.Binary("gpl"),
+                ["lib/net10.0/Mit.Pkg.dll"] = PackageFixture.Binary("mit"),
+            },
+            "Fixture.Text.nuspec");
+        var document = SbomGenerator.Generate(GenerationScenarios.Options(package, assets)).Document;
+
+        // Act: the notices without, then with the texts in the document
+        var without = Notices(document);
+        document.Model.ExtractedLicenses["GPL-2.0-or-later"] = new SbomMark.Model.ExtractedLicense { Id = "GPL-2.0-or-later", Text = "GPL text read from the package" };
+        document.Model.ExtractedLicenses["MIT"] = new SbomMark.Model.ExtractedLicense { Id = "MIT", Text = "MIT text of the package" };
+        var with = Notices(document);
+
+        // Assert: before, the link and the embedded MIT text
+        Assert.Contains("The text of this license is at", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("GPL text read from the package", without, StringComparison.Ordinal);
+        Assert.Contains("Permission is hereby granted", without, StringComparison.Ordinal);
+
+        // Assert: after, the text of the document wins for both, and the GPL link is gone
+        Assert.Contains("GPL text read from the package", with, StringComparison.Ordinal);
+        Assert.Contains("MIT text of the package", with, StringComparison.Ordinal);
+        Assert.DoesNotContain("The text of this license is at", with, StringComparison.Ordinal);
+        Assert.DoesNotContain("Permission is hereby granted", with, StringComparison.Ordinal);
+        Assert.Contains("Used by: Gpl.Pkg.", with, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the fence is three backticks for plain text and longer than any run in the text otherwise.
     /// </summary>
     [Fact]

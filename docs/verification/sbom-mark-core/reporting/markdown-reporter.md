@@ -17,6 +17,8 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The notices print the text that the document holds for a license identifier instead of the embedded standard text and
+  the link (decision D77).
 - Grouping gives one table per license or per supplier and leaves out the column of the grouped-by field (an ungrouped
   table keeps all columns), `ThirdPartyOnly` leaves out first-party components, and the Purl column is the last column
   of every table only with `IncludePurl`.
@@ -99,3 +101,9 @@ unescaped brackets or angle brackets, and a title with line breaks and headings 
 are tested by `MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown`,
 `MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown` and
 `MarkdownReporter_Report_HostileTitle_OneHeadingLine`.
+
+**MarkdownReporter_Notices_ListedLicenseTextInTheDocument_PrintedInsteadOfLinkAndStandardText**: A generated package
+that redistributes a GPL package and an MIT package gets notices with the link to the license list for the GPL license
+and the embedded standard text for MIT. After the document holds a text for each identifier, the notices print those
+texts, the link and the standard text are gone, and the entry of the GPL license names `Gpl.Pkg` as its user. This
+scenario is tested by the test of the same name (decision D77).

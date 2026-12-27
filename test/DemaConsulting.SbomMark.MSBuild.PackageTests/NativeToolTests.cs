@@ -420,6 +420,152 @@ public class NativeToolTests
     }
 
     /// <summary>
+    ///     Gets the path of the assembly of the packed tool of the package under test.
+    /// </summary>
+    /// <returns>The path.</returns>
+    private static string ToolAssembly()
+    {
+        var tool = Path.Join(
+            PackageTestHarness.SharedPackageCache,
+            PackageTestHarness.PackageId.ToLowerInvariant(),
+            PackageTestHarness.PackageVersion,
+            "tools",
+            "net10.0",
+            "DemaConsulting.SbomMark.Tool.dll");
+        Assert.True(File.Exists(tool), $"The tool of the package under test is not at {tool}");
+        return tool;
+    }
+
+    /// <summary>
+    ///     Proves that the license text and the copyright come from the files that the package ships: the SBOMs and the
+    ///     notices that the pack embeds carry the text that was read from the RTF file (and, with the other value of the
+    ///     license file variable, from the plain-text file) and the copyright line that the pattern selects, in both
+    ///     formats, and the check of the NTIA profile has no finding.
+    /// </summary>
+    /// <param name="licenseFileArgument">The argument that selects the license file, or null for the default of the decoration (the RTF).</param>
+    /// <param name="isRtf">Whether the selected file is the RTF.</param>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("-p:NativeLicenseFile=COPYING.txt", false)]
+    public void SbomMarkMsbuild_Pack_NativeToolTextFiles_LicenseTextAndCopyrightFromTheShippedFiles(string? licenseFileArgument, bool isRtf)
+    {
+        // Arrange: the files are in the package, and the project passes the license file as a (possibly empty) property
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+
+        // Act
+        var result = workspace.Pack(
+            "SampleNativeTool.csproj",
+            [FixedTimestamp, "-p:SbomMarkEmbedNotices=true", "-p:SbomMarkConformance=ntia-2021", .. licenseFileArgument == null ? Array.Empty<string>() : [licenseFileArgument]]).Succeeded();
+
+        // Assert: the license text of the file is the text of the GPL license object, and the copyright is the line
+        // that the pattern selects (the second Copyright line does not start with the word)
+        var package = workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var core = SbomJson.Find(cyclonedx, "Native Core") ?? throw new InvalidOperationException("The SBOM has no Native Core component.");
+        Assert.Equal("Copyright (C) 2006-2024 Sample Upstream <upstream at example dot org>", SbomJson.Text(core, "copyright"));
+        var license = core.GetProperty("licenses").EnumerateArray().First().GetProperty("license");
+        Assert.Equal("GPL-2.0-or-later", SbomJson.Text(license, "id"));
+        var text = SbomJson.Text(license.GetProperty("text"), "content")!;
+        Assert.StartsWith("EXAMPLE SAMPLE LICENSE\nVersion 2, June 1991\n", text, StringComparison.Ordinal);
+        Assert.Contains("Everyone may copy this sample text verbatim.", text, StringComparison.Ordinal);
+        Assert.Contains(isRtf ? "0. The author\u2019s terms apply \u2013and nothing else." : "0. The author's terms apply - and nothing else.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonttbl", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\par", text, StringComparison.Ordinal);
+
+        // Assert: SPDX carries the text in the entry for the identifier and the copyright in the package
+        using var spdx = System.Text.Json.JsonDocument.Parse(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry));
+        var carrier = spdx.RootElement.GetProperty("hasExtractedLicensingInfos").EnumerateArray()
+            .Single(e => SbomJson.Text(e, "licenseId") == "LicenseRef-sbommark-text-GPL-2.0-or-later");
+        Assert.Equal(text, SbomJson.Text(carrier, "extractedText"));
+        var spdxCore = spdx.RootElement.GetProperty("packages").EnumerateArray().First(p => SbomJson.Text(p, "name") == "Native Core");
+        Assert.Equal("Copyright (C) 2006-2024 Sample Upstream <upstream at example dot org>", SbomJson.Text(spdxCore, "copyrightText"));
+
+        // Assert: the notices that the pack embedded have the text and the copyright, and no link in place of the text
+        var notices = Normalize(System.Text.Encoding.UTF8.GetString(PackageTestHarness.EntryBytes(package, "_manifest/notices/THIRD-PARTY-NOTICES.md")));
+        Assert.Contains("EXAMPLE SAMPLE LICENSE Version 2, June 1991", notices, StringComparison.Ordinal);
+        Assert.Contains("Everyone may copy this sample text verbatim.", notices, StringComparison.Ordinal);
+        Assert.Contains("2006-2024 Sample Upstream", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("Somebody Else", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("The text of this license is at", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM70", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM4012", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves the acceptance of the whole feature set with the packed tool: the nuspec-packed tool with a bundled native
+    ///     component, with none of the old workarounds (no property that disables the implicit framework packages and no
+    ///     subject kind), passes <c>verify</c> and has no finding of the <c>ntia-2021</c> profile, and
+    ///     <c>report --notices</c> of the package has the license text that was read from the file and the copyright of the
+    ///     shipped file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NativeToolAcceptance_VerifyNtiaAndNoticesWithoutWorkarounds()
+    {
+        // Arrange: the fixture, which sets neither DisableImplicitFrameworkReferences nor SbomMarkSubjectKind (its comment
+        // names them, so the properties are looked up in the XML and not in the text)
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        var properties = System.Xml.Linq.XDocument.Load(workspace.PathOf("SampleNativeTool.csproj")).Descendants()
+            .Select(e => e.Name.LocalName)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.DoesNotContain("DisableImplicitFrameworkReferences", properties);
+        Assert.DoesNotContain("SbomMarkSubjectKind", properties);
+        Assert.DoesNotContain("GenerateAssemblyInfo", properties);
+        workspace.Pack("SampleNativeTool.csproj", FixedTimestamp).Succeeded();
+        var package = workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg");
+        var tool = ToolAssembly();
+
+        // Act: run the packed tool, as a consumer of the package would
+        var verify = FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), [tool, "verify", package]);
+        var check = FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), [tool, "check", package, "--profile", "ntia-2021"]);
+        var report = FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), [tool, "report", package, "--notices"]);
+
+        // Assert: the package verifies, and the NTIA profile has no finding at all (check exits 0 only without one)
+        Assert.True(verify.ExitCode == 0, $"verify failed (exit {verify.ExitCode}).\n{verify.Output}");
+        Assert.True(check.ExitCode == 0, $"check failed (exit {check.ExitCode}).\n{check.Output}");
+        Assert.DoesNotContain("SBM70", check.Output, StringComparison.Ordinal);
+
+        // Assert: the notices have the license text read from the file and the copyright from the shipped file
+        Assert.True(report.ExitCode == 0, $"report failed (exit {report.ExitCode}).\n{report.Output}");
+        var notices = Normalize(report.Output);
+        Assert.Contains("EXAMPLE SAMPLE LICENSE Version 2, June 1991", notices, StringComparison.Ordinal);
+        Assert.Contains("Everyone may copy this sample text verbatim.", notices, StringComparison.Ordinal);
+        Assert.Contains("2006-2024 Sample Upstream", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("The text of this license is at", notices, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a decoration that names a license file that the package does not ship fails the pack with SBM4012,
+    ///     which names the file, and that no package is produced.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_LicenseTextFileMissingFromThePackage_FailsWithSbm4012()
+    {
+        // Arrange: the nuspec no longer ships the RTF license
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        var nuspec = workspace.PathOf("SampleNativeTool.nuspec");
+        File.WriteAllText(
+            nuspec,
+            File.ReadAllText(nuspec).Replace("<file src=\"payload/docs/COPYING.rtf\" target=\"docs\" />", string.Empty, StringComparison.Ordinal));
+
+        // Act
+        var result = workspace.Pack("SampleNativeTool.csproj", FixedTimestamp);
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("SBM4012", result.Output, StringComparison.Ordinal);
+        Assert.Contains("docs/COPYING.rtf", result.Output, StringComparison.Ordinal);
+        Assert.Empty(workspace.Packages("Sample.NativeTool.*.nupkg"));
+    }
+
+    /// <summary>
+    ///     Collapses the white space of a text to single spaces, so that a line wrap does not matter to an assertion.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text with each run of white space replaced by one space.</returns>
+    private static string Normalize(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
+
+    /// <summary>
     ///     Reads the primary package purpose of the subject from the embedded SPDX SBOM of a package.
     /// </summary>
     /// <param name="package">The package path.</param>

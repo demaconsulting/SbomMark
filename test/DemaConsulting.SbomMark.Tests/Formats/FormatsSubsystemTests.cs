@@ -201,6 +201,38 @@ public class FormatsSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the text of a listed license identifier survives both formats: it is written (CycloneDX
+    ///     <c>license.text</c>, SPDX entry <c>LicenseRef-sbommark-text-</c> and the identifier), read back under the
+    ///     listed identifier, and written again in the same way (decision D77).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats()
+    {
+        // Arrange: the full package with a text for the license that its subject names
+        var model = CorpusModels.FullPackage();
+        var id = model.Subject!.DeclaredLicense.ToString();
+        model.ExtractedLicenses[id] = new ExtractedLicense { Id = id, Text = "The license text of the package." };
+
+        // Act: save both formats, load each back and save it again in the same format
+        var cyclone = Save(Document(model), SbomFormat.CycloneDx).Bytes;
+        var spdx = Save(Document(model), SbomFormat.Spdx).Bytes;
+        var fromCyclone = Load(cyclone);
+        var fromSpdx = Load(spdx);
+        var cycloneAgain = System.Text.Encoding.UTF8.GetString(Save(fromCyclone, SbomFormat.CycloneDx).Bytes);
+        var spdxAgain = System.Text.Encoding.UTF8.GetString(Save(fromSpdx, SbomFormat.Spdx).Bytes);
+
+        // Assert: both models hold the text under the listed identifier, and nothing under the carrier name
+        Assert.Equal("The license text of the package.", fromCyclone.Model.ExtractedLicenses[id].Text);
+        Assert.Equal("The license text of the package.", fromSpdx.Model.ExtractedLicenses[id].Text);
+        Assert.DoesNotContain(fromSpdx.Model.ExtractedLicenses.Keys, k => k.StartsWith("LicenseRef-sbommark-text-", StringComparison.Ordinal));
+
+        // Assert: the second write has the text again
+        Assert.Contains("The license text of the package.", cycloneAgain, StringComparison.Ordinal);
+        Assert.Contains("LicenseRef-sbommark-text-" + id, spdxAgain, StringComparison.Ordinal);
+        Assert.Contains("The license text of the package.", spdxAgain, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that packages without files are not analyzed and have no verification code.
     /// </summary>
     [Fact]

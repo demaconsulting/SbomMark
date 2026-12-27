@@ -73,6 +73,22 @@ namespace DemaConsulting.SbomMark;
 ///         <c>concluded-license</c>: the CONCLUDED license, an SPDX expression. <c>license-text</c>: the full text,
 ///         required when either names a <c>LicenseRef-</c> identifier (and then exactly one such identifier is
 ///         allowed).</description></item>
+///         <item><description><c>license-text-file</c>, <c>copyright-file</c>, <c>copyright-pattern</c>,
+///         <c>copyright-line</c>: take the license text and the copyright from files that ship in the package (or in the
+///         payload folder), so that the notices carry the real text and the copyright cannot drift from the shipped
+///         file. A path is a literal package-relative path with <c>/</c> separators (no wildcard, no <c>..</c>) of a
+///         payload file; the file is read when the SBOM is generated, after the package is read, and only when its
+///         SHA-256 is the one that the document records for it. <c>license-text-file</c> replaces <c>license-text</c>
+///         and gives the text of the one <c>LicenseRef-</c> license, or of the one listed SPDX identifier (for example
+///         <c>GPL-2.0-or-later</c>) of the component: the text then goes into the <c>license.text</c> of CycloneDX and
+///         the <c>LicenseRef-sbommark-text-</c> entry of SPDX, and into the notices. <c>copyright-file</c> replaces
+///         <c>copyright</c>: the copyright is the first line that matches <c>copyright-pattern</c> (a non-backtracking
+///         regular expression of at most 256 characters, matched against each line without its surrounding blanks), or
+///         the line <c>copyright-line</c> (from 1), or, with neither, the whole file. A file that starts with
+///         <c>{\rtf</c> (Pandoc ships <c>COPYING.rtf</c>) is stripped to its text; any other file is UTF-8 text of at
+///         most 4 MiB. A file that is not in the package, differs from its hash, is not text, is empty or has no
+///         such line is SBM4012; two components that give one license identifier different texts are SBM4006.
+///         <see cref="SbomDocument.Apply(SbomDecoration)"/> has no package, so these keys are SBM4012 there.</description></item>
 ///         <item><description><c>homepage</c>, <c>download</c>, <c>source</c>: absolute URLs. <c>purl</c>: a package
 ///         URL starting with <c>pkg:</c>. <c>cpe</c>: a CPE 2.3 formatted string.</description></item>
 ///         <item><description><c>hashes</c>: a mapping with <c>sha256</c> (64 hexadecimal characters) and/or

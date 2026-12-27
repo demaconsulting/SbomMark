@@ -84,6 +84,11 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
   file in both formats, the file is not embedded, and a missing file fails the pack with SBM4011; an empty entry of
   `SbomMarkDecorationVariables` leaves the default of the decoration file, and an item with an empty value passes the
   empty value (decision D76).
+- A component of the decoration that names a license text file and a copyright file (`license-text-file`,
+  `copyright-file`) carries the text of those files of the package, in both formats and in the notices that the pack
+  embeds; the license can be RTF; a tool package with a bundled native component and none of the old workarounds
+  verifies, has no finding of the NTIA 2021 profile, and its `report --notices` has the text; a file that the package
+  does not ship fails the pack with SBM4012 (decision D77).
 - A sibling project of the build that is published in the same release carries the license of its own project (an
   expression or the text of a license file), never the license of the package that is built, and a change of that
   license regenerates the SBOMs (decision D68).
@@ -549,6 +554,29 @@ test of the same name (a theory; decision D76).
 **SbomMarkMsbuild_Pack_EmptyDecorationVariableItem_PassesEmptyValue**: An `SbomMarkDecorationVariable` item named
 `channel` with an empty `Value` gives the description with the empty value instead of the default. This scenario is
 tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_NativeToolTextFiles_LicenseTextAndCopyrightFromTheShippedFiles**: The `NativeTool` fixture ships
+`docs/COPYING.rtf`, `docs/COPYING.txt` and `docs/COPYRIGHT.txt` (synthetic texts with the control words of the real
+Pandoc `COPYING.rtf`), and its decoration declares the native component with `license-text-file: docs/${license-file}`,
+`copyright-file: docs/COPYRIGHT.txt` and `copyright-pattern: "^Copyright"`; the project passes the variable from an
+MSBuild property that is not set (the default is the RTF) or is `COPYING.txt`. The project is really packed with the
+packed extension, `-p:SbomMarkEmbedNotices=true` and `-p:SbomMarkConformance=ntia-2021`. The embedded CycloneDX
+component has the first copyright line of the file (not the second), the GPL license object has the text of the file
+without RTF control words (the typographic characters of the RTF, the plain ones of the text file), SPDX has the entry
+`LicenseRef-sbommark-text-GPL-2.0-or-later` with the same text and the copyright in the package, the embedded notices
+have the text and the copyright and no link in place of the text, and the pack output has no SBM70xx finding and no
+SBM4012. This scenario is tested by the test of the same name (a theory; decision D77).
+
+**SbomMarkMsbuild_Pack_NativeToolAcceptance_VerifyNtiaAndNoticesWithoutWorkarounds**: The fixture project is checked
+to set none of `DisableImplicitFrameworkReferences`, `GenerateAssemblyInfo` and `SbomMarkSubjectKind` (as properties,
+not in comments) and is packed. The tool that the packed extension carries runs `verify` (exit 0), `check --profile
+ntia-2021` (exit 0, which needs no finding at all, and no SBM70xx in the output) and `report --notices` on the package,
+whose output has the license text of the RTF file and the copyright of the shipped file and no link in place of the
+text. This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_LicenseTextFileMissingFromThePackage_FailsWithSbm4012**: The nuspec of the fixture no longer
+ships `COPYING.rtf`, which the decoration names. The pack fails, the output has SBM4012 and the path `docs/COPYING.rtf`,
+and no package is produced. This scenario is tested by the test of the same name.
 
 **SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance**: The `Direct` fixture gets an
 `SbomMarkConclude` item for the SbomMark package (the one component of its graph) through a `Directory.Build.props`,

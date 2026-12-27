@@ -153,6 +153,40 @@ public partial class CycloneDxWriterTests
     }
 
     /// <summary>
+    ///     Proves that the text of a listed license identifier is written as <c>license.text</c> on the first license
+    ///     object of a component that names the identifier, only once and as plain text; that the output is valid under
+    ///     the official schema; and that a model without such a text is written without any <c>text</c> on a listed
+    ///     license (so that documents that do not use the feature are unchanged).
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CycloneDxWriter_Write_ListedLicenseText_OnFirstEntryOnlyAndAbsentWithoutIt()
+    {
+        // Arrange: the full package, whose subject is declared and concluded under listed identifiers
+        var model = CorpusModels.FullPackage();
+        var plain = WriteCycloneDx(model).Root;
+        var subjectId = model.Subject!.DeclaredLicense.ToString();
+        Assert.Equal(subjectId, model.Subject.ConcludedLicense.ToString());
+
+        // Assert: without a text no listed license has one
+        var without = Array(plain.GetProperty("metadata").GetProperty("component"), "licenses").Select(l => l.GetProperty("license")).ToList();
+        Assert.All(without, l => Assert.False(l.TryGetProperty("text", out _)));
+
+        // Act: the document now holds a text for the identifier
+        model.ExtractedLicenses[subjectId] = new ExtractedLicense { Id = subjectId, Text = "The text of the license." };
+        var written = WriteCycloneDx(model).Root;
+        var licenses = Array(written.GetProperty("metadata").GetProperty("component"), "licenses").Select(l => l.GetProperty("license")).ToList();
+
+        // Assert: the declared entry carries the text as plain text, and the concluded entry of the same identifier does not
+        Assert.Equal(["declared", "concluded"], licenses.Select(l => Text(l, "acknowledgement")));
+        Assert.Equal(subjectId, Text(licenses[0], "id"));
+        Assert.Equal("The text of the license.", Text(licenses[0].GetProperty("text"), "content"));
+        Assert.Equal("text/plain", Text(licenses[0].GetProperty("text"), "contentType"));
+        Assert.False(licenses[1].TryGetProperty("text", out _));
+        Assert.Empty(await OfficialSchemas.ValidateCycloneDxAsync(written.GetRawText()));
+    }
+
+    /// <summary>
     ///     Proves that a reviewed conclusion is written as a concluded license entry with the review provenance, and
     ///     that the reason is an ordinary component property (decision D54).
     /// </summary>

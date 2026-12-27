@@ -186,17 +186,18 @@ read) and `ProjectLicenses` with `LicenseResolver.ValidateProjectLicenses` (an `
 calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the reviewed
 conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the diagnostics in
 code order; decisions D54 and D55), applies the decoration with `DecorationEngine.ApplyAll` for `Decoration` and
-`Decorations` (step 11 of the pipeline, before the model is canonicalized), decides the completeness statements that
-embedded SBOMs made about their packages, and the statements that the build makes about its bundled first-party projects
-(decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the
-decorations, so that a decoration that adds an edge or states the completeness is respected), reports the components
-that remain `upstream-asserted` in SBM3050 from that same final model with `EmbeddedSbomMerger.ReportUpstreamAsserted`
-(decision D69), wraps the model in an
-`SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
-`RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`, decision D54: by default the components that do
-not ship are skipped and one SBM7307 information reports them, and with `UpstreamConformance`, decision D69: the
-findings that only an upstream SBOM causes are SBM7308 warnings by default, SBM7309 errors or one SBM7310 information);
-the decoration warnings and the conformance warnings are added to the diagnostics.
+`Decorations` (step 11 of the pipeline, before the model is canonicalized; the package of `PackagePath`, or the payload
+folder, is the source of the files that `license-text-file` and `copyright-file` name, decision D77), decides the
+completeness statements that embedded SBOMs made about their packages, and the statements that the build makes about its
+bundled first-party projects (decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63:
+after the plugins and the decorations, so that a decoration that adds an edge or states the completeness is respected),
+reports the components that remain `upstream-asserted` in SBM3050 from that same final model with
+`EmbeddedSbomMerger.ReportUpstreamAsserted` (decision D69), wraps the model in an `SbomDocument` with no load
+diagnostics, and evaluates `ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with
+`ConformanceIncludeExcluded`, decision D54: by default the components that do not ship are skipped and one SBM7307
+information reports them, and with `UpstreamConformance`, decision D69: the findings that only an upstream SBOM causes
+are SBM7308 warnings by default, SBM7309 errors or one SBM7310 information); the decoration warnings and the conformance
+warnings are added to the diagnostics.
 
 #### Error Handling
 
@@ -206,7 +207,7 @@ the decoration warnings and the conformance warnings are added to the diagnostic
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
   SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM3041 for an input SBOM
   that cannot be used, SBM3048 for an invalid reviewed license conclusion (all of them in one exception), SBM4005,
-  SBM4006 or SBM4009 when a decoration cannot be applied, or SBM7306 for an unknown
+  SBM4006, SBM4009, SBM4011 or SBM4012 when a decoration cannot be applied, or SBM7306 for an unknown
   conformance profile (see *Api Design* for the catalog). An unknown `SubjectKind` or `InstallerEvidence` is an
   `ArgumentException`.
 - Any other exception, including I/O errors, is wrapped as `SbomException` with SBM9001 and the original exception as

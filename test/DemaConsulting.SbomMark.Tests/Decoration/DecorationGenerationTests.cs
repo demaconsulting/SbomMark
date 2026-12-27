@@ -485,4 +485,207 @@ public class DecorationGenerationTests
         Assert.Equal("SBM4011", Assert.Single(exception.Diagnostics).Code);
         Assert.Contains("pandoc-3.9.zip", exception.Diagnostics[0].Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     The decoration of the text file scenarios: Pandoc with its license text and copyright from files of the
+    ///     package.
+    /// </summary>
+    private const string PandocTextFiles = """
+        components:
+          - id: pandoc
+            name: Pandoc
+            version: "3.9"
+            purl: pkg:github/jgm/pandoc@3.9
+            supplier: { person: John Example }
+            license: GPL-2.0-or-later
+            concluded-license: GPL-2.0-or-later
+            license-text-file: docs/COPYING.rtf
+            copyright-file: docs/COPYRIGHT.txt
+            copyright-pattern: "^Copyright"
+            files: [ "win-x64/**", "docs/**" ]
+        """;
+
+    /// <summary>
+    ///     The copyright line of the package of <see cref="TextFilesPackage"/>.
+    /// </summary>
+    private const string PandocCopyright = "Copyright (C) 2006-2024 John Example <jgm at example dot org>";
+
+    /// <summary>
+    ///     Writes a Pandoc-shaped package: a native binary, a license as RTF and a copyright file.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="payload">Receives the payload by path, which a folder test writes out.</param>
+    /// <returns>The package path.</returns>
+    private static string TextFilesPackage(PackageFixture fixture, out Dictionary<string, byte[]> payload)
+    {
+        payload = new Dictionary<string, byte[]>
+        {
+            ["win-x64/pandoc.exe"] = PackageFixture.Binary("pandoc"),
+            ["docs/COPYING.rtf"] = System.Text.Encoding.ASCII.GetBytes(RtfTextTests.PandocShaped),
+            ["docs/COPYRIGHT.txt"] = PackageFixture.Text("Pandoc\n\n" + PandocCopyright + "\nSome other line\n"),
+        };
+        return fixture.WriteNupkg(
+            "demaconsulting.pandoctool.1.0.0.nupkg",
+            PackageFixture.Nuspec(
+                "DemaConsulting.PandocTool",
+                "1.0.0",
+                "<authors>DEMA Consulting</authors><description>Pandoc</description><license type=\"expression\">GPL-2.0-or-later</license>" +
+                "<projectUrl>https://example.org/pandoc</projectUrl>"),
+            payload,
+            "DemaConsulting.PandocTool.nuspec");
+    }
+
+    /// <summary>
+    ///     Saves a document in a format.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="format">The format.</param>
+    /// <returns>The text.</returns>
+    private static string SaveText(SbomDocument document, SbomFormat format)
+    {
+        using var stream = new MemoryStream();
+        document.Save(stream, format);
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    /// <summary>
+    ///     Proves the acceptance of the text files end to end: the notices of a generated package carry the license
+    ///     text that was read from the (RTF) file and the copyright from the file; both saved formats carry them and
+    ///     are valid under the official schemas; and a document that is saved and loaded again keeps the texts and
+    ///     saves identically.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task DecorationGeneration_Generate_TextFiles_NoticesAndBothFormatsCarryTheTexts()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var package = TextFilesPackage(fixture, out _);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Timestamp = Timestamp,
+            ConformanceProfiles = [],
+            Decoration = SbomDecoration.Parse(Header + PandocTextFiles, "gen.yaml", null),
+        });
+        var pandoc = Find(ModelOf(result), "Pandoc");
+        Corpus.TestSupport.Export("pandoc-text-files", result.Document);
+        var cyclone = SaveText(result.Document, SbomFormat.CycloneDx);
+        var spdx = SaveText(result.Document, SbomFormat.Spdx);
+        using var notices = new StringWriter();
+        result.Document.WriteThirdPartyNotices(notices, new SbomNoticesOptions());
+
+        // Assert: the model, with the copyright of the file and the text of the listed license
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
+        Assert.Equal(PandocCopyright, pandoc.Copyright);
+        Assert.Equal(RtfTextTests.PandocShapedText, ModelOf(result).ExtractedLicenses["GPL-2.0-or-later"].Text);
+
+        // Assert: CycloneDX has license.text on the license object, SPDX has the carrier entry and the copyright
+        using var cdx = System.Text.Json.JsonDocument.Parse(cyclone);
+        var component = cdx.RootElement.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Pandoc");
+        var license = component.GetProperty("licenses").EnumerateArray().First().GetProperty("license");
+        Assert.Equal("GPL-2.0-or-later", license.GetProperty("id").GetString());
+        Assert.Equal(RtfTextTests.PandocShapedText, license.GetProperty("text").GetProperty("content").GetString());
+        Assert.Equal(PandocCopyright, component.GetProperty("copyright").GetString());
+        using var spdxDocument = System.Text.Json.JsonDocument.Parse(spdx);
+        var extracted = Assert.Single(spdxDocument.RootElement.GetProperty("hasExtractedLicensingInfos").EnumerateArray());
+        Assert.Equal("LicenseRef-sbommark-text-GPL-2.0-or-later", extracted.GetProperty("licenseId").GetString());
+        Assert.Equal(RtfTextTests.PandocShapedText, extracted.GetProperty("extractedText").GetString());
+        Assert.Contains(spdxDocument.RootElement.GetProperty("packages").EnumerateArray(), p =>
+            p.GetProperty("name").GetString() == "Pandoc" && p.GetProperty("copyrightText").GetString() == PandocCopyright);
+
+        // Assert: both are valid under the official schemas, and the SPDX semantic rules hold
+        Assert.Empty(await Corpus.OfficialSchemas.ValidateCycloneDxAsync(cyclone));
+        Assert.Empty(await Corpus.OfficialSchemas.ValidateSpdxAsync(spdx));
+        IntegrationTests.AssertSpdxSemantics("pandoc-text-files", spdxDocument.RootElement);
+
+        // Assert: the notices have the text of the file instead of the link, with the component that uses it
+        var text = notices.ToString();
+        Assert.Contains("EXAMPLE LICENSE", text, StringComparison.Ordinal);
+        Assert.Contains("Everyone may copy this text verbatim.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("The text of this license is at", text, StringComparison.Ordinal);
+        Assert.Contains("Used by: Pandoc", text, StringComparison.Ordinal);
+
+        // Assert: each saved format loads back with the text under the listed identifier (not under the carrier), and
+        // a save in the same format carries it again, so that the text survives any number of revisions
+        foreach (var (format, saved) in new[] { (SbomFormat.CycloneDx, cyclone), (SbomFormat.Spdx, spdx) })
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved));
+            var loaded = SbomDocument.Load(stream);
+            Assert.Equal(RtfTextTests.PandocShapedText, loaded.Model.ExtractedLicenses["GPL-2.0-or-later"].Text);
+            Assert.DoesNotContain(loaded.Model.ExtractedLicenses.Keys, k => k.StartsWith("LicenseRef-sbommark-text-", StringComparison.Ordinal));
+            var again = SaveText(loaded, format);
+            using var second = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(again));
+            Assert.Equal(RtfTextTests.PandocShapedText, SbomDocument.Load(second).Model.ExtractedLicenses["GPL-2.0-or-later"].Text);
+            Assert.Contains(format == SbomFormat.Spdx ? "LicenseRef-sbommark-text-GPL-2.0-or-later" : "\"text\"", again, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the texts are read from a payload folder as well, and that a license text file that the folder
+    ///     does not hold is SBM4012 from the generator, naming the file.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_TextFilesFromFolder_ReadOrSbm4012()
+    {
+        // Arrange: the payload of the package written out as a folder
+        using var fixture = new PackageFixture();
+        _ = TextFilesPackage(fixture, out var payload);
+        var folder = Path.Join(fixture.Root, "payload");
+        foreach (var pair in payload)
+        {
+            var path = Path.Join(folder, pair.Key.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, pair.Value);
+        }
+
+        SbomGenerationOptions With(string decoration) => new()
+        {
+            PayloadDirectory = folder,
+            SubjectName = "PandocTool",
+            SubjectVersion = "1.0.0",
+            Timestamp = Timestamp,
+            ConformanceProfiles = [],
+            Decoration = SbomDecoration.Parse(Header + decoration, "gen.yaml", null),
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(With(PandocTextFiles));
+
+        // Assert: the folder gives the same texts
+        Assert.Equal(PandocCopyright, Find(ModelOf(result), "Pandoc").Copyright);
+        Assert.Equal(RtfTextTests.PandocShapedText, ModelOf(result).ExtractedLicenses["GPL-2.0-or-later"].Text);
+
+        // Act / Assert: a file that the folder does not hold
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(With(PandocTextFiles.Replace("docs/COPYING.rtf", "docs/MISSING.rtf", StringComparison.Ordinal))));
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM4012", diagnostic.Code);
+        Assert.Contains("docs/MISSING.rtf", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that <see cref="SbomDocument.Apply(SbomDecoration)"/>, which has no package to read from, reports
+    ///     a component that names a text file as SBM4012 and leaves the document unchanged, while a decoration without
+    ///     the keys still applies.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_DocumentApply_TextFiles_Sbm4012WithoutAPackage()
+    {
+        // Arrange: a generated document
+        using var fixture = new PackageFixture();
+        var package = TextFilesPackage(fixture, out _);
+        var document = SbomGenerator.Generate(new SbomGenerationOptions { PackagePath = package, Timestamp = Timestamp, ConformanceProfiles = [] }).Document;
+        var before = SaveText(document, SbomFormat.CycloneDx);
+
+        // Act / Assert: the keys cannot be resolved
+        var exception = Assert.Throws<SbomException>(() => document.Apply(SbomDecoration.Parse(Header + PandocTextFiles, "apply.yaml", null)));
+        Assert.Equal(2, exception.Diagnostics.Count);
+        Assert.All(exception.Diagnostics, d => Assert.Equal("SBM4012", d.Code));
+        Assert.Equal(before, SaveText(document, SbomFormat.CycloneDx));
+
+        // Act / Assert: without the keys the same component applies
+        Assert.Empty(document.Apply(SbomDecoration.Parse(Header + "components:\n  - id: pandoc\n    name: Pandoc\n    copyright: Copyright 2024 Example\n", "apply.yaml", null)));
+    }
 }

@@ -30,7 +30,7 @@ namespace DemaConsulting.SbomMark.Fuzz.Targets;
 ///     value. <see cref="SbomDocument.Apply"/> then runs the decoration engine, including its glob matching, on a
 ///     fixed document, except that a decoration that names a file to hash (<c>hashes.sha512-file</c>) is only parsed:
 ///     the application would open a path of the input. Handled by design: an <see cref="SbomException"/> with SBM4001 to SBM4010 from the parse, and
-///     SBM4005, SBM4006 and SBM4009 from the application.
+///     SBM4005, SBM4006, SBM4009 and SBM4012 (a license text or copyright file, which a document has no package to read) from the application.
 /// </remarks>
 internal static class DecorationTarget
 {

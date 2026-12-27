@@ -897,4 +897,144 @@ public class DecorationFileReaderTests
         Assert.Equal("sha512-file", Assert.Single(combination.GetProperty("required").EnumerateArray()).GetString());
         Assert.Equal(2, combination.GetProperty("anyOf").GetArrayLength());
     }
+
+    /// <summary>
+    ///     Proves that the keys that take the license text and the copyright from files are stored without opening a
+    ///     file: the path loses a leading <c>./</c> and has its variables substituted, the license identifier is the
+    ///     listed identifier or the <c>LicenseRef-</c> one, and the pattern is a working expression.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_TextFiles_StoredWithoutReadingThem()
+    {
+        // Act: a listed license, a local license without a text (the file gives it), and the copyright forms
+        var data = Read(
+            Header + """
+            variables: { folder: docs }
+            components:
+              - id: listed
+                name: Listed
+                license: GPL-2.0-or-later
+                concluded-license: GPL-2.0-or-later
+                license-text-file: ./${folder}/COPYING.rtf
+                copyright-file: ${folder}/COPYRIGHT.txt
+                copyright-pattern: "^Copyright \\(C\\) [0-9]{4}"
+              - id: local
+                name: Local
+                license: LicenseRef-acme
+                license-text-file: ${folder}/acme.txt
+                copyright-file: ${folder}/COPYRIGHT.txt
+                copyright-line: 3
+              - id: whole
+                name: Whole
+                copyright-file: ${folder}/COPYRIGHT.txt
+            """);
+
+        // Assert
+        var listed = data.Components[0];
+        Assert.Equal("docs/COPYING.rtf", listed.LicenseTextFile);
+        Assert.Equal("GPL-2.0-or-later", listed.LicenseTextId);
+        Assert.Equal("docs/COPYRIGHT.txt", listed.CopyrightFile);
+        Assert.Matches(listed.CopyrightPattern!, "Copyright (C) 2024 X");
+        Assert.DoesNotMatch(listed.CopyrightPattern!, "Copyrighted");
+        Assert.Null(listed.CopyrightLine);
+        Assert.Null(listed.LicenseText);
+        Assert.Equal("LicenseRef-acme", data.Components[1].LicenseTextId);
+        Assert.Equal(3, data.Components[1].CopyrightLine);
+        Assert.Null(data.Components[1].CopyrightPattern);
+        Assert.Null(data.Components[2].LicenseTextFile);
+        Assert.Equal("docs/COPYRIGHT.txt", data.Components[2].CopyrightFile);
+        Assert.Null(data.Components[2].CopyrightPattern);
+        Assert.Null(data.Components[2].CopyrightLine);
+    }
+
+    /// <summary>
+    ///     Proves the rules of the text file keys: each rule that is broken is one SBM4009 that names the key, with its
+    ///     position.
+    /// </summary>
+    /// <param name="component">The keys of the component after its name.</param>
+    /// <param name="expected">The key that the message names, and a part of the reason.</param>
+    [Theory]
+    [InlineData("license: LicenseRef-a\n    license-text: x\n    license-text-file: a.txt", "license-text-file cannot be combined with license-text")]
+    [InlineData("copyright: x\n    copyright-file: a.txt", "copyright-file cannot be combined with copyright")]
+    [InlineData("copyright-pattern: x", "copyright-pattern needs copyright-file")]
+    [InlineData("copyright-line: 2", "copyright-line needs copyright-file")]
+    [InlineData("copyright-file: a.txt\n    copyright-pattern: x\n    copyright-line: 2", "copyright-line cannot be combined with copyright-pattern")]
+    [InlineData("copyright-file: a.txt\n    copyright-line: 0", "copyright-line must be a whole number from 1")]
+    [InlineData("copyright-file: a.txt\n    copyright-line: two", "copyright-line must be a whole number from 1")]
+    [InlineData("copyright-file: a.txt\n    copyright-line: \"-1\"", "copyright-line must be a whole number from 1")]
+    [InlineData("copyright-file: a.txt\n    copyright-pattern: \"(\"", "copyright-pattern is not a valid regular expression")]
+    [InlineData("copyright-file: a.txt\n    copyright-pattern: \"(?=Copyright)Copy\"", "copyright-pattern is not a valid regular expression")]
+    [InlineData("copyright-file: a.txt\n    copyright-pattern: \"(a)\\\\1\"", "copyright-pattern is not a valid regular expression")]
+    [InlineData("license: MIT\n    license-text-file: docs/*.txt", "license-text-file must be a literal path")]
+    [InlineData("license: MIT\n    license-text-file: ../COPYING", "license-text-file must be a literal path")]
+    [InlineData("license: MIT\n    license-text-file: /COPYING", "license-text-file must be a literal path")]
+    [InlineData("license: MIT\n    license-text-file: docs\\\\COPYING", "license-text-file must be a literal path")]
+    [InlineData("license: MIT\n    license-text-file: \"C:/COPYING\"", "license-text-file must be a literal path")]
+    [InlineData("license: MIT\n    license-text-file: docs/", "license-text-file must be a literal path")]
+    [InlineData("license: MIT\n    license-text-file: docs//COPYING", "license-text-file must be a literal path")]
+    [InlineData("copyright-file: docs/./COPYRIGHT", "copyright-file must be a literal path")]
+    [InlineData("license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: MIT OR Apache-2.0\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: MIT\n    concluded-license: Apache-2.0\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: GPL-2.0-only WITH Classpath-exception-2.0\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: NOASSERTION\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    public void DecorationFileReader_Read_TextFileRulesBroken_RejectedSbm4009(string component, string expected)
+    {
+        // Act
+        var diagnostics = Fail(Header + "components:\n  - id: a\n    name: A\n    " + component + "\n");
+
+        // Assert: the first diagnostic is the SBM4009 of the rule, with a position
+        var diagnostic = diagnostics[0];
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains(expected, diagnostic.Message, StringComparison.Ordinal);
+        Assert.StartsWith("test.yaml", diagnostic.Location, StringComparison.Ordinal);
+        Assert.NotEqual("test.yaml", diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that a pattern of 257 characters is refused and one of 256 accepted.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_CopyrightPatternLength_LimitedTo256()
+    {
+        // Act / Assert
+        var accepted = Read(Header + "components:\n  - id: a\n    name: A\n    copyright-file: a.txt\n    copyright-pattern: \"" + new string('a', 256) + "\"\n");
+        Assert.NotNull(accepted.Components[0].CopyrightPattern);
+        var diagnostics = Fail(Header + "components:\n  - id: a\n    name: A\n    copyright-file: a.txt\n    copyright-pattern: \"" + new string('a', 257) + "\"\n");
+        Assert.Contains("longer than 256", Assert.Single(diagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the embedded JSON Schema describes the keys that take texts from files and refuses the same
+    ///     combinations as the reader: both a text and a file, a pattern without a file, a pattern with a line, a path
+    ///     that is not literal, and a line below 1, while a line is accepted as a number or a plain whole number.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task DecorationFileReader_Schema_TextFiles_DescribedAndExclusive()
+    {
+        // Arrange
+        var schema = await NJsonSchema.JsonSchema.FromJsonAsync(ReadEmbeddedSchema(), TestContext.Current.CancellationToken);
+        static string Document(string component) =>
+            "{ \"schema\": \"sbommark-decoration/1\", \"components\": [ { \"id\": \"a\", \"name\": \"A\", " + component + " } ] }";
+
+        // Act / Assert: valid forms, the line as a number and as a string
+        Assert.Empty(schema.Validate(Document("\"license\": \"GPL-2.0-or-later\", \"license-text-file\": \"docs/COPYING.rtf\", \"copyright-file\": \"docs/COPYRIGHT.txt\", \"copyright-pattern\": \"^Copyright\"")));
+        Assert.Empty(schema.Validate(Document("\"copyright-file\": \"docs/COPYRIGHT.txt\", \"copyright-line\": 3")));
+        Assert.Empty(schema.Validate(Document("\"copyright-file\": \"docs/COPYRIGHT.txt\", \"copyright-line\": \"3\"")));
+        Assert.Empty(schema.Validate(Document("\"copyright-file\": \"COPYRIGHT\"")));
+
+        // Act / Assert: the negative controls fail
+        Assert.NotEmpty(schema.Validate(Document("\"license-text\": \"x\", \"license-text-file\": \"a.txt\"")));
+        Assert.NotEmpty(schema.Validate(Document("\"copyright\": \"x\", \"copyright-file\": \"a.txt\"")));
+        Assert.NotEmpty(schema.Validate(Document("\"copyright-pattern\": \"x\"")));
+        Assert.NotEmpty(schema.Validate(Document("\"copyright-line\": 2")));
+        Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"a.txt\", \"copyright-pattern\": \"x\", \"copyright-line\": 2")));
+        Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"a.txt\", \"copyright-line\": 0")));
+        Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"a.txt\", \"copyright-line\": \"two\"")));
+        foreach (var path in new[] { "docs/*.txt", "../a.txt", "/a.txt", "docs\\\\a.txt", "docs/", "docs//a.txt", "docs/../a.txt", "" })
+        {
+            Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"" + path + "\"")));
+        }
+    }
 }

@@ -118,3 +118,17 @@ sections:
                   - MarkdownReporter_Report_HostileTitle_OneHeadingLine
                   - MarkdownReporter_Notices_NoticeWithCodeFence_CannotBreakOut
                   - MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun
+
+              - id: SbomMarkCore-MarkdownReporter-NoticeLicenseTexts
+                title: >-
+                  The MarkdownReporter class shall print in the notices, for each license identifier, the text that the
+                  document holds for the identifier (a LicenseRef text, or the text of a listed identifier that a
+                  decision took from a license file of the package) in place of the embedded standard text and of the
+                  link to the license list, with the components that use it, and shall keep the standard text and the
+                  link for an identifier without a text in the document.
+                justification: |
+                  The notices of a package that redistributes a GPL program must carry the license text that the
+                  package ships, also when they are written from the embedded SBOM (decision D77, see the Design
+                  Decisions document).
+                tests:
+                  - MarkdownReporter_Notices_ListedLicenseTextInTheDocument_PrintedInsteadOfLinkAndStandardText

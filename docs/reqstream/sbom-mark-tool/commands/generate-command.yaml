@@ -223,12 +223,15 @@ sections:
               - id: SbomMarkTool-GenerateCommand-EmbedNotices
                 title: >-
                   The GenerateCommand class shall, with --embed-notices, embed the third-party notices into the package
-                  at the heading depth of --notices-depth.
+                  at the heading depth of --notices-depth, with the license texts that the decorations took from files
+                  of the package.
                 justification: |
-                  A package that ships third-party binaries carries the notices that the same generation produced.
+                  A package that ships third-party binaries carries the notices that the same generation produced, and
+                  the notices of a repackaged GPL program carry the license text that the package ships (decision D77).
                 tests:
                   - GenerateCommand_Run_EmbedNotices_AddsNoticesEntry
                   - GenerateCommand_Run_EmbedNoticesWithDepth_UsesNoticesDepth
+                  - GenerateCommand_Run_EmbedNoticesWithTextFiles_NoticesAndReportCarryTheLicenseText
 
               - id: SbomMarkTool-GenerateCommand-EmbedNoticesRequireEmbed
                 title: >-

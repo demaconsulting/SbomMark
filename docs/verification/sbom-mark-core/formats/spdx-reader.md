@@ -27,6 +27,8 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   including the relationships that the model cannot hold, and a relationship keeps its source type when it differs
   from the derived type.
 - All unit tests pass with zero failures.
+- An entry `LicenseRef-sbommark-text-` and a listed identifier is read as the text of that identifier, and other entries
+  keep their identifiers (decision D77).
 - The described elements are the union of `documentDescribes`, `DESCRIBES` and `DESCRIBED_BY`.
 - Packages, files, creators, actors, purls, download locations, purposes, file types, file lists and extracted
   licenses are mapped.
@@ -162,3 +164,8 @@ scenario is tested by `SpdxReader_Read_ExtensionArrayWithNull_KeptInBag`.
 and `App DYNAMIC_LINK Shared` is read; both are runtime dependencies, `Lib` has the linkage `static` and `Shared` has
 `dynamic`, no relationship type is counted as unmapped, and a save writes `STATIC_LINK` and `DYNAMIC_LINK` again. This
 scenario is tested by the test of the same name.
+
+**SpdxReader_Read_ListedLicenseTextCarrier_ReadUnderTheListedIdentifier**: A document with the entries
+`LicenseRef-sbommark-text-GPL-2.0-or-later`, `LicenseRef-Foreign` and `LicenseRef-sbommark-text-` is read. The first is
+the text of `GPL-2.0-or-later` without a name; the other two keep their own identifiers and the name of the second. This
+scenario is tested by the test of the same name (decision D77).

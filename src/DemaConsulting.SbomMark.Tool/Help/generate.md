@@ -113,14 +113,14 @@ own `concluded-license`.
 (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec` and `embedded-sbom`; an unknown
 name is `SBM3024`.
 
-**Package folders.** Package files are read only from `--package-folder <folder>` (repeatable; MSBuild passes them),
+**Package folders.** Package files are read only from `--package-folder <folder>` (repeatable),
 `NUGET_PACKAGES` and `~/.nuget/packages`. A folder that only `project.assets.json` names is skipped (`SBM3021`);
 `--trust-assets-package-folders` trusts it.
 
-**Decoration.** `--decoration <file>` (repeatable, in order) adds what the build cannot know, such as a bundled binary;
-`hashes: { sha512-file: <path> }` hashes a file. `--variable <name>=<value>` and `--variable-file <json>` (both
-repeatable) give its `${name}` variables; [[#decoration]] shows a call.
-`--input-sbom <file>[;role=<role>][;scope=<scope>]` merges another tool's SBOM (topic `input-sbom`).
+**Decoration.** `--decoration <file>` (repeatable) adds what the build cannot know, such as a bundled binary;
+`hashes: { sha512-file: <path> }` hashes a file; `license-text-file` and `copyright-file` read package files.
+`--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give its `${name}` variables; [[#decoration]]
+shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]` merges another tool's SBOM (topic `input-sbom`).
 
 **Conformance.** `--conformance <profiles>|none` evaluates profiles on the generated SBOM, separated by `;` or `,`
 (default `bsi-tr-03183-2`); each failed rule is one warning.

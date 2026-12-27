@@ -215,7 +215,22 @@ internal static class SpdxReader
     /// <param name="model">The model.</param>
     private static void ReadExtractedLicense(SpdxJsonExtractedLicense license, SbomModel model)
     {
-        if (license.LicenseId is not { Length: > 0 } id || model.ExtractedLicenses.ContainsKey(id))
+        if (license.LicenseId is not { Length: > 0 } id)
+        {
+            return;
+        }
+
+        // The entry that carries the text of a listed license identifier maps back to that identifier (decision D77)
+        var listed = false;
+        if (id.StartsWith(FormatText.ListedLicenseTextPrefix, StringComparison.Ordinal) &&
+            LicenseExpression.TryParse(id[FormatText.ListedLicenseTextPrefix.Length..], out var expression, out _) &&
+            expression!.IsSingleListedId)
+        {
+            id = expression.ToString();
+            listed = true;
+        }
+
+        if (model.ExtractedLicenses.ContainsKey(id))
         {
             return;
         }
@@ -223,7 +238,7 @@ internal static class SpdxReader
         var extracted = new ExtractedLicense
         {
             Id = id,
-            Name = license.Name == NoAssertion ? null : license.Name,
+            Name = listed || license.Name == NoAssertion ? null : license.Name,
             Text = license.ExtractedText,
         };
         extracted.SeeAlso.AddRange(license.SeeAlsos ?? []);

@@ -18,6 +18,8 @@ N/A - standard test environment. The fixture is created in a unique temporary fo
 #### Acceptance Criteria
 
 - The tests pass.
+- The decorations of a run read the text files that they name from the package or the payload folder of the run, and a
+  file that is not there is SBM4012 (decision D77).
 - A generated document has the subject of the package and saves as CycloneDX without diagnostics.
 - An unknown subject kind throws `ArgumentException` and null options throw `ArgumentNullException`.
 - An invalid entry of the project licenses (decision D68) throws `ArgumentException`, and the list is copied when it is
@@ -124,3 +126,9 @@ name.
 detector plugins of the options are run for a package and for a folder, giving the plugin the identity of the subject
 and adding its components and edges with the provenance; a package detector that is named for a folder is ignored with
 the warning SBM3028. These scenarios are tested by the three tests of the same names (see *Generation Verification*).
+
+**DecorationGeneration_Generate_TextFiles_NoticesAndBothFormatsCarryTheTexts** and
+**DecorationGeneration_Generate_TextFilesFromFolder_ReadOrSbm4012**: The generator gives the decorations of a run the
+package (or the payload folder) of the run: the text of an RTF license and the copyright line of a copyright file reach
+the document, and a license file that the package or folder does not hold is SBM4012 from `Generate` (see *Decoration
+Verification*). These scenarios are tested by the two tests of the same names (decision D77).

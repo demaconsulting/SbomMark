@@ -231,7 +231,9 @@ lists build-time and development-only components in a separate section. The tabl
 License and Supplier; `--purl` adds a Purl column (the purl of every component is in the SBOM itself). `--notices`
 writes the third-party notices instead (every redistributed component, without versions); only `--depth`, `--title` and
 `--output` apply to it. A package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a
-zip archive is `SBM3007`.
+zip archive is `SBM3007`. For each license the notices print the license text that the SBOM holds (the text of a
+`LicenseRef-` license, or the text that a decoration took from a license file of the package with `license-text-file`),
+else the standard text of the five embedded licenses, else a link to the license list.
 
 With `--group license` or `--group supplier` the report has one table per license or per supplier, under a heading that
 names it, and the tables leave out the column of the grouped-by field: no License column when you group by license, and
@@ -846,7 +848,20 @@ the project. Set `SbomMarkSubjectKind` (or pass `--kind`) to name another kind; 
 come from the upstream download that you already have in the build, so CI does not hash the archive and pass the
 digests in: `sha512-file` gives the component the SHA-256 and the SHA-512 of the file, read when the SBOM is generated.
 The file may lie outside the package, it is only read and never embedded, `${name}` variables work in the path, and a
-relative path is relative to the decoration file. A missing file is the error `SBM4011`, which fails the pack:
+relative path is relative to the decoration file. A missing file is the error `SBM4011`, which fails the pack.
+
+The license text and the copyright come from the files that the upstream download ships, which you put in the package:
+`license-text-file` and `copyright-file` name files of the package (literal paths with `/`, no wildcard and no `..`),
+and `copyright-pattern` (a regular expression) or `copyright-line` (a line number from 1) selects the line of the
+copyright file; with neither, the whole file is the copyright. SbomMark reads the files from the package after it has
+read it, and only uses a file whose SHA-256 is the one that the SBOM records for it, so the notices carry the text that
+the package really ships and the copyright cannot drift from the shipped file. A file that starts with `{\rtf` is
+stripped to its text (the Windows download of Pandoc ships `COPYING.rtf`); any other file is UTF-8 text of at most 4
+MiB. The license text belongs to the one `LicenseRef-` license or the one SPDX identifier (`GPL-2.0-or-later` here) that
+`license` and `concluded-license` name, and it goes into the CycloneDX `license.text`, an SPDX extracted-licensing
+entry, and the notices that `report --notices` and `--embed-notices` write instead of the link to the license list. A
+file that the package does not hold, that differs from its hash, is empty or is not text, a pattern that matches no line
+and a line that does not exist are the error `SBM4012`:
 
 ```yaml
 # native.decoration.yaml
@@ -861,12 +876,14 @@ components:
     supplier: { organization: Sample Upstream, url: "https://example.org/upstream" }
     license: GPL-2.0-or-later
     concluded-license: GPL-2.0-or-later
-    copyright: Copyright Sample Upstream
+    license-text-file: docs/COPYING.rtf
+    copyright-file: docs/COPYRIGHT.txt
+    copyright-pattern: "^Copyright"
     purl: pkg:generic/native-core@${native-version}
     hashes:
       sha512-file: ../downloads/native-core-${native-version}-windows-x86_64.zip
     dependencies-complete: true
-    files: [ "tools/win-x64/**" ]
+    files: [ "tools/win-x64/**", "docs/**" ]
 relationships:
   - { from: subject, type: contains, to: native-core }
 ```
@@ -878,9 +895,19 @@ relationships:
 </PropertyGroup>
 ```
 
+```xml
+<files>
+  <file src="payload/docs/COPYING.rtf" target="docs" />
+  <file src="payload/docs/COPYRIGHT.txt" target="docs" />
+  <file src="payload/win-x64/native-core.exe" target="tools/win-x64" />
+</files>
+```
+
 The `files` list accounts for the native binaries, so they are not reported as unattributed (`SBM3016`). The property
 entry `native-version=` is skipped while `NativeVersion` is not set, and the default `3.9` of the file applies; give the
-property on the command line (`-p:NativeVersion=3.10`) for a release.
+property on the command line (`-p:NativeVersion=3.10`) for a release. Two components that give one license identifier
+different texts are the error `SBM4006`. The keys are read while an SBOM is generated; `SbomDocument.Apply` of the
+library has no package, so a component that uses them is `SBM4012` there.
 
 ## Declaring the Toolchain Once
 
@@ -2494,6 +2521,14 @@ decoration file when it comes from `SbomDecoration.Load`, and to the current fol
 `SbomDecoration.Parse`. The file may lie outside the package, is only read and never embedded, and the key cannot be
 combined with `sha256` or `sha512` (`SBM4009`).
 
+A component can take its license text and copyright from files of the package: `license-text-file`, `copyright-file` and
+`copyright-pattern` or `copyright-line` (see *A Repackaged Tool* for the rules). Generation reads them from the package
+(`PackagePath`) or the payload folder (`PayloadDirectory`) after it has read it, and uses a file only when its SHA-256
+is the recorded one; RTF is stripped to text. The text of a listed license identifier is written into both formats
+(CycloneDX `license.text`, an SPDX `LicenseRef-sbommark-text-<identifier>` entry) and is read back, so
+`WriteThirdPartyNotices` of a loaded document prints it. `SbomDocument.Apply` has no package: a component that uses
+these keys is `SBM4012` there.
+
 During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration` and `--variable` to
 `sbommark generate`) so that the decoration is applied before the document is written. A shared toolchain file and the
 file of a product combine in `SbomGenerationOptions.Decorations`, a list that is applied in order after `Decoration` (a
@@ -2854,10 +2889,11 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
 - **SBM2019** (information, returned by `Save`): data components were written to SPDX as the purpose `OTHER`, because
   SPDX 2.3 has no data purpose; the kind is kept in the package comment and read back, so nothing is lost and a build
   that treats warnings as errors is not affected. See *Embedded and Derived Data*.
-- **SBM4001 to SBM4011** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
+- **SBM4001 to SBM4012** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
   column), by `SbomDecoration.LoadVariables` (SBM4010, a variable file) and by `SbomDocument.Apply` (which also reads
-  the file of a `hashes.sha512-file`, SBM4011), and the warnings SBM4007 (an override matched nothing) and SBM4008 (a
-  file pattern matched nothing) that `Apply` returns. See *Decoration* below.
+  the file of a `hashes.sha512-file`, SBM4011, and refuses a component that takes its license text or copyright from a
+  file of the package, SBM4012, because a document has no package), and the warnings SBM4007 (an override matched
+  nothing) and SBM4008 (a file pattern matched nothing) that `Apply` returns. See *Decoration* below.
 - **SBM3041 and SBM3042** (input SBOMs): the error that a named input SBOM or its role cannot be used, thrown by
   `SbomGenerator.Generate`, and the information that says what a merged input SBOM added.
 - **SBM3043** (information): a folder or an installer holds a single-file bundle and no assets file was named, so its
@@ -3275,6 +3311,13 @@ source format when the data matters, or to accept the loss.
 - **SBM4011** (error): a file that a component reads its hashes from (`hashes.sha512-file`) is missing, is a folder or
   cannot be read. The message names the component and the resolved path. Remedy: put the file where the path says (a
   relative path is relative to the decoration file), or correct the path.
+- **SBM4012** (error): a file that a component takes its license text or copyright from (`license-text-file`,
+  `copyright-file`) cannot be used. The message names the component, the key, the path and the reason: the file is not a
+  file of the package, differs from the hash that the SBOM records for it, is larger than 4 MiB, is not text (a NUL
+  byte), is RTF that cannot be read (unbalanced or nested deeper than 64 groups), has no text, no line matches the
+  `copyright-pattern`, the `copyright-line` does not exist, or the decoration is applied to a document, which has no
+  package to read the file from. Remedy: ship the file in the package (the `files` of the nuspec), correct the path,
+  pattern or line number, or give the text as a literal `license-text` or `copyright`.
 
 ## MSBuild and Packaging (SBM5xxx)
 

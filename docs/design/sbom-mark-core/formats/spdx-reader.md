@@ -70,7 +70,8 @@ Each item names the SPDX data and the model field that receives it:
 - `creationInfo.comment` lines `Lifecycle: {phase}` and `Context: {text}`: `Creation.Lifecycle` and `Creation.Context`.
 - The other `creationInfo.comment` lines: `Creation.Comment`.
 - `hasExtractedLicensingInfos[]`: `ExtractedLicenses` (`licenseId`, `name` unless `NOASSERTION`, `extractedText`,
-  `seeAlsos`); the first entry of an id wins.
+  `seeAlsos`); the first entry of an id wins. An entry whose `licenseId` is `LicenseRef-sbommark-text-` and a listed
+  license identifier is the text of that identifier: it is stored under the identifier, without a name [D77].
 
 An actor's email is the text in the final parentheses; an actor with an empty name, `NOASSERTION` or an unknown prefix
 reads as no party.

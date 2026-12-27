@@ -866,8 +866,9 @@ internal static class SpdxWriter
     /// <param name="usedRefs">The license references used.</param>
     /// <param name="restore">True when the extension bags of the licenses are restored.</param>
     /// <returns>The entries.</returns>
-    private static List<SpdxJsonExtractedLicense> WriteExtractedLicenses(SbomModel model, SortedSet<string> usedRefs, bool restore) =>
-        usedRefs.Select(id =>
+    private static List<SpdxJsonExtractedLicense> WriteExtractedLicenses(SbomModel model, SortedSet<string> usedRefs, bool restore)
+    {
+        var entries = usedRefs.Select(id =>
         {
             model.ExtractedLicenses.TryGetValue(id, out var license);
             var name = license?.Name ?? id.Substring(LicenseExpression.LicenseRefPrefix.Length);
@@ -881,6 +882,24 @@ internal static class SpdxWriter
                 Extensions = restore && license?.Extensions != null ? BagJson.Merge(license.Extensions.Members, null) : null,
             };
         }).ToList();
+
+        // The text of a listed license identifier has no place in SPDX 2.3 (the license is on the license list), so it
+        // is carried as an entry that no package refers to, named by the identifier; the reader maps it back (D77)
+        var listed = model.ExtractedLicenses.Values
+            .Where(l => !l.Id.StartsWith(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal) &&
+                        !string.IsNullOrWhiteSpace(l.Text) &&
+                        l.Id.All(c => c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '.' or '-'))
+            .Select(l => new SpdxJsonExtractedLicense
+            {
+                LicenseId = FormatText.ListedLicenseTextPrefix + l.Id,
+                Name = l.Id,
+                ExtractedText = l.Text,
+            })
+            .ToList();
+        return listed.Count == 0
+            ? entries
+            : [.. entries.Concat(listed).OrderBy(e => e.LicenseId, StringComparer.Ordinal)];
+    }
 
     /// <summary>
     ///     Gets the originator: the first originator, else the manufacturer; extra originators are reported.

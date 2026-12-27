@@ -116,6 +116,13 @@ scenario is tested by `GenerateCommand_Run_EmbedWithFormat_EmbedsOnlyThatFormat`
 **GenerateCommand_Run_EmbedNotices_AddsNoticesEntry**: `--embed-notices` adds the notices entry, which starts with a
 level-1 title. This scenario is tested by `GenerateCommand_Run_EmbedNotices_AddsNoticesEntry`.
 
+**GenerateCommand_Run_EmbedNoticesWithTextFiles_NoticesAndReportCarryTheLicenseText**: A package with an RTF license
+file and a copyright file is generated with `--decoration` (a component with `license-text-file`, `copyright-file` and
+`copyright-pattern`), `--embed` and `--embed-notices`, and `report --notices` is run on the package. The embedded
+notices entry and the report have the text of the RTF file (with its Unicode escape converted) and no link in place of
+the text, and the embedded CycloneDX SBOM has the copyright line of the shipped file. This scenario is tested by the
+test of the same name (decision D77).
+
 **GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing**: a package with a signature entry gives
 `error SBM5007:`, exit code 1, an unchanged package and no sidecar folder. This scenario is tested by
 `GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing`.

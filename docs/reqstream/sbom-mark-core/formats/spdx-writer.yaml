@@ -138,3 +138,17 @@ sections:
                   - FormatsSubsystem_SpdxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason
                   - FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats
                   - FormatsSubsystem_SpdxRead_ReasonWithSeparatorsAndControlCharacters_NormalizedToOneLine
+
+              - id: SbomMarkCore-SpdxWriter-ListedLicenseText
+                title: >-
+                  The SpdxWriter class shall write the text that the document holds for a listed license identifier as
+                  an extracted-licensing entry named LicenseRef-sbommark-text- and the identifier (the identifier as its
+                  name), in the order of the entries, valid under the SPDX 2.3 schema and its semantic rules, and shall
+                  write no such entry for a document without such a text.
+                justification: |
+                  SPDX 2.3 has no place for the text of a license that is on the license list, so the text is carried by
+                  an entry that no package refers to, which the validators accept (decision D77, see the Design
+                  Decisions document).
+                tests:
+                  - SpdxWriter_Write_ListedLicenseText_CarrierEntryAndAbsentWithoutIt
+                  - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats

@@ -3704,6 +3704,90 @@ The summary lists every decision, D1 to D76, in order, each with the status that
 - **Not changed**: the other decoration keys, the schema version, `SbomMarkDecorationVariable` items, the
   `--variable` option, and the hashes of payload files.
 
+### D77. A decoration takes the license text and the copyright from files of the package
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #79). It extends the decoration
+  schema `sbommark-decoration/1` with four optional component keys (a decoration file without them is read and applied
+  as before, so the schema version stays 1), adds the error SBM4012, and stores the text of a listed license
+  identifier in both SBOM formats. It adds no public API.
+- **Context**: A package that redistributes a GPL program, such as a .NET tool that wraps Pandoc, must carry the license
+  text. `copyright` and `license-text` are literals, the notices say only "the text is at spdx.org" for
+  `GPL-2.0-or-later`, and a hand-typed copyright year goes stale when the upstream file changes. The Windows download of
+  Pandoc ships `COPYING.rtf` and `COPYRIGHT.txt`.
+- **Decision**:
+  1. **Keys.** `license-text-file` and `copyright-file`, with the optional `copyright-pattern` or `copyright-line`. Each
+     path is a literal package-relative path with `/` separators (a leading `./` is dropped; no wildcard, no `..` or
+     empty segment, no backslash, not rooted, no drive). `license-text-file` excludes `license-text` and needs exactly
+     one license identifier in `license` and `concluded-license`: one `LicenseRef-` license (as `license-text` does) or
+     one listed SPDX identifier that both fields share (the Pandoc case); an expression with an operator or an exception
+     is not accepted, so the text cannot belong to the wrong license. `copyright-file` excludes `copyright`.
+     `copyright-pattern` (a regular expression of at most 256 characters, run by the non-backtracking engine, so a
+     hostile text cannot make it slow, and without look-around assertions and back-references) and `copyright-line` (a
+     whole number from 1) need `copyright-file` and exclude each other. The copyright is the first line that matches the
+     pattern, matched against the line without its surrounding blanks, or the numbered line, trimmed; with neither key
+     the whole file is the copyright (at most 16 384 characters: a license file named by mistake is an error, not a
+     copyright). Every breach is SBM4009 at load, with its position.
+  2. **The files must be in the package.** The file is a payload file that the document lists (a `.nupkg` entry or a
+     file of the payload folder of a folder SBOM), so it is hashed like every payload file. It is read after the engine
+     has read the package, by a helper that opens the package (or folder) again, reads at most 4 MiB, and uses the text
+     only when the SHA-256 of the bytes it read equals the SHA-256 that the document records for the file: the text
+     that reaches the SBOM is the text of the hashed file, even when the package changes between the two reads (the
+     same containment as D12 and D73). A path that the document does not list (also the packaging bookkeeping under
+     `_manifest/`), a file that differs from its hash, one that is too large or not text (a NUL byte), RTF that cannot
+     be read, an empty text, a pattern that matches no line and a line that does not exist are SBM4012 with the
+     component, the key, the path and the reason. The check is a phase-1 check of the engine, so the model is unchanged.
+     `SbomDocument.Apply` has no package: a component that uses the keys is SBM4012 there. The decoration of a sibling
+     project (read only for its concluded licenses) never reads the files.
+  3. **RTF is stripped to text.** A file whose first non-blank bytes are `{\rtf` (a byte order mark is allowed),
+     whatever its name, is converted by `RtfText`; any other file is UTF-8 with a byte order mark honored and LF line
+     ends. RTF is converted and not rejected because the Pandoc Windows download ships `COPYING.rtf` and the notices
+     are better with the text than with a diagnostic. The converter is one iterative loop over the bytes with an
+     explicit group stack (the nesting is limited to 64 groups as D71 limits YAML, so no input can overflow the call
+     stack), never produces more characters than it reads bytes, and reports an unbalanced or truncated document and
+     too deep nesting as a message (SBM4012), never as an exception. It keeps the visible text: `\par`, `\line`,
+     `\sect`, `\page` and `\column` become line feeds, `\tab` a tab, `\~` a space, `\_` a hyphen, `\\ \{ \}` their
+     characters, `\'hh` the Windows-1252 character (a table, so no code page provider is needed), `\uN` the UTF-16 code
+     unit (signed 16 bit, the fallback characters that `\ucN` announces are skipped, a lone surrogate becomes U+FFFD),
+     and the common typographic words (`\emdash`, `\endash`, the quotation marks, `\bullet`). Skipped as a whole are the
+     groups that start with `\*` and the font, color, style, list, information, header, footer, footnote, picture,
+     object and field-instruction groups, and the data of `\bin N`. The structure was modeled on the real
+     `COPYING.rtf` of Pandoc (font and color tables, paragraphs in groups with `\par`, `\line`, `{\b 0.}`, `\u8217'`
+     and `\u8211-`); the fixtures use synthetic text with the same control words, not the license.
+  4. **Where the text goes.** The copyright is the copyright of the component, already stored by both formats. The text
+     of a `LicenseRef-` license is stored as before. The text of a listed identifier is stored in
+     `SbomModel.ExtractedLicenses` under the identifier (the notices already look it up there before the five embedded
+     texts and the link), and both formats persist and restore it, so `report --notices` of a package, which reads the
+     embedded SBOM, sees it and not only the in-memory document of `--embed-notices`:
+     - CycloneDX: the `license` object of a listed identifier carries `text` (`contentType` `text/plain`). The text is
+       written once per component, on the first license object that names the identifier (the declared one). The
+       official schema allows `text` next to `id`. The reader keeps the `text` of an `id` license when its content type
+       is absent or `text/plain` (base64 is decoded); a foreign document that does this now keeps the text too.
+     - SPDX 2.3 has no place for the text of a license that is on the license list: an entry of
+       `hasExtractedLicensingInfos` has to be a `LicenseRef-`. The text is therefore carried by the entry
+       `LicenseRef-sbommark-text-<identifier>` (valid `LicenseRef-` syntax) with the identifier as its `name`, that no
+       package refers to. The reader maps that prefix back to the listed identifier, so the text survives a revision.
+       The entry is validated: the official 2.3 JSON schema, the semantic rules of the test suite and pyspdxtools (the
+       exported corpus of `build.ps1 -Validators`) accept an entry that no package references. The documented fallback
+       that the plan kept (attribution text with a marker) was not needed.
+     Two components of a run that take different texts for one license identifier are SBM4006 (within a decoration and
+     across the decorations of a run).
+  5. **Public surface.** `DecorationEngine.Apply` and `ApplyAll` (internal) take the package or folder as an optional
+     parameter; `SbomGenerator` creates it from `PackagePath` or `PayloadDirectory`. No public member changes.
+- **Alternatives considered**: reject RTF with a diagnostic (rejected: see 3); keep the text only in memory
+  (rejected: `report --notices` of a package would not see it); a marker in `attributionTexts` for SPDX (kept as the
+  fallback only, not needed); a glob for the paths (rejected: one file is meant, and a wildcard could match a wrong
+  license); read the files from disk next to the decoration (rejected: the issue says the files must be in the package,
+  so that they are hashed and the text is the shipped text); a library for RTF (rejected: a small bounded converter has
+  no dependency and a fixed attack surface); a fuzz target for the converter (not added: the converter is covered by the
+  nesting, truncation and binary tests, and the `decoration` target already reaches the validator; adding it is a
+  follow-up).
+- **Consequences**: The notices of a package that redistributes a GPL program contain the license text that the package
+  ships, and the copyright cannot drift from the shipped file. A decoration without the keys, and every existing
+  document, is unchanged byte for byte. A foreign CycloneDX document with `license.text` next to a listed `id` keeps
+  that text when it is saved again.
+- **Not changed**: the other decoration keys, the schema version, the override keys (an override has no text keys), and
+  the notices code (it already looked up the text by identifier).
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was

@@ -245,6 +245,13 @@ parsed and applied to the PandocTool-shaped document. The component has the SHA-
 functions give for the archive, both saved formats contain them, no warning is returned and the model is valid. This
 scenario is tested by `SbomMarkCore_Apply_HashFileDecoration_HashesComeFromTheArchive` (decision D76).
 
+**SbomMarkCore_Generate_TextFilesDecoration_NoticesCarryLicenseTextAndCopyrightFromThePackage**: The package of a
+repackaged Pandoc ships `docs/COPYING.rtf` and `docs/COPYRIGHT.txt`, and a decoration names them with
+`license-text-file`, `copyright-file` and `copyright-pattern`. The package is generated through the public API and the
+third-party notices are written: they print the text that was read from the RTF file (a sentence of it, no control
+words) and the copyright line of the shipped file, and not the sentence that links to the license list; the generation
+returns no error. This scenario is tested by the test of the same name (decision D77).
+
 **SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected**: A decoration file that declares `sbommark-decoration/2` is
 rejected with one SBM4002 error that names the version, the supported identifier and the position. This scenario is
 tested by `SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected`.

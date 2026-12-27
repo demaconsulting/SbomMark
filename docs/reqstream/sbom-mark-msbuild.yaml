@@ -701,6 +701,25 @@ sections:
           - SbomMarkMsbuild_Pack_EmptyDecorationVariable_UsesYamlDefault
           - SbomMarkMsbuild_Pack_EmptyDecorationVariableItem_PassesEmptyValue
 
+      - id: SbomMarkMsbuild-System-DecorationTextFiles
+        title: >-
+          SbomMarkMsbuild shall give a component of the decoration file that names a license text file and a copyright
+          file the text of those files of the package, read from the packed package when the SBOM is generated (the
+          license as RTF or plain text, the copyright as the line that a pattern selects), in both SBOM formats, in the
+          notices that the pack embeds and in the notices that the tool writes from the package, shall leave a tool
+          package with a bundled native component with no workaround property verified and without a finding of the
+          NTIA 2021 profile, and shall fail the pack with SBM4012 when the package does not ship a named file.
+        tags: [system]
+        justification: |
+          A package that redistributes a native GPL program must carry the license text that it ships, and the copyright
+          must not drift from the shipped file; the files are the ones that the package holds, so the pack must fail
+          when a file is missing instead of embedding notices without the text (decision D77, see the Design Decisions
+          document).
+        tests:
+          - SbomMarkMsbuild_Pack_NativeToolTextFiles_LicenseTextAndCopyrightFromTheShippedFiles
+          - SbomMarkMsbuild_Pack_NativeToolAcceptance_VerifyNtiaAndNoticesWithoutWorkarounds
+          - SbomMarkMsbuild_Pack_LicenseTextFileMissingFromThePackage_FailsWithSbm4012
+
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-
           SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or

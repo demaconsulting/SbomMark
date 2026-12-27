@@ -27,6 +27,13 @@ N/A - standard test environment.
 - The glob matcher is case-sensitive and `*`, `?` and `**` follow the documented semantics.
 - A component with `hashes.sha512-file` gets the SHA-256 and SHA-512 of the file, equal to an independent computation;
   a missing file or a folder is SBM4011 and the model's digest is unchanged.
+- A component with a license text file or a copyright file gets the text of that file of the package or folder, read
+  only when its SHA-256 is the recorded one: the license text is stored under the one `LicenseRef-` or listed
+  identifier, the copyright is the line that the pattern or the line number selects or the whole file, RTF is stripped
+  to text, a file that cannot be used or a decoration applied without a package is SBM4012, two texts for one identifier
+  are SBM4006, and the model's digest is unchanged (decision D77).
+- The RTF converter keeps the text, skips the groups that hold none, and rejects nesting beyond 64 groups, unbalanced
+  and truncated documents with a message and no exception, with output never longer than the input.
 
 #### Test Scenarios
 
@@ -137,3 +144,96 @@ the model is valid. This scenario is tested by the test of the same name (decisi
 components whose hash file does not exist and is a folder. The result is two SBM4011 errors that name the component id
 and the path, the valid component is not added, and the revision digest of the model is unchanged. This scenario is
 tested by the test of the same name (decision D76).
+
+**DecorationEngine_Apply_TextFiles_LicenseTextAndCopyrightFromThePackage**: A folder holds a Pandoc-shaped RTF license
+and a copyright file with CRLF line ends, and the model lists both with their SHA-256. One component with a listed
+license (GPL-2.0-or-later) takes the license text and the first line that matches `^Copyright`; one with a `LicenseRef-`
+license takes the text of the same RTF file (with a leading `./` in the path) and line 4; a third takes the whole
+copyright file. The copyrights are those lines, the license texts of the model hold the stripped RTF text under both
+identifiers, and applying the decoration again leaves the revision digest unchanged. This scenario is tested by the test
+of the same name (decision D77).
+
+**DecorationEngine_Apply_UnusableTextFiles_Sbm4012_ModelUnchanged**: One decoration adds a valid component, a component
+whose license text file is not a file of the model and one whose copyright file changed after the model recorded its
+hash; the result is two SBM4012 errors that name the component, the key, the path and the reason, and the valid
+component is not added; a second decoration whose copyright line is out of range and whose pattern matches nothing gives
+two SBM4012 with those reasons. This scenario is tested by the test of the same name (decision D77).
+
+**DecorationEngine_Apply_TextFilesWithoutPackage_Sbm4012**: A decoration applied without a package, as for a loaded
+document, with one component that names a license text file, one that names a copyright file and one that names none, is
+two SBM4012 errors that say that no package is available, and the model is unchanged. This scenario is tested by the
+test of the same name (decision D77).
+
+**DecorationEngine_ApplyAll_DifferentTextsForOneLicense_Sbm4006**: Two components take different license texts for one
+listed identifier, within one decoration and in two decorations of one run: each is one SBM4006 that names the
+identifier. Two files with the same text for one identifier are accepted. This scenario is tested by the test of the
+same name (decision D77).
+
+**PackageTextFiles_TryReadText_PlainTextFromPackageAndFolder_SameLfText**: A UTF-8 file with a byte order mark, CRLF
+line ends, a non-ASCII character and blank lines at both ends is read from a package and from a folder; both give the
+same LF text without the mark and without the surrounding blank lines. This scenario is tested by the test of the same
+name.
+
+**PackageTextFiles_TryReadText_RtfDetectedBySignatureNotName**: A `.txt` file that holds RTF is stripped, and a `.rtf`
+file that holds plain text with `{\rtf` in the middle is read as plain text. This scenario is tested by the test of the
+same name.
+
+**PackageTextFiles_TryReadText_PathNotListedByTheDocument_Refused**: A path that the model does not list is refused
+whatever the package holds: another file of the package, a `_manifest/` path, a path with a parent segment and a path in
+another case. This scenario is tested by the test of the same name.
+
+**PackageTextFiles_TryReadText_ListedButMissingOrOutsideTheFolder_Refused**: A file that the model lists but the package
+or folder does not hold, and a listed path whose full path leaves the payload folder, are refused with the reason that
+the file cannot be read, without an exception. This scenario is tested by the test of the same name.
+
+**PackageTextFiles_TryReadText_ContentDiffersFromRecordedHash_Refused**: A file whose bytes differ from the SHA-256 that
+the model recorded, and a model entry without a SHA-256, are refused. This scenario is tested by the test of the same
+name.
+
+**PackageTextFiles_TryReadText_TooLargeBinaryBrokenRtfOrEmpty_Refused**: A file of one byte more than 4 MiB, a file with
+a NUL byte, an RTF with an unbalanced group, a file of white space only and an RTF that holds only a font table are each
+refused with the reason (larger than 4 MiB, NUL, RTF that cannot be read, no text). This scenario is tested by the test
+of the same name.
+
+**PackageTextFiles_Create_FolderPreferredThenPackageThenNone**: The source is made over the folder when there is one,
+over the package otherwise, and there is none when the run has neither. This scenario is tested by the test of the same
+name.
+
+**PackageTextFiles_TrySelectCopyright_Pattern_FirstMatchingLineTrimmed**,
+**PackageTextFiles_TrySelectCopyright_LineNumber_SelectedOrRefused**,
+**PackageTextFiles_TrySelectCopyright_NoMatchWholeFileAndLengthLimit** and
+**PackageTextFiles_TrySelectCopyright_HostilePattern_ReturnsQuickly**: The copyright is the first line that the pattern
+matches (against the trimmed line, so an indented line matches `^Copyright`), the numbered line (a blank line, a line
+past the end and line 0 are refused), or the whole text (a text longer than 16,384 characters is refused); a pattern
+without a match is refused; and a nested quantifier against a line of 100,000 characters is answered at once, because
+the engine is non-backtracking. These scenarios are tested by the four tests of the same names (decision D77).
+
+**RtfText_TryConvert_PandocShapedDocument_KeepsTheTextAndDropsTheTables**: A synthetic document with the structure and
+the control words of the Pandoc `COPYING.rtf` (font and color tables, paragraphs in groups, `\line`, a bold group,
+`\u8217'` and `\u8211-`) becomes its text with LF line ends, without the tables and without the fallback characters.
+This scenario is tested by the test of the same name (decision D77).
+
+**RtfText_TryConvert_PlainTextAndEscapes_Converted**, **RtfText_TryConvert_HexEscapes_Windows1252**,
+**RtfText_TryConvert_UnicodeEscapes_FallbackSkipped** and **RtfText_TryConvert_LoneSurrogate_Replaced**: The escaped
+specials, the typographic words, the tab, non-breaking space and hyphen symbols, `\'hh` (including the range 0x80 to
+0x9F and an invalid escape), `\uN` with the default, zero and two fallback characters (also scoped to a group, with a
+`\'hh` fallback, with a negative number and with a surrogate pair), and a lone surrogate that becomes U+FFFD, give the
+expected text. These scenarios are tested by the four tests of the same names (the Unicode one is a theory).
+
+**RtfText_TryConvert_Destinations_Skipped**: A `\*` destination, the font, style and information groups, a header, a
+picture whose four bytes of `\bin` data are braces and a field instruction are skipped with their nested groups, and the
+field result stays. This scenario is tested by the test of the same name.
+
+**RtfText_TryConvert_DeepNesting_BoundedWithoutRecursion** and
+**RtfText_TryConvert_UnbalancedOrTruncated_RejectedWithMessage**: Nesting of 64 groups is read and 65 is rejected, a
+document of a million opening braces and one of 5,000 `{\*\x` groups are rejected at once, and unbalanced, truncated
+documents and a text without a group are rejected with a message and no exception (a theory). These scenarios are tested
+by the two tests of the same names.
+
+**RtfText_TryConvert_HostileControlWords_DoNotFail**, **RtfText_TryConvert_Output_NeverLongerThanInput**,
+**RtfText_IsRtf_SignatureAfterWhiteSpaceOrBom_Accepted** and **RtfText_TryConvert_EmptyAndBlankLines_Normalized**:
+Parameters beyond the range of an integer saturate, a `\bin` length beyond the input swallows the rest and leaves the
+group open (rejected), raw bytes above 0x7F are Windows-1252 and control bytes are dropped; the text is not longer than
+the input; the signature is recognized after white space or a byte order mark and is case-sensitive; and an RTF without
+text converts to the empty text, which the caller refuses, with trailing blanks and surrounding blank lines removed.
+These scenarios are tested by the four tests of the same names.

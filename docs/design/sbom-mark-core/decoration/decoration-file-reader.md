@@ -19,7 +19,9 @@ it reads the tree of `YamlNodes.cs` that the `YamlLoader` unit builds (see *Yaml
 
 **DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride` and
 `DecorationRelationship` entries, all in file order with variables substituted and values validated (licenses parsed,
-purls canonical, hashes valid hexadecimal, the full path of a hash file (`HashFile`, not yet read), kinds and scopes
+purls canonical, hashes valid hexadecimal, the full path of a hash file (`HashFile`, not yet read), the package-relative
+paths and the license identifier of `license-text-file` and `copyright-file` (not yet read), the copyright pattern
+(a compiled non-backtracking expression) and line, kinds and scopes
 resolved, and the key `linkage` checked: `static`, `dynamic`, `embedded-source` or `none`, on a component or an
 override, else SBM4009; and, on an override, `source` an absolute http, https or git address and `description` a
 non-empty text, else SBM4009).
@@ -75,9 +77,15 @@ The steps:
    parsed as SPDX expressions, purls are parsed and canonicalized per type [D27], hashes must be valid hexadecimal of
    the right length, a hash file (`hashes.sha512-file`) must be a non-empty path that is not combined with `sha256` or
    `sha512` and is stored as a full path (resolved against the base directory; the file is not opened here, decision
-   D76), web addresses must be absolute, `files` globs must be relative with `/` separators, component ids
-   must match `[a-z0-9-]+` and not be `subject`, a `LicenseRef-` license needs its `license-text` (and a `license-text`
-   needs exactly one `LicenseRef-`), an override needs a `match` (a purl, or a name with an optional exact version) and
+   D76), web addresses must be absolute, `files` globs must be relative with `/` separators, a text file key
+   (`license-text-file`, `copyright-file`) must be a literal path inside the package (a leading `./` is dropped; a
+   wildcard, a `..` or empty segment, a backslash, a rooted path and a drive are SBM4009), `license-text-file` excludes
+   `license-text` and needs exactly one license identifier (one `LicenseRef-`, or one listed identifier that `license`
+   and `concluded-license` share and that has no operator, exception or `+`), `copyright-file` excludes `copyright`,
+   `copyright-pattern` (at most 256 characters, accepted by the non-backtracking engine) and `copyright-line` (a whole
+   number from 1) need `copyright-file` and exclude each other, component ids must match `[a-z0-9-]+` and not be
+   `subject`, a `LicenseRef-` license needs its `license-text` or its `license-text-file` (and a `license-text` needs
+   exactly one `LicenseRef-`), an override needs a `match` (a purl, or a name with an optional exact version) and
    something to set (its `files`, a list of relative globs like those of a component, count; an override `source` must
    be an absolute http, https or git address with a host, and an override `description` a non-empty text, else SBM4009
    [D65]), and a relationship needs `from`, `type` (`contains`, `depends-on` or `derived-from`) and `to` (`scope`

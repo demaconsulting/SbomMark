@@ -156,7 +156,7 @@ Units (each with its own unit design document):
   NuspecDetector, PackagesConfigDetector (with PackagesConfigFile and PackagesFolderLocator), DetectorCombiner,
   EmbeddedSbomDetector, EmbeddedSbomMerger and InputSbomDetector.
 - **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and VariableFileReader),
-  DecorationEngine (with DecorationGlob) and YamlLoader (with YamlNodes).
+  DecorationEngine (with DecorationGlob, PackageTextFiles and RtfText) and YamlLoader (with YamlNodes).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.
 - **Conformance**: RuleEngine, NtiaProfile, CisaProfile, BsiProfile and LicensePolicy.
 - **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts) and MarkdownText.

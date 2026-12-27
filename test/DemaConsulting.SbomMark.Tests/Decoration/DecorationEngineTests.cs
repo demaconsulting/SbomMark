@@ -644,6 +644,241 @@ public class DecorationEngineTests
     }
 
     /// <summary>
+    ///     Writes the files of a Pandoc-shaped package (an RTF license, a copyright file with a pattern line) in a new
+    ///     temporary folder, and creates a model that lists them with their hashes.
+    /// </summary>
+    /// <param name="folder">Receives the folder, which the caller deletes.</param>
+    /// <returns>The model and the source over the folder.</returns>
+    private static (SbomModel Model, PackageTextFiles Files) TextPackage(out string folder)
+    {
+        folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Join(folder, "docs"));
+        var rtf = System.Text.Encoding.ASCII.GetBytes(RtfTextTests.PandocShaped);
+        var copyright = System.Text.Encoding.UTF8.GetBytes(
+            "Pandoc\r\n\r\nCopyright (C) 2006-2024 John Example <jgm at example dot org>\r\nSome other line\r\n");
+        File.WriteAllBytes(Path.Join(folder, "docs", "COPYING.rtf"), rtf);
+        File.WriteAllBytes(Path.Join(folder, "docs", "COPYRIGHT.txt"), copyright);
+        return (PackageTextFilesTests.ModelOf(("docs/COPYING.rtf", rtf), ("docs/COPYRIGHT.txt", copyright)), PackageTextFiles.Create(null, folder)!);
+    }
+
+    /// <summary>
+    ///     Proves that a component takes its license text and copyright from files of the package: the text of a listed
+    ///     license identifier and of a <c>LicenseRef-</c> license go to the license texts of the model, the copyright
+    ///     is the first line that matches the pattern, a numbered line or the whole file, and applying again changes
+    ///     nothing.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_TextFiles_LicenseTextAndCopyrightFromThePackage()
+    {
+        // Arrange
+        var (model, files) = TextPackage(out var folder);
+        try
+        {
+            var data = DecorationFileReader.Read(
+                Header + """
+                components:
+                  - id: listed
+                    name: Listed
+                    license: GPL-2.0-or-later
+                    concluded-license: GPL-2.0-or-later
+                    license-text-file: docs/COPYING.rtf
+                    copyright-file: docs/COPYRIGHT.txt
+                    copyright-pattern: "^Copyright"
+                  - id: local
+                    name: Local
+                    license: LicenseRef-acme
+                    license-text-file: ./docs/COPYING.rtf
+                    copyright-file: docs/COPYRIGHT.txt
+                    copyright-line: 4
+                  - id: whole
+                    name: Whole
+                    copyright-file: docs/COPYRIGHT.txt
+                """,
+                "test.yaml",
+                null);
+
+            // Act
+            Assert.Empty(DecorationEngine.Apply(model, data, "test.yaml", null, files));
+            var digest = RevisionDigest.Compute(model);
+            DecorationEngine.Apply(model, data, "test.yaml", null, files);
+
+            // Assert: the copyright from the file in the three forms, and the license text under both kinds of identifier
+            Assert.Equal("Copyright (C) 2006-2024 John Example <jgm at example dot org>", model.Components["component:Listed"].Copyright);
+            Assert.Equal("Some other line", model.Components["component:Local"].Copyright);
+            Assert.Equal(
+                "Pandoc\n\nCopyright (C) 2006-2024 John Example <jgm at example dot org>\nSome other line",
+                model.Components["component:Whole"].Copyright);
+            Assert.Equal(RtfTextTests.PandocShapedText, model.ExtractedLicenses["GPL-2.0-or-later"].Text);
+            Assert.Equal(RtfTextTests.PandocShapedText, model.ExtractedLicenses["LicenseRef-acme"].Text);
+            Assert.Equal(digest, RevisionDigest.Compute(model));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a file that cannot be used is SBM4012 with the component, the key and the reason, and that the
+    ///     model is unchanged even when the same decoration adds a valid component: a path that the package does not
+    ///     have, a file that changed after it was hashed, a line that does not exist, and a pattern without a match.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_UnusableTextFiles_Sbm4012_ModelUnchanged()
+    {
+        // Arrange: the package changed after the document recorded the hash of its copyright file
+        var (model, files) = TextPackage(out var folder);
+        File.WriteAllText(Path.Join(folder, "docs", "COPYRIGHT.txt"), "Copyright 1999 Somebody Else");
+        var before = RevisionDigest.Compute(model);
+        try
+        {
+            // Act
+            var exception = Assert.Throws<SbomException>(() => DecorationEngine.Apply(
+                model,
+                DecorationFileReader.Read(
+                    Header + """
+                    components:
+                      - id: ok
+                        name: Ok
+                        license: LicenseRef-ok
+                        license-text-file: docs/COPYING.rtf
+                      - id: absent
+                        name: Absent
+                        license: MIT
+                        license-text-file: docs/NOT-THERE.txt
+                      - id: changed
+                        name: Changed
+                        copyright-file: docs/COPYRIGHT.txt
+                    """,
+                    "test.yaml",
+                    null),
+                "test.yaml",
+                null,
+                files));
+
+            // Assert: one SBM4012 for each unusable file, and nothing was added
+            Assert.Equal(2, exception.Diagnostics.Count);
+            Assert.All(exception.Diagnostics, d => Assert.Equal("SBM4012", d.Code));
+            Assert.Contains(exception.Diagnostics, d => d.Message.Contains("'absent'", StringComparison.Ordinal) &&
+                                                         d.Message.Contains("docs/NOT-THERE.txt", StringComparison.Ordinal) &&
+                                                         d.Message.Contains("license-text-file", StringComparison.Ordinal) &&
+                                                         d.Message.Contains("not a file of the package", StringComparison.Ordinal));
+            Assert.Contains(exception.Diagnostics, d => d.Message.Contains("'changed'", StringComparison.Ordinal) &&
+                                                         d.Message.Contains("differs from the SHA-256", StringComparison.Ordinal));
+            Assert.Equal(before, RevisionDigest.Compute(model));
+            Assert.False(model.Components.ContainsKey("component:Ok"));
+
+            // Act / Assert: a line that is out of range and a pattern that matches nothing, in the unchanged package
+            var (model2, files2) = TextPackage(out var folder2);
+            try
+            {
+                var failures = Assert.Throws<SbomException>(() => DecorationEngine.Apply(
+                    model2,
+                    DecorationFileReader.Read(
+                        Header + """
+                        components:
+                          - id: far
+                            name: Far
+                            copyright-file: docs/COPYRIGHT.txt
+                            copyright-line: 9
+                          - id: none
+                            name: None
+                            copyright-file: docs/COPYRIGHT.txt
+                            copyright-pattern: "^Licensed"
+                        """,
+                        "test.yaml",
+                        null),
+                    "test.yaml",
+                    null,
+                    files2)).Diagnostics;
+                Assert.All(failures, d => Assert.Equal("SBM4012", d.Code));
+                Assert.Contains(failures, d => d.Message.Contains("line 9 does not exist", StringComparison.Ordinal));
+                Assert.Contains(failures, d => d.Message.Contains("no line matches the pattern", StringComparison.Ordinal));
+            }
+            finally
+            {
+                Directory.Delete(folder2, true);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a decoration that is applied without a package (<c>files</c> null, as for a loaded document) is
+    ///     SBM4012 for every component that names a file, and that components that name none are applied as before.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_TextFilesWithoutPackage_Sbm4012()
+    {
+        // Arrange
+        var model = Package();
+        var before = RevisionDigest.Compute(model);
+
+        // Act: the license text and the copyright of one component each
+        var exception = Assert.Throws<SbomException>(() => Apply(
+            model,
+            "components:\n  - id: a\n    name: A\n    license: MIT\n    license-text-file: docs/COPYING.txt\n" +
+            "  - id: b\n    name: B\n    copyright-file: docs/COPYRIGHT.txt\n  - id: c\n    name: C\n"));
+
+        // Assert
+        Assert.Equal(2, exception.Diagnostics.Count);
+        Assert.All(exception.Diagnostics, d => Assert.Equal("SBM4012", d.Code));
+        Assert.All(exception.Diagnostics, d => Assert.Contains("without a package", d.Message, StringComparison.Ordinal));
+        Assert.Equal(before, RevisionDigest.Compute(model));
+    }
+
+    /// <summary>
+    ///     Proves that two components that take different texts for one license identifier are SBM4006, within one
+    ///     decoration and across the decorations of a run, and that the same text twice is accepted.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_ApplyAll_DifferentTextsForOneLicense_Sbm4006()
+    {
+        // Arrange: two license files that hold different text, and one that repeats the first
+        var (model, _) = TextPackage(out var folder);
+        try
+        {
+            File.WriteAllText(Path.Join(folder, "docs", "OTHER.txt"), "A different license text");
+            File.WriteAllText(Path.Join(folder, "docs", "SAME.txt"), "A different license text");
+            var other = System.Text.Encoding.UTF8.GetBytes("A different license text");
+            model = PackageTextFilesTests.ModelOf(
+                ("docs/COPYING.rtf", System.Text.Encoding.ASCII.GetBytes(RtfTextTests.PandocShaped)),
+                ("docs/OTHER.txt", other),
+                ("docs/SAME.txt", other));
+            var files = PackageTextFiles.Create(null, folder)!;
+            static DecorationData Read(string components) =>
+                DecorationFileReader.Read(Header + "components:\n" + components, "test.yaml", null);
+            const string first = "  - id: one\n    name: One\n    license: GPL-2.0-only\n    license-text-file: docs/COPYING.rtf\n";
+            const string second = "  - id: two\n    name: Two\n    license: GPL-2.0-only\n    license-text-file: docs/OTHER.txt\n";
+            const string same = "  - id: three\n    name: Three\n    license: GPL-2.0-only\n    license-text-file: docs/SAME.txt\n";
+
+            // Act / Assert: within one decoration
+            var within = Assert.Throws<SbomException>(() => DecorationEngine.Apply(model, Read(first + second), "test.yaml", null, files));
+            Assert.Equal("SBM4006", Assert.Single(within.Diagnostics).Code);
+            Assert.Contains("GPL-2.0-only", within.Diagnostics[0].Message, StringComparison.Ordinal);
+
+            // Act / Assert: across two decorations of one run
+            var across = Assert.Throws<SbomException>(() => DecorationEngine.ApplyAll(
+                model,
+                [(Read(first), "a.yaml"), (Read(second), "b.yaml")],
+                null,
+                files));
+            Assert.Equal("SBM4006", Assert.Single(across.Diagnostics).Code);
+
+            // Act / Assert: equal texts from two files are one text
+            Assert.Empty(DecorationEngine.ApplyAll(model, [(Read(second), "a.yaml"), (Read(same), "b.yaml")], null, files));
+            Assert.Equal("A different license text", model.ExtractedLicenses["GPL-2.0-only"].Text);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
     ///     Proves the glob semantics: case-sensitive, single star within a folder, double star across folders.
     /// </summary>
     /// <param name="pattern">The pattern.</param>

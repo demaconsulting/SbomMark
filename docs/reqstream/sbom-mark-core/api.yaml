@@ -67,6 +67,7 @@ sections:
               - SbomMarkCore-SbomGenerator-ConformanceIncludeExcluded
               - SbomMarkCore-SbomGenerator-UpstreamConformance
               - SbomMarkCore-SbomGenerator-Detectors
+              - SbomMarkCore-SbomGenerator-DecorationTextFiles
             tests:
               - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
 

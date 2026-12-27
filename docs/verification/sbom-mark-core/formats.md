@@ -37,6 +37,7 @@ operating system of the CI build. No other setup is required.
 ### Acceptance Criteria
 
 - All integration tests pass with zero failures.
+- The text of a listed license identifier survives both formats and a second save in each (decision D77).
 - A CycloneDX component with mixed license forms is reported and keeps every license, and a CycloneDX component with
   `scope: excluded` and no dependency entry is written as excluded in CycloneDX and as `BUILD_TOOL_OF` in SPDX.
 - CycloneDX output nests files under their container, keeps bundled components at top level with the container's
@@ -213,3 +214,9 @@ and it reads again with the document member in the bag. This scenario is tested 
 `Apache-2.0` is loaded; its license is the conjunction of the 20,000 identifiers, and the document written as SPDX and
 as CycloneDX reads back to the same license. This scenario is tested by
 `FormatsSubsystem_ReadCycloneDx_ManyLicenses_WrittenWhole`.
+
+**FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats**: The full-package model gets a text for the license
+that its subject names. It is written as CycloneDX and as SPDX, each is read back and written again. Both read-back
+models hold the text under the listed identifier (and none under the carrier name), and the second CycloneDX document
+has the text and the second SPDX document has the carrier entry with it. This scenario is tested by the test of the same
+name (decision D77).

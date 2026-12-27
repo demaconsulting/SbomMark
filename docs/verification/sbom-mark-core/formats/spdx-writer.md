@@ -20,6 +20,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The text of a listed license identifier is written as the entry `LicenseRef-sbommark-text-` and the identifier, which
+  is valid under the schema and the semantic rules, and a document without such a text has no such entry (decision D77).
 - For a loaded SPDX document the data of the extension bags, the residual relationships and the source relationship
   types are written again.
 - The document is SPDX 2.3 with `SPDXRef-DOCUMENT`, the given namespace, the derived name, the creators, the
@@ -212,3 +214,10 @@ tested by the test of the same name.
 **FormatsSubsystem_SpdxRead_ReasonWithSeparatorsAndControlCharacters_NormalizedToOneLine**: An SPDX document whose
 package comment line `sbommark:licenseReason=` holds a Unicode line separator, a control character and trailing white
 space is read, and the model holds the reason on one line. This scenario is tested by the test of the same name.
+
+**SpdxWriter_Write_ListedLicenseText_CarrierEntryAndAbsentWithoutIt**: The full-package model is written once without
+and once with a text for the listed identifier `GPL-2.0-or-later`. Without it there is one extracted-licensing entry
+(`LicenseRef-Bundled-Tool`); with it there is a second, `LicenseRef-sbommark-text-GPL-2.0-or-later`, with the identifier
+as its name and the text, after the first in the order of the identifiers. The document is valid under the official SPDX
+2.3 schema and satisfies the semantic rules of the suite. This scenario is tested by the test of the same name (decision
+D77).

@@ -204,6 +204,13 @@ actual text [D5]) and `seeAlsos`. When the source document provided no text, the
 `The source document provides no text for the license '{name}'.`, because the validator rejects a document with an
 undefined license reference.
 
+The text of a listed license identifier that the model holds (a decoration took it from a license file of the package
+[D77]) is written as one more entry, after the entries above and in the same ordinal order of the `licenseId`:
+`licenseId` `LicenseRef-sbommark-text-{identifier}` (the constant `FormatText.ListedLicenseTextPrefix`), `name` the
+identifier and `extractedText` the text. No package refers to the entry. SPDX 2.3 requires a `LicenseRef-` for an
+extracted license and has no field for the text of a license on the license list, so this is the carrier; the schema,
+the semantic rules of the test suite and pyspdxtools accept it. A model without such a text gets no such entry.
+
 ##### Drop diagnostics
 
 - **SBM2001**: relationship types of the source that the model cannot represent; the `relationship types` count of

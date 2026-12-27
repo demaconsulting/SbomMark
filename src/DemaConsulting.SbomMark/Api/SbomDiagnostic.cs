@@ -403,6 +403,12 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM4011</c> (error, thrown): a file that a component reads its hashes from
     ///         (<c>hashes.sha512-file</c>) is missing, is a folder or cannot be read when the decoration is applied.
     ///         </description></item>
+    ///         <item><description><c>SBM4012</c> (error, thrown): a file that a component takes its license text or
+    ///         copyright from (<c>license-text-file</c>, <c>copyright-file</c>) is not a file of the package, differs from
+    ///         the hash that the document records for it, is too large, is not text or is RTF that cannot be read, has no
+    ///         text, has no line that matches <c>copyright-pattern</c> or has no line <c>copyright-line</c>; or the
+    ///         decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>, which has no package to read
+    ///         from. The same license identifier given two different texts is SBM4006.</description></item>
     ///     </list>
     ///     <para>
     ///         5xxx, packaging. The library raises SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010; the others come

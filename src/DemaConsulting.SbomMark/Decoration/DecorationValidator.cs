@@ -38,6 +38,15 @@ namespace DemaConsulting.SbomMark.Decoration;
 internal sealed partial class DecorationValidator(DecorationErrors errors, string? baseDirectory = null)
 {
     private const string HashFileKey = "sha512-file";
+    private const string LicenseTextFileKey = "license-text-file";
+    private const string CopyrightFileKey = "copyright-file";
+    private const string CopyrightPatternKey = "copyright-pattern";
+    private const string CopyrightLineKey = "copyright-line";
+
+    /// <summary>
+    ///     The longest <c>copyright-pattern</c>, in characters.
+    /// </summary>
+    private const int MaxPatternLength = 256;
     // The names of the keys that several entries share, and the path suffix of the match of an override
     private const string VersionKey = "version";
     private const string SupplierKey = "supplier";
@@ -81,7 +90,8 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
     private static readonly string[] ComponentKeys =
     [
         "id", "name", VersionKey, "kind", SupplierKey, ManufacturerKey, "originator", LicenseKey, ConcludedLicenseKey,
-        "license-text", "copyright", "description", "homepage", "download", "source", "purl", "cpe", "hashes",
+        "license-text", LicenseTextFileKey, "copyright", CopyrightFileKey, CopyrightPatternKey, CopyrightLineKey,
+        "description", "homepage", "download", "source", "purl", "cpe", "hashes",
         "filename", DependenciesCompleteKey, LinkageKey, FilesKey,
     ];
 
@@ -247,6 +257,7 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
         component.License = License(map, LicenseKey, where);
         component.ConcludedLicense = License(map, ConcludedLicenseKey, where);
         component.LicenseText = String(map, "license-text", where);
+        ReadTextFiles(map, component, where);
 
         var references = new[] { component.License, component.ConcludedLicense }
             .Where(l => l is { IsExpression: true })
@@ -254,7 +265,12 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var textNode = map.Find("license-text");
-        if (references.Count > 0 && component.LicenseText == null)
+        var fileNode = map.Find(LicenseTextFileKey);
+        if (fileNode != null)
+        {
+            ReadLicenseTextId(map, component, references, where);
+        }
+        else if (references.Count > 0 && component.LicenseText == null)
         {
             errors.Add(DiagnosticCatalog.InvalidDecorationValue, map, $"{where}.license-text is required with the license {string.Join(", ", references)}");
         }
@@ -262,6 +278,155 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
         {
             errors.Add(DiagnosticCatalog.InvalidDecorationValue, textNode!, $"{where}.license-text needs exactly one LicenseRef- license in license or concluded-license");
         }
+    }
+
+    /// <summary>
+    ///     Finds the license that <c>license-text-file</c> gives the text of: the one <c>LicenseRef-</c> license, as
+    ///     <c>license-text</c> does, or the one listed SPDX license identifier of the component.
+    /// </summary>
+    /// <param name="map">The component mapping.</param>
+    /// <param name="component">The component being filled.</param>
+    /// <param name="references">The distinct <c>LicenseRef-</c> identifiers of the component.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadLicenseTextId(YamlMappingNode map, DecoratedComponent component, List<string> references, string where)
+    {
+        var fileNode = map.Find(LicenseTextFileKey)!;
+        if (map.Find("license-text") != null)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, fileNode, $"{where}.{LicenseTextFileKey} cannot be combined with license-text; the text comes from one of them");
+            return;
+        }
+
+        var listed = new[] { component.License, component.ConcludedLicense }
+            .Where(l => l is { IsExpression: true })
+            .Select(l => l!.Expression!)
+            .ToList();
+        if (references.Count == 1)
+        {
+            component.LicenseTextId = references[0];
+        }
+        else if (references.Count == 0 && listed.Count > 0 && listed.All(e => e.IsSingleListedId) &&
+                 listed.Select(e => e.ToString()).Distinct(StringComparer.Ordinal).Count() == 1)
+        {
+            component.LicenseTextId = listed[0].ToString();
+        }
+        else
+        {
+            errors.Add(
+                DiagnosticCatalog.InvalidDecorationValue,
+                fileNode,
+                $"{where}.{LicenseTextFileKey} needs exactly one license identifier in license or concluded-license: one LicenseRef- license or one SPDX license identifier, not an expression");
+        }
+    }
+
+    /// <summary>
+    ///     Reads the keys that take the license text and the copyright from files of the package.
+    /// </summary>
+    /// <remarks>
+    ///     The files are not opened here: a decoration that is only loaded reads nothing. The paths are literal
+    ///     package-relative paths (decision D77).
+    /// </remarks>
+    /// <param name="map">The component mapping.</param>
+    /// <param name="component">The component being filled.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadTextFiles(YamlMappingNode map, DecoratedComponent component, string where)
+    {
+        component.LicenseTextFile = PackagePath(map, LicenseTextFileKey, where);
+        component.CopyrightFile = PackagePath(map, CopyrightFileKey, where);
+        var pattern = String(map, CopyrightPatternKey, where);
+        var line = String(map, CopyrightLineKey, where);
+        var fileNode = map.Find(CopyrightFileKey);
+        if (fileNode != null && map.Find("copyright") != null)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, fileNode, $"{where}.{CopyrightFileKey} cannot be combined with copyright; the copyright comes from one of them");
+        }
+
+        foreach (var key in new[] { CopyrightPatternKey, CopyrightLineKey }.Where(k => map.Find(k) != null && fileNode == null))
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} needs {CopyrightFileKey}");
+        }
+
+        if (map.Find(CopyrightPatternKey) != null && map.Find(CopyrightLineKey) != null)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(CopyrightLineKey)!, $"{where}.{CopyrightLineKey} cannot be combined with {CopyrightPatternKey}; name the line by one of them");
+            return;
+        }
+
+        if (pattern != null)
+        {
+            component.CopyrightPattern = CopyrightRegex(map.Find(CopyrightPatternKey)!, pattern, where);
+        }
+
+        if (line != null)
+        {
+            if (int.TryParse(line, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1)
+            {
+                component.CopyrightLine = number;
+            }
+            else
+            {
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(CopyrightLineKey)!, $"{where}.{CopyrightLineKey} must be a whole number from 1");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Compiles the <c>copyright-pattern</c> expression.
+    /// </summary>
+    /// <remarks>
+    ///     The non-backtracking engine matches in time linear in the line, so a pattern cannot make the application
+    ///     slow; it does not support look-around assertions and back-references, which are reported as invalid here.
+    /// </remarks>
+    /// <param name="node">The node of the pattern, for the position.</param>
+    /// <param name="pattern">The pattern text.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The expression, or null when the pattern is not valid.</returns>
+    private System.Text.RegularExpressions.Regex? CopyrightRegex(YamlNode node, string pattern, string where)
+    {
+        if (pattern.Length > MaxPatternLength)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where}.{CopyrightPatternKey} is longer than {MaxPatternLength} characters");
+            return null;
+        }
+
+        try
+        {
+            return new System.Text.RegularExpressions.Regex(
+                pattern,
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.NonBacktracking,
+                TimeSpan.FromSeconds(5));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where}.{CopyrightPatternKey} is not a valid regular expression (look-around assertions and back-references are not supported): {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Reads a literal package-relative path.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The path with <c>/</c> separators and no leading <c>./</c>, or null when absent or not valid.</returns>
+    private string? PackagePath(YamlMappingNode map, string key, string where)
+    {
+        var text = String(map, key, where);
+        if (text == null)
+        {
+            return null;
+        }
+
+        var path = text.StartsWith("./", StringComparison.Ordinal) ? text[2..] : text;
+        if (path.Length == 0 || path[0] == '/' || path.Contains('\\') || path.Any(c => c is '*' or '?' or < ' ') ||
+            (path.Length >= 2 && path[1] == ':') || path.Split('/').Any(s => s is "" or "." or ".."))
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} must be a literal path inside the package with '/' separators (no wildcard, '..', drive or leading '/')");
+            return null;
+        }
+
+        return path;
     }
 
     /// <summary>

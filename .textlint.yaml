@@ -154,6 +154,48 @@ words:
   - Ffeed
   - Findex
   - Aubry
+  # RTF keywords (control words) that the RTF converter reads or skips, and the synthetic RTF of its tests
+  - bkmkend
+  - bkmkstart
+  - colorschememapping
+  - colortbl
+  - datastore
+  - emspace
+  - enspace
+  - falt
+  - filetbl
+  - fldinst
+  - fldrslt
+  - fontemb
+  - fontfile
+  - fonttbl
+  - footerf
+  - footerl
+  - footerr
+  - headerf
+  - headerl
+  - headerr
+  - hyphauto
+  - latentstyles
+  - ldblquote
+  - listoverridetable
+  - listtable
+  - lquote
+  - mmath
+  - nonshppict
+  - outlinelevel
+  - pgptbl
+  - qmspace
+  - rdblquote
+  - revtbl
+  - rquote
+  - rsidtbl
+  - shpinst
+  - themedata
+  - userprops
+  - wgrffmtfilter
+  - widowctrl
+  - xmlnstbl
 
 # The BSI TR-03183-2 CycloneDX property taxonomy spells this property name in British English
 ignoreRegExpList:

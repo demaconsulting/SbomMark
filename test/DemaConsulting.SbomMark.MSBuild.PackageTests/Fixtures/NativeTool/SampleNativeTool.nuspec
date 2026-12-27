@@ -14,5 +14,8 @@
   <files>
     <file src="payload/readme.txt" target="tools" />
     <file src="payload/win-x64/native-tool.exe" target="tools/win-x64" />
+    <file src="payload/docs/COPYING.txt" target="docs" />
+    <file src="payload/docs/COPYING.rtf" target="docs" />
+    <file src="payload/docs/COPYRIGHT.txt" target="docs" />
   </files>
 </package>

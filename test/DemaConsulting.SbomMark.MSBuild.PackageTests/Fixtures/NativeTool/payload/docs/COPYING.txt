@@ -1,0 +1,9 @@
+EXAMPLE SAMPLE LICENSE
+Version 2, June 1991
+
+Copyright (C) 1989, 1991 Sample Foundation, Inc.
+<https://example.org/foundation>
+
+Everyone may copy this sample text verbatim.
+
+0. The author's terms apply - and nothing else.

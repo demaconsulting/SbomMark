@@ -110,7 +110,8 @@ internal sealed class SbomModel
     public List<Relationship> Relationships { get; } = [];
 
     /// <summary>
-    ///     Gets the licenses that are not on the SPDX License List, by <c>LicenseRef-</c> id.
+    ///     Gets the licenses that are not on the SPDX License List, by <c>LicenseRef-</c> id, and the texts of listed
+    ///     licenses that a decoration took from files of the package, by SPDX identifier (decision D77).
     /// </summary>
     public SortedDictionary<string, ExtractedLicense> ExtractedLicenses { get; } = [with(StringComparer.Ordinal)];
 

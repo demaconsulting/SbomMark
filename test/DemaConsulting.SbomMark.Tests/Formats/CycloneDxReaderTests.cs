@@ -219,6 +219,34 @@ public class CycloneDxReaderTests
     }
 
     /// <summary>
+    ///     Proves that a listed license identifier with an attached plain text keeps the text for the notices (decision
+    ///     D77), also when it is base64 encoded, and that a text of another content type, and a listed license without
+    ///     a text, add nothing.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ListedLicenseWithPlainText_KeptUnderTheIdentifier()
+    {
+        // Arrange: four listed licenses: plain text, a html text, a base64 plain text, and no text
+        var encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("Encoded license text"));
+        var json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","components":[
+              {"type":"library","bom-ref":"a","name":"A","licenses":[{"license":{"id":"MIT","text":{"content":"Plain license text"}}}]},
+              {"type":"library","bom-ref":"b","name":"B","licenses":[{"license":{"id":"Apache-2.0","text":{"contentType":"text/html","content":"<p>html</p>"}}}]},
+              {"type":"library","bom-ref":"c","name":"C","licenses":[{"license":{"id":"BSD-3-Clause","text":{"contentType":"text/plain","encoding":"base64","content":"__ENCODED__"}}}]},
+              {"type":"library","bom-ref":"d","name":"D","licenses":[{"license":{"id":"ISC"}}]}]}
+            """.Replace("__ENCODED__", encoded, StringComparison.Ordinal);
+
+        // Act
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: only the plain texts are kept, by the identifier
+        Assert.Equal(["BSD-3-Clause", "MIT"], model.ExtractedLicenses.Keys);
+        Assert.Equal("Plain license text", model.ExtractedLicenses["MIT"].Text);
+        Assert.Equal("Encoded license text", model.ExtractedLicenses["BSD-3-Clause"].Text);
+        Assert.Equal("MIT", model.Components["a"].DeclaredLicense.ToString());
+    }
+
+    /// <summary>
     ///     Proves that concluded licenses keep their provenance and a loaded conclusion without one gets the source
     ///     provenance.
     /// </summary>

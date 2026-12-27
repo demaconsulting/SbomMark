@@ -54,12 +54,27 @@ internal static class DecorationEngine
     /// <param name="data">The validated decoration.</param>
     /// <param name="sourceName">The name of the decoration source, for diagnostics.</param>
     /// <param name="attributedPaths">Receives the payload paths that a <c>files</c> glob of a component or an override attributed, or null.</param>
+    /// <param name="files">
+    ///     The package or folder that <c>license-text-file</c> and <c>copyright-file</c> are read from, or null when
+    ///     there is none (a component that uses them is SBM4012 then).
+    /// </param>
+    /// <param name="runTexts">
+    ///     The license texts that the components of the run took from files, by license identifier, which several calls
+    ///     share so that two texts of one identifier are found; or null for the texts of this call only.
+    /// </param>
     /// <returns>The warnings: SBM4007 for unmatched overrides and SBM4008 for unmatched globs.</returns>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision, SBM4009 for an
-    ///     override license that has no text and SBM4011 for a hash file that cannot be read; the model is unchanged then.
+    ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision or for two texts of one
+    ///     license identifier, SBM4009 for an override license that has no text, SBM4011 for a hash file that cannot be
+    ///     read and SBM4012 for a license text or copyright file that cannot be used; the model is unchanged then.
     /// </exception>
-    public static IReadOnlyList<SbomDiagnostic> Apply(SbomModel model, DecorationData data, string sourceName, ISet<string>? attributedPaths = null)
+    public static IReadOnlyList<SbomDiagnostic> Apply(
+        SbomModel model,
+        DecorationData data,
+        string sourceName,
+        ISet<string>? attributedPaths = null,
+        PackageTextFiles? files = null,
+        IDictionary<string, string>? runTexts = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(data);
@@ -71,6 +86,7 @@ internal static class DecorationEngine
         CheckReferences(model, data, keys, sourceName, errors);
         CheckOverrideLicenses(model, data, sourceName, errors);
         var fileHashes = ComputeFileHashes(data, sourceName, errors);
+        var fileTexts = ReadTextFiles(model, data, files, runTexts ?? new Dictionary<string, string>(StringComparer.Ordinal), sourceName, errors);
         if (errors.Count > 0)
         {
             throw new SbomException(errors, null);
@@ -80,7 +96,7 @@ internal static class DecorationEngine
         var diagnostics = new DiagnosticList();
         foreach (var component in data.Components)
         {
-            AddComponent(model, component, keys[component.Id], fileHashes.GetValueOrDefault(component.Id));
+            AddComponent(model, component, keys[component.Id], fileHashes.GetValueOrDefault(component.Id), fileTexts.GetValueOrDefault(component.Id));
         }
 
         foreach (var component in data.Components)
@@ -107,15 +123,17 @@ internal static class DecorationEngine
     /// <param name="model">The model; changed in place.</param>
     /// <param name="decorations">The validated decorations with their source names, in the order of application.</param>
     /// <param name="attributedPaths">Receives the payload paths that a <c>files</c> glob of a component or an override attributed, or null.</param>
+    /// <param name="files">The package or folder that the license text and copyright files are read from, or null.</param>
     /// <returns>The warnings of every decoration.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4006 when two decorations declare the same local id, and otherwise as for
-    ///     <see cref="Apply(SbomModel, DecorationData, string, ISet{string})"/>.
+    ///     <see cref="Apply(SbomModel, DecorationData, string, ISet{string}, PackageTextFiles, IDictionary{string, string})"/>.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> ApplyAll(
         SbomModel model,
         IReadOnlyList<(DecorationData Data, string SourceName)> decorations,
-        ISet<string>? attributedPaths = null)
+        ISet<string>? attributedPaths = null,
+        PackageTextFiles? files = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(decorations);
@@ -147,9 +165,10 @@ internal static class DecorationEngine
         }
 
         var diagnostics = new List<SbomDiagnostic>();
+        var runTexts = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (data, sourceName) in decorations)
         {
-            diagnostics.AddRange(Apply(model, data, sourceName, attributedPaths));
+            diagnostics.AddRange(Apply(model, data, sourceName, attributedPaths, files, runTexts));
         }
 
         return diagnostics;
@@ -271,7 +290,7 @@ internal static class DecorationEngine
     private static void CheckOverrideLicenses(SbomModel model, DecorationData data, string sourceName, List<SbomDiagnostic> errors)
     {
         var known = new HashSet<string>(model.ExtractedLicenses.Keys, StringComparer.Ordinal);
-        known.UnionWith(data.Components.Where(c => c.LicenseText != null)
+        known.UnionWith(data.Components.Where(c => c.LicenseText != null || c.LicenseTextFile != null)
             .SelectMany(c => LicenseRefs(c.License).Concat(LicenseRefs(c.ConcludedLicense))));
         foreach (var missing in data.Overrides
                      .SelectMany(o => LicenseRefs(o.License).Concat(LicenseRefs(o.ConcludedLicense)))
@@ -393,13 +412,111 @@ internal static class DecorationEngine
     }
 
     /// <summary>
+    ///     The texts that a component takes from the files of the package.
+    /// </summary>
+    /// <param name="LicenseText">The license text, or null.</param>
+    /// <param name="Copyright">The copyright, or null.</param>
+    private sealed record FileTexts(string? LicenseText, string? Copyright);
+
+    /// <summary>
+    ///     Reads the license text and the copyright that components take from the files of the package
+    ///     (<c>license-text-file</c>, <c>copyright-file</c>).
+    /// </summary>
+    /// <remarks>
+    ///     The file must be a payload file of the model and is checked against its recorded SHA-256 (see
+    ///     <see cref="PackageTextFiles"/>). Without a package (<paramref name="files"/> is null) every such component is
+    ///     SBM4012. Two components of the run that take different texts for one license identifier are SBM4006.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="files">The package or folder, or null.</param>
+    /// <param name="runTexts">The license texts taken from files so far in the run, by identifier; receives this decoration's.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    /// <returns>The texts by local id of the component; only components that name a file have an entry.</returns>
+    private static Dictionary<string, FileTexts> ReadTextFiles(
+        SbomModel model,
+        DecorationData data,
+        PackageTextFiles? files,
+        IDictionary<string, string> runTexts,
+        string sourceName,
+        List<SbomDiagnostic> errors)
+    {
+        var result = new Dictionary<string, FileTexts>(StringComparer.Ordinal);
+        foreach (var component in data.Components.Where(c => c.LicenseTextFile != null || c.CopyrightFile != null))
+        {
+            string? licenseText = null;
+            string? copyright = null;
+            if (component.LicenseTextFile != null &&
+                TryRead(component, "license-text-file", component.LicenseTextFile, out var text))
+            {
+                licenseText = text;
+                var id = component.LicenseTextId!;
+                if (runTexts.TryGetValue(id, out var other) && !string.Equals(other, text, StringComparison.Ordinal))
+                {
+                    errors.Add(DiagnosticCatalog.Create(
+                        "SBM4006",
+                        $"the license {id} gets two different texts: the file '{component.LicenseTextFile}' of the component '{component.Id}' differs from the text that another component took from its file",
+                        sourceName));
+                }
+                else
+                {
+                    runTexts[id] = text;
+                }
+            }
+
+            if (component.CopyrightFile != null &&
+                TryRead(component, "copyright-file", component.CopyrightFile, out var fileText))
+            {
+                if (PackageTextFiles.TrySelectCopyright(fileText, component.CopyrightPattern, component.CopyrightLine, out var selected, out var problem))
+                {
+                    copyright = selected;
+                }
+                else
+                {
+                    errors.Add(DiagnosticCatalog.Create(
+                        DiagnosticCatalog.TextFileUnusable,
+                        $"the file '{component.CopyrightFile}' that the component '{component.Id}' takes its copyright from (copyright-file) cannot be used: {problem}",
+                        sourceName));
+                }
+            }
+
+            result[component.Id] = new FileTexts(licenseText, copyright);
+        }
+
+        return result;
+
+        // Reads one file, reporting SBM4012 when it cannot be used
+        bool TryRead(DecoratedComponent component, string key, string path, out string text)
+        {
+            string? problem;
+            if (files == null)
+            {
+                text = string.Empty;
+                problem = "the decoration is applied without a package, and the file is read from the package while the SBOM is generated";
+            }
+            else if (files.TryReadText(model, path, out text, out problem))
+            {
+                return true;
+            }
+
+            errors.Add(DiagnosticCatalog.Create(
+                DiagnosticCatalog.TextFileUnusable,
+                $"the file '{path}' that the component '{component.Id}' takes its {(key == "license-text-file" ? "license text" : "copyright")} from ({key}) cannot be used: {problem}",
+                sourceName));
+            return false;
+        }
+    }
+
+    /// <summary>
     ///     Adds a component, or replaces the one that an earlier application added.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="source">The decoration component.</param>
     /// <param name="key">The planned key.</param>
     /// <param name="fileHashes">The hashes that were computed from <c>sha512-file</c>, or null.</param>
-    private static void AddComponent(SbomModel model, DecoratedComponent source, string key, ContentHashes? fileHashes)
+    /// <param name="fileTexts">The license text and copyright that were read from files of the package, or null.</param>
+    private static void AddComponent(SbomModel model, DecoratedComponent source, string key, ContentHashes? fileHashes, FileTexts? fileTexts)
     {
         var component = new Component
         {
@@ -414,7 +531,7 @@ internal static class DecorationEngine
             SourceRepository = source.Source,
             Homepage = source.Homepage,
             Description = source.Description,
-            Copyright = source.Copyright,
+            Copyright = fileTexts?.Copyright ?? source.Copyright,
             FileName = source.FileName,
             DeclaredLicense = source.License ?? LicenseValue.NoAssertion,
             DependencyCompleteness = ToCompleteness(source.DependenciesComplete) ?? Completeness.Unknown,
@@ -446,17 +563,19 @@ internal static class DecorationEngine
         component.Properties[IdProperty] = source.Id;
         model.Components[key] = component;
 
-        // The text of a local license goes with the component that supplies it
-        if (source.LicenseText != null)
+        // The text of a license goes with the component that supplies it: the local license of license-text, or the
+        // license of license-text-file, which may also be a listed SPDX identifier (decision D77)
+        var licenseText = source.LicenseText ?? fileTexts?.LicenseText;
+        if (licenseText != null)
         {
-            var id = LicenseRefs(source.License).Concat(LicenseRefs(source.ConcludedLicense)).First();
+            var id = source.LicenseTextId ?? LicenseRefs(source.License).Concat(LicenseRefs(source.ConcludedLicense)).First();
             if (!model.ExtractedLicenses.TryGetValue(id, out var extracted))
             {
                 extracted = new ExtractedLicense { Id = id };
                 model.ExtractedLicenses[id] = extracted;
             }
 
-            extracted.Text = source.LicenseText;
+            extracted.Text = licenseText;
         }
     }
 

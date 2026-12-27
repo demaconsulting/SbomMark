@@ -163,3 +163,17 @@ sections:
                   - GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance
                   - GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028
                   - GenerationSubsystem_Detectors_Folder_PluginRuns
+
+              - id: SbomMarkCore-SbomGenerator-DecorationTextFiles
+                title: >-
+                  The SbomGenerator class shall give the decorations of a run the files of the package (PackagePath) or
+                  of the payload folder (PayloadDirectory) that license-text-file and copyright-file name, so that the
+                  generated document carries the license text and the copyright of the shipped files, and shall report a
+                  file that the package does not hold as SBM4012.
+                justification: |
+                  The generator is the only caller that has the package that the files are read from (a loaded document
+                  has none), and the files must be the ones that the document hashes (decision D77, see the Design
+                  Decisions document).
+                tests:
+                  - DecorationGeneration_Generate_TextFiles_NoticesAndBothFormatsCarryTheTexts
+                  - DecorationGeneration_Generate_TextFilesFromFolder_ReadOrSbm4012

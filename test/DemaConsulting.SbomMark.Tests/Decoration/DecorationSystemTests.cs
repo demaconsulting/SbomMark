@@ -168,6 +168,64 @@ public class DecorationSystemTests
     }
 
     /// <summary>
+    ///     Proves that a decoration takes the license text and the copyright from files of the package through the public
+    ///     API: generating the package of a repackaged Pandoc with <c>license-text-file</c> and <c>copyright-file</c>
+    ///     gives notices that print the text read from the RTF file instead of a link, and a copyright that is the line
+    ///     of the shipped file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_TextFilesDecoration_NoticesCarryLicenseTextAndCopyrightFromThePackage()
+    {
+        // Arrange: a package that ships the files, and the decoration that reads them
+        using var fixture = new Generation.PackageFixture();
+        var package = fixture.WriteNupkg(
+            "demaconsulting.pandoctool.1.0.0.nupkg",
+            Generation.PackageFixture.Nuspec("DemaConsulting.PandocTool", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["win-x64/pandoc.exe"] = Generation.PackageFixture.Binary("pandoc"),
+                ["docs/COPYING.rtf"] = Encoding.ASCII.GetBytes(RtfTextTests.PandocShaped),
+                ["docs/COPYRIGHT.txt"] = Generation.PackageFixture.Text("Pandoc\nCopyright (C) 2006-2024 John Example\n"),
+            },
+            "DemaConsulting.PandocTool.nuspec");
+        var decoration = SbomDecoration.Parse(
+            """
+            schema: sbommark-decoration/1
+            components:
+              - id: pandoc
+                name: Pandoc
+                version: "3.9"
+                purl: pkg:github/jgm/pandoc@3.9
+                license: GPL-2.0-or-later
+                concluded-license: GPL-2.0-or-later
+                license-text-file: docs/COPYING.rtf
+                copyright-file: docs/COPYRIGHT.txt
+                copyright-pattern: "^Copyright"
+                files: [ "win-x64/**", "docs/**" ]
+            """,
+            "pandoc.decoration.yaml",
+            null);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Timestamp = "2026-01-02T03:04:05Z",
+            ConformanceProfiles = [],
+            Decoration = decoration,
+        });
+        using var notices = new StringWriter();
+        result.Document.WriteThirdPartyNotices(notices, new SbomNoticesOptions());
+
+        // Assert: the notices print the text of the RTF file and the copyright of the shipped file
+        var text = notices.ToString();
+        Assert.Contains("Everyone may copy this text verbatim.", text, StringComparison.Ordinal);
+        Assert.Contains("Copyright (C) 2006-2024 John Example", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("The text of this license is at", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
+    }
+
+    /// <summary>
     ///     Proves that the PandocTool decoration adds Pandoc, the wrapper and the SDK, moves the binaries under the
     ///     components that contain them, matches the file hash, and gives valid CycloneDX and SPDX documents.
     /// </summary>

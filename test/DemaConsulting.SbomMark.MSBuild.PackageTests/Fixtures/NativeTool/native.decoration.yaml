@@ -1,11 +1,13 @@
 # The decoration of the native component that the tool bundles, the way a repackaged tool declares it: the hashes come
-# from the upstream download (a file outside the package that SbomMark reads and never embeds), and the channel has a
-# default that applies while the MSBuild property is empty.
+# from the upstream download (a file outside the package that SbomMark reads and never embeds), the license text and the
+# copyright come from the files that the package ships (the license as RTF, as the Windows download of Pandoc ships
+# COPYING.rtf), and the channel and the license file have defaults that apply while the MSBuild properties are empty.
 ---
 schema: sbommark-decoration/1
 variables:
   native-version: "3.9"
   channel: stable
+  license-file: COPYING.rtf
 components:
   - id: native-core
     name: Native Core
@@ -15,7 +17,9 @@ components:
     manufacturer: {organization: Sample Upstream, url: "https://example.org/upstream"}
     license: GPL-2.0-or-later
     concluded-license: GPL-2.0-or-later
-    copyright: Copyright Sample Upstream
+    license-text-file: docs/${license-file}
+    copyright-file: docs/COPYRIGHT.txt
+    copyright-pattern: "^Copyright"
     description: The bundled native program (${channel} channel)
     homepage: "https://example.org/upstream"
     download: "https://example.org/upstream/releases/${native-version}"
@@ -23,6 +27,6 @@ components:
     hashes:
       sha512-file: downloads/native-core-${native-version}-windows-x86_64.zip
     dependencies-complete: true
-    files: ["tools/win-x64/**"]
+    files: ["tools/win-x64/**", "docs/**"]
 relationships:
   - {from: subject, type: contains, to: native-core}

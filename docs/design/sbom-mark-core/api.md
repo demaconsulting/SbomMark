@@ -475,6 +475,10 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
   an invalid name or a value that is not a string [D37, D43].
 - **SBM4011**: a file that a decoration component reads its hashes from (`hashes.sha512-file`) is missing, is a folder
   or cannot be read when the decoration is applied [D76].
+- **SBM4012**: a file that a decoration component takes its license text or copyright from (`license-text-file`,
+  `copyright-file`) is not a file of the package, differs from its recorded hash, is too large, is not text, is RTF that
+  cannot be read, has no text, or has no line that the pattern or the line number selects; or the decoration is applied
+  to a document, which has no package to read the file from [D77].
 
 The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010 come
 from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012, SBM5013 and SBM5014 come from the MSBuild

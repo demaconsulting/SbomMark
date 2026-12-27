@@ -130,6 +130,66 @@ public class GenerateCommandEmbedTests
     }
 
     /// <summary>
+    ///     Test that a decoration that takes the license text and the copyright from files of the package reaches the
+    ///     notices that --embed-notices embeds and that <c>report --notices</c> writes from the embedded SBOM: both carry
+    ///     the license text that was read from the RTF file, and the SBOM carries the copyright of the shipped file.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_EmbedNoticesWithTextFiles_NoticesAndReportCarryTheLicenseText()
+    {
+        // Arrange: a package with an RTF license and a copyright file, and a decoration that reads both
+        using var folder = new TestFolder();
+        var package = folder.Combine("Text.Tool.1.0.0.nupkg");
+        using (var archive = ZipFile.Open(package, ZipArchiveMode.Create))
+        {
+            GenerationFixture.AddEntry(archive, "Text.Tool.nuspec", Encoding.UTF8.GetBytes(
+                "<?xml version=\"1.0\"?><package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata>" +
+                "<id>Text.Tool</id><version>1.0.0</version><authors>A</authors><description>d</description>" +
+                "<license type=\"expression\">GPL-2.0-or-later</license></metadata></package>"));
+            GenerationFixture.AddEntry(archive, "tools/native.exe", [0x4D, 0x5A, 0x90, 0x00, 0x01]);
+            GenerationFixture.AddEntry(archive, "docs/COPYING.rtf", Encoding.ASCII.GetBytes(
+                "{\\rtf1\\ansi{\\fonttbl{\\f0 Helvetica;}}\n{\\pard \\f0 EXAMPLE LICENSE TEXT\\par}\n{\\pard The author\\u8217's terms.\\par}\n}"));
+            GenerationFixture.AddEntry(archive, "docs/COPYRIGHT.txt", Encoding.UTF8.GetBytes("Native\nCopyright (C) 2006-2024 John Example\n"));
+        }
+
+        var decoration = folder.Combine("text.decoration.yaml");
+        File.WriteAllText(decoration, """
+            schema: sbommark-decoration/1
+            components:
+              - id: native
+                name: Native Core
+                version: "3.9"
+                license: GPL-2.0-or-later
+                concluded-license: GPL-2.0-or-later
+                license-text-file: docs/COPYING.rtf
+                copyright-file: docs/COPYRIGHT.txt
+                copyright-pattern: "^Copyright"
+                files: [ "tools/native.exe" ]
+            """);
+
+        // Act: generate and embed the SBOMs and the notices, then report the notices from the package
+        var generated = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--nupkg", package, "--decoration", decoration, "--timestamp", GenerationFixture.Timestamp, "--embed", "--embed-notices");
+        var reported = CommandRunner.Run(ReportCommand.Run, folder, out var notices, "report", package, "--notices");
+
+        // Assert: both ran, and the embedded notices hold the text of the file and no link
+        Assert.True(generated == 0, log);
+        Assert.Equal(0, reported);
+        using var embedded = ZipFile.OpenRead(package);
+        var embeddedNotices = Encoding.UTF8.GetString(ReadEntry(embedded, NoticesEntry));
+        Assert.Contains("EXAMPLE LICENSE TEXT", embeddedNotices, StringComparison.Ordinal);
+        Assert.Contains("The author\u2019s terms.", embeddedNotices, StringComparison.Ordinal);
+        Assert.DoesNotContain("The text of this license is at", embeddedNotices, StringComparison.Ordinal);
+
+        // Assert: the report of the embedded SBOM has the same text, and the SBOM holds the copyright of the file
+        Assert.Contains("EXAMPLE LICENSE TEXT", notices, StringComparison.Ordinal);
+        Assert.Contains("Copyright (C) 2006-2024 John Example", Encoding.UTF8.GetString(ReadEntry(embedded, CycloneDxEntry)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that --embed-notices without --embed is rejected before any work is done.
     /// </summary>
     [Fact]
