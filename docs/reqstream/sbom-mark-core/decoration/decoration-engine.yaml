@@ -193,6 +193,7 @@ sections:
                   - PackageTextFiles_TryReadText_ListedButMissingOrOutsideTheFolder_Refused
                   - PackageTextFiles_TryReadText_ContentDiffersFromRecordedHash_Refused
                   - PackageTextFiles_TryReadText_TooLargeBinaryBrokenRtfOrEmpty_Refused
+                  - PackageTextFiles_TryDecode_InvalidUtf8Byte_ReadAsReplacementCharacter
                   - PackageTextFiles_Create_FolderPreferredThenPackageThenNone
                   - PackageTextFiles_TrySelectCopyright_Pattern_FirstMatchingLineTrimmed
                   - PackageTextFiles_TrySelectCopyright_LineNumber_SelectedOrRefused

@@ -38,7 +38,8 @@ namespace DemaConsulting.SbomMark.Decoration;
 ///         have the SHA-256 that the document records for it (decision D77): the text that reaches the SBOM is the text
 ///         of the hashed file, even when the package changes between the two reads. At most
 ///         <see cref="MaxBytes"/> bytes are read. A file whose first non-blank bytes are <c>{\rtf</c> is converted by
-///         <see cref="RtfText"/>, whatever its name; any other file is UTF-8 text (a byte order mark is honored), and
+///         <see cref="RtfText"/>, whatever its name; any other file is UTF-8 text (a byte order mark is honored; a
+///         byte that is not UTF-8 becomes U+FFFD, as in every other file read of SbomMark), and
 ///         one that holds a NUL byte is not text. The line ends of the result are LF.
 ///     </para>
 ///     <para>

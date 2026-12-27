@@ -195,6 +195,10 @@ a NUL byte, an RTF with an unbalanced group, a file of white space only and an R
 refused with the reason (larger than 4 MiB, NUL, RTF that cannot be read, no text). This scenario is tested by the test
 of the same name.
 
+**PackageTextFiles_TryDecode_InvalidUtf8Byte_ReadAsReplacementCharacter**: A text file with a byte that is not UTF-8
+(a Latin-1 copyright sign) decodes to the replacement character U+FFFD, with no exception and no refusal, as in every
+other file read of SbomMark. This scenario is tested by the test of the same name.
+
 **PackageTextFiles_Create_FolderPreferredThenPackageThenNone**: The source is made over the folder when there is one,
 over the package otherwise, and there is none when the run has neither. This scenario is tested by the test of the same
 name.

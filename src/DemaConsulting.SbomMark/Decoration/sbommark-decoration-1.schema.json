@@ -36,7 +36,7 @@
       "description": "A literal path of a file inside the package, with / separators: no wildcard, no .. or empty segment, no backslash, not rooted, not a folder.",
       "type": "string",
       "minLength": 1,
-      "pattern": "^(?![/\\\\])(?!.*[\\\\*?])(?!(?:.*/)?\\.\\.(?:/|$))(?!.*//).*[^/]$"
+      "pattern": "^(?![/\\\\])(?!\\.$)(?!.*/\\.(?:/|$))(?!.*[\\\\*?])(?!(?:.*/)?\\.\\.(?:/|$))(?!.*//).*[^/]$"
     },
     "scope": { "enum": ["runtime", "development", "build"] },
     "linkage": { "enum": ["static", "dynamic", "embedded-source", "none"] },

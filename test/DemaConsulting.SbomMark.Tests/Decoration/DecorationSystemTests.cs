@@ -152,9 +152,9 @@ public class DecorationSystemTests
             var sha512 = Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(bytes));
             var pandoc = model.Components["pkg:github/jgm/pandoc@3.9"];
             Assert.Equal((sha256, sha512), (pandoc.Hashes[HashAlgorithmId.Sha256], pandoc.Hashes[HashAlgorithmId.Sha512]));
-            foreach (var bytesOfFormat in new[] { cdx, spdx })
+            var texts = new[] { cdx, spdx }.Select(b => Encoding.UTF8.GetString(b));
+            foreach (var json in texts)
             {
-                var json = Encoding.UTF8.GetString(bytesOfFormat);
                 Assert.Contains(sha256, json, StringComparison.OrdinalIgnoreCase);
                 Assert.Contains(sha512, json, StringComparison.OrdinalIgnoreCase);
             }

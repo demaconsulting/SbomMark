@@ -1063,7 +1063,7 @@ public class DecorationFileReaderTests
         Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"a.txt\", \"copyright-pattern\": \"x\", \"copyright-line\": 2")));
         Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"a.txt\", \"copyright-line\": 0")));
         Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"a.txt\", \"copyright-line\": \"two\"")));
-        foreach (var path in new[] { "docs/*.txt", "../a.txt", "/a.txt", "docs\\\\a.txt", "docs/", "docs//a.txt", "docs/../a.txt", "" })
+        foreach (var path in new[] { "docs/*.txt", "../a.txt", "/a.txt", "docs\\\\a.txt", "docs/", "docs//a.txt", "docs/../docs/a.txt", "docs/./a.txt", "docs/a.txt/.", ".", "././a.txt", "" })
         {
             Assert.NotEmpty(schema.Validate(Document("\"copyright-file\": \"" + path + "\"")));
         }

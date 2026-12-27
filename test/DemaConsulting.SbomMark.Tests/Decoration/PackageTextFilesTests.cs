@@ -234,6 +234,25 @@ public class PackageTextFilesTests
     }
 
     /// <summary>
+    ///     Proves that a byte that is not UTF-8 does not make a file unreadable: it decodes to the replacement character,
+    ///     as in every other file read of SbomMark, and never throws.
+    /// </summary>
+    [Fact]
+    public void PackageTextFiles_TryDecode_InvalidUtf8Byte_ReadAsReplacementCharacter()
+    {
+        // Arrange: a Latin-1 copyright sign (0xA9) is not valid UTF-8
+        byte[] bytes = [(byte)'C', (byte)'o', (byte)'p', (byte)'y', (byte)' ', 0xA9, (byte)' ', (byte)'A'];
+
+        // Act
+        var decoded = PackageTextFiles.TryDecode(bytes, out var text, out var problem);
+
+        // Assert
+        Assert.True(decoded);
+        Assert.Null(problem);
+        Assert.Equal("Copy \uFFFD A", text);
+    }
+
+    /// <summary>
     ///     Proves that the source is the payload folder when there is one, the package otherwise, and none when the run
     ///     has neither.
     /// </summary>
