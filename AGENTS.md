@@ -187,8 +187,9 @@ Full lint compliance is a **pre-PR step**: invoke the lint-fix agent once before
 
 ## CI Quality Tools
 
-CI runs `lint.ps1 -All` which checks: lintmark, textlint, yamllint, dotnet format,
-reqstream, versionmark, reviewmark, and sysml2tools.
+CI runs `lint.ps1 -All` which checks: lintmark, textlint, yamllint, document sets (every chapter listed in its
+`printmark.yaml`), dotnet format, reqstream, versionmark, reviewmark, sysml2tools, and licenses (the license
+allow-list of the package dependencies).
 
 # Efficient Validation (ALL Agents)
 
