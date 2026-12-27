@@ -23,15 +23,16 @@ tools:
     command: dotnet list src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj package
     regex: '(?i)DemaConsulting\.ApiMark\.MSBuild\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
-  # Pandoc (DemaConsulting.PandocTool from dotnet tool list)
-  pandoc:
+  # PrintMark (DemaConsulting.PrintMark.Tool from dotnet tool list)
+  printmark:
     command: dotnet tool list
-    regex: '(?i)demaconsulting\.pandoctool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
+    regex: '(?i)demaconsulting\.printmark\.tool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
-  # WeasyPrint (DemaConsulting.WeasyPrintTool from dotnet tool list)
-  weasyprint:
-    command: dotnet tool list
-    regex: '(?i)demaconsulting\.weasyprinttool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
+  # SbomMark (DemaConsulting.SbomMark.Tool, built in this repository and installed as a global tool from the package
+  # of the build; it prints its own version)
+  sbommark:
+    command: sbommark --version
+    regex: '(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
   # SarifMark (DemaConsulting.SarifMark from dotnet tool list)
   sarifmark:
