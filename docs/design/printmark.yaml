@@ -1,0 +1,127 @@
+---
+# SbomMark Software Design Document, built by PrintMark
+printmark: 1
+language: en-US
+theme: [../theme/dema.theme.yaml]
+resource-path: [generated, ../images]
+heading-numbers: {enabled: true, depth: 3}
+pdfa: a3u
+parts:
+  - {id: cover, kind: cover, template: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - id: design
+    start: next
+    files:
+      - title.txt
+      - introduction.md
+      - sbom-mark-core.md
+      - sbom-mark-core/sbom-mark-library.md
+      - sbom-mark-core/api.md
+      - sbom-mark-core/api/sbom-document.md
+      - sbom-mark-core/api/component-info.md
+      - sbom-mark-core/api/sbom-diagnostic.md
+      - sbom-mark-core/api/sbom-generator.md
+      - sbom-mark-core/api/nupkg-sbom.md
+      - sbom-mark-core/model.md
+      - sbom-mark-core/model/sbom-model.md
+      - sbom-mark-core/model/content-hashes.md
+      - sbom-mark-core/model/license-expression.md
+      - sbom-mark-core/model/spdx-license-list.md
+      - sbom-mark-core/model/package-url.md
+      - sbom-mark-core/model/sbom-identity.md
+      - sbom-mark-core/model/model-ordering.md
+      - sbom-mark-core/formats.md
+      - sbom-mark-core/formats/format-detector.md
+      - sbom-mark-core/formats/format-registry.md
+      - sbom-mark-core/formats/format-shared.md
+      - sbom-mark-core/formats/cyclone-dx-writer.md
+      - sbom-mark-core/formats/cyclone-dx-reader.md
+      - sbom-mark-core/formats/spdx-writer.md
+      - sbom-mark-core/formats/spdx-reader.md
+      - sbom-mark-core/formats/json-output.md
+      - sbom-mark-core/formats/cyclone-dx-json-model.md
+      - sbom-mark-core/formats/spdx-json-model.md
+      - sbom-mark-core/generation.md
+      - sbom-mark-core/generation/payload-reader.md
+      - sbom-mark-core/generation/content-sniffer.md
+      - sbom-mark-core/generation/confined-files.md
+      - sbom-mark-core/generation/package-folder-trust.md
+      - sbom-mark-core/generation/assets-file.md
+      - sbom-mark-core/generation/assets-detector.md
+      - sbom-mark-core/generation/deps-file.md
+      - sbom-mark-core/generation/nuspec-detector.md
+      - sbom-mark-core/generation/packages-config-detector.md
+      - sbom-mark-core/generation/input-sbom-detector.md
+      - sbom-mark-core/generation/embedded-sbom-detector.md
+      - sbom-mark-core/generation/embedded-sbom-merger.md
+      - sbom-mark-core/generation/detector-selection.md
+      - sbom-mark-core/generation/detector-combiner.md
+      - sbom-mark-core/generation/package-metadata-resolver.md
+      - sbom-mark-core/generation/license-resolver.md
+      - sbom-mark-core/generation/dependency-classifier.md
+      - sbom-mark-core/generation/dependency-graph-stage.md
+      - sbom-mark-core/generation/generation-engine.md
+      - sbom-mark-core/generation/folder-engine.md
+      - sbom-mark-core/decoration.md
+      - sbom-mark-core/decoration/decoration-file-reader.md
+      - sbom-mark-core/decoration/decoration-engine.md
+      - sbom-mark-core/decoration/yaml-loader.md
+      - sbom-mark-core/packaging.md
+      - sbom-mark-core/packaging/nupkg-embedder.md
+      - sbom-mark-core/packaging/nupkg-verifier.md
+      - sbom-mark-core/packaging/nupkg-extractor.md
+      - sbom-mark-core/conformance.md
+      - sbom-mark-core/conformance/rule-engine.md
+      - sbom-mark-core/conformance/ntia-profile.md
+      - sbom-mark-core/conformance/cisa-profile.md
+      - sbom-mark-core/conformance/bsi-profile.md
+      - sbom-mark-core/conformance/license-policy.md
+      - sbom-mark-core/reporting.md
+      - sbom-mark-core/reporting/markdown-reporter.md
+      - sbom-mark-core/reporting/markdown-text.md
+      - sbom-mark-msbuild.md
+      - sbom-mark-msbuild/sbom-mark-task.md
+      - sbom-mark-tool.md
+      - sbom-mark-tool/program.md
+      - sbom-mark-tool/cli.md
+      - sbom-mark-tool/cli/context.md
+      - sbom-mark-tool/cli/help-command.md
+      - sbom-mark-tool/commands.md
+      - sbom-mark-tool/commands/generate-command.md
+      - sbom-mark-tool/commands/report-command.md
+      - sbom-mark-tool/commands/check-command.md
+      - sbom-mark-tool/commands/verify-command.md
+      - sbom-mark-tool/commands/extract-command.md
+      - sbom-mark-tool/self-test.md
+      - sbom-mark-tool/self-test/validation.md
+      - sbom-mark-tool/utilities.md
+      - sbom-mark-tool/utilities/path-helpers.md
+      - ots.md
+      - ots/sharpyaml.md
+      - ots/polyfill.md
+      - ots/filescope.md
+      - ots/help-cards.md
+      - ots/test-results.md
+      - ots/tools/apimark.md
+      - ots/tools/buildmark.md
+      - ots/tools/canvasnet.md
+      - ots/tools/fileassert.md
+      - ots/tools/libfuzzer.md
+      - ots/tools/lintmark.md
+      - ots/tools/printmark.md
+      - ots/tools/python-jsonschema.md
+      - ots/tools/njsonschema.md
+      - ots/tools/reqstream.md
+      - ots/tools/reviewmark.md
+      - ots/tools/sarifmark.md
+      - ots/tools/sbomqs.md
+      - ots/tools/sharpfuzz.md
+      - ots/tools/sonarmark.md
+      - ots/tools/sonarscanner.md
+      - ots/tools/spdx-tools.md
+      - ots/tools/sysml2tools.md
+      - ots/tools/textlint.md
+      - ots/tools/versionmark.md
+      - ots/tools/xunit.md
+      - ots/tools/yamllint.md
+      - decisions.md

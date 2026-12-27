@@ -23,6 +23,6 @@ ReqStream is consumed as a dotnet tool restored from the tool manifest. In the C
 with `--enforce` against all previously generated TRX evidence to fail the build if any requirement
 lacks passing test evidence or is orphaned (not reachable from a requirement carrying one of the
 `root-tags` declared in `requirements.yaml`), then generates the requirements and trace-matrix
-documents that Pandoc compiles. Tool qualification evidence is produced by `dotnet reqstream --validate --results
+documents that PrintMark compiles. Tool qualification evidence is produced by `dotnet reqstream --validate --results
 artifacts/reqstream-self-validation.trx`. Each invocation is a single process call with no
 persistent state.

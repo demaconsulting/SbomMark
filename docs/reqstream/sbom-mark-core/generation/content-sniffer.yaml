@@ -23,7 +23,7 @@ sections:
 
               - id: SbomMarkCore-ContentSniffer-StaticLibrary
                 title: >-
-                  The ContentSniffer class shall recognize an !<arch> archive named .lib or .a as a static library: a
+                  The ContentSniffer class shall recognize a `!<arch>` archive named .lib or .a as a static library: a
                   file that is neither an executable image nor an archive that can be unpacked, and shall not take
                   another ar archive for a library.
                 justification: |
