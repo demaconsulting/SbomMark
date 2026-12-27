@@ -153,3 +153,16 @@ sections:
                   would time out as an internal error (decision D73).
                 tests:
                   - DecorationGlob_IsMatch_ManyWildcardsLongPath_ReturnsWithoutTimeout
+
+              - id: SbomMarkCore-DecorationEngine-HashFile
+                title: >-
+                  The DecorationEngine class shall give a component that declares a hash file the SHA-256 and SHA-512
+                  of the file, computed when the decoration is applied and equal to an independent computation, read the
+                  file only (nothing is added to the payload or the document), and report a file that is missing, is a
+                  folder or cannot be read as SBM4011 with the component and the path, leaving the model unchanged.
+                justification: |
+                  The hashes identify the downloaded binary that the component stands for; a rejected decoration changes
+                  nothing, as for the other checks of the engine (decision D76, see the Design Decisions document).
+                tests:
+                  - DecorationEngine_Apply_Sha512File_ComputesSha256AndSha512
+                  - DecorationEngine_Apply_MissingFileOrFolder_Sbm4011_ModelUnchanged

@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Security.Cryptography;
+
 namespace DemaConsulting.SbomMark.MSBuild.PackageTests;
 
 /// <summary>
@@ -275,6 +277,146 @@ public class NativeToolTests
         Assert.Equal(expected, SbomJson.Text(SbomJson.Subject(cyclonedx), "type"));
         var settings = File.ReadAllLines(Assert.Single(Directory.GetFiles(workspace.PathOf("obj"), "settings.rsp", SearchOption.AllDirectories)));
         Assert.Equal(expected == "application", settings.Contains("--kind"));
+    }
+
+    /// <summary>
+    ///     Proves the acceptance of the hash file: the component that the decoration declares with
+    ///     <c>hashes.sha512-file</c> carries the SHA-256 and SHA-512 that an independent computation of the file gives,
+    ///     in both formats, and the file, which lies outside the package, is not embedded.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_DecorationHashFile_MatchesCiHashes()
+    {
+        // Arrange: the upstream archive is a binary file next to the project, outside the files of the nuspec
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        var download = workspace.PathOf(Path.Join("downloads", "native-core-3.9-windows-x86_64.zip"));
+        File.WriteAllBytes(download, [.. Enumerable.Range(0, 200000).Select(i => (byte)((i * 7) ^ (i >> 5)))]);
+
+        // Act
+        var result = workspace.Pack("SampleNativeTool.csproj", FixedTimestamp, "-p:SbomMarkConformance=ntia-2021").Succeeded();
+
+        // Assert: both formats carry the hashes that CI would compute independently
+        var package = workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg");
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(download)));
+        var sha512 = Convert.ToHexStringLower(SHA512.HashData(File.ReadAllBytes(download)));
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var core = SbomJson.Find(cyclonedx, "Native Core") ?? throw new InvalidOperationException("The SBOM has no Native Core component.");
+        var hashes = core.GetProperty("hashes").EnumerateArray().ToDictionary(h => SbomJson.Text(h, "alg")!, h => SbomJson.Text(h, "content")!);
+        Assert.Equal(sha256, hashes["SHA-256"]);
+        Assert.Equal(sha512, hashes["SHA-512"]);
+        Assert.Equal(2, hashes.Count);
+        using var spdx = System.Text.Json.JsonDocument.Parse(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry));
+        var spdxCore = spdx.RootElement.GetProperty("packages").EnumerateArray().First(p => SbomJson.Text(p, "name") == "Native Core");
+        var checksums = spdxCore.GetProperty("checksums").EnumerateArray().ToDictionary(c => SbomJson.Text(c, "algorithm")!, c => SbomJson.Text(c, "checksumValue")!);
+        Assert.Equal(sha256, checksums["SHA256"]);
+        Assert.Equal(sha512, checksums["SHA512"]);
+
+        // Assert: the file was read and not embedded, and the native binary is accounted for by the decoration
+        Assert.DoesNotContain(PackageTestHarness.EntryNames(package), name => name.Contains("downloads", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+        Assert.True(File.Exists(download));
+        Assert.DoesNotContain("SBM3016", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM4011", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM70", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a decoration that names a download that does not exist fails the pack with SBM4011, which names
+    ///     the path, and that no package is produced.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_DecorationHashFileMissing_FailsWithSbm4011()
+    {
+        // Arrange: the download is gone
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        File.Delete(workspace.PathOf(Path.Join("downloads", "native-core-3.9-windows-x86_64.zip")));
+
+        // Act
+        var result = workspace.Pack("SampleNativeTool.csproj", FixedTimestamp);
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("SBM4011", result.Output, StringComparison.Ordinal);
+        Assert.Contains("native-core-3.9-windows-x86_64.zip", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an empty entry of the <c>SbomMarkDecorationVariables</c> property is skipped, so the default of the
+    ///     decoration file applies, that a value that the property has wins, and that an item with an empty value passes
+    ///     the empty value.
+    /// </summary>
+    /// <param name="channelArgument">The argument that sets the channel property, or null to leave it unset.</param>
+    /// <param name="expected">The text that the description of the component must have.</param>
+    [Theory]
+    [InlineData(null, "The bundled native program (stable channel)")]
+    [InlineData("-p:NativeChannel=beta", "The bundled native program (beta channel)")]
+    public void SbomMarkMsbuild_Pack_EmptyDecorationVariable_UsesYamlDefault(string? channelArgument, string expected)
+    {
+        // Arrange: the project passes channel= when its property is not set
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+
+        // Act
+        workspace.Pack("SampleNativeTool.csproj", [FixedTimestamp, .. channelArgument == null ? Array.Empty<string>() : [channelArgument]]).Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg"));
+        var core = SbomJson.Find(cyclonedx, "Native Core") ?? throw new InvalidOperationException("The SBOM has no Native Core component.");
+        Assert.Equal(expected, SbomJson.Text(core, "description"));
+    }
+
+    /// <summary>
+    ///     Proves that an <c>SbomMarkDecorationVariable</c> item with an empty value still passes the empty value, which is
+    ///     the documented way to set a variable to the empty string.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_EmptyDecorationVariableItem_PassesEmptyValue()
+    {
+        // Arrange: the item sets the channel to the empty string
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        File.WriteAllText(
+            workspace.PathOf("Directory.Build.props"),
+            """
+            <Project>
+              <ItemGroup>
+                <SbomMarkDecorationVariable Include="channel" Value="" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        // Act
+        workspace.Pack("SampleNativeTool.csproj", FixedTimestamp).Succeeded();
+
+        // Assert: the empty value replaced the default
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg"));
+        var core = SbomJson.Find(cyclonedx, "Native Core") ?? throw new InvalidOperationException("The SBOM has no Native Core component.");
+        Assert.Equal("The bundled native program ( channel)", SbomJson.Text(core, "description"));
+    }
+
+    /// <summary>
+    ///     Proves that the packed tool verifies the package of the realistic native tool against its embedded SBOM, and that
+    ///     the native binary is accounted for by the decoration (no SBM3016).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NativeToolWithHashFile_VerifyPasses()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        var result = workspace.Pack("SampleNativeTool.csproj", FixedTimestamp).Succeeded();
+        var package = workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg");
+        var tool = Path.Join(
+            PackageTestHarness.SharedPackageCache,
+            PackageTestHarness.PackageId.ToLowerInvariant(),
+            PackageTestHarness.PackageVersion,
+            "tools",
+            "net10.0",
+            "DemaConsulting.SbomMark.Tool.dll");
+        Assert.True(File.Exists(tool), $"The tool of the package under test is not at {tool}");
+
+        // Act: run the packed tool, as a consumer of the package would
+        var verify = FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), [tool, "verify", package]);
+
+        // Assert
+        Assert.True(verify.ExitCode == 0, $"verify failed (exit {verify.ExitCode}).\n{verify.Output}");
+        Assert.DoesNotContain("SBM3016", result.Output, StringComparison.Ordinal);
     }
 
     /// <summary>

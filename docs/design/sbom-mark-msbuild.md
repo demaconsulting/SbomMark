@@ -429,8 +429,12 @@ dependency of the consumer's package (decision D62).
   item, and the SBOM then states no license for it if it is published in the same release (SBM3004). The sibling need
   not use SbomMark: its properties are read from its project file.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
-  by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
-  metadata the value), which is the form for a value that contains a semicolon.
+  by semicolons. An entry whose value is empty (`name=`, for example from a property that the build leaves unset) is
+  skipped, so that the default of the `variables:` section of the decoration file applies; it is skipped in the pack and
+  in the probe of the sibling projects alike (decision D76). `@(SbomMarkDecorationVariable)` items give one variable
+  each (`Include` is the name, the `Value`
+  metadata the value), which is the form for a value that contains a semicolon, and an item with an empty `Value` passes
+  the empty value on purpose.
 
 The project output properties (PR 14d, see *Project Output Hook*):
 

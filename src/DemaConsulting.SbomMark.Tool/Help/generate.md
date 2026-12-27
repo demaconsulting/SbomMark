@@ -79,8 +79,8 @@ more files. Quote the value, because `;` ends a shell command.
 
 **Output.** `--output <folder>` (default: the current folder) receives
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
-`spdx`, or `all` (default) chooses which are written, as [[#formats]]
-shows. The same inputs and the same time stamp give identical files.
+`spdx`, or `all` (default) chooses which are written.
+The same inputs and the same time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files ([[#embed]]), and `--embed-notices`
 adds the third-party notices. A signed package is refused: embed before you sign. `--report-file` and `--notices-file`
@@ -117,10 +117,10 @@ name is `SBM3024`.
 `NUGET_PACKAGES` and `~/.nuget/packages`. A folder that only `project.assets.json` names is skipped (`SBM3021`);
 `--trust-assets-package-folders` trusts it.
 
-**Decoration.** `--decoration <file>` (repeatable, applied in order) adds what the build cannot know, such as a bundled
-binary. `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give its
-`${name}` variables; [[#decoration]] shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]`
-merges another tool's SBOM (topic `input-sbom`).
+**Decoration.** `--decoration <file>` (repeatable, in order) adds what the build cannot know, such as a bundled binary;
+`hashes: { sha512-file: <path> }` hashes a file. `--variable <name>=<value>` and `--variable-file <json>` (both
+repeatable) give its `${name}` variables; [[#decoration]] shows a call.
+`--input-sbom <file>[;role=<role>][;scope=<scope>]` merges another tool's SBOM (topic `input-sbom`).
 
 **Conformance.** `--conformance <profiles>|none` evaluates profiles on the generated SBOM, separated by `;` or `,`
 (default `bsi-tr-03183-2`); each failed rule is one warning.
@@ -132,4 +132,4 @@ when `--timestamp` is not given. `--namespace-base <uri>` sets the SPDX namespac
 identifiers.
 
 **Diagnostics.** Every finding has a code and a severity, one line each; an error exits 1. `--msbuild-diagnostics`
-prints `SbomMark : <severity> <code>: <message>` for MSBuild ([[#msbuild-format]]).
+prints `SbomMark : <severity> <code>: <message>` for MSBuild.

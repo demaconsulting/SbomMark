@@ -76,7 +76,14 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description><c>homepage</c>, <c>download</c>, <c>source</c>: absolute URLs. <c>purl</c>: a package
 ///         URL starting with <c>pkg:</c>. <c>cpe</c>: a CPE 2.3 formatted string.</description></item>
 ///         <item><description><c>hashes</c>: a mapping with <c>sha256</c> (64 hexadecimal characters) and/or
-///         <c>sha512</c> (128). Hashes can only be given here, not in an override.</description></item>
+///         <c>sha512</c> (128), or with <c>sha512-file</c> instead of both: the path of a file whose SHA-256 and
+///         SHA-512 are computed when the decoration is applied (not when it is loaded), so CI does not have to hash a
+///         downloaded archive and pass the digest in. <c>${name}</c> variables work in the path; a relative path is
+///         relative to the folder of the decoration file (<see cref="Load(string, IReadOnlyDictionary{string, string})"/>)
+///         or to the current folder (<see cref="Parse"/>), and the file may lie outside the package: it is only read and
+///         never embedded. A missing or unreadable file is SBM4011 when the decoration is applied; combining
+///         <c>sha512-file</c> with <c>sha256</c> or <c>sha512</c> is SBM4009. Hashes can only be given here, not in an
+///         override.</description></item>
 ///         <item><description><c>dependencies-complete</c>: <c>true</c> when the component's own dependencies are all
 ///         listed, <c>false</c> when they are not.</description></item>
 ///         <item><description><c>linkage</c>: how the component is linked into the subject: <c>static</c>,
@@ -271,7 +278,7 @@ public sealed class SbomDecoration
             throw DiagnosticCatalog.Exception(DiagnosticCatalog.DecorationFileUnreadable, "the file was not found", path, null);
         }
 
-        return Parse(File.ReadAllText(path), path, variables);
+        return ParseFrom(File.ReadAllText(path), path, variables, Path.GetDirectoryName(Path.GetFullPath(path)));
     }
 
     /// <summary>
@@ -318,13 +325,28 @@ public sealed class SbomDecoration
     ///     Thrown when <paramref name="content"/> or <paramref name="sourceName"/> is null.
     /// </exception>
     /// <exception cref="SbomException">Thrown as for <see cref="Load(string)"/>, except that SBM4001 reports invalid YAML only.</exception>
-    public static SbomDecoration Parse(string content, string sourceName, IReadOnlyDictionary<string, string>? variables)
+    public static SbomDecoration Parse(string content, string sourceName, IReadOnlyDictionary<string, string>? variables) =>
+        ParseFrom(content, sourceName, variables, null);
+
+    /// <summary>
+    ///     Parses decoration text whose relative <c>sha512-file</c> paths are relative to a folder.
+    /// </summary>
+    /// <param name="content">The YAML or JSON text.</param>
+    /// <param name="sourceName">The name of the source for diagnostics.</param>
+    /// <param name="variables">The variable values, or null.</param>
+    /// <param name="baseDirectory">The folder of the decoration file, or null for the current folder.</param>
+    /// <returns>The decoration.</returns>
+    private static SbomDecoration ParseFrom(
+        string content,
+        string sourceName,
+        IReadOnlyDictionary<string, string>? variables,
+        string? baseDirectory)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(sourceName);
         try
         {
-            return new SbomDecoration(DecorationFileReader.Read(content, sourceName, variables), sourceName);
+            return new SbomDecoration(DecorationFileReader.Read(content, sourceName, variables, baseDirectory), sourceName);
         }
         catch (Exception ex) when (ex is not SbomException)
         {

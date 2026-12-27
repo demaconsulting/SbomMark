@@ -487,6 +487,43 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that an entry of the <c>SbomMarkDecorationVariables</c> property with an empty value is skipped, so the
+    ///     <c>variables</c> default of the decoration file applies, while an entry that merely ends with an equals sign
+    ///     inside its value stays.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_DecorationVariablesEmptyValue_Skipped()
+    {
+        // Arrange: empty values (also with blanks), and a value that ends with an equals sign after a text
+        var task = new SbomMarkWriteSettings { DecorationVariables = "a=;b=1; c = ;d=x=;e=" };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert: only the entries with a value
+        Assert.Equal(["--variable", "b=1", "--variable", "d=x="], arguments);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>SbomMarkDecorationVariable</c> item with an empty value is still passed, as the documented
+    ///     way to set a variable to the empty string.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_VariableItemWithEmptyValue_StillPassed()
+    {
+        // Arrange: an item without a value, next to a property entry with an empty value
+        var item = new Microsoft.Build.Utilities.TaskItem("channel");
+        item.SetMetadata("Value", string.Empty);
+        var task = new SbomMarkWriteSettings { DecorationVariables = "skipped=", DecorationVariableItems = [item] };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert: the property entry is skipped and the item keeps its explicit empty value
+        Assert.Equal(["--variable", "channel="], arguments);
+    }
+
+    /// <summary>
     ///     Proves that every setting maps to its tool option, in a fixed order, one argument per element.
     /// </summary>
     [Fact]

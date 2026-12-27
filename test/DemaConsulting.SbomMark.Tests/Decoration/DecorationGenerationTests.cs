@@ -421,4 +421,68 @@ public class DecorationGenerationTests
         Assert.DoesNotContain(model.Components.Values, c => c.Name == "SonarAnalyzer.CSharp");
         Assert.Contains(result.Diagnostics, d => d.Code == "SBM4007");
     }
+
+    /// <summary>
+    ///     Proves the acceptance of the hash file end to end: a decoration file next to a download outside the package
+    ///     gives the component the same SHA-256 and SHA-512 as computing them independently, in both formats, the file
+    ///     is found relative to the decoration file wherever the process runs, and a missing file is SBM4011 from the
+    ///     generator.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_HashFile_SameHashesAsIndependentComputationInBothFormats()
+    {
+        // Arrange: a decoration file whose path points to a download that sits outside its own folder
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var bytes = System.Text.Encoding.UTF8.GetBytes("the upstream pandoc archive");
+        var downloads = Path.Join(fixture.Root, "downloads");
+        Directory.CreateDirectory(downloads);
+        File.WriteAllBytes(Path.Join(downloads, "pandoc-3.9.zip"), bytes);
+        var folder = Path.Join(fixture.Root, "decoration");
+        Directory.CreateDirectory(folder);
+        var path = Path.Join(folder, "pandoc.decoration.yaml");
+        File.WriteAllText(path, Header + """
+            variables: { pandoc-version: "3.9" }
+            components:
+              - id: pandoc
+                name: Pandoc
+                version: ${pandoc-version}
+                purl: pkg:github/jgm/pandoc@${pandoc-version}
+                hashes:
+                  sha512-file: ../downloads/pandoc-${pandoc-version}.zip
+            """);
+        var sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+        var sha512 = Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(bytes));
+        SbomGenerationOptions With(SbomDecoration decoration) => new()
+        {
+            PackagePath = package,
+            PackageFolders = [Path.Join(Path.GetDirectoryName(Path.GetFullPath(assets))!, "packages")],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            Decoration = decoration,
+        };
+
+        // Act: generate with the decoration, and save both formats
+        var result = SbomGenerator.Generate(With(SbomDecoration.Load(path)));
+        var saved = new[] { SbomFormat.CycloneDx, SbomFormat.Spdx }.Select(format =>
+        {
+            using var stream = new MemoryStream();
+            result.Document.Save(stream, format);
+            return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        }).ToList();
+
+        // Assert: the model and both formats carry the hashes of the file, in the case that the writers use
+        var pandoc = Find(ModelOf(result), "Pandoc");
+        Assert.Equal(sha256, pandoc.Hashes[HashAlgorithmId.Sha256]);
+        Assert.Equal(sha512, pandoc.Hashes[HashAlgorithmId.Sha512]);
+        Assert.All(saved, json => Assert.Contains(sha512, json, StringComparison.OrdinalIgnoreCase));
+        Assert.All(saved, json => Assert.Contains(sha256, json, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
+
+        // Act / Assert: with the download gone, the generator throws SBM4011 and names the path
+        File.Delete(Path.Join(downloads, "pandoc-3.9.zip"));
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(With(SbomDecoration.Load(path))));
+        Assert.Equal("SBM4011", Assert.Single(exception.Diagnostics).Code);
+        Assert.Contains("pandoc-3.9.zip", exception.Diagnostics[0].Message, StringComparison.Ordinal);
+    }
 }

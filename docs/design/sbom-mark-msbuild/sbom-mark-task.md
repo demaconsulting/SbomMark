@@ -68,8 +68,10 @@ reports); a supplier loses its `Organization:` or `Person:` prefix; `IncludeBuil
 none when it is empty, so the standard detectors `project-assets` and `embedded-sbom` all run; a name that no standard
 detector has is not checked here: the tool fails the pack with SBM3024 (decision D31). `DecorationFile` becomes one
 `--decoration` option per file and `VariableFile` one `--variable-file` option per file, in order, then the `--variable`
-options; each `InputSboms` item becomes `--input-sbom` with its full path and the `;role=` and `;scope=` parts that its
-metadata sets (decisions D37 and D38); each `Conclusions` item becomes `--conclude-license` with the value
+options (an entry of the `DecorationVariables` property whose value is empty is left out, so that the default of the
+decoration file applies, while a `DecorationVariableItems` item with an empty value is passed with the empty value;
+decision D76); each `InputSboms` item becomes `--input-sbom` with its full path and the `;role=` and `;scope=` parts
+that its metadata sets (decisions D37 and D38); each `Conclusions` item becomes `--conclude-license` with the value
 `id=<id>[&version=<v>][&declared=<d>]&license=<l>&reason=<r>`, in which the item name and the `Version`, `Declared`,
 `License` and `Reason` metadata are each percent-encoded with `Uri.EscapeDataString` (the version and the declared
 license are left out when they are empty; a version range keeps its brackets, comma and space through the encoding, and

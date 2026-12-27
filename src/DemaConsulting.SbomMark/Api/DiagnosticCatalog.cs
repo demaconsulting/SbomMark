@@ -63,6 +63,11 @@ internal static class DiagnosticCatalog
     internal const string InvalidVariableFile = "SBM4010";
 
     /// <summary>
+    ///     SBM4011: A file that a decoration reads the hashes from is missing or cannot be read.
+    /// </summary>
+    internal const string HashFileUnreadable = "SBM4011";
+
+    /// <summary>
     ///     SBM3001: The assets file is missing or is not a supported version.
     /// </summary>
     internal const string InvalidAssetsFile = "SBM3001";
@@ -205,6 +210,7 @@ internal static class DiagnosticCatalog
             ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
             ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),
+            ["SBM4011"] = (SbomSeverity.Error, "A file that a decoration reads the hashes from is missing or cannot be read"),
             // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy and conformance scope (73xx).
             // Every rule finding is a warning; the license policy findings that a policy forbids are errors. The findings that
             // only an upstream SBOM causes (SBM7308 to SBM7310) replace the rule code and follow the upstream conformance setting.

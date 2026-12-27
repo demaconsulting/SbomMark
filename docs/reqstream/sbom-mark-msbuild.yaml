@@ -668,6 +668,39 @@ sections:
           - SbomMarkMsbuild_Pack_NuspecWithoutDotnetTool_SubjectStaysLibrary
           - SbomMarkMsbuild_Pack_KindOfOrdinaryProjects_Unchanged
 
+      - id: SbomMarkMsbuild-System-DecorationHashFile
+        title: >-
+          SbomMarkMsbuild shall give a component of the decoration file that declares hashes.sha512-file the SHA-256 and
+          SHA-512 of that file, read when the SBOM is generated and resolved against the folder of the decoration file,
+          in both SBOM formats and equal to the hashes that an independent computation gives, shall not embed the file
+          in the package, and shall fail the pack with SBM4011 when the file is missing.
+        tags: [system]
+        justification: |
+          A repackaged tool bundles a downloaded binary, and the build would otherwise have to hash the upstream archive
+          and pass the digests in as properties. The file may lie outside the package and is only read (decision D76,
+          see the Design Decisions document); a missing file must fail the pack instead of embedding an SBOM without
+          the hashes.
+        tests:
+          - SbomMarkMsbuild_Pack_DecorationHashFile_MatchesCiHashes
+          - SbomMarkMsbuild_Pack_DecorationHashFileMissing_FailsWithSbm4011
+          - SbomMarkMsbuild_Pack_NativeToolWithHashFile_VerifyPasses
+
+      - id: SbomMarkMsbuild-System-EmptyDecorationVariables
+        title: >-
+          SbomMarkMsbuild shall leave out an entry of the SbomMarkDecorationVariables property whose value is empty, so
+          that the default in the variables section of the decoration file applies, shall use a value that the property
+          has, and shall pass an SbomMarkDecorationVariable item with an empty value as the empty string.
+        tags: [system]
+        justification: |
+          A build that fills the property from other properties passes every name, also when its source is not set, and
+          the defaults of the file could never apply; the items stay the way to set an empty value on purpose (decision
+          D76, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-EmptyVariables
+        tests:
+          - SbomMarkMsbuild_Pack_EmptyDecorationVariable_UsesYamlDefault
+          - SbomMarkMsbuild_Pack_EmptyDecorationVariableItem_PassesEmptyValue
+
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-
           SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or

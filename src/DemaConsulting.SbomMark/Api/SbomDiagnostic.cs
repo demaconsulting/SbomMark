@@ -400,6 +400,9 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM4010</c> (error, thrown): a variable file (<see cref="SbomDecoration.LoadVariables"/>)
     ///         is missing, too large, not valid JSON or not of one of its two shapes, or has an invalid name or a value that
     ///         is not a string.</description></item>
+    ///         <item><description><c>SBM4011</c> (error, thrown): a file that a component reads its hashes from
+    ///         (<c>hashes.sha512-file</c>) is missing, is a folder or cannot be read when the decoration is applied.
+    ///         </description></item>
     ///     </list>
     ///     <para>
     ///         5xxx, packaging. The library raises SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010; the others come

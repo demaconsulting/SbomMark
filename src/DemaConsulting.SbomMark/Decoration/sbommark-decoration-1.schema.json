@@ -67,7 +67,12 @@
           "additionalProperties": false,
           "properties": {
             "sha256": { "type": "string", "pattern": "^[0-9A-Fa-f]{64}$" },
-            "sha512": { "type": "string", "pattern": "^[0-9A-Fa-f]{128}$" }
+            "sha512": { "type": "string", "pattern": "^[0-9A-Fa-f]{128}$" },
+            "sha512-file": { "type": "string", "minLength": 1 }
+          },
+          "not": {
+            "required": ["sha512-file"],
+            "anyOf": [ { "required": ["sha256"] }, { "required": ["sha512"] } ]
           }
         },
         "filename": { "$ref": "#/definitions/text" },

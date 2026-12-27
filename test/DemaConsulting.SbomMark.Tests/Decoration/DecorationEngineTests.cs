@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using System.Security.Cryptography;
 using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -545,6 +546,101 @@ public class DecorationEngineTests
             Package(),
             "components:\n  - id: a\n    name: A\n    purl: pkg:generic/x@1\n  - id: b\n    name: B\n    purl: pkg:generic/x@1\n"));
         Assert.Equal("SBM4006", exception.Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Writes a file of test content in a new temporary folder.
+    /// </summary>
+    /// <param name="folder">Receives the folder, which the caller deletes.</param>
+    /// <param name="content">The content.</param>
+    /// <returns>The full path of the file.</returns>
+    private static string WriteDownload(out string folder, byte[] content)
+    {
+        folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var path = Path.Join(folder, "pandoc-3.9-windows-x86_64.zip");
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    /// <summary>
+    ///     Proves that <c>sha512-file</c> gives the component the SHA-256 and SHA-512 of the file, equal to the literal
+    ///     hashes of the same bytes, that a variable works in the path, and that the file is only read: it is not a file
+    ///     of the document, and it is outside the payload.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_Sha512File_ComputesSha256AndSha512()
+    {
+        // Arrange: a download outside the package with known bytes, and the hashes that CI would compute
+        var bytes = Enumerable.Range(0, 300000).Select(i => (byte)(i * 31 % 251)).ToArray();
+        var path = WriteDownload(out var folder, bytes);
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        var sha512 = Convert.ToHexStringLower(SHA512.HashData(bytes));
+        try
+        {
+            var model = Package();
+            var filesBefore = model.Files.Keys.ToList();
+
+            // Act: one component hashes the file (the name has a variable), another carries the same hashes as literals
+            var data = DecorationFileReader.Read(
+                Header + "components:\n" +
+                "  - id: zipped\n    name: Zipped\n    hashes: { sha512-file: '" + folder + Path.DirectorySeparatorChar + "pandoc-${v}-windows-x86_64.zip' }\n" +
+                "  - id: literal\n    name: Literal\n    hashes: { sha256: \"" + sha256 + "\", sha512: \"" + sha512 + "\" }\n",
+                "test.yaml",
+                new Dictionary<string, string> { ["v"] = "3.9" });
+            Assert.Empty(DecorationEngine.Apply(model, data, "test.yaml"));
+
+            // Assert: both algorithms, equal to the independent computation and to the literal form; no SHA-1
+            var zipped = model.Components["component:Zipped"];
+            var literal = model.Components["component:Literal"];
+            Assert.Equal(sha256, zipped.Hashes[HashAlgorithmId.Sha256]);
+            Assert.Equal(sha512, zipped.Hashes[HashAlgorithmId.Sha512]);
+            Assert.Null(zipped.Hashes[HashAlgorithmId.Sha1]);
+            Assert.Equal(literal.Hashes.ToList(), zipped.Hashes.ToList());
+            Assert.True(File.Exists(path));
+            Assert.Equal(filesBefore, model.Files.Keys.ToList());
+            Assert.DoesNotContain(model.Files.Keys, k => k.Contains("pandoc-3.9", StringComparison.Ordinal));
+            Assert.Empty(model.Validate());
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a missing file and a folder in place of the file are SBM4011 that name the component and the
+    ///     path, and that the model is unchanged, also when the same decoration adds other components.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_MissingFileOrFolder_Sbm4011_ModelUnchanged()
+    {
+        // Arrange: a model, a path that does not exist and a folder
+        var model = Package();
+        var before = RevisionDigest.Compute(model);
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var missing = Path.Join(folder, "missing.zip");
+        try
+        {
+            // Act: the decoration also adds a valid component
+            var exception = Assert.Throws<SbomException>(() => Apply(model,
+                "components:\n  - id: ok\n    name: Ok\n" +
+                "  - id: gone\n    name: Gone\n    hashes: { sha512-file: '" + missing + "' }\n" +
+                "  - id: dir\n    name: Dir\n    hashes: { sha512-file: '" + folder + "' }\n"));
+
+            // Assert: one SBM4011 for each, naming the component and the path, and nothing was added
+            Assert.Equal(2, exception.Diagnostics.Count);
+            Assert.All(exception.Diagnostics, d => Assert.Equal("SBM4011", d.Code));
+            Assert.Contains(exception.Diagnostics, d => d.Message.Contains("'gone'", StringComparison.Ordinal) && d.Message.Contains(missing, StringComparison.Ordinal));
+            Assert.Contains(exception.Diagnostics, d => d.Message.Contains("'dir'", StringComparison.Ordinal));
+            Assert.Equal(before, RevisionDigest.Compute(model));
+            Assert.False(model.Components.ContainsKey("component:Ok"));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     /// <summary>

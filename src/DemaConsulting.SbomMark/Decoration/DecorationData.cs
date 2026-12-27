@@ -165,6 +165,12 @@ internal sealed class DecoratedComponent
     public Dictionary<HashAlgorithmId, string> Hashes { get; } = [];
 
     /// <summary>
+    ///     Gets or sets the full path of the file whose SHA-256 and SHA-512 the engine computes when it applies the
+    ///     decoration (<c>hashes.sha512-file</c>), or null. The file is read only and never embedded.
+    /// </summary>
+    public string? HashFile { get; set; }
+
+    /// <summary>
     ///     Gets or sets the file name of the deployable form, or null.
     /// </summary>
     public string? FileName { get; set; }

@@ -214,6 +214,22 @@ sections:
               - DecorationSubsystem_OverrideSourceAndDescription_WrittenToCycloneDxAndSpdx
               - DecorationSubsystem_SupplierSource_AddedComponentAndManufacturerOnly_TaggedBySupplier
 
+          - id: SbomMarkCore-Decoration-HashFile
+            title: >-
+              The Decoration subsystem shall let a component declare hashes.sha512-file, a file whose SHA-256 and
+              SHA-512 become the hashes of the component in both formats, read when the decoration is applied, with the
+              variables substituted in the path and a relative path resolved against the folder of the decoration file,
+              without embedding the file, and shall report a file that is missing or cannot be read as SBM4011.
+            justification: |
+              The hashes of a downloaded binary should not have to be typed or passed in by the build, and the same
+              digests that CI computes must result; the file is only read and may lie outside the package (decision
+              D76, see the Design Decisions document).
+            children:
+              - SbomMarkCore-DecorationFileReader-HashFile
+              - SbomMarkCore-DecorationEngine-HashFile
+            tests:
+              - DecorationGeneration_Generate_HashFile_SameHashesAsIndependentComputationInBothFormats
+
           - id: SbomMarkCore-Decoration-HostileInput
             title: >-
               The Decoration subsystem shall report a variable file whose names or values are not valid text as SBM4010,

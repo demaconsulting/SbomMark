@@ -10,6 +10,10 @@
     <NuspecFile>SampleNativeTool.nuspec</NuspecFile>
     <NuspecProperties>version=1.2.3</NuspecProperties>
     <SbomMarkSupplier>Sample Supplier</SbomMarkSupplier>
+    <!-- The decoration of the bundled native component; the channel property is deliberately never set, so the empty
+         entry of the variables is skipped and the default of the decoration file applies -->
+    <SbomMarkDecorationFile>native.decoration.yaml</SbomMarkDecorationFile>
+    <SbomMarkDecorationVariables>native-version=3.9;channel=$(NativeChannel)</SbomMarkDecorationVariables>
   </PropertyGroup>
 
   <ItemGroup>

@@ -164,6 +164,7 @@ create them):
 - **SBM4008** (warning): A decoration file pattern matched no file.
 - **SBM4009** (error): A decoration value is invalid.
 - **SBM4010** (error): A variable file is missing or not valid.
+- **SBM4011** (error): A file that a decoration reads the hashes from is missing or cannot be read.
 - **SBM5001** (error): The pack produced no `.nupkg` package.
 - **SBM5002** (warning): Microsoft.Sbom.Targets is also active in the project.
 - **SBM5003** (warning): A legacy or project identity property conflicts with the package nuspec; the nuspec wins.

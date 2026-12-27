@@ -25,6 +25,8 @@ N/A - standard test environment.
 - An unmatched override gives SBM4007 and an unmatched glob SBM4008; collisions, unresolvable references and missing
   license texts give SBM4006, SBM4005 and SBM4009 and leave the model's digest unchanged.
 - The glob matcher is case-sensitive and `*`, `?` and `**` follow the documented semantics.
+- A component with `hashes.sha512-file` gets the SHA-256 and SHA-512 of the file, equal to an independent computation;
+  a missing file or a folder is SBM4011 and the model's digest is unchanged.
 
 #### Test Scenarios
 
@@ -124,3 +126,14 @@ the decoration a second time leaves both packages as they were. This scenario is
 and `**a**a**a**a**a**a**a**a**a**a**b`, which a backtracking engine explores exponentially, are matched against a path
 of 200 letters `a`; neither matches and neither times out. This scenario is tested by
 `DecorationGlob_IsMatch_ManyWildcardsLongPath_ReturnsWithoutTimeout`.
+
+**DecorationEngine_Apply_Sha512File_ComputesSha256AndSha512**: A 300,000-byte file outside the package is named by
+`hashes.sha512-file` of one component (with a variable in the path), and a second component carries the SHA-256 and the
+SHA-512 of the same bytes as literals. The first component has the SHA-256 and the SHA-512 that the .NET hash functions
+give for the bytes, equal to the literal ones, and no SHA-1; the file stays, no file entry is added to the model, and
+the model is valid. This scenario is tested by the test of the same name (decision D76).
+
+**DecorationEngine_Apply_MissingFileOrFolder_Sbm4011_ModelUnchanged**: One decoration adds a valid component and two
+components whose hash file does not exist and is a folder. The result is two SBM4011 errors that name the component id
+and the path, the valid component is not added, and the revision digest of the model is unchanged. This scenario is
+tested by the test of the same name (decision D76).

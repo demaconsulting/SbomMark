@@ -59,11 +59,13 @@
          inside a value. MSBuild gives the metadata of an item to a task with the escape sequences resolved, so the
          percent signs of the encoded value are escaped once more here ([MSBuild]::Escape): the task then sees the encoded
          value itself. The variables are the entries of SbomMarkDecorationVariables, then the SbomMarkDecorationVariable
-         items, each name=value as one encoded entry. -->
+         items, each name=value as one encoded entry. An entry of the SbomMarkDecorationVariables property whose value is
+         empty (name=) is left out, so that the default of the decoration file applies, as in the pack (the items keep an
+         empty value). -->
     <ItemGroup>
       <_SbomMarkProbeDecorationItem Include="$(SbomMarkDecorationFile)" />
       <_SbomMarkProbeVariableFileItem Include="$(SbomMarkVariableFile)" />
-      <_SbomMarkProbeVariableEntry Include="$(SbomMarkDecorationVariables)" />
+      <_SbomMarkProbeVariableEntry Include="$([System.Text.RegularExpressions.Regex]::Replace(`$(SbomMarkDecorationVariables)`, `(^|;)\s*[^;=]*=\s*(?=;|$)`, ``))" />
       <_SbomMarkProbeVariableItem Include="@(SbomMarkDecorationVariable)" />
     </ItemGroup>
     <ItemGroup>

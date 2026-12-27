@@ -288,12 +288,16 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   (on by default for a project with a `NuspecFile` and no source file) and `generate --exclude-implicit-packages` leave
   out the implicit framework packages; only a package that does not ship is left out, a named package that ships is
   kept with the warning SBM3052, and the SBOM is unchanged when neither is used (refines D6).
-- **D76** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issue #77): The kind of the subject of a
-  package follows its nuspec when the caller names none: a nuspec that declares the package type `DotnetTool` makes the
-  subject an `application`, otherwise it stays a `library`; a kind that the caller or the project names (`--kind`,
+- **D76** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issues #77 and #78): The kind of the subject
+  of a package follows its nuspec when the caller names none: a nuspec that declares the package type `DotnetTool` makes
+  the subject an `application`, otherwise it stays a `library`; a kind that the caller or the project names (`--kind`,
   `SbomMarkSubjectKind`, or the kind that the project's `PackAsTool` or output type gives) always wins. The pack target
   of the MSBuild extension passes the kind through the internal property `_SbomMarkPackKind`, which is empty when the
   project has no kind, so the SBOM of every project that does not declare the package type is unchanged (refines D10).
+  Part 2 (#78): a decoration component can take its hashes from a file (`hashes: { sha512-file: <path> }`; SHA-256 and
+  SHA-512 computed when the decoration is applied, path relative to the decoration file, read only and never embedded, a
+  missing file is SBM4011), and the MSBuild task skips an empty entry of the `SbomMarkDecorationVariables` property, so
+  the `variables:` default of the YAML applies (items and `--variable name=` still pass an empty value).
 
 ## Decisions
 
@@ -3650,6 +3654,55 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   from the fallback; set it in the project body or on the command line.
 - **Not changed**: the kind of a folder or an installer subject, the kinds that the caller can name, and the decoration
   `kind` override of a component.
+
+#### D76, part 2: a decoration takes hashes from a file, and an empty variable falls back to the YAML default (GitHub issue #78)
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #78), the second part of D76. It
+  extends the decoration schema `sbommark-decoration/1` with one optional key (a decoration file without it is read
+  and applied as before, so the schema version stays 1), adds the error SBM4011, and changes one rule of the MSBuild
+  extension for empty variable entries.
+- **Context**: The `hashes` of a decoration component must be typed as literals, so the CI of a repackaged tool had to
+  hash the upstream archive itself and pass the digests in as `SbomMarkDecorationVariables`. Separately,
+  `SbomMarkDecorationVariables` passed every `name=value` entry, also when the MSBuild property behind it was not
+  set, so the `variables:` defaults of the YAML never applied and an unset property forced an empty value.
+- **Decision**:
+  1. **Key.** `hashes: { sha512-file: <path> }` names a file. The SHA-256 and the SHA-512 of its content become the
+     `sha256` and `sha512` hashes of the component, in one streaming pass (`ContentHashes.ComputeFileHashes`; the SHA-1
+     of that pass is not recorded for a component). The key cannot be combined with `sha256` or `sha512` in the same
+     component (SBM4009 at load: the file gives both, and a literal next to it would be a second source that could
+     disagree). The name is the one that the issue proposes; one file gives both digests because SPDX and CycloneDX
+     consumers compare either one and the BSI profile reads SHA-512.
+  2. **Path.** `${name}` variables are substituted in the path like in any other scalar. A relative path is resolved
+     against the folder of the decoration file when the decoration comes from `SbomDecoration.Load` (the tool and the
+     MSBuild extension always load files), and against the current folder for `SbomDecoration.Parse`, which has no
+     file. An absolute path and `..` are allowed: the file is read only, never embedded, never listed as a payload file
+     and never added to the document, and it may lie outside the package (the downloads folder of the build). The full
+     path is stored when the file is loaded.
+  3. **When.** The file is read when the decoration is applied (`DecorationEngine.Apply`, once per generation), not when
+     it is loaded. Loading stays free of file access, so a decoration that is loaded only to read the concluded
+     licenses of a sibling project hashes nothing, and a decoration object stays immutable and thread-safe.
+  4. **Error.** A path that does not exist, is a folder, or cannot be read is the new error SBM4011, which names the
+     component id and the resolved path. It belongs to the phase-1 checks of the engine, so the model is unchanged
+     (the rule of every error of the engine). The pack fails with the code, as for any other decoration error.
+  5. **Empty variables.** The MSBuild task skips an entry of the `SbomMarkDecorationVariables` **property** whose value
+     is empty (`name=`), so the default of the `variables:` section of the YAML applies. The probe that returns the
+     variables of a sibling project applies the same rule, so the sibling's decoration is read with the same values.
+     An `SbomMarkDecorationVariable` item and `--variable name=` on the command line still pass an explicit empty value:
+     that is the documented way to set a variable to the empty string.
+- **Alternatives considered**: document the current behavior only (rejected: the owner's proposal is to skip, and a
+  property that a build leaves unset is the usual way a default is wanted); skip empty values for items and the command
+  line too (rejected: an empty value is then impossible to state); hash at load time (rejected: see 3); a
+  `sha256-file` key and separate keys per algorithm (rejected: one file yields both digests, and one key is easier to
+  read); embed or copy the file (rejected: the issue says read only and never embedded); require the file inside the
+  package folder (rejected: the downloads of a build are outside it).
+- **Consequences**: A decoration with `sha512-file` gives the same hashes as computing them in CI, and CI no longer
+  passes them. A decoration without the key, and every existing project, is unchanged. **Behavior change**: a property
+  entry that is empty and has no YAML default is now the error SBM4004 (the variable is not defined) instead of an
+  empty substitution; a project that relied on the empty substitution sets an item with an empty `Value`, or gives the
+  variable the default `""` in the YAML. The fuzz target for decorations only parses a decoration that names a hash
+  file and does not apply it, so fuzzing never opens a path that its input names.
+- **Not changed**: the other decoration keys, the schema version, `SbomMarkDecorationVariable` items, the
+  `--variable` option, and the hashes of payload files.
 
 ## Review Disposition
 

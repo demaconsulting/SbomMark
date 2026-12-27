@@ -35,7 +35,9 @@ decoration can reclassify it.
 - *Role*: Provider.
 - *Contract*: `Load(path)` and `Load(path, variables)` read a file; `Parse(content, sourceName, variables)` reads
   text. The `variables` dictionary supplies values for `${name}` references, and takes precedence over the defaults in
-  the file's own `variables` section. The result is an `SbomDecoration` with a `SchemaVersion` property.
+  the file's own `variables` section. The result is an `SbomDecoration` with a `SchemaVersion` property. A relative
+  `hashes.sha512-file` path is relative to the folder of the file for `Load` and to the current folder for `Parse`;
+  neither opens the file [D76].
 - *Constraints*: Reports SBM4001 to SBM4006 and SBM4009 with the file, line and column, all findings of one file in one
   `SbomException`. The schema version must be 1 (SBM4002).
 
@@ -58,7 +60,7 @@ decoration can reclassify it.
   read-only view, and returns the warnings (SBM4007, SBM4008). Applying a decoration is a revision of a loaded
   document (see *Model Design*).
 - *Constraints*: Idempotent: applying the same decoration twice gives the same result as applying it once. Atomic: a
-  decoration that fails with SBM4005, SBM4006 or SBM4009 changes nothing.
+  decoration that fails with SBM4005, SBM4006, SBM4009 or SBM4011 changes nothing.
 
 **SbomGenerationOptions.Decoration**: Applies a decoration during generation.
 
@@ -94,6 +96,8 @@ complete catalog.
 - SBM4008: glob that matches nothing (warning).
 - SBM4009: invalid value, including an invalid purl (error).
 - SBM4010: a variable file is missing, too large, not valid JSON or not of one of its two shapes (error).
+- SBM4011: a file that a component reads its hashes from (`hashes.sha512-file`) is missing, is a folder or cannot be
+  read when the decoration is applied (error, D76).
 
 ### Design
 
@@ -134,7 +138,7 @@ components:
     copyright, description, homepage, download, source: <url>
     purl: <purl>                         # canonicalized per type [D27]
     cpe: <CPE 2.3>
-    hashes: { sha256: <hex>, sha512: <hex> }
+    hashes: { sha256: <hex>, sha512: <hex> }  # or { sha512-file: <path> }: SHA-256 and SHA-512 of the file [D76]
     filename: <string>                   # bsi:component:filename (default: derived)
     dependencies-complete: true|false    # default: unknown completeness [D20]
     files: [ <glob> ]                    # payload paths this component contains
@@ -164,7 +168,10 @@ reference forms.
 `DecorationEngine` applies a decoration in this order:
 
 1. Expand the variables.
-2. Add the components. A collision with an existing component gives SBM4006.
+2. Add the components. A collision with an existing component gives SBM4006. A component that declares
+   `hashes.sha512-file` gets the SHA-256 and SHA-512 of that file, which are read here (in the checks that run first,
+   so a missing file is SBM4011 and changes nothing), never when the decoration is loaded [D76]. The file is only read:
+   it is not a payload file and nothing of it is added to the document.
 3. Apply the `files` globs. The globs are case-sensitive, and the matched payload files move from the subject to the
    component. A component with `files` also gets *contains* from the subject. A glob that matches no file gives
    SBM4008.
@@ -277,5 +284,6 @@ The result in each format:
 - **DecorationEngine** (see *DecorationEngine Design*): applies the data to a model in the order of *Semantics*:
   components, `files` globs, overrides (including reclassification), and relationships. It also tells generation which
   packages a decoration names (`Names`). It sets the provenance
-  `decoration` and the completeness, keeps the operation idempotent and atomic, and reports SBM4005 to SBM4009 (as
+  `decoration` and the completeness, keeps the operation idempotent and atomic, reads the files of `sha512-file` hashes,
+  and reports SBM4005 to SBM4009 and SBM4011 (as
   errors where the decoration cannot be applied), the information SBM4007 and the warning SBM4008.

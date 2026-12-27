@@ -151,6 +151,18 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
 
+          - id: SbomMarkMsbuild-SbomMarkTask-EmptyVariables
+            title: >-
+              The SbomMarkWriteSettings class shall leave out an entry of the decoration variables property whose value
+              is empty, keep an entry whose value is not empty, and pass a variable item with an empty value as an
+              empty value.
+            justification: |
+              An entry without a value would force an empty value over the default of the decoration file; an item is
+              the explicit way to set a variable to the empty string (decision D76).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_DecorationVariablesEmptyValue_Skipped
+              - SbomMarkWriteSettings_BuildArguments_VariableItemWithEmptyValue_StillPassed
+
           - id: SbomMarkMsbuild-SbomMarkTask-SettingValues
             title: >-
               The SbomMarkWriteSettings and SbomMarkTask classes shall pass a setting whose value starts with # or @ or

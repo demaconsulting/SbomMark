@@ -1,0 +1,28 @@
+# The decoration of the native component that the tool bundles, the way a repackaged tool declares it: the hashes come
+# from the upstream download (a file outside the package that SbomMark reads and never embeds), and the channel has a
+# default that applies while the MSBuild property is empty.
+---
+schema: sbommark-decoration/1
+variables:
+  native-version: "3.9"
+  channel: stable
+components:
+  - id: native-core
+    name: Native Core
+    version: ${native-version}
+    kind: application
+    supplier: {organization: Sample Upstream, url: "https://example.org/upstream"}
+    manufacturer: {organization: Sample Upstream, url: "https://example.org/upstream"}
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later
+    copyright: Copyright Sample Upstream
+    description: The bundled native program (${channel} channel)
+    homepage: "https://example.org/upstream"
+    download: "https://example.org/upstream/releases/${native-version}"
+    purl: pkg:generic/native-core@${native-version}
+    hashes:
+      sha512-file: downloads/native-core-${native-version}-windows-x86_64.zip
+    dependencies-complete: true
+    files: ["tools/win-x64/**"]
+relationships:
+  - {from: subject, type: contains, to: native-core}

@@ -34,6 +34,8 @@ N/A - standard test environment.
   data kind, and says how a relationship comment is written in each format.
 - The relationship type derived-from and the data kind are accepted, a scope on contains or derived-from and an unknown
   relationship type are SBM4009 (decisions D59 and D60).
+- A hash file (`hashes.sha512-file`) is stored as a full path without being opened, is rejected with SBM4009 next to a
+  literal hash or when empty, and is described by the embedded JSON Schema (decision D76).
 
 #### Test Scenarios
 
@@ -193,3 +195,21 @@ that a name or a value is not valid text. This scenario is tested by `VariableFi
 thousand wildcards and whose override matches a name pattern of a thousand wildcards is refused with two SBM4009 that
 say the pattern has too many wildcards; an override whose name pattern has five hundred wildcards is read. This scenario
 is tested by `DecorationFileReader_Read_PatternWithTooManyWildcards_IsSbm4009`.
+
+**DecorationFileReader_Read_HashFile_StoredAsFullPathWithoutReadingIt**: Two components declare
+`hashes.sha512-file`, one with a relative path that has a variable and one with an absolute path, and the file is read
+with a base folder that does not exist. The data holds the full path (the relative one resolved against the base folder
+with the variable substituted), no hash is set, and nothing is opened. This scenario is tested by the test of the same
+name (decision D76).
+
+**SbomDecoration_ParseAndLoad_HashFile_RelativeToCurrentFolderAndToDecorationFolder**: The same decoration text with the
+relative path `payload.zip` is parsed and loaded from a file in a folder of its own: `Parse` resolves the path against
+the current folder and `Load` against the folder of the file. This scenario is tested by the test of the same name.
+
+**DecorationFileReader_Read_HashFileCombinedOrEmpty_RejectedSbm4009**: `sha512-file` next to a literal `sha256`, next to
+a literal `sha512`, and with an empty path are each one SBM4009 that names the key. This scenario is tested by the test
+of the same name (a theory).
+
+**DecorationFileReader_Schema_HashFile_DescribedAndNotCombinable**: The embedded JSON Schema describes `sha512-file` as
+a non-empty string, keeps `additionalProperties` false for the hashes, and refuses the combination with `sha256` or
+`sha512`. This scenario is tested by the test of the same name.

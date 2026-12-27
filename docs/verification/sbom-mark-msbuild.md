@@ -80,6 +80,10 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
   embedded only when asked.
 - A tool-shaped repository is described by kind, with the same identities in the sibling SBOMs and every shipped binary
   under a component.
+- A component of the decoration whose hashes name a file (`hashes.sha512-file`) carries the SHA-256 and SHA-512 of that
+  file in both formats, the file is not embedded, and a missing file fails the pack with SBM4011; an empty entry of
+  `SbomMarkDecorationVariables` leaves the default of the decoration file, and an item with an empty value passes the
+  empty value (decision D76).
 - A sibling project of the build that is published in the same release carries the license of its own project (an
   expression or the text of a license file), never the license of the package that is built, and a change of that
   license regenerates the SBOMs (decision D68).
@@ -520,6 +524,31 @@ nuspec gives `library` and `LIBRARY`. This scenario is tested by the test of the
 `library` with no `--kind` in the settings file, so its SBOM does not change; the `Tool` fixture (`PackAsTool`) is an
 `application` and its settings file still names the kind. This scenario is tested by the test of the same name (a
 theory).
+
+**SbomMarkMsbuild_Pack_DecorationHashFile_MatchesCiHashes**: The `NativeTool` fixture, whose decoration
+`native.decoration.yaml` declares the bundled native component with `hashes.sha512-file: downloads/...`, is really
+packed with the packed extension and `-p:SbomMarkConformance=ntia-2021`, after the test replaced the download by a
+200,000-byte binary file next to the project (outside the files of the nuspec). The embedded CycloneDX component and the
+SPDX package carry the SHA-256 and the SHA-512 that the .NET hash functions give for that file, no more hashes, the
+package has no entry for the download, the file is still there, and the pack output has no SBM3016 (the native binary
+is accounted for by the decoration), no SBM4011 and no SBM70xx finding. This scenario is tested by the test of the same
+name (decision D76).
+
+**SbomMarkMsbuild_Pack_DecorationHashFileMissing_FailsWithSbm4011**: The same pack with the download deleted fails and
+the output has SBM4011 and the name of the file. This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_NativeToolWithHashFile_VerifyPasses**: The same project is packed and the tool that the packed
+extension carries (`tools/net10.0/DemaConsulting.SbomMark.Tool.dll` in the package cache of the run) runs `verify` on
+the package: it exits 0, and the pack output has no SBM3016. This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_EmptyDecorationVariable_UsesYamlDefault**: The project passes `channel=$(NativeChannel)` in
+`SbomMarkDecorationVariables` and never sets `NativeChannel`. The embedded description of the native component has the
+default `stable` of the `variables:` section; with `-p:NativeChannel=beta` it has `beta`. This scenario is tested by the
+test of the same name (a theory; decision D76).
+
+**SbomMarkMsbuild_Pack_EmptyDecorationVariableItem_PassesEmptyValue**: An `SbomMarkDecorationVariable` item named
+`channel` with an empty `Value` gives the description with the empty value instead of the default. This scenario is
+tested by the test of the same name.
 
 **SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance**: The `Direct` fixture gets an
 `SbomMarkConclude` item for the SbomMark package (the one component of its graph) through a `Directory.Build.props`,

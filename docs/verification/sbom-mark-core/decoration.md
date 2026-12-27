@@ -43,6 +43,9 @@ other than `YamlLoader` and its nested types are checked for SharpYaml types.
 - A supplier that a decoration sets (on an override or an added component) is tagged
   `sbommark:supplierSource=decoration` in both formats and is still decorated after the document loads back; a
   manufacturer-only override and a supplier that is not decorated get no such tag (decision D65).
+- A component whose decoration declares `hashes.sha512-file` has, in a generated document and in both saved formats,
+  the SHA-256 and SHA-512 that an independent computation of the file gives, with the path resolved against the
+  decoration file; a missing file fails the generation with SBM4011 (decision D76).
 
 ### Test Scenarios
 
@@ -170,3 +173,9 @@ without its pair is loaded with `SbomDecoration.LoadVariables` and rejected with
 name pattern has a thousand wildcards is refused with SBM4009; and an override whose name pattern has fifteen wildcards
 is applied to a package with a component of a 200-letter name and returns the information SBM4007 (the override matched
 nothing) without timing out. This scenario is tested by `DecorationSubsystem_HostileInput_ReportedWithTheirCodes`.
+
+**DecorationGeneration_Generate_HashFile_SameHashesAsIndependentComputationInBothFormats**: A decoration file in a
+folder declares a Pandoc component with `sha512-file: ../downloads/pandoc-${pandoc-version}.zip`, and the archive is a
+file outside that folder. The package generated with the loaded decoration has the SHA-256 and SHA-512 of the file in
+the model and in both saved formats, whatever the current folder is; after the archive is deleted, generating again
+throws one SBM4011 that names the file. This scenario is tested by the test of the same name (decision D76).

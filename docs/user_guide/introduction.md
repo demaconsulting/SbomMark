@@ -842,6 +842,46 @@ the project. Set `SbomMarkSubjectKind` (or pass `--kind`) to name another kind; 
 </package>
 ```
 
+**A bundled native component.** The native program that the package carries is declared in a decoration. Its hashes
+come from the upstream download that you already have in the build, so CI does not hash the archive and pass the
+digests in: `sha512-file` gives the component the SHA-256 and the SHA-512 of the file, read when the SBOM is generated.
+The file may lie outside the package, it is only read and never embedded, `${name}` variables work in the path, and a
+relative path is relative to the decoration file. A missing file is the error `SBM4011`, which fails the pack:
+
+```yaml
+# native.decoration.yaml
+schema: sbommark-decoration/1
+variables:
+  native-version: "3.9"
+components:
+  - id: native-core
+    name: Native Core
+    version: ${native-version}
+    kind: application
+    supplier: { organization: Sample Upstream, url: "https://example.org/upstream" }
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later
+    copyright: Copyright Sample Upstream
+    purl: pkg:generic/native-core@${native-version}
+    hashes:
+      sha512-file: ../downloads/native-core-${native-version}-windows-x86_64.zip
+    dependencies-complete: true
+    files: [ "tools/win-x64/**" ]
+relationships:
+  - { from: subject, type: contains, to: native-core }
+```
+
+```xml
+<PropertyGroup>
+  <SbomMarkDecorationFile>native.decoration.yaml</SbomMarkDecorationFile>
+  <SbomMarkDecorationVariables>native-version=$(NativeVersion)</SbomMarkDecorationVariables>
+</PropertyGroup>
+```
+
+The `files` list accounts for the native binaries, so they are not reported as unattributed (`SBM3016`). The property
+entry `native-version=` is skipped while `NativeVersion` is not set, and the default `3.9` of the file applies; give the
+property on the command line (`-p:NativeVersion=3.10`) for a release.
+
 ## Declaring the Toolchain Once
 
 A compiler or a packager is not a dependency that any file lists, and the build tools of a dependency do not flow to
@@ -930,9 +970,13 @@ sbommark generate --nupkg pack/Contoso.Platform.arm/Contoso.Platform.arm.$VERSIO
 in a later file sees what an earlier file added, and a relationship refers to a component of another file by `purl:`.
 `--variable-file` reads a flat JSON object of names to strings (`{"arm": "9.60.2"}`) or a VersionMark capture (the
 members of its `Versions` object); a name has letters, digits, `.`, `_` and `-`. Several files merge, a later one
-winning, and `--variable name=value` wins over every file. A file that is not valid is `SBM4010`, and a variable that a
+winning, and `--variable name=value` wins over every file (`--variable name=` passes the empty string). A file that is
+not valid is `SBM4010`, and a variable that a
 decoration uses and nothing defines is `SBM4004`. In the MSBuild extension `SbomMarkDecorationFile` and
-`SbomMarkVariableFile` take a list separated by semicolons. SbomMark never runs a compiler to find its version.
+`SbomMarkVariableFile` take a list separated by semicolons. An entry of the `SbomMarkDecorationVariables` property with
+an empty value is skipped, so a build can pass `channel=$(Channel)` and the default of the decoration file applies while
+the property is unset; an `SbomMarkDecorationVariable` item with an empty `Value` passes the empty value. SbomMark
+never runs a compiler to find its version.
 
 ## Embedded and Derived Data
 
@@ -1321,8 +1365,13 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkVariableFile` (default: none): a JSON file, or several separated by semicolons, that give the `${name}`
   variables: a flat object or a VersionMark capture; a later file wins
 - `SbomMarkDecorationVariables` (default: none): the `${name}` variables of the decoration files, as `name=value`
-  entries separated by semicolons; `SbomMarkDecorationVariable` items (`Include` is the name, `Value` the value) give
-  one variable each, for a value that contains a semicolon; they win over the variable files
+  entries separated by semicolons; an entry whose value is empty (`name=`, for example from a property that the build
+  leaves unset) is skipped, so that the default in the `variables:` section of the decoration file applies (earlier
+  versions passed the empty value, so no default ever applied; use an item with an empty `Value`, or the default `""`
+  in the file, to get an empty value on purpose); `SbomMarkDecorationVariable` items (`Include` is the name, `Value` the
+  value) give
+  one variable each, for a value that contains a semicolon, and pass an empty `Value` as it is; they win over the
+  variable files
 - `SbomMarkInputSbom` items (default: none): SBOMs of other tools to merge, such as the manifest of vendored code;
   `Include` is the file, relative to the project folder, `Role` the role of its root (`contained` by default) and
   `Scope` the scope of a dependency role (see
@@ -2435,7 +2484,15 @@ override move the payload files that match to the first component that the overr
 them, so a component that arrived from another SBOM can own the files that it ships. A shipped binary that a `files`
 glob of a component or an override matches is not reported as unattributed (`SBM3016`). Applying the same
 decoration twice gives the same result as once, and a decoration that cannot be applied (a component that collides
-with an existing one, SBM4006; a reference that matches nothing, SBM4005) changes nothing.
+with an existing one, SBM4006; a reference that matches nothing, SBM4005; a hash file that cannot be read, SBM4011)
+changes nothing.
+
+A component can take its hashes from a file: `hashes: { sha512-file: <path> }` gives it the SHA-256 and the SHA-512 of
+that file, read when the decoration is applied, so the digests of a downloaded archive need not be typed or passed in
+(see *A Repackaged Tool*). `${name}` variables work in the path; a relative path is relative to the folder of the
+decoration file when it comes from `SbomDecoration.Load`, and to the current folder when it comes from
+`SbomDecoration.Parse`. The file may lie outside the package, is only read and never embedded, and the key cannot be
+combined with `sha256` or `sha512` (`SBM4009`).
 
 During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration` and `--variable` to
 `sbommark generate`) so that the decoration is applied before the document is written. A shared toolchain file and the
@@ -2797,10 +2854,10 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
 - **SBM2019** (information, returned by `Save`): data components were written to SPDX as the purpose `OTHER`, because
   SPDX 2.3 has no data purpose; the kind is kept in the package comment and read back, so nothing is lost and a build
   that treats warnings as errors is not affected. See *Embedded and Derived Data*.
-- **SBM4001 to SBM4010** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
-  column), by `SbomDecoration.LoadVariables` (SBM4010, a variable file) and by `SbomDocument.Apply`, and the warnings
-  SBM4007 (an override matched nothing) and SBM4008 (a file pattern matched nothing) that `Apply` returns. See
-  *Decoration* below.
+- **SBM4001 to SBM4011** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
+  column), by `SbomDecoration.LoadVariables` (SBM4010, a variable file) and by `SbomDocument.Apply` (which also reads
+  the file of a `hashes.sha512-file`, SBM4011), and the warnings SBM4007 (an override matched nothing) and SBM4008 (a
+  file pattern matched nothing) that `Apply` returns. See *Decoration* below.
 - **SBM3041 and SBM3042** (input SBOMs): the error that a named input SBOM or its role cannot be used, thrown by
   `SbomGenerator.Generate`, and the information that says what a merged input SBOM added.
 - **SBM3043** (information): a folder or an installer holds a single-file bundle and no assets file was named, so its
@@ -3215,6 +3272,9 @@ source format when the data matters, or to accept the loss.
 - **SBM4010** (error): a variable file is missing, too large, not valid JSON or not one of its two shapes, or has an
   invalid name, a value that is not a string, or a name or value that is not valid text. Remedy: write a flat JSON
   object of strings, or a VersionMark capture.
+- **SBM4011** (error): a file that a component reads its hashes from (`hashes.sha512-file`) is missing, is a folder or
+  cannot be read. The message names the component and the resolved path. Remedy: put the file where the path says (a
+  relative path is relative to the decoration file), or correct the path.
 
 ## MSBuild and Packaging (SBM5xxx)
 

@@ -27,6 +27,8 @@ N/A - standard test environment. The test project references `Microsoft.Build.Fr
 - The settings file has one option and one value per line, changes when the epoch or any setting changes, and keeps its
   time stamp when nothing changes; each dead property that is set is SBM5011. A value that starts with `@` is escaped,
   and a value that starts with `#` or holds a line break reaches the tool on the command line.
+- An entry of the decoration variables property with an empty value is not passed, so the default of the decoration
+  file applies, while a variable item with an empty value is (decision D76).
 
 ### Test Scenarios
 
@@ -160,6 +162,15 @@ kept), and a blank value gives no option. This scenario is tested by
 decoration file and each variable map to `--conformance`, `--decoration` and `--variable`, and an empty variable entry
 is dropped. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions`.
+
+**SbomMarkWriteSettings_BuildArguments_DecorationVariablesEmptyValue_Skipped**: The property value
+`a=;b=1; c = ;d=x=;e=` gives only `--variable b=1` and `--variable d=x=`: an entry whose value is empty (also with
+blanks around it) is skipped so that the default of the decoration file applies, and an entry whose value ends with an
+equals sign after text stays. This scenario is tested by the test of the same name (decision D76).
+
+**SbomMarkWriteSettings_BuildArguments_VariableItemWithEmptyValue_StillPassed**: An item with an empty `Value` gives
+`--variable channel=` while an empty property entry next to it is skipped. This scenario is tested by the test of the
+same name.
 
 **SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue**: The
 `ConformanceIncludeExcluded` parameter with the values `true` and `TRUE` adds `--conformance-include-excluded` right

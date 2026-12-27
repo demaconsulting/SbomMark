@@ -56,8 +56,8 @@ internal static class DecorationEngine
     /// <param name="attributedPaths">Receives the payload paths that a <c>files</c> glob of a component or an override attributed, or null.</param>
     /// <returns>The warnings: SBM4007 for unmatched overrides and SBM4008 for unmatched globs.</returns>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision and SBM4009 for an
-    ///     override license that has no text; the model is unchanged then.
+    ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision, SBM4009 for an
+    ///     override license that has no text and SBM4011 for a hash file that cannot be read; the model is unchanged then.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> Apply(SbomModel model, DecorationData data, string sourceName, ISet<string>? attributedPaths = null)
     {
@@ -70,6 +70,7 @@ internal static class DecorationEngine
         CheckCollisions(model, data, keys, sourceName, errors);
         CheckReferences(model, data, keys, sourceName, errors);
         CheckOverrideLicenses(model, data, sourceName, errors);
+        var fileHashes = ComputeFileHashes(data, sourceName, errors);
         if (errors.Count > 0)
         {
             throw new SbomException(errors, null);
@@ -79,7 +80,7 @@ internal static class DecorationEngine
         var diagnostics = new DiagnosticList();
         foreach (var component in data.Components)
         {
-            AddComponent(model, component, keys[component.Id]);
+            AddComponent(model, component, keys[component.Id], fileHashes.GetValueOrDefault(component.Id));
         }
 
         foreach (var component in data.Components)
@@ -353,12 +354,52 @@ internal static class DecorationEngine
     }
 
     /// <summary>
+    ///     Computes the SHA-256 and SHA-512 of the file that each component names in <c>hashes.sha512-file</c>.
+    /// </summary>
+    /// <remarks>
+    ///     The files are read here, when the decoration is applied, and only read: nothing is written and nothing is
+    ///     added to the payload. A file that is missing, is a folder or cannot be read is SBM4011.
+    /// </remarks>
+    /// <param name="data">The decoration.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    /// <returns>The hashes by local id of the component; only components that name a file have an entry.</returns>
+    private static Dictionary<string, ContentHashes> ComputeFileHashes(DecorationData data, string sourceName, List<SbomDiagnostic> errors)
+    {
+        var result = new Dictionary<string, ContentHashes>(StringComparer.Ordinal);
+        foreach (var component in data.Components.Where(c => c.HashFile != null))
+        {
+            var path = component.HashFile!;
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    throw new IOException("the path is a folder");
+                }
+
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                result[component.Id] = ContentHashes.ComputeFileHashes(stream);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                errors.Add(DiagnosticCatalog.Create(
+                    DiagnosticCatalog.HashFileUnreadable,
+                    $"the file '{path}' that the component '{component.Id}' reads its hashes from (hashes.sha512-file) cannot be read: {ex.Message}",
+                    sourceName));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
     ///     Adds a component, or replaces the one that an earlier application added.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="source">The decoration component.</param>
     /// <param name="key">The planned key.</param>
-    private static void AddComponent(SbomModel model, DecoratedComponent source, string key)
+    /// <param name="fileHashes">The hashes that were computed from <c>sha512-file</c>, or null.</param>
+    private static void AddComponent(SbomModel model, DecoratedComponent source, string key, ContentHashes? fileHashes)
     {
         var component = new Component
         {
@@ -386,6 +427,13 @@ internal static class DecorationEngine
         foreach (var hash in source.Hashes)
         {
             component.Hashes.Add(hash.Key, hash.Value);
+        }
+
+        // A file gives SHA-256 and SHA-512; its SHA-1 is not recorded for a component
+        if (fileHashes != null)
+        {
+            component.Hashes.Add(HashAlgorithmId.Sha256, fileHashes[HashAlgorithmId.Sha256]!);
+            component.Hashes.Add(HashAlgorithmId.Sha512, fileHashes[HashAlgorithmId.Sha512]!);
         }
 
         if (source.Download != null)

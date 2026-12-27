@@ -802,4 +802,99 @@ public class DecorationFileReaderTests
         Assert.Equal(2, diagnostics.Count(d => d.Code == "SBM4009" && d.Message.Contains("too many wildcards", StringComparison.Ordinal)));
         Assert.Single(read.Overrides);
     }
+
+    /// <summary>
+    ///     Proves that <c>hashes.sha512-file</c> is stored as a full path without opening the file: variables are
+    ///     substituted in the path, a relative path is resolved against the base directory (the folder of the
+    ///     decoration file) and an absolute path is kept.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_HashFile_StoredAsFullPathWithoutReadingIt()
+    {
+        // Arrange: a base folder that does not exist, and a variable in the path
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "decoration");
+        var absolute = Path.GetFullPath(Path.Join(Path.GetTempPath(), "elsewhere", "pandoc.zip"));
+        var text = Header + "variables: { v: '3.9' }\ncomponents:\n" +
+                   "  - id: a\n    name: A\n    hashes: { sha512-file: '../downloads/pandoc-${v}.zip' }\n" +
+                   "  - id: b\n    name: B\n    hashes: { sha512-file: '" + absolute + "' }\n";
+
+        // Act: read it, which must not need the file
+        var data = DecorationFileReader.Read(text, "test.yaml", null, folder);
+
+        // Assert: the relative path is resolved against the base folder, with the variable substituted, and no hash is set
+        Assert.Equal(Path.GetFullPath(Path.Join(folder, "..", "downloads", "pandoc-3.9.zip")), data.Components[0].HashFile);
+        Assert.Equal(absolute, data.Components[1].HashFile);
+        Assert.All(data.Components, c => Assert.Empty(c.Hashes));
+    }
+
+    /// <summary>
+    ///     Proves that without a base directory a relative <c>sha512-file</c> path is relative to the current folder
+    ///     (the rule of <see cref="SbomDecoration.Parse"/>), and that <see cref="SbomDecoration.Load(string)"/> uses the
+    ///     folder of the decoration file instead.
+    /// </summary>
+    [Fact]
+    public void SbomDecoration_ParseAndLoad_HashFile_RelativeToCurrentFolderAndToDecorationFolder()
+    {
+        // Arrange: a decoration file in a folder of its own
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var path = Path.Join(folder, "native.decoration.yaml");
+        var text = Header + "components:\n  - id: a\n    name: A\n    hashes: { sha512-file: payload.zip }\n";
+        File.WriteAllText(path, text);
+        try
+        {
+            // Act
+            var parsed = SbomDecoration.Parse(text, "native.decoration.yaml", null);
+            var loaded = SbomDecoration.Load(path);
+
+            // Assert: Parse uses the current folder, Load the folder of the file
+            Assert.Equal(Path.GetFullPath("payload.zip"), parsed.Data.Components[0].HashFile);
+            Assert.Equal(Path.Join(folder, "payload.zip"), loaded.Data.Components[0].HashFile);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that <c>sha512-file</c> cannot be combined with a literal <c>sha256</c> or <c>sha512</c> (SBM4009),
+    ///     and that an empty path is invalid too.
+    /// </summary>
+    /// <param name="hashes">The hashes mapping.</param>
+    [Theory]
+    [InlineData("{ sha512-file: a.zip, sha256: \"0000000000000000000000000000000000000000000000000000000000000001\" }")]
+    [InlineData("{ sha512-file: a.zip, sha512: \"" + "00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001" + "\" }")]
+    [InlineData("{ sha512-file: \"\" }")]
+    public void DecorationFileReader_Read_HashFileCombinedOrEmpty_RejectedSbm4009(string hashes)
+    {
+        // Act: read a component with the hashes
+        var diagnostics = Fail(Header + "components:\n  - id: a\n    name: A\n    hashes: " + hashes + "\n");
+
+        // Assert: one SBM4009 that names the key
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains("sha512-file", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the embedded JSON Schema describes <c>sha512-file</c> and forbids combining it with the literal
+    ///     hashes.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Schema_HashFile_DescribedAndNotCombinable()
+    {
+        // Act: the schema of the hashes of a component
+        using var schema = System.Text.Json.JsonDocument.Parse(ReadEmbeddedSchema());
+        var hashes = schema.RootElement.GetProperty("definitions").GetProperty("component").GetProperty("properties").GetProperty("hashes");
+
+        // Assert: the key is a non-empty string, and the combination is refused
+        var file = hashes.GetProperty("properties").GetProperty("sha512-file");
+        Assert.Equal("string", file.GetProperty("type").GetString());
+        Assert.Equal(1, file.GetProperty("minLength").GetInt32());
+        Assert.False(hashes.GetProperty("additionalProperties").GetBoolean());
+        var combination = hashes.GetProperty("not");
+        Assert.Equal("sha512-file", Assert.Single(combination.GetProperty("required").EnumerateArray()).GetString());
+        Assert.Equal(2, combination.GetProperty("anyOf").GetArrayLength());
+    }
 }

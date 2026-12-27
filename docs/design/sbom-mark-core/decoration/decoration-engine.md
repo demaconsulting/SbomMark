@@ -44,11 +44,15 @@ Phase 1 of `Apply` plans and checks without touching the model:
   reference that no component of the document or of the decoration has.
 - SBM4009 for an override license with a `LicenseRef-` id whose text neither the document's extracted licenses nor a
   decoration component supplies.
+- SBM4011 for a component with `hashes.sha512-file` whose file is missing, is a folder or cannot be read. The files are
+  read here, one streaming pass each (`ContentHashes.ComputeFileHashes`), and only read: nothing is written and nothing
+  is added to the payload or the document. The error names the component id and the resolved full path (decision D76).
 
 Phase 2 applies the operations in order:
 
 1. **Components**: each is created with its values (suppliers and manufacturers get the source `Decorated`; the
-   download address becomes the distribution reference; hashes, file name and completeness are set; a
+   download address becomes the distribution reference; hashes, file name and completeness are set, the hashes being the
+   literal ones or the SHA-256 and SHA-512 that phase 1 computed from the hash file, never the SHA-1; a
    `dependencies-complete` of true or false gives complete or incomplete, and no statement leaves it unknown [D20])
    and gets the marker
    property. A concluded license is stored with the provenance `decoration` [D23]. The text of a `LicenseRef-`
@@ -99,8 +103,9 @@ every other character matches itself.
 
 #### Error Handling
 
-The errors SBM4005, SBM4006 and SBM4009 are collected in phase 1 and thrown together in one `SbomException`, with the
-decoration's source name as the location. Phase 2 cannot fail for a checked decoration. The warnings are returned.
+The errors SBM4005, SBM4006, SBM4009 and SBM4011 are collected in phase 1 and thrown together in one `SbomException`,
+with the decoration's source name as the location. Phase 2 cannot fail for a checked decoration. The warnings are
+returned.
 
 `DecorationGlob` compiles a pattern with `RegexOptions.NonBacktracking`, which matches in time linear in the length of
 the text: the translation uses only `.*`, `[^/]*`, `[^/]`, `(?:.*/)?` and escaped characters, all of which the engine

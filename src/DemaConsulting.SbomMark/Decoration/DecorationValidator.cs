@@ -34,8 +34,10 @@ namespace DemaConsulting.SbomMark.Decoration;
 ///     thread-safe: each validation uses its own instance.
 /// </remarks>
 /// <param name="errors">The error collector.</param>
-internal sealed partial class DecorationValidator(DecorationErrors errors)
+/// <param name="baseDirectory">The folder that a relative <c>sha512-file</c> path is resolved against, or null for the current folder.</param>
+internal sealed partial class DecorationValidator(DecorationErrors errors, string? baseDirectory = null)
 {
+    private const string HashFileKey = "sha512-file";
     // The names of the keys that several entries share, and the path suffix of the match of an override
     private const string VersionKey = "version";
     private const string SupplierKey = "supplier";
@@ -303,7 +305,7 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
             return;
         }
 
-        CheckKeys(map, ["sha256", "sha512"], where);
+        CheckKeys(map, ["sha256", "sha512", HashFileKey], where);
         foreach (var (algorithm, key) in new[] { (HashAlgorithmId.Sha256, "sha256"), (HashAlgorithmId.Sha512, "sha512") })
         {
             var text = String(map, key, where);
@@ -321,6 +323,43 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
             {
                 errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} is not a valid hexadecimal {key} hash");
             }
+        }
+
+        ReadHashFile(map, component, where);
+    }
+
+    /// <summary>
+    ///     Reads the <c>sha512-file</c> key: the path of a file whose SHA-256 and SHA-512 the engine computes when it
+    ///     applies the decoration.
+    /// </summary>
+    /// <remarks>
+    ///     The file is not opened here, so loading stays pure. A relative path is resolved against the base directory
+    ///     (the folder of the decoration file) or, without one, the current directory.
+    /// </remarks>
+    /// <param name="map">The hashes mapping.</param>
+    /// <param name="component">The component being filled.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadHashFile(YamlMappingNode map, DecoratedComponent component, string where)
+    {
+        var path = String(map, HashFileKey, where);
+        if (path == null)
+        {
+            return;
+        }
+
+        if (map.Find("sha256") != null || map.Find("sha512") != null)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(HashFileKey)!, $"{where}.{HashFileKey} cannot be combined with sha256 or sha512; the file gives both");
+            return;
+        }
+
+        try
+        {
+            component.HashFile = Path.GetFullPath(path, baseDirectory ?? Directory.GetCurrentDirectory());
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(HashFileKey)!, $"{where}.{HashFileKey} is not a valid file path: {ex.Message}");
         }
     }
 

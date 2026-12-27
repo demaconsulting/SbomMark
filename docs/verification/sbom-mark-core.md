@@ -239,6 +239,12 @@ the official 1.6 schema and shows Pandoc with its nested file and the SDK as exc
 schema and semantic rules and shows Pandoc as a package with its file and a CONTAINS relationship. This scenario is
 tested by `SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles`.
 
+**SbomMarkCore_Apply_HashFileDecoration_HashesComeFromTheArchive**: A Pandoc component of a decoration declares
+`hashes.sha512-file` with the path of an upstream archive on disk instead of literal hashes, and the decoration is
+parsed and applied to the PandocTool-shaped document. The component has the SHA-256 and SHA-512 that the .NET hash
+functions give for the archive, both saved formats contain them, no warning is returned and the model is valid. This
+scenario is tested by `SbomMarkCore_Apply_HashFileDecoration_HashesComeFromTheArchive` (decision D76).
+
 **SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected**: A decoration file that declares `sbommark-decoration/2` is
 rejected with one SBM4002 error that names the version, the supported identifier and the position. This scenario is
 tested by `SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected`.

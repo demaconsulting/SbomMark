@@ -19,9 +19,10 @@ it reads the tree of `YamlNodes.cs` that the `YamlLoader` unit builds (see *Yaml
 
 **DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride` and
 `DecorationRelationship` entries, all in file order with variables substituted and values validated (licenses parsed,
-purls canonical, hashes valid hexadecimal, kinds and scopes resolved, and the key `linkage` checked: `static`,
-`dynamic`, `embedded-source` or `none`, on a component or an override, else SBM4009; and, on an override, `source`
-an absolute http, https or git address and `description` a non-empty text, else SBM4009).
+purls canonical, hashes valid hexadecimal, the full path of a hash file (`HashFile`, not yet read), kinds and scopes
+resolved, and the key `linkage` checked: `static`, `dynamic`, `embedded-source` or `none`, on a component or an
+override, else SBM4009; and, on an override, `source` an absolute http, https or git address and `description` a
+non-empty text, else SBM4009).
 
 **YamlNode**: the tree that `YamlLoader.ReadStrict` returns (owned by the YamlLoader unit) — `YamlScalarNode` (text and
 whether it was plain), `YamlMappingNode` (unique-key entries in file order) and `YamlSequenceNode` — each with its
@@ -45,8 +46,9 @@ one `SbomException`.
 
 **Read**: Reads and validates decoration text.
 
-- *Parameters*: `string content`, `string sourceName` (for the location of diagnostics), and
-  `IReadOnlyDictionary<string, string>? suppliedVariables`.
+- *Parameters*: `string content`, `string sourceName` (for the location of diagnostics),
+  `IReadOnlyDictionary<string, string>? suppliedVariables`, and optionally `string? baseDirectory` (the folder of the
+  decoration file, which a relative `hashes.sha512-file` path is resolved against; the current folder when null).
 - *Returns*: `DecorationData`.
 - *Preconditions*: None.
 - *Postconditions*: On return the data is valid under schema v1; otherwise an `SbomException` carries every error found.
@@ -71,7 +73,9 @@ The steps:
 6. **Validate** with `DecorationValidator`: keys are checked against the schema (an unknown key is SBM4003), values are
    typed (the boolean key `dependencies-complete` accepts only the plain scalars `true` and `false`), licenses are
    parsed as SPDX expressions, purls are parsed and canonicalized per type [D27], hashes must be valid hexadecimal of
-   the right length, web addresses must be absolute, `files` globs must be relative with `/` separators, component ids
+   the right length, a hash file (`hashes.sha512-file`) must be a non-empty path that is not combined with `sha256` or
+   `sha512` and is stored as a full path (resolved against the base directory; the file is not opened here, decision
+   D76), web addresses must be absolute, `files` globs must be relative with `/` separators, component ids
    must match `[a-z0-9-]+` and not be `subject`, a `LicenseRef-` license needs its `license-text` (and a `license-text`
    needs exactly one `LicenseRef-`), an override needs a `match` (a purl, or a name with an optional exact version) and
    something to set (its `files`, a list of relative globs like those of a component, count; an override `source` must

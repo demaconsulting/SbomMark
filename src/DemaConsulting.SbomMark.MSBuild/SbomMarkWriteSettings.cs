@@ -262,7 +262,9 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public ITaskItem[]? ProjectLicenses { get; set; }
 
     /// <summary>
-    ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons.
+    ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons. An
+    ///     entry with an empty value (<c>name=</c>) is skipped, so that the <c>variables</c> default of the decoration
+    ///     file applies; use a <see cref="DecorationVariableItems"/> item to pass an empty value.
     /// </summary>
     public string? DecorationVariables { get; set; }
 
@@ -507,7 +509,10 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             Add(arguments, "--variable-file", file);
         }
 
-        foreach (var variable in Split(DecorationVariables))
+        // An entry of the property whose value is empty is skipped, so that the default of the decoration file applies
+        // (a property that a build leaves unset would otherwise force an empty value); the items below still pass an
+        // explicit empty value, and so does --variable name= on the command line
+        foreach (var variable in Split(DecorationVariables).Where(v => v.Length < 2 || v.IndexOf('=') != v.Length - 1))
         {
             Add(arguments, "--variable", variable);
         }

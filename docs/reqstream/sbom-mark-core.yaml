@@ -547,8 +547,10 @@ sections:
           - SbomMarkCore-Decoration-EmbeddedData
           - SbomMarkCore-Decoration-SourceAndDescription
           - SbomMarkCore-Decoration-SupplierSource
+          - SbomMarkCore-Decoration-HashFile
         tests:
           - SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles
+          - SbomMarkCore_Apply_HashFileDecoration_HashesComeFromTheArchive
           - SbomMarkCore_Apply_LoadedDocument_SavesAsRevision
 
       - id: SbomMarkCore-System-VersionedDecorationSchema

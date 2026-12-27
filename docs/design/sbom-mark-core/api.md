@@ -286,7 +286,8 @@ The rules for the public API:
   settings; the conformance settings are added with that subsystem.
 - **SbomDecoration** (implemented in PR 7; see *DecorationFileReader Design*): the parsed decoration file. `Load` and
   `Parse` call the Decoration reader, substitute the variables, and fail with the SBM4001 to SBM4006 and SBM4009
-  diagnostics. `SchemaVersion` reports the schema version.
+  diagnostics; `Load` resolves a relative `hashes.sha512-file` path against the folder of the file, and the file is read
+  when the decoration is applied (SBM4011, D76). `SchemaVersion` reports the schema version.
 - **NupkgSbom**: the static package operations. `Embed` writes both SBOMs, and optionally the notices, atomically;
   `ReadEmbedded`, `Verify` and `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
 - **SbomDiagnostic and SbomException** (implemented in PR 3; see *SbomDiagnostic Design*): the coded finding (`Code`,
@@ -472,6 +473,8 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
   `embedded-source` or `none` *(PR 14c)*.
 - **SBM4010** *(PR 14c)*: a variable file is missing, too large, not valid JSON or not of one of its two shapes, or has
   an invalid name or a value that is not a string [D37, D43].
+- **SBM4011**: a file that a decoration component reads its hashes from (`hashes.sha512-file`) is missing, is a folder
+  or cannot be read when the decoration is applied [D76].
 
 The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010 come
 from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012, SBM5013 and SBM5014 come from the MSBuild
