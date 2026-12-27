@@ -44,8 +44,8 @@ OTS items:
 - **LibFuzzer**: integration and usage design of the driver of the scheduled fuzz campaign.
 - **LintMark**: integration and usage design.
 - **NJsonSchema**: integration and usage design of the test-only JSON Schema engine.
-- **Pandoc**: integration and usage design.
 - **Polyfill**: integration and usage design.
+- **PrintMark**: integration and usage design.
 - **PythonJsonSchema**: integration and usage design of the Python `jsonschema` package.
 - **ReqStream**: integration and usage design.
 - **ReviewMark**: integration and usage design.
@@ -60,7 +60,6 @@ OTS items:
 - **TestResults**: integration and usage design.
 - **TextLint**: integration and usage design.
 - **VersionMark**: integration and usage design.
-- **WeasyPrint**: integration and usage design.
 - **xUnit**: integration and usage design.
 - **YamlLint**: integration and usage design.
 

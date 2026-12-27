@@ -71,7 +71,12 @@ dlldata.c
 # Benchmark Results
 BenchmarkDotNet.Artifacts/
 
+# OS
+.DS_Store
+Thumbs.db
+
 # .NET
+*.slnx.user
 project.lock.json
 project.fragment.lock.json
 artifacts/

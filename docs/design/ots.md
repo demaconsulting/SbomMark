@@ -38,13 +38,13 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - ApiMark (*apimark.md*) — Markdown API reference generator, whose output ships in the `api/` folder of the core library
   package
 - BuildMark (*buildmark.md*) — build-notes documentation tool
-- CanvasNet (*canvasnet.md*) — diagram rendering tool run as a Pandoc filter
+- CanvasNet (*canvasnet.md*) — diagram and image tool that draws the README hero image at authoring time
 - FileAssert (*fileassert.md*) — document assertion tool
 - LibFuzzer (*libfuzzer.md*) — fuzzing driver (`libfuzzer-dotnet`) of the scheduled fuzz campaign
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
 - NJsonSchema (*njsonschema.md*) — JSON Schema engine that validates the written CycloneDX and SPDX documents in process
   against the vendored official schemas (test only)
-- Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
+- PrintMark (*printmark.md*) — Markdown-to-PDF document compiler
 - PythonJsonSchema (*python-jsonschema.md*) — the Python `jsonschema` package, which applies the official CycloneDX
   1.6 schema to the generated CycloneDX documents
 - ReqStream (*reqstream.md*) — requirements traceability tool
@@ -58,7 +58,6 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - SysML2Tools (*sysml2tools.md*) — architecture model validation and diagram rendering tool
 - TextLint (*textlint.md*) — spell-checking tool
 - VersionMark (*versionmark.md*) — tool-version documentation tool
-- WeasyPrint (*weasyprint.md*) — HTML-to-PDF conversion tool
 - xUnit (*xunit.md*) — unit-testing framework
 - YamlLint (*yamllint.md*) — YAML lint and auto-fix tool
 

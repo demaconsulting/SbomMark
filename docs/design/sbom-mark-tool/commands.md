@@ -42,15 +42,15 @@ holds only the Markdown. A command prints no banner.
   `--subject-purl <purl>` and `--subject-url <url>` (the subject of a folder or an MSI, decision D74),
   `--decoration <file>` (repeatable) with
   `--variable k=v` and `--variable-file <json>` (repeatable),
-  --input-sbom <file>[;role=<role>][;scope=<scope>]`
+  `--input-sbom <file>[;role=<role>][;scope=<scope>]`
   (repeatable), `--conclude-license "id=<id>[&version=<v or range>][&declared=<spdx>]&license=<spdx>&reason=<text>"`
   (repeatable, percent-encoded
   values, decisions D54 and D55), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`,
   `--deterministic-timestamp`,
-  `--namespace-base`, `--random-identity`, `--build-dependencies include|exclude`(default`include`, decision D6),
+  `--namespace-base`, `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
   `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
-  of `report`below also apply, as`--report-*`options) and`--msbuild-diagnostics`.
+  of `report` below also apply, as `--report-*` options) and `--msbuild-diagnostics`.
 - *Project licenses* (decision D68): `--project-license` (repeatable) states the license of a project of the same build
   that is published in the same release, as `name=<name>`, an optional `alias=<name>` and either `license=<spdx>` or
   `file=<path>`, joined by `&`, with percent-encoded values; since 0.1.6 also the decorations of that project,

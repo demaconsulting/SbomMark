@@ -103,15 +103,15 @@ This document covers the verification design for the following software items:
 
 - **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
-- **CanvasNet** — diagram rendering tool run as a Pandoc filter
+- **CanvasNet** — diagram and image tool that draws the README hero image at authoring time
 - **FileAssert** — document assertion tool
 - **FileScope** — confined file access library of the core library (`net10.0` and `net11.0`)
 - **HelpCards** — built-in help library
 - **LibFuzzer** — fuzzing driver (`libfuzzer-dotnet`) of the scheduled fuzz campaign
 - **LintMark** — Markdown lint and auto-fix tool
 - **NJsonSchema** — JSON Schema engine that validates the written SBOMs in process against the official schemas
-- **Pandoc** — Markdown-to-HTML conversion tool
 - **Polyfill** — source-only language support for the `netstandard2.0` MSBuild task assembly
+- **PrintMark** — Markdown-to-PDF document compiler
 - **PythonJsonSchema** — the Python `jsonschema` package, which applies the official CycloneDX 1.6 schema
 - **ReqStream** — requirements traceability tool
 - **ReviewMark** — file review enforcement tool
@@ -126,7 +126,6 @@ This document covers the verification design for the following software items:
 - **TestResults** — test-results serialization library
 - **TextLint** — spell-checking tool
 - **VersionMark** — tool-version documentation tool
-- **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
 - **YamlLint** — YAML lint and auto-fix tool
 

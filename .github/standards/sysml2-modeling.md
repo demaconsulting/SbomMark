@@ -62,15 +62,11 @@ so no single alias name would generalize. Agents discover the system(s) present 
 `query list --kind "part def"` or `query find` (see the `sysml2tools-query` skill) over
 `docs/sysml2/**/*.sysml`, not by assuming a fixed name.
 
-Always pass the full set of `.sysml` files (or an equivalent glob) to every `sysml2tools`
-invocation — the model spans multiple files and cross-references between them, and a
-reference only resolves when the file declaring its target is loaded (see Package Structure
-below for how files reference each other). As of `sysml2tools` 0.1.0-beta.5,
-`lint` and `render` both expand `*`/`**` glob patterns internally (recursing correctly into
-subdirectories), so pass a single **quoted** glob string (e.g. `'docs/sysml2/**/*.sysml'`)
-and let the tool resolve it — do not rely on the shell to expand it, and do not quote-strip
-the pattern before it reaches the tool. Quoting keeps the behavior identical across
-PowerShell and bash, since neither shell needs to (or reliably does) expand `**` itself.
+Always pass the full set of `.sysml` files to every `sysml2tools` invocation as a quoted
+glob (e.g. `'docs/sysml2/**/*.sysml'`) — a reference only resolves when the file declaring its
+target is loaded. For commands, options, and output formats, run `dotnet sysml2tools help`
+(topics: `commands/lint`, `commands/render`, `commands/query`,
+`model-queries`, `views`, `workspaces`, `troubleshooting`).
 
 ## Package Structure
 
@@ -122,7 +118,7 @@ Rules:
 - An **upward or sideways** reference (a unit using another unit, a subsystem, or the system)
   uses a `private import` of the specific item's package, **never** of a facade. A facade
   re-exports the item that imports it, so importing it back forms an import cycle. Cycles are
-  legal (KerML §8.2.3.5.1) and SysML2Tools 0.3.0 and later no longer warns about
+  legal (KerML §8.2.3.5.1) and SysML2Tools 0.3.0-beta.5 and later no longer warns about
   them, but the OMG Pilot can no longer load the files one at a time because every file in the
   cycle needs another one loaded first. A reference to a facade's own part def (the system or a subsystem)
   from below therefore uses the qualified name, with no import.
@@ -157,7 +153,7 @@ To migrate:
    import` only for references to items they do not own, so no package is imported twice.
 4. Existing `{SystemName}::X` references keep working through the facades; update only
    references that named a package that no longer exists.
-5. Run `sysml2tools lint --strict-unresolved` with the pinned tool version.
+5. Run `sysml2tools lint --strict-unresolved` with the current tool version.
 
 ## Model Content
 
@@ -181,11 +177,10 @@ To migrate:
 Every System/Subsystem/Unit `part def` records where its companion artifacts live, as a single
 applied `metadata info : SoftwareInfo { ... }` annotation, using the shared `SoftwareInfo`
 `metadata def` from `docs/sysml2/common/software-items.sysml` (see Repository Structure above).
-`sysml2tools query describe` (0.1.0-beta.13+) shows each value as a
-`Metadata SoftwareInfo.{attribute}: {value}` line, so one call gets every artifact location for a
+`sysml2tools query describe` reports each value, so one call gets every artifact location for a
 unit; do not use `comment` elements for this. `SoftwareInfo` carries artifact locations only — the
-purpose statement lives solely in the `doc` comment (shown by `query describe` as the
-`Documentation:` line). Metadata annotations have zero effect on rendered diagrams.
+purpose statement lives solely in the `doc` comment. Metadata annotations have zero effect on
+rendered diagrams.
 
 ```sysml
 private import SoftwareItemMetadata::*;
@@ -232,22 +227,18 @@ requirements source of truth.
 - Add a one-line comment above each unit's dependency block stating *why*, not just *what*.
 - Source each Unit's dependency list from that Unit's own design doc, not a Subsystem-level
   summary diagram (which may omit real edges, e.g. re-entrant calls).
-- `sysml2tools query uses`/`used-by`/`dependencies --element {QualifiedName}` remain the
-  **primary** way to consume dependencies: they return every `dependency` edge (in addition to
-  structural typing/containment references) directly from the model — see the
-  `sysml2tools-query` skill.
-- Focused dependency views are also allowed in the design docs (requires `sysml2tools`
-  0.3.0+, which draws part trees and `«depend»` edge labels, and scales oversized PNGs
-  instead of clipping them). A dependency edge renders only when both ends are exposed, so each
-  view must follow these rules:
+- `sysml2tools query uses`/`used-by`/`dependencies` remain the **primary** way to consume
+  dependencies (see the `sysml2tools-query` skill).
+- Focused dependency views are also allowed in the design docs. A dependency edge renders only
+  when both ends are exposed, so each view must follow these rules:
   - Expose one subsystem's units plus the suppliers named in their `dependency` statements, so
     the `«depend»` edges render.
   - Keep each view to at most about 12–15 dependency edges; split a large subsystem into themed
     views.
   - Omit hub suppliers that most units depend on from unit-level views. State the omission in
     each view's `doc`; hub usage may be shown once in a small shared view.
-  - No view should need PNG downscaling: beta.4 scales PNGs over 8192 px and prints a warning,
-    which is a signal that the view is too big.
+  - No view should need PNG downscaling: a downscaling warning from `render` means the view is
+    too big.
 
 ## Attribute Modeling
 
@@ -291,7 +282,7 @@ view of a system that is not owned by that facade imports that system's own faca
 Never name the views package after a library package (see Package Structure).
 
 Type `SoftwareStructureView` by a standard view definition from the SysML v2 Views library
-(`GeneralView`, `InterconnectionView`, ...; requires `sysml2tools` 0.3.0+). The view
+(`GeneralView`, `InterconnectionView`, ...). The view
 definition selects the diagram notation; `InterconnectionView` draws the system as nested
 containment boxes, which is the clearest system-level overview.
 
@@ -326,7 +317,7 @@ suffix duplication:
 
 When a repository has multiple systems, type `SoftwareStructureView` by `InterconnectionView`
 and expose each system's part def. Each system renders as a frame with its subsystem and
-runtime OTS part usages nested inside (beta.4 draws a part def's interior). Exclude metadata
+runtime OTS part usages nested inside. Exclude metadata
 defs such as `SoftwareInfo` from overviews by not exposing the package that declares them.
 Use `GeneralView` for part-tree, composition-style views and for the dependency views above;
 filter out documentation so each diagram stays readable:
@@ -355,9 +346,8 @@ a diagram. The parentheses are required: the SysML v2 grammar does not accept th
 
 ## Diagram Embedding
 
-Render with quoted recursive globs for the shared metadata definition and the model tree, plus the views file
-(`sysml2tools` 0.1.0-beta.5+ expands and recurses `**` internally, so no shell-side globbing
-or explicit per-file listing is needed):
+Render the common, model, and views files to `docs/design/generated` (one `{ViewName}.svg` per
+declared view; see `dotnet sysml2tools help commands/render`):
 
 ```pwsh
 dotnet sysml2tools render `
@@ -366,10 +356,6 @@ dotnet sysml2tools render `
   'docs/sysml2/model/**/*.sysml' `
   'docs/sysml2/views/design-views.sysml'
 ```
-
-With multiple views declared and no `--view` flag, `sysml2tools` renders every declared view
-in one invocation, one file per view, using each view's own name as the filename
-(`{ViewName}.svg`) — no post-render rename step is needed.
 
 Embed diagrams in `docs/design/` per this rule: every design doc for an item embeds the
 diagram for the narrowest view that still shows that item's own immediate structure —
@@ -392,17 +378,11 @@ also embed that subsystem's focused dependency view(s) alongside the query outpu
 - `sysml2tools lint` belongs in `lint.ps1`'s compliance-tools section, **not** as a separate
   step in the CI design-document job — `lint.ps1` gates every later job (including document
   generation) transitively, so linting the model there is both earlier and non-duplicated.
-  Pass a single quoted recursive glob and `--strict-unresolved` (0.3.0+, which fails the lint on unresolved
-  references), e.g. `dotnet sysml2tools lint --strict-unresolved 'docs/sysml2/**/*.sysml'`
-  — `sysml2tools` (0.1.0-beta.5+) expands and recurses this itself, so no
-  `Get-ChildItem`/shell-side globbing is needed.
-- The CI design-document job renders the views (see the render command above) before running Pandoc, so generated SVGs
-  exist before HTML generation. Rename/stable-filename workarounds are unnecessary since view names are stable by
-  definition. Pass the common, model, and views globs as separate quoted arguments (e.g.
-  `'docs/sysml2/common/**/*.sysml' 'docs/sysml2/model/**/*.sysml' 'docs/sysml2/views/design-views.sysml'`) — plain
-  PowerShell (the default shell) is sufficient; no `shell: bash`/`shopt -s globstar` workaround is needed.
-- Add `sysml2tools` to `.config/dotnet-tools.json` (`demaconsulting.sysml2tools.tool`, minimum
-  version 0.3.0, which resolves facade paths in `query`) and to `.versionmark.yaml`'s captured tool list.
+  Run `dotnet sysml2tools lint --strict-unresolved 'docs/sysml2/**/*.sysml'`.
+- The CI design-document job renders the views (see the render command above) before running PrintMark, so generated
+  SVGs exist before the PDF is compiled.
+- `sysml2tools` is pinned in `.config/dotnet-tools.json` (`demaconsulting.sysml2tools.tool`, minimum
+  version 0.3.0-beta.7) and listed in `.versionmark.yaml`'s captured tool list.
 
 ## Fallback
 
@@ -445,5 +425,4 @@ sync.
   suppliers (stated in its `doc`), and renders without PNG downscaling warnings
 - [ ] `sysml2tools lint` passes on all `.sysml` files
 - [ ] Rendered diagrams are embedded in every design doc per the Diagram Embedding rule
-- [ ] `sysml2tools` is present in `lint.ps1`, `.config/dotnet-tools.json`, and
-  `.versionmark.yaml`
+- [ ] `sysml2tools` is set up per Build and Lint Integration
