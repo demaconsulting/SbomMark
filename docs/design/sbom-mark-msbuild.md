@@ -320,6 +320,20 @@ dependency of the consumer's package (decision D62).
 - `SbomMarkRandomIdentity`: `false` (decision D8).
 - `SbomMarkIncludeBuildDependencies`: `true` (decision D6). Build-time and development-only components (analyzers,
   SourceLink, build tools) are in the SBOM, classified as build scope; `false` leaves them out.
+- `@(SbomMarkExcludePackage)` (decision D75): none; items whose `Include` is the id of a package that is left out of the
+  SBOM when it does not ship (letter case ignored; one `Include` may list several ids). A package that ships is kept and
+  the tool warns with SBM3052; an id that no package has is ignored, so one list in `Directory.Build.props` is safe for
+  many projects. The items apply to a package, an installer and a packages.config project alike.
+- `SbomMarkExcludeImplicitPackages`: `true` leaves the implicit framework packages that the SDK adds to the project
+  (`NETStandard.Library` and what only it brings, such as `Microsoft.NETCore.Platforms`) out of the SBOM when they do
+  not ship, and `false` keeps them (decision D75). Unset, the pack target decides: it is `true` when the project sets
+  `NuspecFile` and has no source file, that is, no `Compile` item other than the files that the build generated below
+  `BaseIntermediateOutputPath` and `IntermediateOutputPath` (the SDK adds the generated assembly info to a project
+  without code, so the plain `@(Compile)` is never empty after a build). The outer build of a multi-targeting project
+  has no `Compile` items, so the target `_SbomMarkGetSourceItems` asks the inner project of each target framework. A
+  project that sets one of the intermediate paths to an empty value sets the property itself. The value is evaluated in
+  `_SbomMarkPrepare` and written into the settings file, so a change generates the SBOMs again. The installer and
+  packages.config targets use the property only when the project sets it.
 - `SbomMarkReportFile`: none; when set, the dependency report is written there during the build, so that the
   documentation build can include it (decision D25).
 - `SbomMarkReportDepth`: `1`; `SbomMarkReportGrouping`: `none` (or `license`, `supplier`; a grouped table leaves out

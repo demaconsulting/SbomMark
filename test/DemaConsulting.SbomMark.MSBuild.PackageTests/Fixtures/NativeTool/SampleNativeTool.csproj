@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pack-only fixture (the way a repackaged tool with a native component is packed): the project only points at a
+       nuspec and has no source file. It sets neither DisableImplicitFrameworkReferences nor GenerateAssemblyInfo, so
+       the SDK adds NETStandard.Library (and Microsoft.NETCore.Platforms beneath it) as implicit framework packages.
+       The tests replace the 0.0.0 version of the SbomMark package with the version under test. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <NuspecFile>SampleNativeTool.nuspec</NuspecFile>
+    <NuspecProperties>version=1.2.3</NuspecProperties>
+    <SbomMarkSupplier>Sample Supplier</SbomMarkSupplier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

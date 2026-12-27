@@ -363,6 +363,37 @@ public sealed class SbomGenerationOptions
     public bool IncludeBuildDependencies { get; init; } = true;
 
     /// <summary>
+    ///     Gets the ids of the packages that are left out of the SBOM when they do not ship (decision D75); the default
+    ///     is none. Ids are compared without regard to letter case. A named package that is build-only (a restore
+    ///     dependency of the build that the nuspec does not declare and that no payload file belongs to) is left out and
+    ///     reported with the information SBM3013, like a build-only package of <see cref="IncludeBuildDependencies"/>
+    ///     off. A named package that ships (the nuspec declares it, or the payload holds its files) is kept and
+    ///     reported with the warning SBM3052, because shipped content must not vanish from the SBOM. A name that matches
+    ///     no package of the dependency graph is ignored, so one list can be shared by several projects.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> ExcludedPackages
+    {
+        get => _excludedPackages;
+        init => _excludedPackages = Snapshot(value, nameof(ExcludedPackages));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="ExcludedPackages"/>.
+    /// </summary>
+    private IReadOnlyList<string> _excludedPackages = [];
+
+    /// <summary>
+    ///     Gets whether the implicit framework packages of the project (the packages that the SDK adds, such as
+    ///     <c>NETStandard.Library</c> and what only it depends on, which the restore data marks as auto-referenced) are
+    ///     left out of the SBOM when they do not ship (decision D75). The default is false. A package that another
+    ///     reference of the project also reaches stays. It applies to what the restore data lists, so it has no effect
+    ///     without an assets file. What it leaves out is reported with the information SBM3013, and a package that ships
+    ///     is never left out.
+    /// </summary>
+    public bool ExcludeImplicitPackages { get; init; }
+
+    /// <summary>
     ///     Gets whether the declared license of a third-party package is copied to its concluded license, with the
     ///     provenance <c>declared-copy</c>.
     /// </summary>

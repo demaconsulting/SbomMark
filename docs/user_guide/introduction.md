@@ -171,6 +171,10 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`, which copies the declared
   license of third-party packages to the concluded license: a policy assertion, not a review (see *Reviewed License
   Conclusions*)
+- `--exclude-package <id>` (repeatable) and `--exclude-implicit-packages` leave packages out of the SBOM when they do
+  not ship: the named packages, and the packages that the SDK adds to the project (`NETStandard.Library`, and what only
+  it brings) as the restore data marks them. A package that ships is kept (`SBM3052` for a named one); see *A Repackaged
+  Tool*. They apply to a package, a folder and an installer
 - `--conclude-license "id=<id>[&version=<v>]&license=<spdx>&reason=<text>[&declared=<spdx>]"` (repeatable) records the
   license that a person concluded for one package after reviewing it (see *Reviewed License Conclusions*). `version`
   is a version or a NuGet version range, and the optional `declared` is the license that the package declared when it
@@ -803,6 +807,25 @@ sbommark generate --nupkg pack/Contoso.RepackagedTool.$VERSION.nupkg --embed \
   --input-sbom "upstream/tool.spdx.json;role=subject" --decoration repackaged-tool.yaml
 ```
 
+**Packing only a nuspec.** A project that only points at a nuspec has no source file, yet the SDK restores
+`NETStandard.Library` and `Microsoft.NETCore.Platforms` for it, which are not part of what the package ships.
+SbomMark leaves them out of the SBOM when the project sets `NuspecFile` and has no source file, with no workaround
+property (the old `DisableImplicitFrameworkReferences` with `GenerateAssemblyInfo=false` compiles an empty assembly and
+warns with CS2008 and CS8021):
+
+```xml
+<PropertyGroup>
+  <TargetFramework>netstandard2.0</TargetFramework>
+  <NuspecFile>Contoso.RepackagedTool.nuspec</NuspecFile>
+</PropertyGroup>
+```
+
+The source files are the `Compile` items of the project except what the build generated below the intermediate folders;
+a multi-targeting project is asked for each target framework. Only what does not ship is left out, the packages that
+you reference yourself (the SbomMark package, for example) stay, and the SBOM of a project with source files does not
+change. Set `SbomMarkExcludeImplicitPackages` to `true` or `false` to decide for yourself, and name other packages with
+`SbomMarkExcludePackage` items (`--exclude-package` on the command line).
+
 ## Declaring the Toolchain Once
 
 A compiler or a packager is not a dependency that any file lists, and the build tools of a dependency do not flow to
@@ -1229,6 +1252,16 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   to the tool, so that a custom assembly name causes no `SBM3016`
 - `SbomMarkIncludeBuildDependencies` (default: `true`): `false` leaves build-time and development-only packages out of
   the SBOM
+- `SbomMarkExcludePackage` (item, default: none): the id of a package to leave out of the SBOM, for example
+  `<SbomMarkExcludePackage Include="NETStandard.Library;Microsoft.NETCore.Platforms" />`. The package is left out only
+  when it does not ship; a package that your nuspec declares or whose files are in the package is kept and `SBM3052`
+  warns. A name that no package of the project has is ignored, so one list in `Directory.Build.props` can serve many
+  projects
+- `SbomMarkExcludeImplicitPackages` (default: `true` for a project that sets `NuspecFile` and has no source file,
+  otherwise `false`): leave out the packages that the SDK adds to the project (`NETStandard.Library` and what only it
+  brings) when they do not ship. A project that only packs a nuspec needs neither this property nor the workaround
+  `DisableImplicitFrameworkReferences` with `GenerateAssemblyInfo=false`. Set it to `false` to keep the implicit
+  packages in such a project, or to `true` to leave them out of a project that has source (see *A Repackaged Tool*)
 - `SbomMarkConcludeFromDeclared` (default: `false`): copy the declared license of third-party packages to the concluded
   license, for every package and without a review: a policy assertion ("we redistribute our dependencies under their
   declared licenses"), not an independent review. The license of a single package that a person reviewed is an
@@ -3037,8 +3070,9 @@ source format when the data matters, or to accept the loss.
   Remedy: use an absolute `http` or `https` URI without a query or a fragment.
 - **SBM3012** (error): a payload path is unsafe (it leaves the package) or differs from another only by case. Remedy:
   fix the package; treat a package from an untrusted source with care.
-- **SBM3013** (info): build-only packages were left out of the SBOM, because of `--build-dependencies exclude`. Remedy:
-  none, or use `include` (the default) to list them.
+- **SBM3013** (info): build-only packages were left out of the SBOM, because of `--build-dependencies exclude`, or
+  because `--exclude-package`, `--exclude-implicit-packages` or the MSBuild items and properties for them name them.
+  Remedy: none, or use `include` (the default) and remove the exclusions to list them.
 - **SBM3014** (warning): the assets graph does not match the packed nuspec: the restore is stale, the assets file
   belongs to another project, or the nuspec is hand-written. Remedy: restore again, pack, and bind the right assets
   file.
@@ -3138,6 +3172,10 @@ source format when the data matters, or to accept the loss.
   `--subject-license` is not an SPDX license expression (`NOASSERTION` and `NONE` are not), `--subject-purl` is not a
   package URL, or `--subject-url` is not an absolute `http` or `https` URL. The message names the option and the value.
   Remedy: fix the value; nothing is generated.
+- **SBM3052** (warning): a package that an exclusion list names (`--exclude-package`, `SbomMarkExcludePackage`) ships
+  with your package, because the nuspec declares it or reaches it through a dependency, or a payload file belongs to it,
+  so it was kept in the SBOM. Remedy: remove the name from the list, or stop shipping the package; the SBOM never
+  leaves out what ships.
 
 ## Decoration (SBM4xxx)
 

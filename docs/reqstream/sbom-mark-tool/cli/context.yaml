@@ -172,6 +172,7 @@ sections:
                   - Context_Parse_GenerateConformanceIncludeExcluded_IsAFlag
                   - Context_Parse_UpstreamConformanceOption_AcceptedForGenerateAndCheck
                   - Context_Parse_GenerateSubjectOptions_AreValueOptions
+                  - Context_Create_GenerateExcludePackages_ParsesValueOptionAndFlag
                   - Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption
                   - Context_Create_CommandErrors_ThrowArgumentException
                   - Context_WriteDiagnostic_ErrorAndWarning_FormattedAndExitCodeSet

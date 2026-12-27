@@ -157,6 +157,7 @@ internal sealed partial class AssetsDetector : IDetector
 
         var referenced = new HashSet<string>(usable.SelectMany(e => e.Dependencies.Keys), StringComparer.OrdinalIgnoreCase);
         var directPackages = target.File.DirectPackages(target.Framework);
+        var implicitPackages = target.File.ImplicitPackages(target.Framework);
         var directProjects = target.File.DirectProjects(target.Framework);
         var noDirectInfo = directPackages.Count == 0 && directProjects.Count == 0;
 
@@ -164,6 +165,20 @@ internal sealed partial class AssetsDetector : IDetector
         {
             var node = GetOrCreateNode(state, target.File, packageFolders, entry);
             RecordEntry(state, node, entry, target.Framework, byName);
+
+            // A direct package is either added by the SDK or referenced by the project itself; the classifier leaves
+            // out only what the SDK adds and no reference of the project needs (decision D75)
+            if (!entry.IsProject && directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                if (implicitPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    node.AutoReferenced = true;
+                }
+                else
+                {
+                    node.ExplicitReference = true;
+                }
+            }
 
             // The packaged project references a package directly when its framework lists it, and a project when its
             // restore data does or when nothing else depends on it; the graph of a bundled project hangs beneath that

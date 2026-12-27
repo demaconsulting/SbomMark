@@ -70,6 +70,18 @@ sections:
                 tests:
                   - AssetsFile_NormalizeFramework_NativeSpellings_AreOneName
 
+              - id: SbomMarkCore-AssetsFile-ImplicitPackages
+                title: >-
+                  The AssetsFile class shall list, for a target framework, the direct dependencies that the restore data
+                  marks as auto-referenced (the packages that the SDK adds to the project), as a subset of its direct
+                  packages, and nothing for a framework that the file does not have or for a mark that is not true.
+                justification: |
+                  The restore data is the only evidence of which packages the SDK added to a project, and a package that
+                  the project references itself must never be mistaken for one (decision D75, see the Design Decisions
+                  document).
+                tests:
+                  - AssetsFile_Read_AutoReferenced_ListedAsImplicitPackages
+
               - id: SbomMarkCore-AssetsFile-LibraryIdentity
                 title: >-
                   The AssetsFile class shall report an assets file with a library key whose name or version is empty or

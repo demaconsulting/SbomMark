@@ -38,6 +38,9 @@ N/A - standard test environment.
   package URL and home page: the SBOM passes `check --profile ntia-2021` with no finding and no decoration file; an
   invalid value is SBM3051 with exit code 1 and no file; with `--nupkg` the options are rejected (decision D74). Several
   target frameworks of one assets file are read in the list form and in the repeated form.
+- `--exclude-package` and `--exclude-implicit-packages` reach the generator: a build-only package that is named (in any
+  letter case, repeated) or that the restore data marks as added by the SDK is not in the written SBOM, and nothing is
+  left out without them (decision D75).
 - A real installer that the test writes with the Windows Installer API is described through its administrative image,
   and the SBOMs carry the hash of the installed bytes (Windows only).
 
@@ -300,6 +303,13 @@ is one space). This scenario is tested by the test of the same name.
 part without `=`, a repeated key, a value without any key, and an empty part (a doubled, leading or trailing `&`, or an
 empty value): each throws an `ArgumentException` that names `--conclude-license`, and no output folder is created. This
 scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_ExcludePackageAndExcludeImplicitPackages_ReachGenerator**: The fixture package with a build-only
+analyzer is generated four ways: without the options (the analyzer is in the SBOM), with `--exclude-package` for the
+analyzer in capitals and for a name that no package has (the analyzer is gone and SBM3013 is printed, no SBM3052), with
+`--exclude-implicit-packages` while the restore data does not mark the analyzer (it stays), and with the flag after the
+restore data marks the analyzer `autoReferenced` (it is gone, and `Fixture.Dep` stays); the default run on the marked
+file still lists it. This scenario is tested by the test of the same name (decision D75).
 
 **GenerateCommand_Run_ConcludeLicenseInvalidStaleUnused_ReportsCodes**: A conclusion with an invalid license and one
 without a reason exit with 1, print `error SBM3048:` with both problems and write nothing; a conclusion of a version

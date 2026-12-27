@@ -60,7 +60,7 @@ namespace DemaConsulting.SbomMark;
 ///         missing, is not a zip archive, or the subject name and version of a folder are missing), SBM3009 (invalid
 ///         timestamp), SBM3011, SBM3012 and SBM3051 (an invalid subject license, package URL or home page of a folder). Warnings: SBM3003 (a package was not found in the package folders, so its
 ///         license and supplier are unknown), SBM3004 and SBM3010 (no license), SBM3006 (no supplier), SBM3008 (empty
-///         folder), SBM3014 (the assets graph does not match the nuspec), SBM3016 and SBM3017 (unattributed binaries,
+///         folder), SBM3052 (an excluded package ships and was kept), SBM3014 (the assets graph does not match the nuspec), SBM3016 and SBM3017 (unattributed binaries,
 ///         unresolved versions), SBM3021 (an untrusted package folder was skipped).</description></item>
 ///         <item><description>4xxx, decoration files and their application (see <see cref="SbomDecoration"/>).
 ///         Thrown: SBM4001 (file missing or not YAML), SBM4002 (schema), SBM4003 (unknown key or forbidden YAML),
@@ -251,7 +251,8 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3012</c> (error, thrown): a payload path is unsafe or differs from another only
     ///         by case.</description></item>
     ///         <item><description><c>SBM3013</c> (info): build-only packages were left out of the SBOM
-    ///         (<see cref="SbomGenerationOptions.IncludeBuildDependencies"/>).</description></item>
+    ///         (<see cref="SbomGenerationOptions.IncludeBuildDependencies"/>, <see cref="SbomGenerationOptions.ExcludedPackages"/>
+    ///         or <see cref="SbomGenerationOptions.ExcludeImplicitPackages"/>).</description></item>
     ///         <item><description><c>SBM3014</c> (warning): the assets graph does not match the packed nuspec: the
     ///         restore is stale, the assets file belongs to another project, or the nuspec is hand-written. Restore
     ///         again and bind the right file.</description></item>
@@ -372,6 +373,9 @@ public sealed class SbomDiagnostic
     ///         <see cref="SbomGenerationOptions.SubjectPurl"/> is not a package URL, or
     ///         <see cref="SbomGenerationOptions.SubjectUrl"/> is not an absolute http or https URL. The message names
     ///         the option and the value.</description></item>
+    ///         <item><description><c>SBM3052</c> (warning): a package that <see cref="SbomGenerationOptions.ExcludedPackages"/>
+    ///         names ships with the package (the nuspec declares it or the payload holds its files), so it was kept in
+    ///         the SBOM; the message names the package. Shipped content never vanishes from the SBOM.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

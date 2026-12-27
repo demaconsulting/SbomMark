@@ -145,7 +145,13 @@ internal sealed class DependencyGraphStage(
                     ? null
                     : node => decorations.Any(d => DecorationEngine.Names(d.Data, node.Id, node.Version))),
             diagnostics,
-            access);
+            access,
+            new ExclusionPolicy(
+                options.ExcludedPackages
+                    .Select(id => id.Trim())
+                    .Where(id => id.Length > 0)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase),
+                options.ExcludeImplicitPackages));
     }
 
     /// <summary>

@@ -114,6 +114,15 @@
     <Touch Files="$(_SbomMarkStampFile)" AlwaysCreate="true" />
   </Target>
 
+  <!-- Returns the source files of the project (decision D75): its Compile items without the generated files of the
+       intermediate folders. The outer build of a multi-targeting project runs it in the inner project of each target
+       framework, because it has no Compile items of its own. It evaluates only; nothing is built. -->
+  <Target Name="_SbomMarkGetSourceItems" Returns="@(_SbomMarkInnerSource)">
+    <ItemGroup>
+      <_SbomMarkInnerSource Include="@(Compile)" Exclude="$(BaseIntermediateOutputPath)**;$(IntermediateOutputPath)**" />
+    </ItemGroup>
+  </Target>
+
   <!--
     Finds the packages and writes the settings file. The inputs of the incremental build are the packages, the assets
     files, the settings file (which holds every property, the environment values and the tool version) and the task and
@@ -285,6 +294,30 @@
       <_SbomMarkSelection Include="$([MSBuild]::Escape('sidecar-directory=$(_SbomMarkSidecarDirectory)'))" />
     </ItemGroup>
 
+    <!-- The implicit framework packages of a project that only packs a nuspec (decision D75): SbomMarkExcludeImplicitPackages
+         says it (true or false); unset, it is true when the project sets NuspecFile and has no source. The source is the
+         Compile items without the generated files of the intermediate folders (the assembly info that the SDK generates
+         is a Compile item of a project without code). The outer build of a multi-targeting project has no Compile items
+         of its own, so the inner project of each target framework is asked instead. A project that sets
+         BaseIntermediateOutputPath or IntermediateOutputPath to an empty value would exclude every item, so it sets the
+         property itself. -->
+    <ItemGroup Condition="'$(SbomMarkExcludeImplicitPackages)' == '' and '$(NuspecFile)' != '' and '$(IsCrossTargetingBuild)' != 'true'">
+      <_SbomMarkSourceItem Include="@(Compile)" Exclude="$(BaseIntermediateOutputPath)**;$(IntermediateOutputPath)**" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(SbomMarkExcludeImplicitPackages)' == '' and '$(NuspecFile)' != '' and '$(IsCrossTargetingBuild)' == 'true'">
+      <_SbomMarkInnerFramework Include="$(TargetFrameworks)" />
+    </ItemGroup>
+    <MSBuild Condition="'@(_SbomMarkInnerFramework)' != ''"
+             Projects="$(MSBuildProjectFullPath)"
+             Targets="_SbomMarkGetSourceItems"
+             Properties="TargetFramework=%(_SbomMarkInnerFramework.Identity)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SbomMarkSourceItem" />
+    </MSBuild>
+    <PropertyGroup>
+      <_SbomMarkExcludeImplicit>$(SbomMarkExcludeImplicitPackages)</_SbomMarkExcludeImplicit>
+      <_SbomMarkExcludeImplicit Condition="'$(_SbomMarkExcludeImplicit)' == '' and '$(NuspecFile)' != '' and '@(_SbomMarkSourceItem)' == ''">true</_SbomMarkExcludeImplicit>
+    </PropertyGroup>
+
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
                            Selection="@(_SbomMarkSelection)"
                            Formats="$(SbomMarkFormats)"
@@ -299,6 +332,8 @@
                            NamespaceBase="$(SbomMarkNamespaceBaseUri)"
                            RandomIdentity="$(SbomMarkRandomIdentity)"
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
+                           ExcludePackages="@(SbomMarkExcludePackage)"
+                           ExcludeImplicitPackages="$(_SbomMarkExcludeImplicit)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            PublishedProjects="$(SbomMarkPublishedProjects)"
                            Detectors="$(SbomMarkDetectors)"
@@ -519,6 +554,8 @@
                            NamespaceBase="$(SbomMarkNamespaceBaseUri)"
                            RandomIdentity="$(SbomMarkRandomIdentity)"
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
+                           ExcludePackages="@(SbomMarkExcludePackage)"
+                           ExcludeImplicitPackages="$(SbomMarkExcludeImplicitPackages)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
@@ -734,6 +771,8 @@
                            NamespaceBase="$(SbomMarkNamespaceBaseUri)"
                            RandomIdentity="$(SbomMarkRandomIdentity)"
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
+                           ExcludePackages="@(SbomMarkExcludePackage)"
+                           ExcludeImplicitPackages="$(SbomMarkExcludeImplicitPackages)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Detectors="$(SbomMarkDetectors)"
                            PackageFolders="$(NuGetPackageFolders);$(NuGetPackageRoot)"

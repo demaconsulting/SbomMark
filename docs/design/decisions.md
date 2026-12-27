@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D74. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D75. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -27,7 +27,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D74, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D75, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -282,6 +282,12 @@ The summary lists every decision, D1 to D74, in order, each with the status that
   license outranks the option, so there is no conflict to report; an invalid value is the error SBM3051; the options
   apply to a folder or an MSI only (a package takes them from its nuspec), and without them the SBOM is unchanged
   (refines D23, D45 and D51).
+- **D75** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issue #76): Packages that the SDK adds to a
+  project that only packs a nuspec (`NETStandard.Library`, `Microsoft.NETCore.Platforms`) can be left out of the SBOM:
+  `SbomMarkExcludePackage` items and `generate --exclude-package` name packages, and `SbomMarkExcludeImplicitPackages`
+  (on by default for a project with a `NuspecFile` and no source file) and `generate --exclude-implicit-packages` leave
+  out the implicit framework packages; only a package that does not ship is left out, a named package that ships is
+  kept with the warning SBM3052, and the SBOM is unchanged when neither is used (refines D6).
 
 ## Decisions
 
@@ -3545,6 +3551,57 @@ The summary lists every decision, D1 to D74, in order, each with the status that
   and no decoration file. A build that does not use the options sees no change. An invalid value now stops the run with
   SBM3051, where no such value could be given before.
 - **Not changed**: the decoration schema, the output when the options are not used, and the package SBOM.
+
+### D75. Leaving packages out of the SBOM: named packages and the implicit framework packages
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #76). It refines D6 (the
+  classification of build-only packages). It adds SBM3052, two properties of `SbomGenerationOptions`, one item and one
+  property of the MSBuild extension and two options of `generate`, and changes no output when they are not used.
+- **Context**: A project that only points at a nuspec (a repackaged tool with a native component) has no source file,
+  yet the SDK restores `NETStandard.Library` and, beneath it, `Microsoft.NETCore.Platforms` for it. D6 records every
+  package of the restore graph, so both appear in its SBOM as build tools, although they are no part of what the package
+  ships. The workaround (`DisableImplicitFrameworkReferences` and `GenerateAssemblyInfo=false`) compiles an empty
+  assembly and warns (CS2008, CS8021).
+- **Decision**:
+  1. **Named packages.** `SbomMarkExcludePackage` items (`Include` is an id) of the MSBuild extension,
+     `--exclude-package <id>` (repeatable) of `generate`, and `SbomGenerationOptions.ExcludedPackages`. Ids are compared
+     without regard to letter case.
+  2. **Only what does not ship.** A named package is left out only when the classifier finds it build-only (D6: the
+     nuspec does not declare it or reach it, and no payload file belongs to it, and it compiles no content files). It
+     is then named in the information SBM3013, like a package that `IncludeBuildDependencies=false` leaves out. A named
+     package that ships is kept and named in the warning SBM3052, because shipped content must not vanish from an SBOM
+     through a list entry. A name that no package of the graph has is ignored without a diagnostic, so one list in a
+     `Directory.Build.props` is safe for projects that do not all have the package.
+  3. **Implicit packages.** `SbomGenerationOptions.ExcludeImplicitPackages`, `generate --exclude-implicit-packages` and
+     the property `SbomMarkExcludeImplicitPackages`. The evidence of an implicit package is the mark `autoReferenced:
+     true` of a direct dependency in `project.frameworks.<tfm>.dependencies` of the assets file, which is what the SDK
+     writes for the packages that it adds. The packages that go are the closure of the marked packages that no
+     framework lists as a reference of the project itself, minus everything that the other direct packages and projects
+     reach: the closure is needed because `Microsoft.NETCore.Platforms` is no direct dependency and has no mark, and the
+     subtraction keeps a package that a build tool of the project needs too. The rule of point 2 applies (only
+     non-shipping packages), and the automatic skip reports no SBM3052 because no package was named. An exclusion also
+     outranks a decoration that names the package to keep it (D6): the caller asked for its absence explicitly.
+  4. **Automatic default.** `SbomMarkExcludeImplicitPackages` is `true` when the property is not set, the project sets
+     `NuspecFile` and has no source file. The source files are the `Compile` items without the files that the build
+     generated below `BaseIntermediateOutputPath` and `IntermediateOutputPath` (the SDK adds the generated assembly
+     info to a project without code, so `@(Compile)` itself is never empty after a build). The outer build of a
+     multi-targeting project has no `Compile` items, so the pack target evaluates the target `_SbomMarkGetSourceItems`
+     in the inner project of each target framework. A project that sets the property decides for itself, and a project
+     that sets an intermediate path to an empty value must set it.
+  5. **Where it applies.** The library and the command line apply the options to a package, a folder and an MSI; the
+     MSBuild extension passes the items to the pack, the installer and the packages.config calls, and the property to
+     the pack call (computed) and the other two (only when the project sets it).
+- **Alternatives considered**: leaving out by `PrivateAssets` or by the `suppressParent` mark (rejected: D6 says that it
+  controls dependency flow and not shipping); leaving out only the direct implicit package and keeping its
+  dependencies (rejected: `Microsoft.NETCore.Platforms` would stay, which the issue names); a warning when the named
+  package is not in the graph (rejected: it breaks a shared list); removing a named package that ships (rejected: see
+  2); computing the default in the tool from the assets file alone (rejected: the assets file cannot tell a project
+  without source from a project with source, whereas the build can).
+- **Consequences**: The SBOM of a project that only packs a nuspec has no implicit framework package and needs no
+  workaround property. The SBOM of a project with source files, or of any call that does not use the options, is
+  unchanged. A project that has no source file and a `NuspecFile` but wants the implicit packages in its SBOM sets
+  `SbomMarkExcludeImplicitPackages` to `false`.
+- **Not changed**: the classification rules, the decoration schema, and the package SBOM of a project with source.
 
 ## Review Disposition
 

@@ -109,6 +109,43 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the <c>SbomMarkExcludePackage</c> items map to <c>--exclude-package</c>, once for each distinct id
+    ///     in a fixed order that does not depend on the order of the items, that the implicit-package property maps to its
+    ///     flag only when it is true, that nothing set gives no argument, and that a changed list changes the settings
+    ///     content, which is the input of the incremental build (decision D75).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ExcludePackageItems_MapToRepeatedOptionAndFlag()
+    {
+        // Arrange: the ids in two orders, one repeated in another letter case, and an empty one
+        var task = new SbomMarkWriteSettings
+        {
+            ExcludePackages = [new TaskItem("Microsoft.NETCore.Platforms"), new TaskItem("NETStandard.Library"), new TaskItem("netstandard.library"), new TaskItem(" ")],
+            ExcludeImplicitPackages = "true",
+        };
+        var reversed = new SbomMarkWriteSettings
+        {
+            ExcludePackages = [new TaskItem("NETStandard.Library"), new TaskItem("Microsoft.NETCore.Platforms")],
+            ExcludeImplicitPackages = "true",
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.ExcludePackages = [new TaskItem("Other.Package")];
+        var changed = task.BuildContent(null);
+
+        // Assert
+        Assert.Equal(
+            ["--exclude-package", "Microsoft.NETCore.Platforms", "--exclude-package", "NETStandard.Library", "--exclude-implicit-packages"],
+            arguments);
+        Assert.Equal(arguments, reversed.BuildArguments());
+        Assert.NotEqual(content, changed);
+        Assert.Empty(new SbomMarkWriteSettings { ExcludePackages = [], ExcludeImplicitPackages = "false" }.BuildArguments());
+        Assert.Empty(new SbomMarkWriteSettings { ExcludeImplicitPackages = string.Empty }.BuildArguments());
+    }
+
+    /// <summary>
     ///     Proves that several decoration files and several variable files map to repeated options in their order, and
     ///     that the variable files come before the single variables (decision D37).
     /// </summary>

@@ -908,6 +908,40 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the package exclusions arrive through a response file, as the MSBuild task passes them to the real tool
+    ///     process: the build-only package that is named is left out of the SBOM, a named package that ships is kept with
+    ///     the warning SBM3052, and the run still succeeds (decision D75).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_ExcludePackages_ThroughResponseFile_LeavesBuildOnlyPackageOut()
+    {
+        // Arrange: a build-only analyzer and Fixture.Dep, which the nuspec declares
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path).WithBuildOnlyAnalyzer();
+        var output = folder.Combine("sbom");
+        var responseFile = folder.Combine("exclude.rsp");
+        File.WriteAllLines(
+            responseFile,
+            [
+                "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder,
+                "--timestamp", GenerationFixture.Timestamp, "--output", output,
+                "--exclude-package", "Fixture.Analyzer", "--exclude-package", "Fixture.Dep", "--exclude-implicit-packages"
+            ]);
+
+        // Act
+        var exitCode = Runner.Run(out var text, "dotnet", _dllPath, $"@{responseFile}");
+
+        // Assert
+        Assert.True(exitCode == 0, text);
+        using var cdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        var names = cdx.RootElement.GetProperty("components").EnumerateArray().Select(c => c.GetProperty("name").GetString()).ToList();
+        Assert.DoesNotContain("Fixture.Analyzer", names);
+        Assert.Contains("Fixture.Dep", names);
+        Assert.Contains("warning SBM3052:", text, StringComparison.Ordinal);
+        Assert.Contains("SBM3013", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that a project license that arrives through a response file, as the MSBuild task passes it to the real tool
     ///     process, is applied to the sibling project with its percent-encoded license file path (which holds a
     ///     semicolon), while the package keeps its own license (decision D68).

@@ -103,3 +103,44 @@ sections:
                   - PayloadOwnership_BundledToolNamedByPackageId_OwnsItsAssembliesUnderItsFileName
                   - PayloadOwnership_BundledToolWithCustomAssemblyName_IsFoundInItsProjectFile
                   - PayloadOwnership_BundledToolListedByProjectFileName_IsPublished
+
+              - id: SbomMarkCore-DependencyClassifier-ExcludedPackages
+                title: >-
+                  The DependencyClassifier class shall leave a package whose id the exclusion list names, without regard
+                  to letter case, out of the SBOM when no payload file belongs to it and no package that ships depends
+                  on it, name it in the information SBM3013 like a build-only package that the caller does not want,
+                  ignore a name that no package of the graph has, and change nothing when the list is empty.
+                justification: |
+                  A project must be able to name a package that it knows is no part of what it ships, and a list that is
+                  shared by several projects must not fail for a package that only some of them have (decision D75, see
+                  the Design Decisions document).
+                tests:
+                  - DependencyClassifier_Classify_ExcludedPackages_LeavesNamedBuildOnlyPackagesOut
+                  - DependencyClassifier_Classify_NoExclusion_RecordsImplicitPackages
+
+              - id: SbomMarkCore-DependencyClassifier-ExcludedPackagesShipped
+                title: >-
+                  The DependencyClassifier class shall keep a package that the exclusion list names and that ships (the
+                  nuspec declares it or reaches it through a dependency, or a payload file belongs to it) in the SBOM
+                  and report it in one warning SBM3052, and shall leave the other named packages out.
+                justification: |
+                  Shipped content must not vanish from the SBOM because of a list entry (decision D75).
+                tests:
+                  - DependencyClassifier_Classify_ExcludedPackageThatShips_KeptWithSbm3052
+
+              - id: SbomMarkCore-DependencyClassifier-ImplicitPackages
+                title: >-
+                  The DependencyClassifier class shall, when the caller asks to leave out the implicit packages, leave
+                  out the packages that the SDK adds to the project (the restore data marks them as auto-referenced)
+                  and what only they bring, name them in SBM3013 and report no warning, and shall keep a package that
+                  a reference of the project also brings, that the project references itself in any target framework
+                  or that ships.
+                justification: |
+                  The closure matters: Microsoft.NETCore.Platforms is no direct dependency, it only comes with
+                  NETStandard.Library, yet it must go with it, while a package that a build tool of the project needs
+                  too must stay (decision D75).
+                tests:
+                  - DependencyClassifier_Classify_ExcludeImplicitPackages_LeavesOutTheImplicitClosure
+                  - DependencyClassifier_Classify_ExcludeImplicitPackages_PackageAlsoReachedByAnExplicitReference_Stays
+                  - DependencyClassifier_Classify_ExcludeImplicitPackages_ReferencedExplicitlyToo_Stays
+                  - DependencyClassifier_Classify_ExcludeImplicitPackages_PackageThatShips_Stays

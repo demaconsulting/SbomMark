@@ -35,7 +35,10 @@ subject itself becomes or updates a node: its key is the lowercase id and the no
 assembly names accumulate, its children are the dependencies that the same target holds, and its package metadata is
 resolved from the trusted folders (SBM3003 when missing). A node is *direct* when the packaged project references it:
 a package that the framework lists, or, when the file has no direct information, a package that nothing else depends
-on; a project that the restore data names, or that nothing else depends on. A project reference adds the names of its
+on; a project that the restore data names, or that nothing else depends on. A package that the framework lists is also
+marked as added by the SDK (`AutoReferenced`, when `ImplicitPackages` lists it) or as referenced by the project itself
+(`ExplicitReference`), per bound target, which the classifier uses to leave out the implicit packages on request
+(decision D75). A project reference adds the names of its
 output assemblies to the own assemblies.
 
 The file of a bundled project (`Bundled`, decision D47) gets a node of the project, which owns `{name}.dll`,

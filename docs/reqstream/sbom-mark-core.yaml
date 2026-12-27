@@ -336,6 +336,23 @@ sections:
           - SbomMarkCore_Generate_Default_IncludesBuildDependencies
           - SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013
 
+      - id: SbomMarkCore-System-ExcludePackages
+        title: >-
+          The library shall leave the packages that the caller names, and the implicit framework packages of the project
+          when the caller asks, out of the SBOM of a package, a folder or an installer when they do not ship, so that
+          the SBOM of a project that only packs a nuspec has no implicit framework package, and shall leave the SBOM of
+          every other call unchanged.
+        tags: [system]
+        justification: |
+          A repackaged tool is packed by a project that only points at a nuspec, and the packages that the SDK adds to
+          such a project (NETStandard.Library and Microsoft.NETCore.Platforms) are not part of what it ships; the
+          alternative is a workaround that compiles an empty assembly. A package that ships is never hidden. The rule is
+          decision D75 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Generation-ExcludePackages
+        tests:
+          - SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages
+
       - id: SbomMarkCore-System-ProjectReferences
         title: >-
           The library shall list a packable project reference that becomes a package dependency as a NuGet dependency

@@ -406,6 +406,13 @@ packages. This scenario is tested by `SbomMarkCore_Generate_Default_IncludesBuil
 one SBM3013 information diagnostic names them. This scenario is tested by
 `SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013`.
 
+**SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages**: The pack-only project is
+generated with and without `ExcludeImplicitPackages` and each document is written in both formats: the default lists
+`NETStandard.Library` and `Microsoft.NETCore.Platforms` in CycloneDX and in SPDX, the option leaves both out of both
+formats, the build tool that the project references itself stays, and one SBM3013 information names what was left out.
+This scenario is tested by `SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages`
+(decision D75).
+
 **SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion**: A packable project reference is a
 NuGet dependency with the version that was built. This scenario is tested by
 `SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion`.

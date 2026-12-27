@@ -275,6 +275,7 @@ internal sealed class PackageFixture : IDisposable
         /// <param name="suppress">True for <c>PrivateAssets=all</c> (<c>suppressParent</c>).</param>
         /// <param name="compiles">True when the package has content files that are compiled in.</param>
         /// <param name="frameworks">The target frameworks that list the package; all by default.</param>
+        /// <param name="autoReferenced">True when the SDK adds the package (<c>autoReferenced</c> of the direct dependency).</param>
         /// <returns>This builder.</returns>
         public AssetsBuilder Package(
             string id,
@@ -284,9 +285,13 @@ internal sealed class PackageFixture : IDisposable
             bool direct = false,
             bool suppress = false,
             bool compiles = false,
-            string[]? frameworks = null)
+            string[]? frameworks = null,
+            bool autoReferenced = false)
         {
-            _entries.Add(new Entry(id, version, false, files ?? [], dependencies ?? new Dictionary<string, string>(), direct, suppress, compiles, frameworks ?? _frameworks));
+            _entries.Add(new Entry(id, version, false, files ?? [], dependencies ?? new Dictionary<string, string>(), direct, suppress, compiles, frameworks ?? _frameworks)
+            {
+                AutoReferenced = autoReferenced,
+            });
             return this;
         }
 
@@ -353,9 +358,18 @@ internal sealed class PackageFixture : IDisposable
                     target[entry.Id + "/" + entry.Version] = entry.ToTarget();
                     if (entry.Direct && !entry.IsProject)
                     {
-                        dependencies[entry.Id] = entry.Suppress
-                            ? new Dictionary<string, object> { ["target"] = "Package", ["version"] = "[" + entry.Version + ", )", ["suppressParent"] = "All" }
-                            : new Dictionary<string, object> { ["target"] = "Package", ["version"] = "[" + entry.Version + ", )" };
+                        var dependency = new Dictionary<string, object> { ["target"] = "Package", ["version"] = "[" + entry.Version + ", )" };
+                        if (entry.Suppress)
+                        {
+                            dependency["suppressParent"] = "All";
+                        }
+
+                        if (entry.AutoReferenced)
+                        {
+                            dependency["autoReferenced"] = true;
+                        }
+
+                        dependencies[entry.Id] = dependency;
                     }
                     else if (entry.Direct)
                     {
@@ -474,6 +488,9 @@ internal sealed class PackageFixture : IDisposable
 
             /// <summary>Gets the target frameworks that list the entry.</summary>
             public string[] Frameworks { get; }
+
+            /// <summary>Gets whether the SDK adds the entry (<c>autoReferenced</c>).</summary>
+            public bool AutoReferenced { get; init; }
 
             /// <summary>
             ///     Creates the target entry.

@@ -8,8 +8,9 @@
 files to the dependencies that contain them (decisions D6 and D28). Its single responsibility is to answer, for each
 node of the graph: does it ship, with which scope, which payload files belong to it, and is it recorded in the SBOM.
 
-The unit is in `DependencyClassifier.cs`, which also holds the enumeration `ProjectRole` and the class
-`DependencyNode`.
+The unit is in `DependencyClassifier.cs`, which also holds the enumeration `ProjectRole`, the classes `DependencyNode`
+and the records `BuildOnlyPolicy` (which build-only packages stay) and `ExclusionPolicy` (which packages the caller
+leaves out, decision D75).
 
 #### Data Model
 
@@ -22,7 +23,9 @@ id is published in the same release), `BundledInternal` (its assembly is in the 
 and completed here: `Key` (lowercase id and normalized version), `Id`, `Version` (normalized), `Library` (the
 `AssetsLibrary`), `IsProject`, `CompilesContent`, `AssemblyNames` (the assembly file names of a project), `Frameworks`
 (the target frameworks of the bindings that use it), `Children` (the keys of the nodes that it depends on), `Direct`
-(the packaged project references it directly), `Metadata` (the package folder data, or null), and the results `Role`,
+(the packaged project references it directly), `AutoReferenced` and `ExplicitReference` (a restore framework lists it as
+a direct dependency that the SDK adds, or that the project references itself; decision D75), `Metadata` (the package
+folder data, or null), and the results `Role`,
 `Scope` (`DependencyScope`: runtime, build or development), `Embedded` (compiled in as source), `Files` (the payload
 files that belong to it), `MatchedFiles` (the package files that matched them), `Included` (recorded in the SBOM), and
 the members that the detectors of package lists use (decision D35): `ShipsByDeclaration` (a direct entry that is not a
@@ -39,7 +42,9 @@ thread-safe.
 
 - *Parameters*: `SortedDictionary<string, DependencyNode> nodes`; `PayloadContent payload`; `ISet<string> declaredIds` —
   the package ids that the nuspec declares; `ISet<string> publishedProjects` — the package ids published in the same
-  release; `bool includeBuildDependencies`; `DiagnosticList diagnostics` — receives SBM3013 and SBM3039.
+  release; `BuildOnlyPolicy policy` — which build-only packages stay in the SBOM; `DiagnosticList diagnostics` —
+  receives SBM3013, SBM3039 and SBM3052; `FileAccessReport? access`; `ExclusionPolicy? exclusions` — the package ids
+  that the caller names and whether to leave out the implicit packages (none by default).
 - *Returns*: `void`; the nodes carry the result.
 - *Preconditions*: The nodes hold the graph of all bindings.
 - *Postconditions*: Every node has a scope, a role (projects), its payload files and its inclusion.
@@ -63,8 +68,19 @@ The evidence order for a package is:
    embedded source (property `sbommark:linkage=embedded-source`).
 4. **Build-only**: every other package is build-only. It has the Development scope when its own evidence marks it as a
    development dependency, the Build scope when it brings `build/`, `buildTransitive/`, `analyzers/` or `tools/` assets
-   and the Development scope otherwise. It is recorded only when
-   `includeBuildDependencies` is true; otherwise it is left out and its id is named in one SBM3013 diagnostic.
+   and the Development scope otherwise. It is recorded only when the `BuildOnlyPolicy` keeps it (the caller wants build
+   dependencies, or a decoration names the package); otherwise it is left out and its id is named in one SBM3013
+   diagnostic.
+
+**Exclusion** (decision D75). The caller can name packages (`ExclusionPolicy.Ids`, compared without regard to letter
+case) and ask to leave out the implicit framework packages (`ExcludeImplicit`). Both apply only to a package that is
+build-only by the evidence above: such a package is not recorded, even when a decoration names it, and its id is named
+in the same SBM3013 diagnostic. A named package that ships (rules 1 to 3) is kept and its id is named in one SBM3052
+warning (sorted, one diagnostic); a name that no package of the graph has is ignored. The implicit packages are the
+closure of the nodes that a restore framework lists as `autoReferenced` and no restore framework lists as a reference of
+the project itself (`AutoReferenced` and not `ExplicitReference`), minus everything that the other direct packages and
+projects reach (`Direct` or `ExplicitReference`, the closure over `Children`), so a package that a build tool of the
+project also needs stays. The automatic case reports no SBM3052, because the caller did not name a package.
 
 A package that ships also gets its **linkage** (decision D36; see decision D42 for the exact rules): `dynamic` with the
 basis `payload` when a shared library of a native folder matches a payload file; without a payload match `static` for a
@@ -91,8 +107,9 @@ Each payload file is claimed by at most one node, in the order of the node keys.
 
 #### Error Handling
 
-- The unit only reports SBM3013 (information, one per left-out package id, sorted) and SBM3039 (information, the
-  packages whose linkage was inferred). It throws nothing for bad evidence: a package whose folder is missing has no
+- The unit only reports SBM3013 (information, one per left-out package id, sorted), SBM3039 (information, the
+  packages whose linkage was inferred) and SBM3052 (warning, one diagnostic that names the packages that the exclusion
+  list names and that ship). It throws nothing for bad evidence: a package whose folder is missing has no
   files to match and is classified by the other rules.
 - An unreadable file of a package folder propagates as an I/O exception, which `SbomGenerator.Generate` wraps as
   SBM9001.

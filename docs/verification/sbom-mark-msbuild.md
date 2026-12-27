@@ -476,6 +476,32 @@ scenario is tested by `SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsN
 tool's message that the value must be warn, error or ignore (decision D69). This scenario is tested by
 `SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool`.
 
+**SbomMarkMsbuild_Pack_CodelessNuspecProject_OmitsImplicitFrameworkPackages**: The `NativeTool` fixture (a
+`netstandard2.0` project with a `NuspecFile` and no source file, without `DisableImplicitFrameworkReferences` or
+`GenerateAssemblyInfo`) is really packed with the packed extension. Its embedded CycloneDX has neither
+`NETStandard.Library` nor `Microsoft.NETCore.Platforms`, still has the SbomMark package that the project references
+itself, and the pack output has neither CS2008 nor CS8021. This scenario is tested by the test of the same name
+(decision D75).
+
+**SbomMarkMsbuild_Pack_NuspecProjectWithSource_KeepsImplicitPackages**: The same project with one source file keeps both
+implicit packages, so the SBOM of an existing project does not change. This scenario is tested by the test of the same
+name.
+
+**SbomMarkMsbuild_Pack_ExcludeImplicitPackagesProperty_OverridesTheDetection**:
+`-p:SbomMarkExcludeImplicitPackages=false` keeps the implicit packages of the project without source, and `true` leaves
+them out of the project with source. This scenario is tested by the test of the same name (a theory).
+
+**SbomMarkMsbuild_Pack_ExcludePackageItem_LeavesNamedPackagesOut**: A `Directory.Build.props` with
+`SbomMarkExcludePackage` items for both implicit packages and for a name that no package has leaves the two out of the
+SBOM of the project with source, ignores the other name, and keeps the SbomMark package. This scenario is tested by the
+test of the same name.
+
+**SbomMarkMsbuild_Pack_MultiTargetNuspecProject_DetectsCodeInTheOuterBuild**: The fixture with
+`TargetFrameworks=netstandard2.0;net10.0`, which packs in the outer build where no `Compile` item exists, leaves the
+implicit packages out without source files and keeps them with one, because the pack target asks the inner projects.
+This scenario is tested by the test of the same name (a theory). The package tests run against the packed extension
+(`build.ps1` packs it into `test/packages` first); a run that skips them is no evidence.
+
 **SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance**: The `Direct` fixture gets an
 `SbomMarkConclude` item for the SbomMark package (the one component of its graph) through a `Directory.Build.props`,
 with the license `Apache-2.0` and a reason with `;`, `&` and `%`, once without and once with the resolved version. The

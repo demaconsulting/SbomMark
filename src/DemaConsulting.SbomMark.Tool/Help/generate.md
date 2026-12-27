@@ -75,7 +75,7 @@ project, and the local NuGet package folders.
 **Inputs.** `--nupkg <file>` names the package. Each `--assets` value
 binds a `project.assets.json` to the target frameworks the package is
 built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>][;bundled]`. Repeat the option for
-more files. Quote the value, because `;` ends a shell command. Without `tfm=` a package is an error.
+more files. Quote the value, because `;` ends a shell command.
 
 **Output.** `--output <folder>` (default: the current folder) receives
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
@@ -83,8 +83,8 @@ more files. Quote the value, because `;` ends a shell command. Without `tfm=` a 
 shows. The same inputs and the same time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files ([[#embed]]), and `--embed-notices`
-adds the third-party notices. A signed package is refused, so embed before you
-sign. `--report-file` and `--notices-file` write the dependency report and the notices, with the `--report-*` options
+adds the third-party notices. A signed package is refused: embed before you sign. `--report-file` and `--notices-file`
+write the dependency report and the notices, with the `--report-*` options
 `group`, `dependencies`, `third-party-only`, `build-dependencies` and `purl`, `--depth` (the report) and
 `--notices-depth`.
 
@@ -102,7 +102,8 @@ the project that the folder was published from (a single-file publish needs it f
 
 **Dependencies.** `--published-project <id>[=<version>]` (repeatable) names the projects published in the same
 release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and
-development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
+development-only packages. `--exclude-package <id>` (repeatable) and `--exclude-implicit-packages` leave out
+packages that do not ship. `--conclude-from-declared` copies the declared license of a third-party package to its
 concluded license. Reviewed: `--conclude-license`, `declared=` (`input-sbom`).
 `--project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or `file=<path>`; repeatable, percent-encoded) states the
 license of a project of the build that is published in the release (else `SBM3004`); add `&decoration=<path>` for its
@@ -116,7 +117,7 @@ name is `SBM3024`.
 `--trust-assets-package-folders` trusts it.
 
 **Decoration.** `--decoration <file>` (repeatable, applied in order) adds what the build cannot know, such as a bundled
-binary or a license conclusion. `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give its
+binary. `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give its
 `${name}` variables; [[#decoration]] shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]`
 merges another tool's SBOM (topic `input-sbom`).
 
@@ -126,8 +127,8 @@ Components that do not ship are skipped (`SBM7307`; `--conformance-include-exclu
 `--upstream-conformance warn|error|ignore`: the gate of upstream findings (see `check`).
 
 **Identity.** `--timestamp` sets the creation time; `--deterministic-timestamp` takes NuGet's `DeterministicTimestamp`
-when `--timestamp` is not given. `--namespace-base <uri>` sets the base of the SPDX namespace, and `--random-identity`
-uses random identifiers.
+when `--timestamp` is not given. `--namespace-base <uri>` sets the SPDX namespace base, `--random-identity` uses random
+identifiers.
 
 **Diagnostics.** Every finding has a code and a severity, one line each; an error exits 1. `--msbuild-diagnostics`
 prints `SbomMark : <severity> <code>: <message>` for MSBuild ([[#msbuild-format]]).

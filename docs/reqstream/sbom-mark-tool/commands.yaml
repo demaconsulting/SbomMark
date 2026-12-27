@@ -389,6 +389,21 @@ sections:
             tests:
               - CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected
 
+          - id: SbomMarkTool-Commands-ExcludePackages
+            title: >-
+              The Commands subsystem shall let the generate command leave the packages that `--exclude-package` names,
+              and the implicit framework packages when `--exclude-implicit-packages` is given, out of the SBOMs of a
+              package, a folder or an installer when they do not ship, and leave the SBOMs unchanged when neither is
+              given.
+            justification: |
+              A project that only packs a nuspec has no use for the packages that the SDK adds to it, and the command
+              line carries the choice for packages that are packed by hand and for the MSBuild extension alike (decision
+              D75, see the Design Decisions document).
+            children:
+              - SbomMarkTool-GenerateCommand-ExcludePackages
+            tests:
+              - CommandsSubsystem_Generate_ExcludePackages_LeavesThemOutAndKeepsTheRest
+
           - id: SbomMarkTool-Commands-ProjectLicense
             title: >-
               The Commands subsystem shall let the generate command state the license of a project of the same build

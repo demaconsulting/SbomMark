@@ -9,7 +9,7 @@ package SbomMarkCore_DependencyClassifier {
     private import SbomMarkCore_SbomModel::*;
 
     part def DependencyClassifier {
-        doc /* Classifies every package and project of the restore graph from evidence (shipped, build-time or development-only), decides the role of each project reference, infers how a package that ships is linked, and assigns the payload files to the dependencies that contain them. */
+        doc /* Classifies every package and project of the restore graph from evidence (shipped, build-time or development-only), decides the role of each project reference, infers how a package that ships is linked, and assigns the payload files to the dependencies that contain them, and leaves out the packages that the caller names and the implicit framework packages of the SDK when they do not ship. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/DependencyClassifier.cs");

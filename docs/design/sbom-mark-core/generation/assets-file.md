@@ -32,8 +32,8 @@ parses and compares NuGet versions and version ranges for the engine's graph and
   D51).
 - `PackageFolders`: `List<string>` — the package folders that hold the restored packages.
 - `Libraries`: `Dictionary<string, AssetsLibrary>` — by `name/version`, case-insensitive.
-- Private tables: the targets by raw key (`net10.0` or `net10.0/win-x64`), and the direct packages and direct project
-  references per framework alias.
+- Private tables: the targets by raw key (`net10.0` or `net10.0/win-x64`), and the direct packages, the implicit
+  packages (`autoReferenced`) and the direct project references per framework alias.
 
 **NuGetVersion**: `sealed class` — a NuGet version of up to four numeric parts, release labels and build metadata.
 The normalized form has three numeric parts (a fourth only when it is not zero), keeps the release labels and drops the
@@ -68,6 +68,11 @@ The framework is compared in its short form, so `.NETCoreApp,Version=v8.0` and `
 
 **DirectPackages** and **DirectProjects**: Return the ids of the packages and the names of the projects that the
 packaged project references directly for a framework (an empty list when the file has no information).
+
+**ImplicitPackages**: Returns the ids of the direct packages that the restore data marks `autoReferenced: true` for a
+framework: the packages that the SDK adds to the project (`NETStandard.Library` of a `netstandard2.0` project; the
+package that it depends on, `Microsoft.NETCore.Platforms`, is no direct dependency and has no mark). The result is a
+subset of `DirectPackages`; a mark that is not the JSON `true` is no mark (decision D75).
 
 **NormalizeFramework**: Converts a long target framework name to its short folder form (`netstandard2.0`, `net48`,
 `net8.0`, `netcoreapp3.1`), and lowercases a name that is already short. The native framework has one name

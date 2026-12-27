@@ -77,6 +77,11 @@ immutable or init-only data.
   extension (`SbomMarkDetectors`) set `Detectors` and never load a plugin, because decision D31 leaves the loading of
   third-party detectors open and this step adds no assembly loading.
 - `IncludeBuildDependencies`: `bool`, default true [D6].
+- `ExcludedPackages`: `IReadOnlyList<string>` — the ids of packages that are left out of the SBOM when they do not ship
+  (compared without regard to letter case; a snapshot, a null list is an `ArgumentNullException`).
+  `ExcludeImplicitPackages`: `bool`, default false — leaves out the packages that the SDK adds to the project and what
+  only they bring. A package that ships is kept and the warning SBM3052 names it; a name that no package has is ignored
+  [D75].
 - `ConcludeFromDeclared`: `bool`, default false [D23].
 - `LicenseConclusions`: `IReadOnlyList<SbomLicenseConclusion>` — the reviewed license conclusions of single packages
   (decisions D54 and D55), each with `PackageId`, an optional `Version` (a version, which is exactly that version, or a

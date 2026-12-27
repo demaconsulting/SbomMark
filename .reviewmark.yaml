@@ -1117,6 +1117,7 @@ reviews:
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/SiblingLicenses/**"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackagesConfig/*"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackageReferenceNative/*"
+      - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/NativeTool/**"
 
   # SbomMarkMsbuild - SbomMarkTask
   - id: SbomMarkMsbuild-SbomMarkTask

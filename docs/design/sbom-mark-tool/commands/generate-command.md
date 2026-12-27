@@ -53,7 +53,10 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   rejected: the command passes the selection through and the generator ignores a detector that cannot apply to it (the
   nuspec, or the restore graph without `--assets`),
   continues and writes both SBOMs with the warning SBM3028 (decisions D31, D41 and D45);
-- `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
+- `--build-dependencies include|exclude` (default `include`), `--exclude-package <id>` (repeatable) and the flag
+  `--exclude-implicit-packages` (`SbomGenerationOptions.ExcludedPackages` and `ExcludeImplicitPackages`, decision D75: a
+  package that does not ship is left out and named in SBM3013, one that ships is kept with the warning SBM3052; both
+  apply to a package, a folder and an MSI), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
   command prints), and the flag `--conformance-include-excluded` (`SbomGenerationOptions.ConformanceIncludeExcluded`,

@@ -73,6 +73,8 @@ temporary folder (see *Generation Verification*).
   - `PublishedProjects`: the package ids of the projects published in the same release, each optionally `id=version`
     [D28, D47];
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
+  - `ExcludedPackages` (package ids, compared without regard to case) and `ExcludeImplicitPackages` (default `false`):
+    packages that are left out of the SBOM when they do not ship [D75];
   - `LicenseConclusions`: the reviewed license conclusions of single packages, applied after the engine and before the
     decoration [D54];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
@@ -102,10 +104,12 @@ complete catalog.
   (the format reader warned while reading it), SBM3036 (a `packages.config` file or the folder of its packages could not
   be used completely), SBM3037 (the folder of a package holds another version than the file lists), SBM3046 (a reviewed
   license conclusion names a version or version range that the graph does not resolve and was not applied), SBM3047 (a
-  reviewed conclusion names a package that is not in the graph) and SBM3049 (a reviewed conclusion whose declared
-  license the package no longer declares was not applied).
+  reviewed conclusion names a package that is not in the graph), SBM3049 (a reviewed conclusion whose declared
+  license the package no longer declares was not applied) and SBM3052 (a package that the exclusion list names ships, so
+  it was kept).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license unresolved, for a build-only or development
-  component), SBM3013 (build-only packages left out because `IncludeBuildDependencies` is off, names listed), SBM3031
+  component), SBM3013 (build-only packages left out because `IncludeBuildDependencies` is off, or because the exclusion
+  list or `ExcludeImplicitPackages` names them, names listed), SBM3031
   (components of the SBOMs of dependencies left out, counted apart: the build-only ones, and the ones that no edge of
   the SBOM reaches from its root), SBM3050 (components that only such an SBOM lists were kept and labeled
   `upstream-asserted`, decision D69), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018
@@ -268,10 +272,13 @@ attribution stay in the engine and work on the combined model.
      `embedded-source` for headers and nothing compiled (basis `package-content`); SBM3039 counts the packages;
    - all others are build-time or development-only: they are recorded with Build scope when they bring build,
      buildTransitive, analyzers or tools assets, and with Development scope otherwise, when `IncludeBuildDependencies`
-     is on, which is the default. When it is off, they are left out and named in one information diagnostic
-     (SBM3013). A decoration reclassifies a component (PR 7), and a decoration override that names a left-out package
-     by purl (or by name with a `scope`), or a relationship that names it by `purl:`, keeps that package in the SBOM so
-     that the decoration can promote it to shipped;
+     is on, which is the default. When it is off, they are left out and named in one information diagnostic (SBM3013).
+     The caller can also name packages (`ExcludedPackages`) and ask to leave out the implicit framework packages that
+     the SDK adds (`ExcludeImplicitPackages`): a build-only package that is named, or that only the implicit packages
+     bring, is left out and named in the same SBM3013, a named package that ships is kept with the warning SBM3052, and
+     a name that no package has is ignored (decision D75). A decoration reclassifies a component (PR 7), and a
+     decoration override that names a left-out package by purl (or by name with a `scope`), or a relationship that names
+     it by `purl:`, keeps that package in the SBOM so that the decoration can promote it to shipped;
    - packages reached through project references are part of the same graph, so assemblies bundled through
      `ProjectReference`s are classified like any other package (the ApiMark 0.6.1 finding);
    - a project reference is a packable dependency when its id is in the nuspec dependencies, a bundled project when
@@ -553,7 +560,8 @@ The subsystem has nineteen units. Each has its own design document, which this s
 - **DependencyClassifier** (see *DependencyClassifier Design*): applies the evidence rules of step 7 (flow,
   bundled-file hash match, compiled-in content files, else build-only), infers the linkage of a package that ships,
   decides the role of each project reference, and
-  assigns the payload files to the dependencies that contain them. It reports SBM3013 and SBM3039.
+  assigns the payload files to the dependencies that contain them, and leaves out the packages that the caller excludes
+  (decision D75). It reports SBM3013, SBM3039 and SBM3052.
 - **DependencyGraphStage** (see *DependencyGraphStage Design*): the half of generation that both engines share: the
   classification, the components of the nodes, the files, the relationships, the attribution of binaries (SBM3016) and
   the detectors that run after the classification.

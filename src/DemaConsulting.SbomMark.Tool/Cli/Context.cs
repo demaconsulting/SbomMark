@@ -346,13 +346,13 @@ internal sealed class Context : IDisposable
                         "--report-group", "--report-dependencies", "--notices-depth",
                         "--folder", "--subject-name", "--subject-version", "--subject-license", "--subject-purl", "--subject-url", "--msi", "--fallback-folder",
                         "--packages-config", "--packages-dir", "--input-sbom", "--variable-file", "--conclude-license",
-                        "--project-license", "--upstream-conformance"
+                        "--project-license", "--upstream-conformance", "--exclude-package"
                     },
                     new HashSet<string>(StringComparer.Ordinal)
                     {
                         "--random-identity", "--conclude-from-declared", "--embed", "--embed-notices", "--msi-payload",
                         "--report-third-party-only", "--report-build-dependencies", "--report-purl", "--trust-assets-package-folders",
-                        "--conformance-include-excluded"
+                        "--conformance-include-excluded", "--exclude-implicit-packages"
                     }),
                 ["report"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--title", "--group", "--dependencies" },

@@ -694,6 +694,20 @@ sections:
           - SbomMarkTool-Commands-ConcludeLicense
         tests:
           - SbomMarkTool_Generate_ConcludeLicense_ThroughResponseFile_AppliedOrRejected
+      - id: SbomMarkTool-System-GenerateExcludePackages
+        title: >-
+          The tool shall let the generate command leave the packages that --exclude-package names, and the implicit
+          framework packages when --exclude-implicit-packages is given, out of the SBOMs that it writes when they do not
+          ship, also when the options arrive through a response file, and shall report a named package that ships with
+          the warning SBM3052.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the tool out of process with a response file, so the exclusions must survive that
+          path, and shipped content must never vanish from an SBOM (decision D75, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-ExcludePackages
+        tests:
+          - SbomMarkTool_Generate_ExcludePackages_ThroughResponseFile_LeavesBuildOnlyPackageOut
       - id: SbomMarkTool-System-GenerateProjectLicense
         title: >-
           The tool shall let the generate command state the license of a project of the same build that is published in

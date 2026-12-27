@@ -78,6 +78,10 @@ DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.get -> stri
 DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.IncludeBuildDependencies.get -> bool
 DemaConsulting.SbomMark.SbomGenerationOptions.IncludeBuildDependencies.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludedPackages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludedPackages.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludeImplicitPackages.get -> bool
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludeImplicitPackages.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.ManufacturerUrl.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.ManufacturerUrl.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.NamespaceBase.get -> string?

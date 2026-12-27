@@ -64,6 +64,20 @@ sections:
                   - GenerateCommand_Run_ConcludeLicenseInvalidStaleUnused_ReportsCodes
                   - GenerateCommand_Run_ConcludeLicenseDeclaredChangedOrInvalid_ReportsCodes
 
+              - id: SbomMarkTool-GenerateCommand-ExcludePackages
+                title: >-
+                  The GenerateCommand class shall pass each `--exclude-package` value to the generator as a package that
+                  is left out of the SBOM when it does not ship, and `--exclude-implicit-packages` as the request to
+                  leave out the implicit framework packages, for a package, a folder and an installer alike, so that a
+                  build-only package that is named, or that the restore data marks as added by the SDK, is not in the
+                  written SBOMs, and report a named package that ships with the warning SBM3052 without failing the
+                  command.
+                justification: |
+                  A project that only packs a nuspec has no use for the packages that the SDK adds to it, and the
+                  command line is what the MSBuild extension runs (decision D75, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_ExcludePackageAndExcludeImplicitPackages_ReachGenerator
+
               - id: SbomMarkTool-GenerateCommand-ProjectLicense
                 title: >-
                   The GenerateCommand class shall pass each `--project-license` value to the generator as the license of

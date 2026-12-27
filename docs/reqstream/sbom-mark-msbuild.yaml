@@ -627,6 +627,29 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool
 
+      - id: SbomMarkMsbuild-System-ExcludePackages
+        title: >-
+          SbomMarkMsbuild shall leave the packages that the SbomMarkExcludePackage items name out of the SBOMs when they
+          do not ship, and shall leave the implicit framework packages of the SDK out of the SBOMs of a project that
+          packs a NuspecFile and has no source file (single-targeted or multi-targeted), or of any project when the
+          SbomMarkExcludeImplicitPackages property is true, without a workaround property and without a warning from the
+          build, and shall leave the SBOMs of a project with source files unchanged.
+        tags: [system]
+        justification: |
+          A repackaged tool is packed by a project that only points at a nuspec. NETStandard.Library and
+          Microsoft.NETCore.Platforms are implicit framework references of such a project and no shipped content, and
+          the workaround (DisableImplicitFrameworkReferences and GenerateAssemblyInfo=false) compiles an empty assembly
+          and warns. The source files are decided on the evaluated project, the inner project of each target framework
+          for a multi-targeting one (decision D75, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ExcludePackages
+        tests:
+          - SbomMarkMsbuild_Pack_CodelessNuspecProject_OmitsImplicitFrameworkPackages
+          - SbomMarkMsbuild_Pack_NuspecProjectWithSource_KeepsImplicitPackages
+          - SbomMarkMsbuild_Pack_ExcludeImplicitPackagesProperty_OverridesTheDetection
+          - SbomMarkMsbuild_Pack_ExcludePackageItem_LeavesNamedPackagesOut
+          - SbomMarkMsbuild_Pack_MultiTargetNuspecProject_DetectsCodeInTheOuterBuild
+
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-
           SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or

@@ -160,6 +160,27 @@ sections:
               - GenerationSubsystem_BuildDependencies_DefaultIncluded
               - GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013
 
+          - id: SbomMarkCore-Generation-ExcludePackages
+            title: >-
+              The Generation subsystem shall leave out of the SBOM the packages that the caller names and, when the
+              caller asks, the implicit framework packages that the SDK adds to the project, only when they do not ship,
+              name them in the information SBM3013, keep a named package that ships and warn with SBM3052, ignore a name
+              that no package has, and leave the SBOM unchanged when neither is given.
+            justification: |
+              A project that only packs a nuspec gets NETStandard.Library and Microsoft.NETCore.Platforms from the SDK,
+              which are no part of what it ships, and a workaround that compiles an empty assembly warns. The caller
+              must be able to leave such packages out, without ever hiding a package that ships (decision D75, see the
+              Design Decisions document).
+            children:
+              - SbomMarkCore-AssetsFile-ImplicitPackages
+              - SbomMarkCore-DependencyClassifier-ExcludedPackages
+              - SbomMarkCore-DependencyClassifier-ExcludedPackagesShipped
+              - SbomMarkCore-DependencyClassifier-ImplicitPackages
+            tests:
+              - DependencyClassifier_Classify_NoExclusion_RecordsImplicitPackages
+              - DependencyClassifier_Classify_ExcludedPackages_LeavesNamedBuildOnlyPackagesOut
+              - DependencyClassifier_Classify_ExcludeImplicitPackages_LeavesOutTheImplicitClosure
+
           - id: SbomMarkCore-Generation-ProjectReferences
             title: >-
               The Generation subsystem shall classify each project reference as a package dependency, a bundled

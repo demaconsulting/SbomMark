@@ -537,6 +537,46 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that a pack-only project (a package without code whose restore graph holds the implicit framework
+    ///     packages of the SDK) gets an SBOM in both formats without them when the caller asks, with the packages that the
+    ///     project references itself, and the same SBOM as before when the caller does not ask.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = PackOnlyProject(fixture);
+        SbomGenerationOptions With(bool excludeImplicit) => new()
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["netstandard2.0"] }],
+            Timestamp = Timestamp,
+            ExcludeImplicitPackages = excludeImplicit,
+        };
+
+        // Act
+        var byDefault = SbomGenerator.Generate(With(false));
+        var skipped = SbomGenerator.Generate(With(true));
+
+        // Assert: the default lists the implicit packages in both formats, the option leaves them out of both, and the
+        // package that the project references itself stays
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            var listed = Encoding.UTF8.GetString(TestSupport.Save(byDefault.Document, format).Bytes);
+            var left = Encoding.UTF8.GetString(TestSupport.Save(skipped.Document, format).Bytes);
+            Assert.Contains("NETStandard.Library", listed, StringComparison.Ordinal);
+            Assert.Contains("Microsoft.NETCore.Platforms", listed, StringComparison.Ordinal);
+            Assert.DoesNotContain("NETStandard.Library", left, StringComparison.Ordinal);
+            Assert.DoesNotContain("Microsoft.NETCore.Platforms", left, StringComparison.Ordinal);
+            Assert.Contains("Fixture.BuildTool", left, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(skipped.Diagnostics, d => d.Code == "SBM3013" && d.Severity == SbomSeverity.Info);
+    }
+
+    /// <summary>
     ///     Proves that a packable project reference becomes a NuGet dependency with the version actually built.
     /// </summary>
     [Fact]

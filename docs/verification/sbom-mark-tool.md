@@ -205,6 +205,12 @@ declared license is `Apache-2.0` (the package declares MIT) exits with 0 and pri
 license that is not an SPDX expression exits with 1, prints `error SBM3048:` and writes no folder. This scenario is
 tested by the test of the same name (decisions D54 and D55).
 
+**SbomMarkTool_Generate_ExcludePackages_ThroughResponseFile_LeavesBuildOnlyPackageOut**: The built tool is run with a
+response file, as the MSBuild extension does, that holds `--exclude-package` for a build-only analyzer and for
+`Fixture.Dep` (declared by the nuspec) and `--exclude-implicit-packages`. The run exits with 0, the CycloneDX document
+lacks the analyzer and keeps `Fixture.Dep`, and the output has `SBM3013` and `warning SBM3052:`. This scenario is
+tested by the test of the same name (decision D75).
+
 **SbomMarkTool_Generate_ProjectLicense_ThroughResponseFile_AppliedToSibling**: The built tool is run with a response
 file, as the MSBuild extension does, that holds `--project-license` for the project `Fixture.Sibling` with the
 percent-encoded path of a license file in a folder whose name holds a semicolon. The SPDX document declares for the

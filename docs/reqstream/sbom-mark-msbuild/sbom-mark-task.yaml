@@ -196,6 +196,20 @@ sections:
               - SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes
               - SbomMarkTask_PromoteWarning_Line_RewritesOnlySbmWarnings
 
+          - id: SbomMarkMsbuild-SbomMarkTask-ExcludePackages
+            title: >-
+              The SbomMarkWriteSettings class shall pass each distinct id of the `ExcludePackages` parameter (the
+              SbomMarkExcludePackage items) to the tool as one `--exclude-package` argument, in a fixed order that does
+              not depend on the order of the items, and `--exclude-implicit-packages` only when the
+              `ExcludeImplicitPackages` parameter is true, in the pack, the installer and the packages.config calls
+              alike, and a changed list shall change the settings file.
+            justification: |
+              The packages of the SDK that a pack-only project does not ship are left out of its SBOM by a setting of
+              the project (decision D75, see the Design Decisions document), and the settings file is the out-of-process
+              contract and the input of the incremental build.
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ExcludePackageItems_MapToRepeatedOptionAndFlag
+
           - id: SbomMarkMsbuild-SbomMarkTask-ConcludeItems
             title: >-
               The SbomMarkWriteSettings class shall pass each SbomMarkConclude item of the `Conclusions` parameter to

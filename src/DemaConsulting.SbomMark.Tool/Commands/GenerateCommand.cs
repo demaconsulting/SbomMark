@@ -147,6 +147,8 @@ internal static class GenerateCommand
             TrustAssetsPackageFolders = context.HasFlag("--trust-assets-package-folders"),
             AssemblyNames = context.GetOptions("--assembly-name"),
             IncludeBuildDependencies = ParseBuildDependencies(context.GetOption("--build-dependencies")),
+            ExcludedPackages = context.GetOptions("--exclude-package"),
+            ExcludeImplicitPackages = context.HasFlag("--exclude-implicit-packages"),
             ConcludeFromDeclared = context.HasFlag("--conclude-from-declared"),
             Timestamp = context.GetOption("--timestamp"),
             DeterministicTimestamp = context.GetOption("--deterministic-timestamp"),

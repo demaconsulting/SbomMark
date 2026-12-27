@@ -172,6 +172,12 @@ with `warn`, `error` or `ignore` adds `--upstream-conformance` with the value ri
 value and null add nothing; changing the value changes the content of the settings file (decision D69). This scenario is
 tested by the test of the same name (a theory).
 
+**SbomMarkWriteSettings_BuildArguments_ExcludePackageItems_MapToRepeatedOptionAndFlag**: Items for two ids (one twice
+in another letter case, one blank) with `ExcludeImplicitPackages=true` give `--exclude-package` for each distinct id in
+ordinal order and then `--exclude-implicit-packages`; the same ids in another order give the same arguments; a changed
+list changes the content of the settings file; an empty list with `false`, and an empty value, add nothing (decision
+D75). This scenario is tested by the test of the same name.
+
 **SbomMarkTask_RelayToolLine_UpstreamFindings_WarningStaysAndErrorFails**: The line `warning SBM7308:` of the tool is
 logged as a warning with its code although `TreatWarningsAsErrors` is set (it is a conformance finding), and the line
 `error SBM7309:` is logged as an error, so the task fails. This scenario is tested by the test of the same name, and the

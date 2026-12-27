@@ -124,6 +124,8 @@ public sealed class SbomGenerationOptions                                       
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
     public IReadOnlyList<string> PublishedProjects { get; init; } = [];   // projects published in one release [D28]
     public bool IncludeBuildDependencies { get; init; } = true;   // build/dev components in the SBOM [D6]
+    public IReadOnlyList<string> ExcludedPackages { get; init; } = [];   // package ids left out when they do not ship [D75]
+    public bool ExcludeImplicitPackages { get; init; }    // the packages that the SDK adds, left out when they do not ship [D75]
     public bool ConcludeFromDeclared { get; init; }       // [D23]
     public string? Timestamp { get; init; }               // ISO 8601 or epoch seconds; else DeterministicTimestamp,
                                                           // SOURCE_DATE_EPOCH, now [D7]
@@ -365,8 +367,8 @@ The generation codes (3xxx):
   fragment). Also raised by extract for an invalid namespace base of the SPDX file (`extract --namespace-base`,
   `SbomExtractOptions.NamespaceBase`), before the package is read [D72].
 - **SBM3012** (error) *(PR 5)*: a payload path is unsafe or differs from another only by case [D12].
-- **SBM3013** (info) *(PR 5)*: build-only packages were left out of the SBOM because `IncludeBuildDependencies` is off
-  (names listed) [D6].
+- **SBM3013** (info) *(PR 5)*: build-only packages were left out of the SBOM because `IncludeBuildDependencies` is off,
+  or because `ExcludedPackages` or `ExcludeImplicitPackages` names them (names listed) [D6, D75].
 - **SBM3014** (warning) *(PR 5)*: the assets graph does not match the packed nuspec: restore is stale or the nuspec is
   hand-written [D20].
 - **SBM3015** (warning) *(PR 5)*: license file texts were not found.
@@ -452,6 +454,9 @@ The generation codes (3xxx):
   graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted on the final model [D69].
 - **SBM3051** (error): the subject license of a folder or an MSI is not an SPDX license expression, its package URL is
   not a package URL, or its home page is not an absolute http or https URL [D74].
+- **SBM3052** (warning): a package that `ExcludedPackages` names ships with the package (the nuspec declares it or
+  reaches it through a dependency, or a payload file belongs to it), so it was kept in the SBOM; the names are listed
+  [D75].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

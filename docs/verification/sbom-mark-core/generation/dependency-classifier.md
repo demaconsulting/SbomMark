@@ -8,7 +8,9 @@ subsystem in `GenerationSubsystemTests.cs`, with the fixtures of the `PackageFix
 and Speech.Cli-shaped scenarios. The classifier, the payload reader, the assets reader and the engine run together
 without any test double; the tests inspect the scope, the containment edges and the diagnostics of the generated model.
 The unit test class `Generation/DependencyClassifierTests.cs` proves the one rule that needs a hostile package folder
-(a file name of the assets file that escapes the folder). The unit requirements link to both.
+(a file name of the assets file that escapes the folder), and the exclusions of decision D75: the pack-only project of
+`GenerationScenarios.PackOnlyProject` (and the declared-dependencies scenario) is generated with the options set and
+not set. The unit requirements link to both.
 
 #### Test Environment
 
@@ -23,8 +25,36 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 - Build-only packages are in the SBOM by default and are left out, with SBM3013, when the option is off.
 - A project reference is a package dependency when the nuspec declares it, and an internal bundled project is a
   first-party component.
+- A package that the caller names, and the implicit framework packages and what only they bring when the caller asks,
+  are left out when they do not ship and named in SBM3013; a package that ships is kept (SBM3052 when it was named); a
+  package that a reference of the project also brings stays; nothing changes without the options.
 
 #### Test Scenarios
+
+**DependencyClassifier_Classify_NoExclusion_RecordsImplicitPackages**: A pack-only project whose restore graph holds
+`NETStandard.Library` (auto-referenced), `Microsoft.NETCore.Platforms` beneath it and a build tool that the project
+references itself is generated without the options: all three are recorded and no SBM3013 or SBM3052 is reported. This
+scenario is tested by the test of the same name.
+
+**DependencyClassifier_Classify_ExcludeImplicitPackages_LeavesOutTheImplicitClosure**: With the implicit option, both
+framework packages are left out and named in one SBM3013, the build tool stays, and there is no warning. This scenario
+is tested by the test of the same name.
+
+**DependencyClassifier_Classify_ExcludeImplicitPackages_PackageAlsoReachedByAnExplicitReference_Stays** and
+**DependencyClassifier_Classify_ExcludeImplicitPackages_ReferencedExplicitlyToo_Stays**: A package that the build tool
+also depends on stays while the implicit package that brought it goes, and a package that one framework adds and
+another lists as a reference of the project stays. These scenarios are tested by the tests of the same names.
+
+**DependencyClassifier_Classify_ExcludeImplicitPackages_PackageThatShips_Stays**: A package that the nuspec declares
+stays although the SDK added it, with no diagnostic. This scenario is tested by the test of the same name.
+
+**DependencyClassifier_Classify_ExcludedPackages_LeavesNamedBuildOnlyPackagesOut**: Both ids of the issue, named in
+another letter case, are left out and named in SBM3013, a name that no package has is not mentioned, and the build tool
+stays. This scenario is tested by the test of the same name.
+
+**DependencyClassifier_Classify_ExcludedPackageThatShips_KeptWithSbm3052**: Of three named packages, the one that the
+nuspec declares and the one that it reaches are kept and named in one SBM3052 warning, and the build-only analyzer is
+left out. This scenario is tested by the test of the same name.
 
 **GenerationSubsystem_Analyzer_BuildScope**: The analyzer package is recorded with the Build scope and the source-only
 package as embedded source. This scenario is tested by `GenerationSubsystem_Analyzer_BuildScope`.

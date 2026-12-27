@@ -102,7 +102,8 @@ create them):
 - **SBM3010** (warning): The license of the package is not declared.
 - **SBM3011** (error): The namespace base is invalid.
 - **SBM3012** (error): A payload path is unsafe or differs from another only by case.
-- **SBM3013** (info): Build-only packages were left out of the SBOM.
+- **SBM3013** (info): Build-only packages were left out of the SBOM (build dependencies are off, or the exclusion list
+  or the implicit-package option names them).
 - **SBM3014** (warning): The assets graph does not match the packed nuspec: restore is stale or the nuspec is
   hand-written.
 - **SBM3015** (warning): License file texts were not found.
@@ -152,6 +153,7 @@ create them):
 - **SBM3050** (info): Components that only the SBOM of a dependency package lists were kept and labeled
   upstream-asserted.
 - **SBM3051** (error): The subject license, package URL or home page is not valid.
+- **SBM3052** (warning): A package that the exclusion list names ships with the package and was kept.
 - **SBM4001** (error): The decoration file was not found or is not valid YAML.
 - **SBM4002** (error): The decoration schema version is not supported.
 - **SBM4003** (error): The decoration file has an unknown key or a forbidden YAML construct.
@@ -212,7 +214,7 @@ create them):
 The codes are in ordinal order and have no gaps except SBM5008, which was never assigned. SBM2002 is reserved. The
 catalog is the single source: when a PR adds, changes or retires a code, it updates this list and the *Diagnostics
 Reference* chapter of the user guide, which gives every code its meaning, severity and remedy. The generation codes
-(SBM3001 to SBM3051) are raised by the Generation subsystem, each with a detail that names what was affected (a path, a
+(SBM3001 to SBM3052) are raised by the Generation subsystem, each with a detail that names what was affected (a path, a
 package id, a binary or a value); the SBM5xxx codes come from the MSBuild extension and the tool, except SBM5003,
 SBM5006, SBM5007, SBM5009 and SBM5010, which the library raises.
 

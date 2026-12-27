@@ -23,7 +23,8 @@ subject when it builds.
 #### Key Methods
 
 **Classify**: Classifies the nodes against the payload (see *DependencyClassifier Design*), with the package ids that
-the subject declares and the decoration names that keep a build-only package in the SBOM.
+the subject declares, the decision names that keep a build-only package in the SBOM, and the exclusions of the options
+(`ExcludedPackages`, trimmed and without blanks, and `ExcludeImplicitPackages`; decision D75).
 
 **Build**: Creates the components of the included nodes, the files and the relationships, and attributes the binaries.
 
@@ -99,7 +100,7 @@ nor a version range (SBM3017).
 #### Error Handling
 
 The stage throws nothing of its own. Findings are diagnostics: SBM3016, SBM3017 and the findings of the classifier
-(SBM3013 and SBM3039); the unresolved licenses become SBM3004 or SBM3045 in the generator.
+(SBM3013, SBM3039 and SBM3052); the unresolved licenses become SBM3004 or SBM3045 in the generator.
 
 #### Dependencies
 
