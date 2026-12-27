@@ -294,7 +294,11 @@ dependency of the consumer's package (decision D62).
   project URL of the nuspec, then its repository URL; none (decision D22).
 - `SbomMarkManufacturerUrl`: the BSI creator of the subject; defaults to the project URL of the nuspec, then its
   repository URL.
-- `SbomMarkSubjectKind`: `application` for `PackAsTool` or an executable, otherwise `library`.
+- `SbomMarkSubjectKind`: `application` for `PackAsTool` or an executable, otherwise `library`. The pack target passes
+  the kind through the internal property `_SbomMarkPackKind` (evaluated in `_SbomMarkPrepare`), which is empty when the
+  kind is only the `library` fallback (the marker `_SbomMarkKindIsFallback`), so that the library then decides from the
+  nuspec: a nuspec that declares the package type `DotnetTool` makes the subject an `application` (decision D76). The
+  packages.config target keeps the fallback, because its subject is a folder.
 - `SbomMarkDetectors`: the names of the standard detectors that find the dependencies, separated by semicolons; empty
   (the default) runs every standard detector, which is the behavior without the property. `SbomMarkWriteSettings` passes
   each name as `--detector`, so the setting is part of the settings file and a change regenerates the SBOMs. A name that
@@ -320,6 +324,21 @@ dependency of the consumer's package (decision D62).
 - `SbomMarkRandomIdentity`: `false` (decision D8).
 - `SbomMarkIncludeBuildDependencies`: `true` (decision D6). Build-time and development-only components (analyzers,
   SourceLink, build tools) are in the SBOM, classified as build scope; `false` leaves them out.
+- `@(SbomMarkExcludePackage)` (decision D75): none; items whose `Include` is the id of a package that is left out of the
+  SBOM when it does not ship (letter case ignored; one `Include` may list several ids). A package that ships is kept and
+  the tool warns with SBM3052; an id that no package has is ignored, so one list in `Directory.Build.props` is safe for
+  many projects. The items apply to a package, an installer and a packages.config project alike.
+- `SbomMarkExcludeImplicitPackages`: `true` leaves the implicit framework packages that the SDK adds to the project
+  (`NETStandard.Library` and what only it brings, such as `Microsoft.NETCore.Platforms`) out of the SBOM when they do
+  not ship, and `false` keeps them (decision D75). Unset, the pack target decides: it is `true` when the project sets
+  `NuspecFile` and has no source file, that is, no `Compile` item other than the files that the build generated below
+  `BaseIntermediateOutputPath` and `IntermediateOutputPath` (the SDK adds the generated assembly info to a project
+  without code, so the plain `@(Compile)` is never empty after a build). The outer build of a multi-targeting project
+  has no `Compile` items, so the target `_SbomMarkGetSourceItems` asks the inner project of each target framework. A
+  project that sets one of the intermediate paths to an empty value does not exclude it (an empty path would exclude
+  every file), so its source still counts. The value is evaluated in
+  `_SbomMarkPrepare` and written into the settings file, so a change generates the SBOMs again. The installer and
+  packages.config targets use the property only when the project sets it.
 - `SbomMarkReportFile`: none; when set, the dependency report is written there during the build, so that the
   documentation build can include it (decision D25).
 - `SbomMarkReportDepth`: `1`; `SbomMarkReportGrouping`: `none` (or `license`, `supplier`; a grouped table leaves out
@@ -411,8 +430,12 @@ dependency of the consumer's package (decision D62).
   item, and the SBOM then states no license for it if it is published in the same release (SBM3004). The sibling need
   not use SbomMark: its properties are read from its project file.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
-  by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
-  metadata the value), which is the form for a value that contains a semicolon.
+  by semicolons. An entry whose value is empty (`name=`, for example from a property that the build leaves unset) is
+  skipped, so that the default of the `variables:` section of the decoration file applies; it is skipped in the pack and
+  in the probe of the sibling projects alike (decision D76). `@(SbomMarkDecorationVariable)` items give one variable
+  each (`Include` is the name, the `Value`
+  metadata the value), which is the form for a value that contains a semicolon, and an item with an empty `Value` passes
+  the empty value on purpose.
 
 The project output properties (PR 14d, see *Project Output Hook*):
 

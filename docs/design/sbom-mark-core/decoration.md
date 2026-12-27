@@ -35,7 +35,9 @@ decoration can reclassify it.
 - *Role*: Provider.
 - *Contract*: `Load(path)` and `Load(path, variables)` read a file; `Parse(content, sourceName, variables)` reads
   text. The `variables` dictionary supplies values for `${name}` references, and takes precedence over the defaults in
-  the file's own `variables` section. The result is an `SbomDecoration` with a `SchemaVersion` property.
+  the file's own `variables` section. The result is an `SbomDecoration` with a `SchemaVersion` property. A relative
+  `hashes.sha512-file` path is relative to the folder of the file for `Load` and to the current folder for `Parse`;
+  neither opens the file [D76].
 - *Constraints*: Reports SBM4001 to SBM4006 and SBM4009 with the file, line and column, all findings of one file in one
   `SbomException`. The schema version must be 1 (SBM4002).
 
@@ -56,9 +58,10 @@ decoration can reclassify it.
 - *Role*: Provider.
 - *Contract*: Accepts an `SbomDecoration`, changes the document's model as described in *Semantics*, refreshes the
   read-only view, and returns the warnings (SBM4007, SBM4008). Applying a decoration is a revision of a loaded
-  document (see *Model Design*).
+  document (see *Model Design*). A document has no package, so a component that uses `license-text-file` or
+  `copyright-file` is SBM4012 here; generation reads those files from the package [D77].
 - *Constraints*: Idempotent: applying the same decoration twice gives the same result as applying it once. Atomic: a
-  decoration that fails with SBM4005, SBM4006 or SBM4009 changes nothing.
+  decoration that fails with SBM4005, SBM4006, SBM4009, SBM4011 or SBM4012 changes nothing.
 
 **SbomGenerationOptions.Decoration**: Applies a decoration during generation.
 
@@ -94,6 +97,12 @@ complete catalog.
 - SBM4008: glob that matches nothing (warning).
 - SBM4009: invalid value, including an invalid purl (error).
 - SBM4010: a variable file is missing, too large, not valid JSON or not of one of its two shapes (error).
+- SBM4011: a file that a component reads its hashes from (`hashes.sha512-file`) is missing, is a folder or cannot be
+  read when the decoration is applied (error, D76).
+- SBM4012: a file that a component takes its license text or copyright from (`license-text-file`, `copyright-file`) is
+  not a file of the package, differs from its recorded hash, is too large, is not text, is RTF that cannot be read, has
+  no text, has no line that matches the pattern or no such numbered line; or the decoration is applied without a package
+  (error, D77).
 
 ### Design
 
@@ -131,10 +140,14 @@ components:
     license: <SPDX expression>           # declared
     concluded-license: <SPDX expression> # provenance "decoration"
     license-text: <string>               # required with a LicenseRef- license
+    license-text-file: <path>            # instead of license-text: a file of the package; also for one listed license [D77]
     copyright, description, homepage, download, source: <url>
+    copyright-file: <path>               # instead of copyright: a file of the package [D77]
+    copyright-pattern: <regex>           # the first line of copyright-file that matches (default: the whole file)
+    copyright-line: <n>                  # or the line n of copyright-file (not with copyright-pattern)
     purl: <purl>                         # canonicalized per type [D27]
     cpe: <CPE 2.3>
-    hashes: { sha256: <hex>, sha512: <hex> }
+    hashes: { sha256: <hex>, sha512: <hex> }  # or { sha512-file: <path> }: SHA-256 and SHA-512 of the file [D76]
     filename: <string>                   # bsi:component:filename (default: derived)
     dependencies-complete: true|false    # default: unknown completeness [D20]
     files: [ <glob> ]                    # payload paths this component contains
@@ -164,7 +177,15 @@ reference forms.
 `DecorationEngine` applies a decoration in this order:
 
 1. Expand the variables.
-2. Add the components. A collision with an existing component gives SBM4006.
+2. Add the components. A collision with an existing component gives SBM4006. A component that declares
+   `hashes.sha512-file` gets the SHA-256 and SHA-512 of that file, which are read here (in the checks that run first,
+   so a missing file is SBM4011 and changes nothing), never when the decoration is loaded [D76]. The file is only read:
+   it is not a payload file and nothing of it is added to the document. A component that declares
+   `license-text-file` or `copyright-file` gets the text of that payload file of the package (or payload folder), read
+   in the same checks, verified against the SHA-256 that the document records for the file, with RTF stripped to text;
+   the license text is stored under the one `LicenseRef-` or listed license identifier of the component, and the
+   copyright is the line that `copyright-pattern` or `copyright-line` selects, or the whole file. A file that cannot be
+   used is SBM4012, and the model is unchanged [D77].
 3. Apply the `files` globs. The globs are case-sensitive, and the matched payload files move from the subject to the
    component. A component with `files` also gets *contains* from the subject. A glob that matches no file gives
    SBM4008.
@@ -277,5 +298,7 @@ The result in each format:
 - **DecorationEngine** (see *DecorationEngine Design*): applies the data to a model in the order of *Semantics*:
   components, `files` globs, overrides (including reclassification), and relationships. It also tells generation which
   packages a decoration names (`Names`). It sets the provenance
-  `decoration` and the completeness, keeps the operation idempotent and atomic, and reports SBM4005 to SBM4009 (as
+  `decoration` and the completeness, keeps the operation idempotent and atomic, reads the files of `sha512-file` hashes
+  and the text files of the package (`PackageTextFiles`, with the `RtfText` converter), and reports SBM4005 to SBM4009,
+  SBM4011 and SBM4012 (as
   errors where the decoration cannot be applied), the information SBM4007 and the warning SBM4008.

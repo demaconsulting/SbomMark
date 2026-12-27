@@ -352,24 +352,28 @@ internal static class CycloneDxWriter
         List<CdxProperty> properties,
         DiagnosticList diagnostics)
     {
+        // The text of a listed license identifier is written once per component, on the first entry that names it
+        var written = new HashSet<string>(StringComparer.Ordinal);
+
         // Conjunctions are written as one license object per identifier, so that the declared license survives
         if (TryConjuncts(component.DeclaredLicense, out var declaredIds) &&
             TryConjuncts(component.ConcludedLicense, out var concludedIds) &&
             (declaredIds.Count > 1 || concludedIds.Count > 1))
         {
             return declaredIds
-                .Select(id => LicenseEntry(model, LicenseValue.Of(id), Declared, null, diagnostics)!)
-                .Concat(concludedIds.Select(id => LicenseEntry(model, LicenseValue.Of(id), Concluded, component.ConcludedProvenance, diagnostics)!))
+                .Select(id => LicenseEntry(model, LicenseValue.Of(id), Declared, null, diagnostics, written)!)
+                .Concat(concludedIds.Select(id => LicenseEntry(model, LicenseValue.Of(id), Concluded, component.ConcludedProvenance, diagnostics, written)!))
                 .ToList();
         }
 
-        var declared = LicenseEntry(model, component.DeclaredLicense, Declared, null, diagnostics);
+        var declared = LicenseEntry(model, component.DeclaredLicense, Declared, null, diagnostics, written);
         var concluded = LicenseEntry(
             model,
             component.ConcludedLicense,
             Concluded,
             component.ConcludedProvenance,
-            diagnostics);
+            diagnostics,
+            written);
 
         // The provenance of a concluded expression has no place on the expression in 1.6 (decision D23)
         if (concluded?.Expression != null && component.ConcludedProvenance is { } provenance)
@@ -434,13 +438,18 @@ internal static class CycloneDxWriter
     /// <param name="acknowledgement"><c>declared</c> or <c>concluded</c>.</param>
     /// <param name="provenance">The provenance of a concluded value, or null.</param>
     /// <param name="diagnostics">The diagnostics.</param>
+    /// <param name="written">
+    ///     The listed identifiers whose text an earlier entry of the component carries; the entry adds its own when it
+    ///     names a listed identifier with a text. Null for an entry that never carries a text (a file's).
+    /// </param>
     /// <returns>The entry, or null for NOASSERTION.</returns>
     private static CdxLicenseChoice? LicenseEntry(
         SbomModel model,
         LicenseValue value,
         string acknowledgement,
         LicenseProvenance? provenance,
-        DiagnosticList diagnostics)
+        DiagnosticList diagnostics,
+        ISet<string>? written = null)
     {
         var provenanceProperties = provenance is { } p
             ? new List<CdxProperty> { Prop(PropertyNames.LicenseProvenance, FormatText.Provenance(p)) }
@@ -465,11 +474,21 @@ internal static class CycloneDxWriter
         var expression = value.Expression!;
         if (expression.IsSingleListedId)
         {
+            // A listed identifier carries the text that the document holds for it, for example one a decoration took
+            // from a license file of the package (decision D77)
+            var id = expression.ToString();
+            var listedText = written != null &&
+                             model.ExtractedLicenses.TryGetValue(id, out var listed) &&
+                             !string.IsNullOrWhiteSpace(listed.Text) &&
+                             written.Add(id)
+                ? listed.Text
+                : null;
             return new CdxLicenseChoice
             {
                 License = new CdxLicense
                 {
-                    Id = expression.ToString(),
+                    Id = id,
+                    Text = listedText == null ? null : new CdxAttachedText { Content = listedText, ContentType = PlainText },
                     Acknowledgement = acknowledgement,
                     Properties = provenanceProperties,
                 },

@@ -463,6 +463,32 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that the text of a listed license identifier is carried by an extracted-licensing entry named
+    ///     <c>LicenseRef-sbommark-text-</c> and the identifier, which is valid under the official schema and the semantic
+    ///     rules, sorted with the other entries, and that a model without such a text gets no such entry.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SpdxWriter_Write_ListedLicenseText_CarrierEntryAndAbsentWithoutIt()
+    {
+        // Arrange: the full package without, then with a text for a listed identifier
+        var model = CorpusModels.FullPackage();
+        Assert.Single(Array(WriteSpdx(model).Root, "hasExtractedLicensingInfos"));
+        model.ExtractedLicenses["GPL-2.0-or-later"] = new ExtractedLicense { Id = "GPL-2.0-or-later", Text = "The text of the license." };
+
+        // Act
+        var root = WriteSpdx(model).Root;
+
+        // Assert: the carrier entry, after LicenseRef-Bundled-Tool in the order of the identifiers
+        var entries = Array(root, "hasExtractedLicensingInfos").ToList();
+        Assert.Equal(["LicenseRef-Bundled-Tool", "LicenseRef-sbommark-text-GPL-2.0-or-later"], entries.Select(e => Text(e, "licenseId")));
+        Assert.Equal("GPL-2.0-or-later", Text(entries[1], "name"));
+        Assert.Equal("The text of the license.", Text(entries[1], "extractedText"));
+        Assert.Empty(await OfficialSchemas.ValidateSpdxAsync(root.GetRawText()));
+        IntegrationTests.AssertSpdxSemantics("listed-text", root);
+    }
+
+    /// <summary>
     ///     Proves that extra originators are reported as SBM2010.
     /// </summary>
     [Fact]

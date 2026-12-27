@@ -34,6 +34,11 @@ N/A - standard test environment.
   data kind, and says how a relationship comment is written in each format.
 - The relationship type derived-from and the data kind are accepted, a scope on contains or derived-from and an unknown
   relationship type are SBM4009 (decisions D59 and D60).
+- A hash file (`hashes.sha512-file`) is stored as a full path without being opened, is rejected with SBM4009 next to a
+  literal hash or when empty, and is described by the embedded JSON Schema (decision D76).
+- The text file keys (`license-text-file`, `copyright-file`, `copyright-pattern`, `copyright-line`) are stored as
+  literal paths, identifiers, a compiled pattern or a line number without opening a file, each broken rule is SBM4009
+  with its position, and the embedded JSON Schema agrees (decision D77).
 
 #### Test Scenarios
 
@@ -193,3 +198,48 @@ that a name or a value is not valid text. This scenario is tested by `VariableFi
 thousand wildcards and whose override matches a name pattern of a thousand wildcards is refused with two SBM4009 that
 say the pattern has too many wildcards; an override whose name pattern has five hundred wildcards is read. This scenario
 is tested by `DecorationFileReader_Read_PatternWithTooManyWildcards_IsSbm4009`.
+
+**DecorationFileReader_Read_HashFile_StoredAsFullPathWithoutReadingIt**: Two components declare
+`hashes.sha512-file`, one with a relative path that has a variable and one with an absolute path, and the file is read
+with a base folder that does not exist. The data holds the full path (the relative one resolved against the base folder
+with the variable substituted), no hash is set, and nothing is opened. This scenario is tested by the test of the same
+name (decision D76).
+
+**SbomDecoration_ParseAndLoad_HashFile_RelativeToCurrentFolderAndToDecorationFolder**: The same decoration text with the
+relative path `payload.zip` is parsed and loaded from a file in a folder of its own: `Parse` resolves the path against
+the current folder and `Load` against the folder of the file. This scenario is tested by the test of the same name.
+
+**DecorationFileReader_Read_HashFileCombinedOrEmpty_RejectedSbm4009**: `sha512-file` next to a literal `sha256`, next to
+a literal `sha512`, and with an empty path are each one SBM4009 that names the key. This scenario is tested by the test
+of the same name (a theory).
+
+**DecorationFileReader_Schema_HashFile_DescribedAndNotCombinable**: The embedded JSON Schema describes `sha512-file` as
+a non-empty string, keeps `additionalProperties` false for the hashes, and refuses the combination with `sha256` or
+`sha512`. This scenario is tested by the test of the same name.
+
+**DecorationFileReader_Read_TextFiles_StoredWithoutReadingThem**: Three components, with a listed license, a
+`LicenseRef-` license without a text and no license text file, name `license-text-file`, `copyright-file` and
+`copyright-pattern` or `copyright-line` with a variable and a leading `./` in the paths. The data holds the literal
+paths, the license identifier of each text, a working pattern or the line number, and no text; nothing is opened. This
+scenario is tested by the test of the same name (decision D77).
+
+**DecorationFileReader_Read_TextFileRulesBroken_RejectedSbm4009**: Each broken rule is one SBM4009 that names the key
+and has a position: a text and a file for one value, a pattern or a line without a copyright file, a pattern with a
+line, a line of 0, `two` or `-1`, a pattern that is not a valid regular expression, uses a look-around or a
+back-reference, a path with a wildcard, a parent segment, a leading `/`, a backslash, a drive, a trailing `/` or an
+empty or `.` segment, and a license text file with no license, an expression, two different identifiers (also one listed
+and one `LicenseRef-` across `license` and `concluded-license`), an exception or NOASSERTION. This scenario is tested by
+the test of the same name (a theory; decision D77).
+
+**DecorationFileReader_Read_LicenseTextFileOneIdentifier_Accepted**: A license text file is accepted for exactly one
+distinct identifier across `license` and `concluded-license`, however often it is repeated: one listed identifier or one
+`LicenseRef-` license, and the data names it as the license of the text. This scenario is tested by the test of the same
+name (a theory; decision D77).
+
+**DecorationFileReader_Read_CopyrightPatternLength_LimitedTo256**: A pattern of 256 characters is accepted and one of
+257 is SBM4009. This scenario is tested by the test of the same name.
+
+**DecorationFileReader_Schema_TextFiles_DescribedAndExclusive**: The embedded JSON Schema accepts the keys (the line as
+a number and as a string) and refuses the same combinations as the reader: a text with a file, a pattern or a line
+without a file, a pattern with a line, a line of 0 or `two`, and paths that are not literal or empty. This scenario is
+tested by the test of the same name.

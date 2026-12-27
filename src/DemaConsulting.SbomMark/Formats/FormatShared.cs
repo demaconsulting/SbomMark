@@ -159,6 +159,13 @@ internal static class FormatText
     public const string Annotations = "annotations";
 
     /// <summary>
+    ///     The prefix of the <c>LicenseRef-</c> identifier under which SPDX carries the text of a listed license
+    ///     identifier: SPDX 2.3 has no place for the text of a license that is on the license list, so the text is an
+    ///     extracted-licensing entry named <c>LicenseRef-sbommark-text-</c> and the identifier (decision D77).
+    /// </summary>
+    public const string ListedLicenseTextPrefix = "LicenseRef-sbommark-text-";
+
+    /// <summary>
     ///     Gets the value of the property <c>sbommark:supplierSource</c> for the source of a supplier.
     /// </summary>
     /// <param name="source">The source.</param>

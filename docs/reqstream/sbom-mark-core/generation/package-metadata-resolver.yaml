@@ -54,3 +54,14 @@ sections:
                 tests:
                   - NuspecInfo_Parse_IncludeAndExclude_FlowsToConsumerFollowsTheAssetTypes
                   - NuspecInfo_Parse_PackageInTwoGroups_FlowsWhenAnyGroupSaysSo
+
+              - id: SbomMarkCore-PackageMetadataResolver-PackageTypes
+                title: >-
+                  The PackageMetadataResolver class shall offer the package types that a nuspec declares as trimmed
+                  names, each once without regard to case, and shall tell whether the package type DotnetTool is among
+                  them in any letter case.
+                justification: |
+                  The package type DotnetTool is the evidence that a package is a .NET tool, and so an application
+                  (decision D76).
+                tests:
+                  - NuspecInfo_Parse_PackageTypes_ReadsNames

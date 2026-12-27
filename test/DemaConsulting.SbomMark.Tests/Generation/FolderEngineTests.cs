@@ -380,6 +380,157 @@ public class FolderEngineTests
     }
 
     /// <summary>
+    ///     Proves that the subject license, package URL and home page of the options describe a folder that ships as a
+    ///     product (a per-framework zip of a tool wrapper): the license is the declared and the concluded license, first
+    ///     party, without SBM3010; the purl replaces <c>pkg:generic</c>; the home page is the URL of the subject and the
+    ///     fallback of the manufacturer and author URLs.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_SubjectOptions_SetLicensePurlAndHomepage()
+    {
+        // Arrange: a wrapper folder with a bundled native tool, no deps file and no decoration
+        using var fixture = new FolderFixture();
+        fixture.WriteFile("pandoc.exe", PackageFixture.Binary("pandoc"));
+
+        // Act
+        var result = SbomGenerator.Generate(WrapperOptions(fixture));
+
+        // Assert: the license, the purl and the home page come from the options
+        var model = ModelOf(result);
+        var subject = SubjectOf(model);
+        Assert.Equal("MIT", subject.DeclaredLicense.ToString());
+        Assert.Equal("MIT", subject.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.FirstParty, subject.ConcludedProvenance);
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", subject.Purl);
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", subject.Key);
+        Assert.Equal("https://github.com/demaconsulting/DotnetToolWrapper", subject.Homepage);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3010");
+
+        // Assert: the home page is the URL of the manufacturer and of the author, which no option gives
+        Assert.Equal("https://github.com/demaconsulting/DotnetToolWrapper", subject.Manufacturer!.Url);
+        Assert.Equal("https://github.com/demaconsulting/DotnetToolWrapper", Assert.Single(model.Creation.Organizations).Url);
+    }
+
+    /// <summary>
+    ///     Proves that the manufacturer URL and the author URL that the caller gives outrank the home page of the subject,
+    ///     which is only their fallback.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_SubjectUrlWithManufacturerAndAuthorUrl_TheirOptionsWin()
+    {
+        using var fixture = new FolderFixture();
+        var options = new SbomGenerationOptions
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "DotnetToolWrapper",
+            SubjectVersion = "1.0.0",
+            SubjectUrl = "https://github.com/demaconsulting/DotnetToolWrapper",
+            Supplier = "DEMA Consulting",
+            ManufacturerUrl = "https://demaconsulting.com",
+            AuthorUrl = "https://demaconsulting.com/sbom",
+            Timestamp = FolderFixture.Timestamp,
+        };
+
+        var model = ModelOf(SbomGenerator.Generate(options));
+
+        Assert.Equal("https://github.com/demaconsulting/DotnetToolWrapper", SubjectOf(model).Homepage);
+        Assert.Equal("https://demaconsulting.com", SubjectOf(model).Manufacturer!.Url);
+        Assert.Equal("https://demaconsulting.com/sbom", Assert.Single(model.Creation.Organizations).Url);
+    }
+
+    /// <summary>
+    ///     Proves that the change is additive: without the subject options, or with blank ones, the folder is described as
+    ///     before (a generic purl, no license, no home page, the warning SBM3010) and both documents are byte-identical.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_NoSubjectOptions_OutputUnchanged()
+    {
+        // Arrange
+        using var fixture = new FolderFixture();
+        var blank = new SbomGenerationOptions
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "MyApp",
+            SubjectVersion = "1.2.3",
+            Supplier = "Fixture Corp",
+            Timestamp = FolderFixture.Timestamp,
+            SubjectLicense = " ",
+            SubjectPurl = string.Empty,
+            SubjectUrl = "  ",
+        };
+
+        // Act
+        var plain = SbomGenerator.Generate(fixture.Options());
+        var withBlank = SbomGenerator.Generate(blank);
+
+        // Assert: the subject is described as before
+        var subject = SubjectOf(ModelOf(plain));
+        Assert.Equal("pkg:generic/MyApp@1.2.3", subject.Purl);
+        Assert.Null(subject.Homepage);
+        Assert.False(subject.DeclaredLicense.IsExpression);
+        Assert.Contains(plain.Diagnostics, d => d.Code == "SBM3010");
+
+        // Assert: blank values change nothing in either format
+        Assert.Equal(Save(plain.Document, SbomFormat.CycloneDx), Save(withBlank.Document, SbomFormat.CycloneDx));
+        Assert.Equal(Save(plain.Document, SbomFormat.Spdx), Save(withBlank.Document, SbomFormat.Spdx));
+    }
+
+    /// <summary>
+    ///     Proves that a subject license that is not an SPDX license expression (also a keyword such as NOASSERTION), a
+    ///     subject purl that is not a package URL and a home page that is not an absolute http or https URL are the error
+    ///     SBM3051 that names the option, and that nothing is generated.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_InvalidSubjectOptions_ErrorSbm3051()
+    {
+        using var fixture = new FolderFixture();
+
+        AssertSbm3051(fixture, new SbomGenerationOptions { SubjectLicense = "Not-A-License" }, "SubjectLicense");
+        AssertSbm3051(fixture, new SbomGenerationOptions { SubjectLicense = "NOASSERTION" }, "SubjectLicense");
+        AssertSbm3051(fixture, new SbomGenerationOptions { SubjectPurl = "github/demaconsulting/dotnettoolwrapper" }, "SubjectPurl");
+        AssertSbm3051(fixture, new SbomGenerationOptions { SubjectUrl = "demaconsulting/DotnetToolWrapper" }, "SubjectUrl");
+        AssertSbm3051(fixture, new SbomGenerationOptions { SubjectUrl = "ftp://example.org/wrapper" }, "SubjectUrl");
+    }
+
+    /// <summary>
+    ///     Proves that a decoration override of the subject license outranks <c>SubjectLicense</c> (decision D74), while
+    ///     the purl and the home page of the options stay, and that no diagnostic reports the difference.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_SubjectLicenseAndDecorationOverride_DecorationWins()
+    {
+        // Arrange: the option says MIT, the decoration says Apache-2.0 for both licenses
+        using var fixture = new FolderFixture();
+        var options = new SbomGenerationOptions
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "DotnetToolWrapper",
+            SubjectVersion = "1.0.0",
+            SubjectLicense = "MIT",
+            SubjectPurl = "pkg:github/demaconsulting/dotnettoolwrapper@1.0.0",
+            SubjectUrl = "https://github.com/demaconsulting/DotnetToolWrapper",
+            Supplier = "DEMA Consulting",
+            Timestamp = FolderFixture.Timestamp,
+            Decoration = SbomDecoration.Parse(
+                "schema: sbommark-decoration/1\noverrides:\n  - match: { name: DotnetToolWrapper }\n    license: Apache-2.0\n    concluded-license: Apache-2.0\n",
+                "wrapper.decoration.yaml",
+                null),
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(options);
+
+        // Assert: the decoration states both licenses, and the rest of the subject is from the options
+        var subject = SubjectOf(ModelOf(result));
+        Assert.Equal("Apache-2.0", subject.DeclaredLicense.ToString());
+        Assert.Equal("Apache-2.0", subject.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, subject.ConcludedProvenance);
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", subject.Purl);
+        Assert.Equal("https://github.com/demaconsulting/DotnetToolWrapper", subject.Homepage);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3010" or "SBM3051" or "SBM4009");
+    }
+
+    /// <summary>
     ///     Proves that a link in the folder is neither followed nor listed, and is reported as SBM3020.
     /// </summary>
     [Fact]
@@ -488,6 +639,48 @@ public class FolderEngineTests
         using var fixture = new FolderFixture();
 
         Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(fixture.Options((SbomInstallerEvidence)99)));
+    }
+
+    /// <summary>
+    ///     Creates the options of a tool wrapper folder that describes itself with the subject options.
+    /// </summary>
+    /// <param name="fixture">The folder fixture.</param>
+    /// <returns>The options.</returns>
+    private static SbomGenerationOptions WrapperOptions(FolderFixture fixture) =>
+        new()
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "DotnetToolWrapper",
+            SubjectVersion = "1.0.0",
+            SubjectLicense = "MIT",
+            SubjectPurl = "pkg:github/demaconsulting/dotnettoolwrapper@1.0.0",
+            SubjectUrl = "https://github.com/demaconsulting/DotnetToolWrapper",
+            Supplier = "DEMA Consulting",
+            Timestamp = FolderFixture.Timestamp,
+        };
+
+    /// <summary>
+    ///     Asserts that the wrapper options with one invalid subject option are the error SBM3051 that names the option.
+    /// </summary>
+    /// <param name="fixture">The folder fixture.</param>
+    /// <param name="invalid">The options that hold only the invalid value.</param>
+    /// <param name="option">The name of the option that the message must hold.</param>
+    private static void AssertSbm3051(FolderFixture fixture, SbomGenerationOptions invalid, string option)
+    {
+        var options = new SbomGenerationOptions
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "DotnetToolWrapper",
+            SubjectVersion = "1.0.0",
+            Supplier = "DEMA Consulting",
+            Timestamp = FolderFixture.Timestamp,
+            SubjectLicense = invalid.SubjectLicense,
+            SubjectPurl = invalid.SubjectPurl,
+            SubjectUrl = invalid.SubjectUrl,
+        };
+        var diagnostic = Assert.Single(Assert.Throws<SbomException>(() => SbomGenerator.Generate(options)).Diagnostics);
+        Assert.Equal("SBM3051", diagnostic.Code);
+        Assert.Contains(option, diagnostic.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

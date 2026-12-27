@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.Json.Nodes;
 using DemaConsulting.SbomMark.Tool.Commands;
 
 namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
@@ -363,6 +364,53 @@ public class GenerateCommandTests
         Assert.True(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
         Assert.Equal(0, exitCode);
     }
+
+    /// <summary>
+    ///     Test that --exclude-package (repeatable, any letter case) and --exclude-implicit-packages reach the generator:
+    ///     a build-only package that is named, or that the restore data marks as added by the SDK, is left out of the
+    ///     SBOM, and nothing is left out without them (decision D75).
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ExcludePackageAndExcludeImplicitPackages_ReachGenerator()
+    {
+        // Arrange: a build-only analyzer in the restore result
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path).WithBuildOnlyAnalyzer();
+
+        // Act: without the options, named twice (one name that no package has), and once the restore data marks the
+        // analyzer as added by the SDK
+        var plain = CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(folder.Combine("plain")));
+        var named = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var namedLog,
+            fixture.GenerateArguments(folder.Combine("named"), "--exclude-package", "FIXTURE.ANALYZER", "--exclude-package", "No.Such.Package"));
+        var notYet = CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(folder.Combine("not-yet"), "--exclude-implicit-packages"));
+        var root = JsonNode.Parse(File.ReadAllText(fixture.Assets))!;
+        root["project"]!["frameworks"]!["net10.0"]!["dependencies"]!["Fixture.Analyzer"]!["autoReferenced"] = true;
+        File.WriteAllText(fixture.Assets, root.ToJsonString());
+        var implicitFlag = CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(folder.Combine("implicit"), "--exclude-implicit-packages"));
+        var implicitDefault = CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(folder.Combine("implicit-default")));
+
+        // Assert
+        Assert.Equal([0, 0, 0, 0, 0], new[] { plain, named, notYet, implicitFlag, implicitDefault });
+        Assert.Contains("Fixture.Analyzer", ComponentNames(folder.Combine("plain")));
+        Assert.DoesNotContain("Fixture.Analyzer", ComponentNames(folder.Combine("named")));
+        Assert.Contains("SBM3013", namedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3052", namedLog, StringComparison.Ordinal);
+        Assert.Contains("Fixture.Analyzer", ComponentNames(folder.Combine("not-yet")));
+        Assert.DoesNotContain("Fixture.Analyzer", ComponentNames(folder.Combine("implicit")));
+        Assert.Contains("Fixture.Analyzer", ComponentNames(folder.Combine("implicit-default")));
+        Assert.Contains("Fixture.Dep", ComponentNames(folder.Combine("implicit")));
+    }
+
+    /// <summary>
+    ///     Lists the component names of the CycloneDX file that the generate command wrote into a folder.
+    /// </summary>
+    /// <param name="output">The output folder.</param>
+    /// <returns>The component names.</returns>
+    private static List<string> ComponentNames(string output) =>
+        [.. SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")).Components.Select(c => c.Name)];
 
     /// <summary>
     ///     Test that --detector project-assets, the standard detector, writes the same files as the default, and that

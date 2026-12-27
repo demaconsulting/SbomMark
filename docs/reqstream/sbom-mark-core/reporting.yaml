@@ -145,6 +145,7 @@ sections:
             children:
               - SbomMarkCore-MarkdownReporter-Notices
               - SbomMarkCore-MarkdownReporter-StandardTexts
+              - SbomMarkCore-MarkdownReporter-NoticeLicenseTexts
               - SbomMarkCore-MarkdownReporter-Output
             tests:
               - ReportingSubsystem_Notices_CompleteContentAtDepth

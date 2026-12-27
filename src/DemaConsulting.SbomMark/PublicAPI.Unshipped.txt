@@ -78,6 +78,10 @@ DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.get -> stri
 DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.IncludeBuildDependencies.get -> bool
 DemaConsulting.SbomMark.SbomGenerationOptions.IncludeBuildDependencies.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludedPackages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludedPackages.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludeImplicitPackages.get -> bool
+DemaConsulting.SbomMark.SbomGenerationOptions.ExcludeImplicitPackages.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.ManufacturerUrl.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.ManufacturerUrl.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.NamespaceBase.get -> string?
@@ -162,8 +166,14 @@ DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedVersion.init -> void
 static DemaConsulting.SbomMark.NupkgSbom.Embed(string! packagePath, DemaConsulting.SbomMark.SbomDocument! document, DemaConsulting.SbomMark.SbomEmbedOptions! options) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 DemaConsulting.SbomMark.SbomGenerationOptions.PayloadDirectory.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.PayloadDirectory.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectLicense.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectLicense.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.SubjectName.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.SubjectName.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectPurl.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectPurl.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectUrl.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectUrl.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.SubjectVersion.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.SubjectVersion.init -> void
 static DemaConsulting.SbomMark.NupkgSbom.ReadEmbedded(string! packagePath) -> DemaConsulting.SbomMark.SbomDocument?

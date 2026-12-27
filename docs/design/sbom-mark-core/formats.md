@@ -152,7 +152,9 @@ SBM1004 (see *FormatDetector Design*).
 - **Concluded** maps to a `licenses` entry with `acknowledgement: concluded` and the provenance
   `sbommark:licenseProvenance` [D23]: on a license object it is a `license.properties` entry; a concluded compound
   expression has no properties in CycloneDX 1.6, so its provenance is a component property instead.
-- **A single listed id** maps to `license{id}`.
+- **A single listed id** maps to `license{id}`; when the model holds a text for the identifier (a decoration took it
+  from a license file of the package [D77]) the first license object of the component that names it also carries
+  `text{content, contentType: "text/plain"}`.
 - **A single `LicenseRef-`** maps to `license{name: "LicenseRef-...", text{content, contentType: "text/plain"}}`; the
   text is kept.
 - **NONE** maps to a license named `NONE`; NOASSERTION gives no entry.
@@ -214,7 +216,8 @@ SBM1004 (see *FormatDetector Design*).
   back while it still describes the subject supplier.
 - **`licenses`** (id, name plus text, expression, acknowledgement, properties) map to Declared and Concluded (plus
   provenance); several entries of one acknowledgment are joined with AND; a named license without an id becomes a
-  `LicenseRef-` plus an ExtractedLicense with its text.
+  `LicenseRef-` plus an ExtractedLicense with its text; the plain `text` of a license with a listed `id` is kept as the
+  text of that identifier [D77].
 - **externalReferences `distribution`, `vcs` and `website`** map to Distribution, SourceRepository and Homepage; a
   `source-distribution` reference is the SourceRepository when the component has no `vcs` reference. Other references
   are unmapped.
@@ -282,7 +285,10 @@ SBM1004 (see *FormatDetector Design*).
 - **FileEntry** maps to `files[]` with `fileName` `./{Path}`, `checksums` (SHA-1, SHA-256 and SHA-512 for generated
   files), `fileTypes`, `licenseConcluded` and `copyrightText`.
 - **ExtractedLicenses** map to `hasExtractedLicensingInfos[]` with the actual `extractedText` [D5]; a reference whose
-  source provided no text gets a placeholder text that says so, because the validator rejects undefined references.
+  source provided no text gets a placeholder text that says so, because the validator rejects undefined references. The
+  text of a listed license identifier (a decoration took it from a license file of the package [D77]) has no place in
+  SPDX 2.3, so it is an entry `LicenseRef-sbommark-text-{identifier}` with the identifier as its `name`, which no
+  package refers to; the reader maps it back to the identifier.
 
 #### SPDX 2.3 writer: relationships
 

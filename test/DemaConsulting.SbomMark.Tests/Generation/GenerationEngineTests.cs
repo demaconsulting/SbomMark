@@ -94,6 +94,58 @@ public class GenerationEngineTests
     }
 
     /// <summary>
+    ///     Proves decision D76: a package whose nuspec declares the <c>DotnetTool</c> package type (in any letter case,
+    ///     next to other package types) gets an application subject when the caller names no kind, and no property
+    ///     records the inference.
+    /// </summary>
+    /// <param name="packageTypes">The <c>packageTypes</c> element.</param>
+    [Theory]
+    [InlineData("<packageTypes><packageType name=\"DotnetTool\" /></packageTypes>")]
+    [InlineData("<packageTypes><packageType name=\"dotnetTool\" /></packageTypes>")]
+    [InlineData("<packageTypes><packageType name=\"Template\" /><packageType name=\"DotnetTool\" /></packageTypes>")]
+    public void GenerationEngine_Run_DotnetToolPackageType_SubjectIsApplication(string packageTypes)
+    {
+        // Arrange / Act: a package of the package type, and no kind from the caller
+        var subject = RunSubject(packageTypes, subjectKind: null);
+
+        // Assert
+        Assert.Equal(ComponentKind.Application, subject.Kind);
+        Assert.DoesNotContain(subject.Properties.Keys, key => key.Contains("kind", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     Proves that a kind that the caller names wins over the package type, for any kind and in any letter case, and
+    ///     that an unknown kind is still an argument error for a tool.
+    /// </summary>
+    [Fact]
+    public void GenerationEngine_Run_DotnetToolPackageTypeWithExplicitKind_ExplicitWins()
+    {
+        // Arrange / Act / Assert: a library, a framework and a blank kind (which names none)
+        const string tool = "<packageTypes><packageType name=\"DotnetTool\" /></packageTypes>";
+        Assert.Equal(ComponentKind.Library, RunSubject(tool, "library").Kind);
+        Assert.Equal(ComponentKind.Framework, RunSubject(tool, "FRAMEWORK").Kind);
+        Assert.Equal(ComponentKind.Application, RunSubject(tool, "  ").Kind);
+        Assert.Throws<ArgumentException>(() => RunSubject(tool, "gadget"));
+    }
+
+    /// <summary>
+    ///     Proves that a package without the <c>DotnetTool</c> package type stays a library: a nuspec without package
+    ///     types, with other package types, or with an empty element.
+    /// </summary>
+    /// <param name="packageTypes">The <c>packageTypes</c> element, or an empty string.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("<packageTypes />")]
+    [InlineData("<packageTypes><packageType name=\"Dependency\" /></packageTypes>")]
+    [InlineData("<packageTypes><packageType name=\"Template\" /><packageType name=\"MSBuildSdk\" /></packageTypes>")]
+    public void GenerationEngine_Run_NoDotnetToolPackageType_SubjectStaysLibrary(string packageTypes)
+    {
+        // Arrange / Act / Assert: the library of every package before the inference, and an explicit application is kept
+        Assert.Equal(ComponentKind.Library, RunSubject(packageTypes, subjectKind: null).Kind);
+        Assert.Equal(ComponentKind.Application, RunSubject(packageTypes, "application").Kind);
+    }
+
+    /// <summary>
     ///     Proves that the namespace base must be an absolute http or https address without a query or a fragment, and
     ///     that empty text is cleaned to nothing.
     /// </summary>
@@ -138,5 +190,28 @@ public class GenerationEngineTests
 #else
         Assert.Null(exception);
 #endif
+    }
+
+    /// <summary>
+    ///     Generates the model of a package without an assets file and returns its subject.
+    /// </summary>
+    /// <param name="packageTypes">The <c>packageTypes</c> element of the nuspec, or an empty string.</param>
+    /// <param name="subjectKind">The kind of the caller, or null.</param>
+    /// <returns>The subject.</returns>
+    private static Component RunSubject(string packageTypes, string? subjectKind)
+    {
+        using var fixture = new PackageFixture();
+        var package = fixture.WriteNupkg(
+            "tool.1.0.0.nupkg",
+            PackageFixture.Nuspec("Sample.Tool", "1.0.0", "<authors>DEMA Consulting</authors>" + packageTypes),
+            new Dictionary<string, byte[]> { ["tools/readme.txt"] = PackageFixture.Text("a tool") },
+            "Sample.Tool.nuspec");
+        var (model, _, _, _) = GenerationEngine.Run(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            SubjectKind = subjectKind,
+            Timestamp = "2026-01-02T03:04:05Z",
+        });
+        return model.Components[Assert.Single(model.DescribedKeys)];
     }
 }

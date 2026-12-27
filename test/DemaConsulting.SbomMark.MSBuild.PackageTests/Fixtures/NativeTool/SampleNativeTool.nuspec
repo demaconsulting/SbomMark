@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>Sample.NativeTool</id>
+    <version>$version$</version>
+    <authors>Sample Authors</authors>
+    <description>A package that repackages a tool and has no managed code of its own.</description>
+    <license type="expression">MIT</license>
+    <projectUrl>https://example.org/native-tool</projectUrl>
+    <packageTypes>
+      <packageType name="DotnetTool" />
+    </packageTypes>
+  </metadata>
+  <files>
+    <file src="payload/readme.txt" target="tools" />
+    <file src="payload/win-x64/native-tool.exe" target="tools/win-x64" />
+    <file src="payload/docs/COPYING.txt" target="docs" />
+    <file src="payload/docs/COPYING.rtf" target="docs" />
+    <file src="payload/docs/COPYRIGHT.txt" target="docs" />
+  </files>
+</package>

@@ -133,3 +133,16 @@ sections:
                   - FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_ReconstructsConcludedAndDeclared
                   - FormatsSubsystem_CycloneDxRoundTrip_AndDeclaredAndConcluded_ReconstructsBothWithLicenseRefText
                   - FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_BsiOriginalLicensePresent
+
+              - id: SbomMarkCore-CycloneDxWriter-ListedLicenseText
+                title: >-
+                  The CycloneDxWriter class shall write the text that the document holds for a listed license
+                  identifier as the plain-text text of the first license object of the component that names the
+                  identifier (once per component), valid under the CycloneDX 1.6 schema, and shall write a listed
+                  license without such a text exactly as before.
+                justification: |
+                  The text of a license that a package ships must reach the SBOM that a consumer reads, and a document
+                  that does not use the feature must not change (decision D77, see the Design Decisions document).
+                tests:
+                  - CycloneDxWriter_Write_ListedLicenseText_OnFirstEntryOnlyAndAbsentWithoutIt
+                  - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats

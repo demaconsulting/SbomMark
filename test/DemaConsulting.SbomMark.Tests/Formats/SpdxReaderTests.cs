@@ -79,6 +79,36 @@ public class SpdxReaderTests
     }
 
     /// <summary>
+    ///     Proves that the extracted-licensing entry that carries the text of a listed license identifier
+    ///     (<c>LicenseRef-sbommark-text-</c> and the identifier) is read as that identifier's text (decision D77), and
+    ///     that a foreign entry, including one with the prefix and something that is not a listed identifier, keeps its
+    ///     own identifier.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_ListedLicenseTextCarrier_ReadUnderTheListedIdentifier()
+    {
+        // Arrange: the carrier entry, a foreign entry, and an entry that only starts like the carrier
+        var json = SpdxDocument(
+            SpdxPackage("A"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A"),
+            extra: """
+                "hasExtractedLicensingInfos":[
+                  {"licenseId":"LicenseRef-sbommark-text-GPL-2.0-or-later","name":"GPL-2.0-or-later","extractedText":"The GPL text"},
+                  {"licenseId":"LicenseRef-Foreign","name":"Foreign License","extractedText":"Foreign text"},
+                  {"licenseId":"LicenseRef-sbommark-text-","extractedText":"Odd"}],
+                """);
+
+        // Act
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the listed identifier has the text and no name; the others are as they were written
+        Assert.Equal(["GPL-2.0-or-later", "LicenseRef-Foreign", "LicenseRef-sbommark-text-"], model.ExtractedLicenses.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("The GPL text", model.ExtractedLicenses["GPL-2.0-or-later"].Text);
+        Assert.Null(model.ExtractedLicenses["GPL-2.0-or-later"].Name);
+        Assert.Equal("Foreign License", model.ExtractedLicenses["LicenseRef-Foreign"].Name);
+    }
+
+    /// <summary>
     ///     Proves that DEV_DEPENDENCY_OF reads as a development dependency of the related element.
     /// </summary>
     [Fact]

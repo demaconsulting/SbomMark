@@ -14,11 +14,13 @@ property, so that an empty property needs no special case:
 
 - `SettingsFile` (required) and the settings `Formats`, `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`,
   `ManufacturerUrl`, `SubjectKind`, `Timestamp`, `DeterministicTimestamp`, `NamespaceBase`, `RandomIdentity`,
-  `IncludeBuildDependencies`, `ConcludeFromDeclared`, `Conformance`, `ConformanceIncludeExcluded` (the flag
-  `--conformance-include-excluded`, written only when it is `true`, in all three calls of the targets: pack, installer
-  and packages.config; decision D54), `UpstreamConformance` (`--upstream-conformance`, written when it is not empty, in
-  the same three calls; the targets default it to `warn`; decision D69), `PublishedProjects`, `Detectors`,
-  `EmbedNotices` and `NoticesDepth`;
+  `IncludeBuildDependencies`, `ExcludePackages` (the `SbomMarkExcludePackage` items: one `--exclude-package` per
+  distinct id, in ordinal order) and `ExcludeImplicitPackages` (`--exclude-implicit-packages`, written only when it is
+  `true`; both in all three calls of the targets; decision D75), `ConcludeFromDeclared`, `Conformance`,
+  `ConformanceIncludeExcluded` (the flag `--conformance-include-excluded`, written only when it is `true`, in all three
+  calls of the targets: pack, installer and packages.config; decision D54), `UpstreamConformance`
+  (`--upstream-conformance`, written when it is not empty, in the same three calls; the targets default it to `warn`;
+  decision D69), `PublishedProjects`, `Detectors`, `EmbedNotices` and `NoticesDepth`;
 - the decoration settings `DecorationFile` and `VariableFile` (lists separated by semicolons of full paths),
   `DecorationVariables` and `DecorationVariableItems`, and the items `InputSboms` (the `SbomMarkInputSbom` items with
   their `Role` and `Scope` metadata) and `Conclusions` (the `SbomMarkConclude` items with their `Version`, `Declared`,
@@ -51,22 +53,25 @@ supplier, that Microsoft.Sbom.Targets does not read it but SbomMark still uses i
 an error when the warning controls say so (see *SbomMarkTask output handling*), and the task then fails. The file has
 three comment lines (the version of the task assembly, which is the package version, and the effective
 `SOURCE_DATE_EPOCH`) and then the settings, one option and one value per line in a fixed order, the response file format
-of the tool. The format cannot carry every value, so the task writes the exceptions as the format allows (decision
-D62): a value that starts with `@` is written with the escape `@@`; a value that starts with `#` (a line that the tool
-drops as a comment) or holds a line break (which ends an argument) is not written as an argument but as the comment
-line `#!literal {option} {value}`, both percent-encoded, which `SbomMarkTask` puts on the command line after the
-response file.
-The file is written, with its folder, only when it does not exist or its content differs, so its time stamp stays an
-input of the incremental build. A file that cannot be written is the error SBM5005. `Formats` maps to `--format` (`all`
-for both formats, the single format, or the text as written when it is not a known format, which the tool then reports);
-a supplier loses its `Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes
-`--build-dependencies exclude`; `Detectors` (the property `SbomMarkDetectors`, a list separated by semicolons) becomes
-one `--detector` option per non-blank name, in order, and none when it is empty, so the standard detectors
-`project-assets` and `embedded-sbom` all run; a name that no standard detector has is not checked here: the tool fails
-the pack with SBM3024 (decision D31). `DecorationFile` becomes one `--decoration` option per file and `VariableFile` one
-`--variable-file` option per file, in order, then the `--variable` options; each `InputSboms` item becomes
-`--input-sbom` with its full path and the `;role=` and `;scope=` parts that its metadata sets (decisions D37 and D38);
-each `Conclusions` item becomes `--conclude-license` with the value
+of the tool. The format cannot carry every value, so the task writes the exceptions as the format allows (decision D62):
+a value that starts with `@` is written with the escape `@@`; a value that starts with `#` (a line that the tool drops
+as a comment) or holds a line break (which ends an argument) is not written as an argument but as the comment line
+`#!literal {option} {value}`, both percent-encoded, which `SbomMarkTask` puts on the command line after the response
+file. The file is written, with its folder, only when it does not exist or its content differs, so its time stamp stays
+an input of the incremental build. A file that cannot be written is the error SBM5005. `Formats` maps to `--format`
+(`all` for both formats, the single format, or the text as written when it is not a known format, which the tool then
+reports); a supplier loses its `Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes
+`--build-dependencies exclude`; each distinct id of `ExcludePackages` (letter case ignored, blank ids dropped) becomes
+`--exclude-package`, sorted in ordinal order so that the order of the items does not change the settings, and
+`ExcludeImplicitPackages=true` becomes `--exclude-implicit-packages` (decision D75); `Detectors` (the property
+`SbomMarkDetectors`, a list separated by semicolons) becomes one `--detector` option per non-blank name, in order, and
+none when it is empty, so the standard detectors `project-assets` and `embedded-sbom` all run; a name that no standard
+detector has is not checked here: the tool fails the pack with SBM3024 (decision D31). `DecorationFile` becomes one
+`--decoration` option per file and `VariableFile` one `--variable-file` option per file, in order, then the `--variable`
+options (an entry of the `DecorationVariables` property whose value is empty is left out, so that the default of the
+decoration file applies, while a `DecorationVariableItems` item with an empty value is passed with the empty value;
+decision D76); each `InputSboms` item becomes `--input-sbom` with its full path and the `;role=` and `;scope=` parts
+that its metadata sets (decisions D37 and D38); each `Conclusions` item becomes `--conclude-license` with the value
 `id=<id>[&version=<v>][&declared=<d>]&license=<l>&reason=<r>`, in which the item name and the `Version`, `Declared`,
 `License` and `Reason` metadata are each percent-encoded with `Uri.EscapeDataString` (the version and the declared
 license are left out when they are empty; a version range keeps its brackets, comma and space through the encoding, and
@@ -77,17 +82,16 @@ incremental build, so a changed item generates the SBOMs again, and the targets 
 in the pack, installer and packages.config calls alike, in the outer build of a multi-targeted project as well. Each
 `ProjectLicenses` item that states a `License` or a `LicenseFile` becomes `--project-license` with the value
 `name=<name>[&alias=<a>]&license=<l>` or `...&file=<path>` (the expression wins when both are set), every part
-percent-encoded, so that a path with `;` reaches the tool unchanged; an item with no name or with neither is left out
-(a project that declares no license gives the library nothing to state, and a published project then has NOASSERTION
-and SBM3004; decision D68). Since 0.1.6 an item that states a license also passes the decorations of its project: the
+percent-encoded, so that a path with `;` reaches the tool unchanged; an item with no name or with neither is left out (a
+project that declares no license gives the library nothing to state, and a published project then has NOASSERTION and
+SBM3004; decision D68). Since 0.1.6 an item that states a license also passes the decorations of its project: the
 metadata `DecorationFile`, `VariableFile` and `Variables` are lists of values that the probe percent-encoded, separated
 by semicolons (a value never holds one), and each value is appended unchanged as a part `&decoration=`,
 `&variable-file=` or `&variable=` in that order; the variables only when there is a decoration, which is what the tool
-accepts. The targets pass the items in the pack call only. The
-`Selection` items become `# selection:` comment lines in ordinal order (PR 14d, decision D44), so that a change of what
-is described changes the file; `SubjectName` and `SubjectVersion` give the output `SidecarBaseName`, the trimmed name
-and version joined by a dot with every character that a file name cannot hold replaced by an underscore, as `generate`
-names the files of a folder subject.
+accepts. The targets pass the items in the pack call only. The `Selection` items become `# selection:` comment lines in
+ordinal order (PR 14d, decision D44), so that a change of what is described changes the file; `SubjectName` and
+`SubjectVersion` give the output `SidecarBaseName`, the trimmed name and version joined by a dot with every character
+that a file name cannot hold replaced by an underscore, as `generate` names the files of a folder subject.
 
 **SbomMarkTask.Execute**: finds the `dotnet` host (the `DotNetHostPath` override, `DOTNET_HOST_PATH`, `DOTNET_ROOT`,
 then `PATH`); none is the error SBM5004. It then asks the host for its runtimes (`dotnet --list-runtimes`, at most 30

@@ -148,7 +148,10 @@ after the package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A packa
 file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
-- `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
+- `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package;
+  without `--kind` the package is an application when its nuspec declares the package type `DotnetTool`, else a library
+- `--subject-license`, `--subject-purl` and `--subject-url` describe the subject of a folder or an installer, which
+  has no nuspec (see *SBOMs of a Folder*); with `--nupkg` they are an argument error
 - `--published-project <id>[=<version>]` (repeatable) names projects that are published as packages in the same release;
   a published project that the package bundles has the version of the package unless the entry names another
 - `--assets <file>` also works with `--folder` and `--msi` (see *The Restore Graph of a Folder or an Installer*)
@@ -169,6 +172,10 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`, which copies the declared
   license of third-party packages to the concluded license: a policy assertion, not a review (see *Reviewed License
   Conclusions*)
+- `--exclude-package <id>` (repeatable) and `--exclude-implicit-packages` leave packages out of the SBOM when they do
+  not ship: the named packages, and the packages that the SDK adds to the project (`NETStandard.Library`, and what only
+  it brings) as the restore data marks them. A package that ships is kept (`SBM3052` for a named one); see *A Repackaged
+  Tool*. They apply to a package, a folder and an installer
 - `--conclude-license "id=<id>[&version=<v>]&license=<spdx>&reason=<text>[&declared=<spdx>]"` (repeatable) records the
   license that a person concluded for one package after reviewing it (see *Reviewed License Conclusions*). `version`
   is a version or a NuGet version range, and the optional `declared` is the license that the package declared when it
@@ -224,7 +231,9 @@ lists build-time and development-only components in a separate section. The tabl
 License and Supplier; `--purl` adds a Purl column (the purl of every component is in the SBOM itself). `--notices`
 writes the third-party notices instead (every redistributed component, without versions); only `--depth`, `--title` and
 `--output` apply to it. A package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a
-zip archive is `SBM3007`.
+zip archive is `SBM3007`. For each license the notices print the license text that the SBOM holds (the text of a
+`LicenseRef-` license, or the text that a decoration took from a license file of the package with `license-text-file`),
+else the standard text of the five embedded licenses, else a link to the license list.
 
 With `--group license` or `--group supplier` the report has one table per license or per supplier, under a heading that
 names it, and the tables leave out the column of the grouped-by field: no License column when you group by license, and
@@ -539,8 +548,40 @@ sbommark generate --folder publish --subject-name MyApp --subject-version 1.2.3 
 Every file is hashed. The packages and runtime packs of the deps files become NuGet components with their package hash
 and dependencies, the referenced projects become first-party components, and each file is contained by the component
 that contributes it. A binary that no component accounts for is reported (`SBM3016`). A deps file records no license or
-supplier, so add them with `--decoration`. Links in the folder are not followed. The files are named
+supplier, so give the supplier with `--supplier`, the license, package URL and home page of the subject with the options
+below, and the rest with `--decoration`. Links in the folder are not followed. The files are named
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`.
+
+## The Subject of a Folder or an Installer
+
+A product that ships as a folder or a zip has no nuspec, so its subject has no license (`SBM3010`, and `SBM7207` and
+`SBM7214` when conformance is checked), a `pkg:generic` package URL and no home page. Three options of `generate`
+describe it, for `--folder` and for `--msi`, without a decoration file:
+
+```bash
+sbommark generate --folder publish --subject-name DotnetToolWrapper --subject-version 1.0.0 \
+  --supplier "DEMA Consulting" --subject-license MIT \
+  --subject-purl pkg:github/demaconsulting/dotnettoolwrapper@1.0.0 \
+  --subject-url https://github.com/demaconsulting/DotnetToolWrapper \
+  --assets "obj/project.assets.json;tfm=net8.0,net10.0" --output sbom
+```
+
+- `--subject-license <SPDX expression>` is the declared and the concluded license of the subject (first-party, as the
+  license of a package), and `SBM3010` is not reported.
+- `--subject-purl <purl>` replaces `pkg:generic/<name>@<version>` as the package URL, and so as the identity, of the
+  subject. Other packages that merge this SBOM then find the subject under the address that you publish it at.
+- `--subject-url <url>` is the home page of the subject. It is also the URL of the manufacturer and of the SBOM author
+  unless `--manufacturer-url` and `--author-url` give them.
+- **A decoration wins.** A decoration override that states the license of the subject (state both `license` and
+  `concluded-license`) replaces `--subject-license`, with no message, so a script can pass a default license that the
+  decoration of a product refines. The package URL and the home page have no decoration key.
+- A value that is not valid is the error `SBM3051` and nothing is generated: the license must be an SPDX license
+  expression, the package URL a purl and the home page an absolute `http` or `https` URL.
+- A package takes all three from its nuspec, so the options are an argument error with `--nupkg`. When none is given the
+  SBOM is exactly what it was before the options existed.
+
+The result passes `sbommark check --profile ntia-2021` with no finding and no decoration file when the folder has a
+supplier and its dependencies are known (here from the restore graph).
 
 The packages of a native build come from its `packages.config` instead: `--packages-config packages.config` lists them,
 `--packages-dir` names the folder that holds them, and a static library of the folder is an ordinary file (see
@@ -571,6 +612,10 @@ says in `sbommark:detector` that the restore graph found it.
   has the targets `net10.0` and `net10.0/win-x64`, and `;rid=win-x64` chooses the second. Several targets without a
   choice are the error `SBM3002`: name one, for example `"obj/project.assets.json;tfm=net10.0"`. The assets file is
   restore output of one project, so a stale file gives a wrong graph; restore before you publish.
+- **Several frameworks.** A project that targets several frameworks (a wrapper that is released as one zip for each) has
+  one target for each in its one `project.assets.json`. Name the frameworks in one value,
+  `--assets "obj/project.assets.json;tfm=net8.0,net10.0"`, or repeat `--assets` with one framework each; the SBOM lists
+  the packages of all the named targets, once each. Name one framework to describe one zip.
 - **Without a deps file** the graph is the only statement of what ships, so a package that the project references
   directly and does not mark as a development dependency is a runtime dependency, and so are its dependencies.
 - **Native projects** that restore with `PackageReference` have the target `native,Version=v0.0` (the tool treats
@@ -765,6 +810,105 @@ sbommark generate --nupkg pack/Contoso.RepackagedTool.$VERSION.nupkg --embed \
   --input-sbom "upstream/tool.spdx.json;role=subject" --decoration repackaged-tool.yaml
 ```
 
+**Packing only a nuspec.** A project that only points at a nuspec has no source file, yet the SDK restores
+`NETStandard.Library` and `Microsoft.NETCore.Platforms` for it, which are not part of what the package ships.
+SbomMark leaves them out of the SBOM when the project sets `NuspecFile` and has no source file, with no workaround
+property (the old `DisableImplicitFrameworkReferences` with `GenerateAssemblyInfo=false` compiles an empty assembly and
+warns with CS2008 and CS8021):
+
+```xml
+<PropertyGroup>
+  <TargetFramework>netstandard2.0</TargetFramework>
+  <NuspecFile>Contoso.RepackagedTool.nuspec</NuspecFile>
+</PropertyGroup>
+```
+
+The source files are the `Compile` items of the project except what the build generated below the intermediate folders;
+a multi-targeting project is asked for each target framework. Only what does not ship is left out, the packages that
+you reference yourself (the SbomMark package, for example) stay, and the SBOM of a project with source files does not
+change. Set `SbomMarkExcludeImplicitPackages` to `true` or `false` to decide for yourself, and name other packages with
+`SbomMarkExcludePackage` items (`--exclude-package` on the command line).
+
+**A .NET tool packed from a nuspec.** A nuspec that declares the package type `DotnetTool` makes the subject of the
+SBOM an application (CycloneDX type `application`, SPDX `primaryPackagePurpose` `APPLICATION`), with no property in
+the project. Set `SbomMarkSubjectKind` (or pass `--kind`) to name another kind; a kind that you name always wins:
+
+```xml
+<package>
+  <metadata>
+    <id>Contoso.RepackagedTool</id>
+    <packageTypes>
+      <packageType name="DotnetTool" />
+    </packageTypes>
+  </metadata>
+</package>
+```
+
+**A bundled native component.** The native program that the package carries is declared in a decoration. Its hashes
+come from the upstream download that you already have in the build, so CI does not hash the archive and pass the
+digests in: `sha512-file` gives the component the SHA-256 and the SHA-512 of the file, read when the SBOM is generated.
+The file may lie outside the package, it is only read and never embedded, `${name}` variables work in the path, and a
+relative path is relative to the decoration file. A missing file is the error `SBM4011`, which fails the pack.
+
+The license text and the copyright come from the files that the upstream download ships, which you put in the package:
+`license-text-file` and `copyright-file` name files of the package (literal paths with `/`, no wildcard and no `..`),
+and `copyright-pattern` (a regular expression) or `copyright-line` (a line number from 1) selects the line of the
+copyright file; with neither, the whole file is the copyright. SbomMark reads the files from the package after it has
+read it, and only uses a file whose SHA-256 is the one that the SBOM records for it, so the notices carry the text that
+the package really ships and the copyright cannot drift from the shipped file. A file that starts with `{\rtf` is
+stripped to its text (the Windows download of Pandoc ships `COPYING.rtf`); any other file is UTF-8 text of at most 4
+MiB. The license text belongs to the one `LicenseRef-` license or the one SPDX identifier (`GPL-2.0-or-later` here) that
+`license` and `concluded-license` name, and it goes into the CycloneDX `license.text`, an SPDX extracted-licensing
+entry, and the notices that `report --notices` and `--embed-notices` write instead of the link to the license list. A
+file that the package does not hold, that differs from its hash, is empty or is not text, a pattern that matches no line
+and a line that does not exist are the error `SBM4012`:
+
+```yaml
+# native.decoration.yaml
+schema: sbommark-decoration/1
+variables:
+  native-version: "3.9"
+components:
+  - id: native-core
+    name: Native Core
+    version: ${native-version}
+    kind: application
+    supplier: { organization: Sample Upstream, url: "https://example.org/upstream" }
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later
+    license-text-file: docs/COPYING.rtf
+    copyright-file: docs/COPYRIGHT.txt
+    copyright-pattern: "^Copyright"
+    purl: pkg:generic/native-core@${native-version}
+    hashes:
+      sha512-file: ../downloads/native-core-${native-version}-windows-x86_64.zip
+    dependencies-complete: true
+    files: [ "tools/win-x64/**", "docs/**" ]
+relationships:
+  - { from: subject, type: contains, to: native-core }
+```
+
+```xml
+<PropertyGroup>
+  <SbomMarkDecorationFile>native.decoration.yaml</SbomMarkDecorationFile>
+  <SbomMarkDecorationVariables>native-version=$(NativeVersion)</SbomMarkDecorationVariables>
+</PropertyGroup>
+```
+
+```xml
+<files>
+  <file src="payload/docs/COPYING.rtf" target="docs" />
+  <file src="payload/docs/COPYRIGHT.txt" target="docs" />
+  <file src="payload/win-x64/native-core.exe" target="tools/win-x64" />
+</files>
+```
+
+The `files` list accounts for the native binaries, so they are not reported as unattributed (`SBM3016`). The property
+entry `native-version=` is skipped while `NativeVersion` is not set, and the default `3.9` of the file applies; give the
+property on the command line (`-p:NativeVersion=3.10`) for a release. Two components that give one license identifier
+different texts are the error `SBM4006`. The keys are read while an SBOM is generated; `SbomDocument.Apply` of the
+library has no package, so a component that uses them is `SBM4012` there.
+
 ## Declaring the Toolchain Once
 
 A compiler or a packager is not a dependency that any file lists, and the build tools of a dependency do not flow to
@@ -853,9 +997,13 @@ sbommark generate --nupkg pack/Contoso.Platform.arm/Contoso.Platform.arm.$VERSIO
 in a later file sees what an earlier file added, and a relationship refers to a component of another file by `purl:`.
 `--variable-file` reads a flat JSON object of names to strings (`{"arm": "9.60.2"}`) or a VersionMark capture (the
 members of its `Versions` object); a name has letters, digits, `.`, `_` and `-`. Several files merge, a later one
-winning, and `--variable name=value` wins over every file. A file that is not valid is `SBM4010`, and a variable that a
+winning, and `--variable name=value` wins over every file (`--variable name=` passes the empty string). A file that is
+not valid is `SBM4010`, and a variable that a
 decoration uses and nothing defines is `SBM4004`. In the MSBuild extension `SbomMarkDecorationFile` and
-`SbomMarkVariableFile` take a list separated by semicolons. SbomMark never runs a compiler to find its version.
+`SbomMarkVariableFile` take a list separated by semicolons. An entry of the `SbomMarkDecorationVariables` property with
+an empty value is skipped, so a build can pass `channel=$(Channel)` and the default of the decoration file applies while
+the property is unset; an `SbomMarkDecorationVariable` item with an empty `Value` passes the empty value. SbomMark
+never runs a compiler to find its version.
 
 ## Embedded and Derived Data
 
@@ -985,7 +1133,8 @@ after the installer, `MyApp.cdx.json` and `MyApp.spdx.json`, and their paths are
 names the payload that the installer was built from and the tool describes that folder; the SBOM then says in its
 creation context that its hashes are **fallback evidence**, not verified against the installed bytes (`SBM3022`).
 `--folder <dir> --msi-payload` describes a payload before the installer is built, to produce SBOMs that the installer
-carries itself (`SBM3023`).
+carries itself (`SBM3023`). `--subject-license`, `--subject-purl` and `--subject-url` give the subject of an installer
+its license, package URL and home page, as for a folder (see *The Subject of a Folder or an Installer*).
 
 # Checking an SBOM
 
@@ -1171,7 +1320,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail` (default: supplier, project URL, none): the SBOM creator
   (BSI TR-03183-2)
 - `SbomMarkManufacturerUrl` (default: project URL, else repository URL): the manufacturer URL of the package
-- `SbomMarkSubjectKind` (default: `application` for tools and executables, else `library`): the kind of the package
+- `SbomMarkSubjectKind` (default: `application` for tools and executables and for a nuspec with the package type
+  `DotnetTool`, else `library`): the kind of the package; a value that you set always wins
 - `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release, each
   optionally `id=version`; a bundled one has the version of the package unless the entry names another
 - `SbomMarkKeepPackageOnError` (default: `false`): by default a pack whose SbomMark task failed (an error, also a
@@ -1190,6 +1340,16 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   to the tool, so that a custom assembly name causes no `SBM3016`
 - `SbomMarkIncludeBuildDependencies` (default: `true`): `false` leaves build-time and development-only packages out of
   the SBOM
+- `SbomMarkExcludePackage` (item, default: none): the id of a package to leave out of the SBOM, for example
+  `<SbomMarkExcludePackage Include="NETStandard.Library;Microsoft.NETCore.Platforms" />`. The package is left out only
+  when it does not ship; a package that your nuspec declares or whose files are in the package is kept and `SBM3052`
+  warns. A name that no package of the project has is ignored, so one list in `Directory.Build.props` can serve many
+  projects
+- `SbomMarkExcludeImplicitPackages` (default: `true` for a project that sets `NuspecFile` and has no source file,
+  otherwise `false`): leave out the packages that the SDK adds to the project (`NETStandard.Library` and what only it
+  brings) when they do not ship. A project that only packs a nuspec needs neither this property nor the workaround
+  `DisableImplicitFrameworkReferences` with `GenerateAssemblyInfo=false`. Set it to `false` to keep the implicit
+  packages in such a project, or to `true` to leave them out of a project that has source (see *A Repackaged Tool*)
 - `SbomMarkConcludeFromDeclared` (default: `false`): copy the declared license of third-party packages to the concluded
   license, for every package and without a review: a policy assertion ("we redistribute our dependencies under their
   declared licenses"), not an independent review. The license of a single package that a person reviewed is an
@@ -1232,8 +1392,13 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkVariableFile` (default: none): a JSON file, or several separated by semicolons, that give the `${name}`
   variables: a flat object or a VersionMark capture; a later file wins
 - `SbomMarkDecorationVariables` (default: none): the `${name}` variables of the decoration files, as `name=value`
-  entries separated by semicolons; `SbomMarkDecorationVariable` items (`Include` is the name, `Value` the value) give
-  one variable each, for a value that contains a semicolon; they win over the variable files
+  entries separated by semicolons; an entry whose value is empty (`name=`, for example from a property that the build
+  leaves unset) is skipped, so that the default in the `variables:` section of the decoration file applies (earlier
+  versions passed the empty value, so no default ever applied; use an item with an empty `Value`, or the default `""`
+  in the file, to get an empty value on purpose); `SbomMarkDecorationVariable` items (`Include` is the name, `Value` the
+  value) give
+  one variable each, for a value that contains a semicolon, and pass an empty `Value` as it is; they win over the
+  variable files
 - `SbomMarkInputSbom` items (default: none): SBOMs of other tools to merge, such as the manifest of vendored code;
   `Include` is the file, relative to the project folder, `Role` the role of its root (`contained` by default) and
   `Scope` the scope of a dependency role (see
@@ -2346,7 +2511,23 @@ override move the payload files that match to the first component that the overr
 them, so a component that arrived from another SBOM can own the files that it ships. A shipped binary that a `files`
 glob of a component or an override matches is not reported as unattributed (`SBM3016`). Applying the same
 decoration twice gives the same result as once, and a decoration that cannot be applied (a component that collides
-with an existing one, SBM4006; a reference that matches nothing, SBM4005) changes nothing.
+with an existing one, SBM4006; a reference that matches nothing, SBM4005; a hash file that cannot be read, SBM4011)
+changes nothing.
+
+A component can take its hashes from a file: `hashes: { sha512-file: <path> }` gives it the SHA-256 and the SHA-512 of
+that file, read when the decoration is applied, so the digests of a downloaded archive need not be typed or passed in
+(see *A Repackaged Tool*). `${name}` variables work in the path; a relative path is relative to the folder of the
+decoration file when it comes from `SbomDecoration.Load`, and to the current folder when it comes from
+`SbomDecoration.Parse`. The file may lie outside the package, is only read and never embedded, and the key cannot be
+combined with `sha256` or `sha512` (`SBM4009`).
+
+A component can take its license text and copyright from files of the package: `license-text-file`, `copyright-file` and
+`copyright-pattern` or `copyright-line` (see *A Repackaged Tool* for the rules). Generation reads them from the package
+(`PackagePath`) or the payload folder (`PayloadDirectory`) after it has read it, and uses a file only when its SHA-256
+is the recorded one; RTF is stripped to text. The text of a listed license identifier is written into both formats
+(CycloneDX `license.text`, an SPDX `LicenseRef-sbommark-text-<identifier>` entry) and is read back, so
+`WriteThirdPartyNotices` of a loaded document prints it. `SbomDocument.Apply` has no package: a component that uses
+these keys is `SBM4012` there.
 
 During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration` and `--variable` to
 `sbommark generate`) so that the decoration is applied before the document is written. A shared toolchain file and the
@@ -2708,10 +2889,11 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
 - **SBM2019** (information, returned by `Save`): data components were written to SPDX as the purpose `OTHER`, because
   SPDX 2.3 has no data purpose; the kind is kept in the package comment and read back, so nothing is lost and a build
   that treats warnings as errors is not affected. See *Embedded and Derived Data*.
-- **SBM4001 to SBM4010** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
-  column), by `SbomDecoration.LoadVariables` (SBM4010, a variable file) and by `SbomDocument.Apply`, and the warnings
-  SBM4007 (an override matched nothing) and SBM4008 (a file pattern matched nothing) that `Apply` returns. See
-  *Decoration* below.
+- **SBM4001 to SBM4012** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
+  column), by `SbomDecoration.LoadVariables` (SBM4010, a variable file) and by `SbomDocument.Apply` (which also reads
+  the file of a `hashes.sha512-file`, SBM4011, and refuses a component that takes its license text or copyright from a
+  file of the package, SBM4012, because a document has no package), and the warnings SBM4007 (an override matched
+  nothing) and SBM4008 (a file pattern matched nothing) that `Apply` returns. See *Decoration* below.
 - **SBM3041 and SBM3042** (input SBOMs): the error that a named input SBOM or its role cannot be used, thrown by
   `SbomGenerator.Generate`, and the information that says what a merged input SBOM added.
 - **SBM3043** (information): a folder or an installer holds a single-file bundle and no assets file was named, so its
@@ -2991,14 +3173,16 @@ source format when the data matters, or to accept the loss.
   built; it is expected when a decoration supplies all the content.
 - **SBM3009** (error): the timestamp is invalid. Remedy: use an ISO 8601 date and time in UTC, or whole epoch seconds.
 - **SBM3010** (warning): the package does not declare a license. Remedy: declare one in the project
-  (`PackageLicenseExpression`) or set it with a decoration override on the subject.
+  (`PackageLicenseExpression`) or set it with a decoration override on the subject; for a folder or an installer pass
+  `--subject-license`.
 - **SBM3011** (error): the namespace base is invalid (`generate --namespace-base`, `SbomMarkNamespaceBaseUri`,
   `SbomGenerationOptions.NamespaceBase`, `extract --namespace-base` or `SbomExtractOptions.NamespaceBase`).
   Remedy: use an absolute `http` or `https` URI without a query or a fragment.
 - **SBM3012** (error): a payload path is unsafe (it leaves the package) or differs from another only by case. Remedy:
   fix the package; treat a package from an untrusted source with care.
-- **SBM3013** (info): build-only packages were left out of the SBOM, because of `--build-dependencies exclude`. Remedy:
-  none, or use `include` (the default) to list them.
+- **SBM3013** (info): build-only packages were left out of the SBOM, because of `--build-dependencies exclude`, or
+  because `--exclude-package`, `--exclude-implicit-packages` or the MSBuild items and properties for them name them.
+  Remedy: none, or use `include` (the default) and remove the exclusions to list them.
 - **SBM3014** (warning): the assets graph does not match the packed nuspec: the restore is stale, the assets file
   belongs to another project, or the nuspec is hand-written. Remedy: restore again, pack, and bind the right assets
   file.
@@ -3094,6 +3278,14 @@ source format when the data matters, or to accept the loss.
   after all the detectors and decorations have run.
   The upstream SBOM asserts them and nothing proves that they are not delivered. Remedy: none; a decoration can state
   their data, and `SBM7308` reports what is still missing.
+- **SBM3051** (error): the subject license, package URL or home page of a folder or an installer is not valid:
+  `--subject-license` is not an SPDX license expression (`NOASSERTION` and `NONE` are not), `--subject-purl` is not a
+  package URL, or `--subject-url` is not an absolute `http` or `https` URL. The message names the option and the value.
+  Remedy: fix the value; nothing is generated.
+- **SBM3052** (warning): a package that an exclusion list names (`--exclude-package`, `SbomMarkExcludePackage`) ships
+  with your package, because the nuspec declares it or reaches it through a dependency, or a payload file belongs to it,
+  so it was kept in the SBOM. Remedy: remove the name from the list, or stop shipping the package; the SBOM never
+  leaves out what ships.
 
 ## Decoration (SBM4xxx)
 
@@ -3116,6 +3308,16 @@ source format when the data matters, or to accept the loss.
 - **SBM4010** (error): a variable file is missing, too large, not valid JSON or not one of its two shapes, or has an
   invalid name, a value that is not a string, or a name or value that is not valid text. Remedy: write a flat JSON
   object of strings, or a VersionMark capture.
+- **SBM4011** (error): a file that a component reads its hashes from (`hashes.sha512-file`) is missing, is a folder or
+  cannot be read. The message names the component and the resolved path. Remedy: put the file where the path says (a
+  relative path is relative to the decoration file), or correct the path.
+- **SBM4012** (error): a file that a component takes its license text or copyright from (`license-text-file`,
+  `copyright-file`) cannot be used. The message names the component, the key, the path and the reason: the file is not a
+  file of the package, differs from the hash that the SBOM records for it, is larger than 4 MiB, is not text (a NUL
+  byte), is RTF that cannot be read (unbalanced or nested deeper than 64 groups), has no text, no line matches the
+  `copyright-pattern`, the `copyright-line` does not exist, or the decoration is applied to a document, which has no
+  package to read the file from. Remedy: ship the file in the package (the `files` of the nuspec), correct the path,
+  pattern or line number, or give the text as a literal `license-text` or `copyright`.
 
 ## MSBuild and Packaging (SBM5xxx)
 

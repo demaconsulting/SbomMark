@@ -109,8 +109,11 @@ public sealed class SbomGenerationOptions                                       
     public string? PayloadDirectory { get; init; }        // PR 9: a folder instead of a package (deps.json components)
     public string? SubjectName { get; init; }             // PR 9: required with PayloadDirectory
     public string? SubjectVersion { get; init; }          // PR 9: required with PayloadDirectory
+    public string? SubjectLicense { get; init; }          // folder or MSI: SPDX expression; a decoration outranks it [D74]
+    public string? SubjectPurl { get; init; }             // folder or MSI: replaces pkg:generic [D74]
+    public string? SubjectUrl { get; init; }              // folder or MSI: home page, absolute http or https [D74]
     public SbomInstallerEvidence InstallerEvidence { get; init; } // PR 10: the folder stands for an MSI [D8, D30]
-    public string? SubjectKind { get; init; }             // "library" (default), "application", "framework", ...
+    public string? SubjectKind { get; init; }             // "library" (default; "application" for a DotnetTool package), "application", "framework", ...
     public string? ExpectedName { get; init; }            // cross-checked against the nuspec only, SBM5003 [D10]
     public string? ExpectedVersion { get; init; }         // cross-checked against the nuspec only, SBM5003 [D10]
     public string? Supplier { get; init; }
@@ -121,6 +124,8 @@ public sealed class SbomGenerationOptions                                       
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
     public IReadOnlyList<string> PublishedProjects { get; init; } = [];   // projects published in one release [D28]
     public bool IncludeBuildDependencies { get; init; } = true;   // build/dev components in the SBOM [D6]
+    public IReadOnlyList<string> ExcludedPackages { get; init; } = [];   // package ids left out when they do not ship [D75]
+    public bool ExcludeImplicitPackages { get; init; }    // the packages that the SDK adds, left out when they do not ship [D75]
     public bool ConcludeFromDeclared { get; init; }       // [D23]
     public string? Timestamp { get; init; }               // ISO 8601 or epoch seconds; else DeterministicTimestamp,
                                                           // SOURCE_DATE_EPOCH, now [D7]
@@ -281,7 +286,8 @@ The rules for the public API:
   settings; the conformance settings are added with that subsystem.
 - **SbomDecoration** (implemented in PR 7; see *DecorationFileReader Design*): the parsed decoration file. `Load` and
   `Parse` call the Decoration reader, substitute the variables, and fail with the SBM4001 to SBM4006 and SBM4009
-  diagnostics. `SchemaVersion` reports the schema version.
+  diagnostics; `Load` resolves a relative `hashes.sha512-file` path against the folder of the file, and the file is read
+  when the decoration is applied (SBM4011, D76). `SchemaVersion` reports the schema version.
 - **NupkgSbom**: the static package operations. `Embed` writes both SBOMs, and optionally the notices, atomically;
   `ReadEmbedded`, `Verify` and `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
 - **SbomDiagnostic and SbomException** (implemented in PR 3; see *SbomDiagnostic Design*): the coded finding (`Code`,
@@ -362,8 +368,8 @@ The generation codes (3xxx):
   fragment). Also raised by extract for an invalid namespace base of the SPDX file (`extract --namespace-base`,
   `SbomExtractOptions.NamespaceBase`), before the package is read [D72].
 - **SBM3012** (error) *(PR 5)*: a payload path is unsafe or differs from another only by case [D12].
-- **SBM3013** (info) *(PR 5)*: build-only packages were left out of the SBOM because `IncludeBuildDependencies` is off
-  (names listed) [D6].
+- **SBM3013** (info) *(PR 5)*: build-only packages were left out of the SBOM because `IncludeBuildDependencies` is off,
+  or because `ExcludedPackages` or `ExcludeImplicitPackages` names them (names listed) [D6, D75].
 - **SBM3014** (warning) *(PR 5)*: the assets graph does not match the packed nuspec: restore is stale or the nuspec is
   hand-written [D20].
 - **SBM3015** (warning) *(PR 5)*: license file texts were not found.
@@ -447,6 +453,11 @@ The generation codes (3xxx):
   changed since review: was X, now Y" [D55].
 - **SBM3050** (info): components that only the SBOM of a dependency package lists (neither its nuspec nor the restore
   graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted on the final model [D69].
+- **SBM3051** (error): the subject license of a folder or an MSI is not an SPDX license expression, its package URL is
+  not a package URL, or its home page is not an absolute http or https URL [D74].
+- **SBM3052** (warning): a package that `ExcludedPackages` names ships with the package (the nuspec declares it or
+  reaches it through a dependency, or a payload file belongs to it), so it was kept in the SBOM; the names are listed
+  [D75].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
@@ -462,6 +473,12 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
   `embedded-source` or `none` *(PR 14c)*.
 - **SBM4010** *(PR 14c)*: a variable file is missing, too large, not valid JSON or not of one of its two shapes, or has
   an invalid name or a value that is not a string [D37, D43].
+- **SBM4011**: a file that a decoration component reads its hashes from (`hashes.sha512-file`) is missing, is a folder
+  or cannot be read when the decoration is applied [D76].
+- **SBM4012**: a file that a decoration component takes its license text or copyright from (`license-text-file`,
+  `copyright-file`) is not a file of the package, differs from its recorded hash, is too large, is not text, is RTF that
+  cannot be read, has no text, or has no line that the pattern or the line number selects; or the decoration is applied
+  to a document, which has no package to read the file from [D77].
 
 The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010 come
 from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012, SBM5013 and SBM5014 come from the MSBuild

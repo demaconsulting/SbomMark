@@ -596,6 +596,28 @@ public class ContextTests
         Assert.Equal("--detector requires a value", atEnd.Message);
         Assert.Equal("--detector requires a value", beforeOption.Message);
     }
+
+    /// <summary>
+    ///     Test that --exclude-package is a value option that repeats in order and --exclude-implicit-packages is a flag
+    ///     that takes no value, so the package list that follows it is not swallowed (decision D75).
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateExcludePackages_ParsesValueOptionAndFlag()
+    {
+        // Act
+        using var context = Context.Create(
+            ["generate", "--nupkg", "a.nupkg", "--exclude-package", "NETStandard.Library", "--exclude-implicit-packages", "--exclude-package", "Other.Package"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--exclude-package"]));
+
+        // Assert
+        Assert.Equal(["NETStandard.Library", "Other.Package"], context.GetOptions("--exclude-package"));
+        Assert.True(context.HasFlag("--exclude-implicit-packages"));
+        Assert.Empty(absent.GetOptions("--exclude-package"));
+        Assert.False(absent.HasFlag("--exclude-implicit-packages"));
+        Assert.Equal("--exclude-package requires a value", atEnd.Message);
+    }
+
     /// <summary>
     ///     Test that the report command takes its input as a positional argument and --build-dependencies as a flag.
     /// </summary>
@@ -999,6 +1021,30 @@ public class ContextTests
         Assert.Equal("ntia-2021", context.GetOption("--conformance"));
         Assert.Equal("spdx", context.GetOption("--format"));
         Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--conformance-include-excluded"]));
+    }
+
+    /// <summary>
+    ///     Test that <c>--subject-license</c>, <c>--subject-purl</c> and <c>--subject-url</c> are value options of the
+    ///     generate command, whose values reach the command unchanged, and that the other commands refuse them.
+    /// </summary>
+    [Fact]
+    public void Context_Parse_GenerateSubjectOptions_AreValueOptions()
+    {
+        // Act: the options between other options
+        using var context = Context.Create(
+        [
+            "generate", "--folder", "publish", "--subject-license", "MIT OR Apache-2.0",
+            "--subject-purl", "pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", "--format", "spdx",
+            "--subject-url", "https://github.com/demaconsulting/DotnetToolWrapper"
+        ]);
+
+        // Assert: the values are kept, and the options around them keep theirs
+        Assert.Equal("MIT OR Apache-2.0", context.GetOption("--subject-license"));
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", context.GetOption("--subject-purl"));
+        Assert.Equal("https://github.com/demaconsulting/DotnetToolWrapper", context.GetOption("--subject-url"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--subject-license", "MIT"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["report", "a.json", "--subject-purl", "pkg:generic/a@1"]));
     }
 
     /// <summary>

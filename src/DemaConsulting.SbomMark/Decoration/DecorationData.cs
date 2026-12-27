@@ -125,9 +125,39 @@ internal sealed class DecoratedComponent
     public string? LicenseText { get; set; }
 
     /// <summary>
+    ///     Gets or sets the package-relative path of the file that the license text is read from when the decoration is
+    ///     applied (<c>license-text-file</c>), or null.
+    /// </summary>
+    public string? LicenseTextFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the identifier that <see cref="LicenseTextFile"/> gives the text of: the one <c>LicenseRef-</c>
+    ///     license or the one listed SPDX license identifier of the component; null without a license text file.
+    /// </summary>
+    public string? LicenseTextId { get; set; }
+
+    /// <summary>
     ///     Gets or sets the copyright text, or null.
     /// </summary>
     public string? Copyright { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the package-relative path of the file that the copyright is read from when the decoration is
+    ///     applied (<c>copyright-file</c>), or null.
+    /// </summary>
+    public string? CopyrightFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the expression that selects the line of <see cref="CopyrightFile"/> that is the copyright
+    ///     (<c>copyright-pattern</c>), or null.
+    /// </summary>
+    public System.Text.RegularExpressions.Regex? CopyrightPattern { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the number, from 1, of the line of <see cref="CopyrightFile"/> that is the copyright
+    ///     (<c>copyright-line</c>), or null. With neither it nor the pattern the whole file is the copyright.
+    /// </summary>
+    public int? CopyrightLine { get; set; }
 
     /// <summary>
     ///     Gets or sets the description, or null.
@@ -163,6 +193,12 @@ internal sealed class DecoratedComponent
     ///     Gets the hashes, by algorithm.
     /// </summary>
     public Dictionary<HashAlgorithmId, string> Hashes { get; } = [];
+
+    /// <summary>
+    ///     Gets or sets the full path of the file whose SHA-256 and SHA-512 the engine computes when it applies the
+    ///     decoration (<c>hashes.sha512-file</c>), or null. The file is read only and never embedded.
+    /// </summary>
+    public string? HashFile { get; set; }
 
     /// <summary>
     ///     Gets or sets the file name of the deployable form, or null.

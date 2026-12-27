@@ -22,12 +22,15 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   (repeatable), `--detector <name>` (repeatable; PR 12), `--package-folder <dir>` (repeatable),
   `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--timestamp`, `--deterministic-timestamp`,
   `--namespace-base` (values passed to `SbomGenerationOptions` unchanged); with `--folder` the options `--subject-name`
-  and `--subject-version` (both required) name the subject, and the options that describe a package (`--expected-name`,
-  `--expected-version`, `--embed` and `--embed-notices`) are rejected, as are the two subject options with `--nupkg`,
+  and `--subject-version` (both required) name the subject, the optional `--subject-license`, `--subject-purl` and
+  `--subject-url` give its license, package URL and home page (decision D74), and the options that describe a package
+  (`--expected-name`, `--expected-version`, `--embed` and `--embed-notices`) are rejected, as are the five subject
+  options with `--nupkg`,
   because an option that does not apply must not be ignored silently. The options of the restore graph, `--assets`,
   `--package-folder`, `--published-project` and `--trust-assets-package-folders`, are evidence and apply to a folder and
-  an installer too (decision D45);
-- with `--msi <file>` (PR 10), the same subject options are required and the package options are rejected, and
+  an installer too (decision D45); the target frameworks of `--assets` are a list in one value or one value each;
+- with `--msi <file>` (PR 10), the same subject options (`--subject-license`, `--subject-purl` and `--subject-url`
+  too) are accepted and the package options are rejected, and
   `--fallback-folder <dir>` names the payload folder that stands in for the administrative image when none can be made;
   `--folder <dir>` with the flag `--msi-payload` describes the payload that is bound into an installer that is not built
   yet; `--fallback-folder` needs `--msi` and `--msi-payload` needs `--folder`;
@@ -50,7 +53,10 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   rejected: the command passes the selection through and the generator ignores a detector that cannot apply to it (the
   nuspec, or the restore graph without `--assets`),
   continues and writes both SBOMs with the warning SBM3028 (decisions D31, D41 and D45);
-- `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
+- `--build-dependencies include|exclude` (default `include`), `--exclude-package <id>` (repeatable) and the flag
+  `--exclude-implicit-packages` (`SbomGenerationOptions.ExcludedPackages` and `ExcludeImplicitPackages`, decision D75: a
+  package that does not ship is left out and named in SBM3013, one that ships is kept with the warning SBM3052; both
+  apply to a package, a folder and an MSI), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
   command prints), and the flag `--conformance-include-excluded` (`SbomGenerationOptions.ConformanceIncludeExcluded`,

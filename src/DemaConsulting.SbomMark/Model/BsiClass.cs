@@ -69,7 +69,8 @@ internal sealed class DistributionRef
 internal sealed class ExtractedLicense
 {
     /// <summary>
-    ///     Gets or sets the license reference, starting with <c>LicenseRef-</c>.
+    ///     Gets or sets the license reference, starting with <c>LicenseRef-</c>, or a listed SPDX license identifier whose
+    ///     text a decoration took from a license file of the package (decision D77).
     /// </summary>
     public string Id { get; set; } = string.Empty;
 

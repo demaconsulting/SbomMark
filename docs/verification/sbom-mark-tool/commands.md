@@ -71,6 +71,12 @@ the line `sbommark:licenseReviewedDeclared=MIT` in its comment; a conclusion who
 exits with 0 and prints `warning SBM3049:` with "declared license changed since review: was Apache-2.0, now MIT"; a
 conclusion without a reason exits with 1, prints `error SBM3048:` and writes no folder. This scenario is tested by the
 test of the same name (decisions D54 and D55).
+
+**CommandsSubsystem_Generate_ExcludePackages_LeavesThemOutAndKeepsTheRest**: `generate` is run on the fixture package
+with a build-only analyzer, without and with `--exclude-package` for the analyzer and for `Fixture.Dep`, which the
+nuspec declares. Without the options there is no SBM3013; with them the output has an `info SBM3013:` line that names
+the analyzer and a `warning SBM3052:` line that names `Fixture.Dep`, the exit code is 0, and both written formats lack
+the analyzer and keep `Fixture.Dep`. This scenario is tested by the test of the same name (decision D75).
 **CommandsSubsystem_Generate_ProjectLicense_AppliedToSiblingAndInvalidRejected**: `generate` is run on the fixture
 package whose restore data lists the project `Fixture.Sibling`, without and with `--project-license` for it (an
 expression `Apache-2.0`); without it the output has a `warning SBM3004:` line, with it there is none and the SPDX
@@ -82,10 +88,10 @@ decoration that concludes `Apache-2.0 AND Zlib` for it: the SPDX package of the 
 `Apache-2.0 AND Zlib` and has the comment line `sbommark:concludedSource=sibling-decoration`, and without the part it is
 the first-party `Apache-2.0`; a decoration file that does not exist fails with an error that names it and writes no
 folder. This scenario is tested by the test of the same name (decision D68, 0.1.6).
-**CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run
-through `Program.Main` on the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that
-has a signature entry exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested
-by `CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.
+**CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run through `Program.Main` on
+the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that has a signature entry
+exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested by
+`CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.
 
 **CommandsSubsystem_Report_Depth_OffsetsHeadings**: `report` is run on the generated SBOM at depth 1 and at depth 3;
 the first starts with a level-1 heading, the second with a level-3 heading, and every heading of the second is the

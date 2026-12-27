@@ -114,6 +114,19 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? IncludeBuildDependencies { get; set; }
 
     /// <summary>
+    ///     Gets or sets the <c>SbomMarkExcludePackage</c> items (decision D75): the ids of the packages that are left out
+    ///     of the SBOM when they do not ship. Each becomes one <c>--exclude-package</c> option, in ordinal order and
+    ///     without repeats, so the settings do not depend on the order of the items.
+    /// </summary>
+    public ITaskItem[]? ExcludePackages { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the implicit framework packages are left out of the SBOM (decision D75); the option is
+    ///     written only when this is <c>true</c>.
+    /// </summary>
+    public string? ExcludeImplicitPackages { get; set; }
+
+    /// <summary>
     ///     Gets or sets whether the declared license is copied to the concluded license.
     /// </summary>
     public string? ConcludeFromDeclared { get; set; }
@@ -249,7 +262,9 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public ITaskItem[]? ProjectLicenses { get; set; }
 
     /// <summary>
-    ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons.
+    ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons. An
+    ///     entry with an empty value (<c>name=</c>) is skipped, so that the <c>variables</c> default of the decoration
+    ///     file applies; use a <see cref="DecorationVariableItems"/> item to pass an empty value.
     /// </summary>
     public string? DecorationVariables { get; set; }
 
@@ -494,7 +509,10 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             Add(arguments, "--variable-file", file);
         }
 
-        foreach (var variable in Split(DecorationVariables))
+        // An entry of the property whose value is empty is skipped, so that the default of the decoration file applies
+        // (a property that a build leaves unset would otherwise force an empty value); the items below still pass an
+        // explicit empty value, and so does --variable name= on the command line
+        foreach (var variable in Split(DecorationVariables).Where(v => v.Length < 2 || v.IndexOf('=') != v.Length - 1))
         {
             Add(arguments, "--variable", variable);
         }
@@ -552,6 +570,13 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             Add(arguments, "--build-dependencies", "exclude");
         }
 
+        foreach (var id in (ExcludePackages ?? []).Select(i => i.ItemSpec?.Trim()).Where(i => !string.IsNullOrEmpty(i))
+                     .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(i => i, StringComparer.Ordinal))
+        {
+            Add(arguments, "--exclude-package", id);
+        }
+
+        AddFlag(arguments, "--exclude-implicit-packages", IsTrue(ExcludeImplicitPackages));
         AddFlag(arguments, "--embed-notices", IsTrue(EmbedNotices));
         Add(arguments, "--notices-depth", NoticesDepth);
         Add(arguments, "--depth", ReportDepth);

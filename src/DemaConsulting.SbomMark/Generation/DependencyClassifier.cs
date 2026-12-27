@@ -116,6 +116,17 @@ internal sealed class DependencyNode
     public bool Direct { get; set; }
 
     /// <summary>
+    ///     Gets or sets whether a framework of the restore data lists the package as a direct dependency that the SDK
+    ///     adds (<c>autoReferenced</c>, decision D75).
+    /// </summary>
+    public bool AutoReferenced { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether a framework of the restore data lists the package as a direct dependency that the
+    ///     project references itself (a <c>PackageReference</c>, not <c>autoReferenced</c>, decision D75).
+    /// </summary>
+    public bool ExplicitReference { get; set; }
+    /// <summary>
     ///     Gets or sets the completeness of the dependencies of the node that the evidence that found it supports, or
     ///     null for complete (a restore graph lists every dependency of a package).
     /// </summary>
@@ -213,6 +224,26 @@ internal sealed record BuildOnlyPolicy(bool IncludeBuildDependencies, Func<Depen
 }
 
 /// <summary>
+///     Which packages the caller leaves out of the SBOM when they do not ship (decision D75).
+/// </summary>
+/// <param name="Ids">The package ids that are named, compared without regard to letter case.</param>
+/// <param name="ExcludeImplicit">True to leave out the packages that only the SDK adds (the implicit framework packages).</param>
+internal sealed record ExclusionPolicy(ISet<string> Ids, bool ExcludeImplicit)
+{
+    /// <summary>
+    ///     Gets the policy that leaves nothing out.
+    /// </summary>
+    public static ExclusionPolicy None { get; } = new(new HashSet<string>(StringComparer.OrdinalIgnoreCase), false);
+
+    /// <summary>
+    ///     Checks whether the list names a package.
+    /// </summary>
+    /// <param name="node">The package node.</param>
+    /// <returns>True when the id of the node is named.</returns>
+    public bool Names(DependencyNode node) => Ids.Contains(node.Id, StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>
 ///     Classifies every dependency of the packaged project from evidence (decision D6) and attributes the payload
 ///     files to the dependencies that contain them.
 /// </summary>
@@ -234,8 +265,9 @@ internal static class DependencyClassifier
     /// <param name="declaredIds">The package ids that the nuspec declares as dependencies.</param>
     /// <param name="publishedProjects">The package ids published in the same release.</param>
     /// <param name="policy">Which build-only packages stay in the SBOM.</param>
-    /// <param name="diagnostics">The diagnostics that receive SBM3013.</param>
+    /// <param name="diagnostics">The diagnostics that receive SBM3013 and SBM3052.</param>
     /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
+    /// <param name="exclusions">Which packages the caller leaves out when they do not ship, or null for none (decision D75).</param>
     public static void Classify(
         SortedDictionary<string, DependencyNode> nodes,
         PayloadContent payload,
@@ -243,12 +275,16 @@ internal static class DependencyClassifier
         ISet<string> publishedProjects,
         BuildOnlyPolicy policy,
         DiagnosticList diagnostics,
-        FileAccessReport? access = null)
+        FileAccessReport? access = null,
+        ExclusionPolicy? exclusions = null)
     {
+        exclusions ??= ExclusionPolicy.None;
         var declared = DeclaredReach(nodes, declaredIds);
         ClaimPayloadFiles(nodes, payload, declared, access);
 
+        var implicitOnly = exclusions.ExcludeImplicit ? ImplicitOnly(nodes) : [];
         var excluded = new List<string>();
+        var keptNamed = new List<string>();
         var inferred = new List<string>();
         foreach (var node in nodes.Values)
         {
@@ -259,13 +295,19 @@ internal static class DependencyClassifier
             }
             else
             {
-                ClassifyPackage(node, declared, policy, excluded, inferred);
+                ClassifyPackage(node, declared, policy, exclusions, implicitOnly, excluded, keptNamed, inferred);
             }
         }
 
         foreach (var id in excluded.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(i => i, StringComparer.OrdinalIgnoreCase))
         {
             diagnostics.Add("SBM3013", id);
+        }
+
+        // A named package that ships stays, because shipped content must not vanish from the SBOM (decision D75)
+        foreach (var id in keptNamed.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(i => i, StringComparer.OrdinalIgnoreCase))
+        {
+            diagnostics.Add("SBM3052", id);
         }
 
         // One summary of the linkage that no build or person declared (decision D36)
@@ -282,19 +324,30 @@ internal static class DependencyClassifier
     /// <param name="node">The package node.</param>
     /// <param name="declared">The keys of the nodes that the nuspec reaches.</param>
     /// <param name="policy">Which build-only packages stay in the SBOM.</param>
+    /// <param name="exclusions">Which packages the caller leaves out when they do not ship.</param>
+    /// <param name="implicitOnly">The keys of the packages that only the SDK adds; empty unless the caller asks.</param>
     /// <param name="excluded">Receives the id of a build-only package that is left out.</param>
+    /// <param name="keptNamed">Receives the id of a package that the exclusion list names and that ships.</param>
     /// <param name="inferred">Receives the id of a package whose linkage was inferred.</param>
     private static void ClassifyPackage(
         DependencyNode node,
         HashSet<string> declared,
         BuildOnlyPolicy policy,
+        ExclusionPolicy exclusions,
+        HashSet<string> implicitOnly,
         List<string> excluded,
+        List<string> keptNamed,
         List<string> inferred)
     {
         node.Embedded = node.CompilesContent;
         if (declared.Contains(node.Key) || node.Files.Count > 0 || node.Embedded)
         {
             node.Scope = DependencyScope.Runtime;
+            if (exclusions.Names(node))
+            {
+                keptNamed.Add(node.Id);
+            }
+
             InferLinkage(node, inferred);
             return;
         }
@@ -302,8 +355,10 @@ internal static class DependencyClassifier
         // A package that its own evidence marks as a development dependency is development, whatever it holds
         node.Scope = node.DevelopmentDependency || !IsBuildTool(node) ? DependencyScope.Development : DependencyScope.Build;
 
-        // A package that a decoration names stays in the SBOM, so that the decoration can reclassify it
-        node.Included = policy.Keeps(node);
+        // A package that the caller names, or that only the SDK adds when the caller asks, is left out; the exclusion
+        // outranks a decoration that names the package (decision D75). Otherwise a package that a decoration names stays
+        // in the SBOM, so that the decoration can reclassify it
+        node.Included = !exclusions.Names(node) && !implicitOnly.Contains(node.Key) && policy.Keeps(node);
         if (!node.Included)
         {
             excluded.Add(node.Id);
@@ -449,12 +504,21 @@ internal static class DependencyClassifier
     /// <param name="nodes">The nodes.</param>
     /// <param name="declaredIds">The ids that the nuspec declares.</param>
     /// <returns>The keys of the nodes that flow.</returns>
-    private static HashSet<string> DeclaredReach(SortedDictionary<string, DependencyNode> nodes, ISet<string> declaredIds)
-    {
-        var reach = new HashSet<string>(StringComparer.Ordinal);
-        var queue = new Queue<string>(nodes.Values
+    private static HashSet<string> DeclaredReach(SortedDictionary<string, DependencyNode> nodes, ISet<string> declaredIds) =>
+        Reach(nodes, nodes.Values
             .Where(n => n.Direct && (n.ShipsByDeclaration || declaredIds.Contains(n.Id)))
             .Select(n => n.Key));
+
+    /// <summary>
+    ///     Finds the nodes that are reached from some roots: the roots and everything they depend on.
+    /// </summary>
+    /// <param name="nodes">The nodes.</param>
+    /// <param name="roots">The keys of the roots.</param>
+    /// <returns>The keys of the roots and of everything below them.</returns>
+    private static HashSet<string> Reach(SortedDictionary<string, DependencyNode> nodes, IEnumerable<string> roots)
+    {
+        var reach = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<string>(roots);
         while (queue.Count > 0)
         {
             var key = queue.Dequeue();
@@ -470,6 +534,25 @@ internal static class DependencyClassifier
         }
 
         return reach;
+    }
+
+    /// <summary>
+    ///     Finds the packages that only the SDK adds (decision D75): the closure of the implicit framework packages that
+    ///     no reference of the project also names, minus everything that the other direct packages and projects reach.
+    /// </summary>
+    /// <param name="nodes">The nodes.</param>
+    /// <returns>The keys of the nodes that the implicit packages alone bring.</returns>
+    private static HashSet<string> ImplicitOnly(SortedDictionary<string, DependencyNode> nodes)
+    {
+        var roots = nodes.Values
+            .Where(n => !n.IsProject && n.AutoReferenced && !n.ExplicitReference)
+            .Select(n => n.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        var implicitReach = Reach(nodes, roots);
+        implicitReach.ExceptWith(Reach(nodes, nodes.Values
+            .Where(n => (n.Direct || n.ExplicitReference) && !roots.Contains(n.Key))
+            .Select(n => n.Key)));
+        return implicitReach;
     }
 
     /// <summary>

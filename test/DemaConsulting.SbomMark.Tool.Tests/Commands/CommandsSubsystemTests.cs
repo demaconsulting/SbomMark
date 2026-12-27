@@ -295,6 +295,41 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate leaves the packages that --exclude-package names out of the SBOMs, in both formats, reports
+    ///     them in SBM3013, keeps a named package that ships with the warning SBM3052, and changes nothing without the
+    ///     options (decision D75).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ExcludePackages_LeavesThemOutAndKeepsTheRest()
+    {
+        // Arrange: the fixture package with a build-only analyzer; Fixture.Dep is declared by the nuspec
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path).WithBuildOnlyAnalyzer();
+
+        // Act
+        var plain = InProcessTool.Run(out var plainOutput, out _, fixture.GenerateArguments(folder.Combine("plain")));
+        var excluded = InProcessTool.Run(
+            out var excludedOutput,
+            out _,
+            fixture.GenerateArguments(folder.Combine("excluded"), "--exclude-package", "Fixture.Analyzer", "--exclude-package", "Fixture.Dep"));
+
+        // Assert: nothing is reported without the option; with it the analyzer is gone from both formats and named, and
+        // the shipped package stays with its warning
+        Assert.Equal(0, plain);
+        Assert.Equal(0, excluded);
+        Assert.DoesNotContain("SBM3013", plainOutput, StringComparison.Ordinal);
+        Assert.Contains(excludedOutput.Split('\n'), l => l.StartsWith("info SBM3013:", StringComparison.Ordinal) && l.Contains("Fixture.Analyzer", StringComparison.Ordinal));
+        Assert.Contains(excludedOutput.Split('\n'), l => l.StartsWith("warning SBM3052:", StringComparison.Ordinal) && l.Contains("Fixture.Dep", StringComparison.Ordinal));
+        Assert.Contains(SbomDocument.Load(Path.Join(folder.Combine("plain"), GenerationFixture.BaseName + ".cdx.json")).Components, c => c.Name == "Fixture.Analyzer");
+        foreach (var extension in new[] { ".cdx.json", ".spdx.json" })
+        {
+            var document = SbomDocument.Load(Path.Join(folder.Combine("excluded"), GenerationFixture.BaseName + extension));
+            Assert.DoesNotContain(document.Components, c => c.Name == "Fixture.Analyzer");
+            Assert.Contains(document.Components, c => c.Name == "Fixture.Dep");
+        }
+    }
+
+    /// <summary>
     ///     Test that generate applies a reviewed license conclusion through the Commands subsystem: the written SBOM holds
     ///     the concluded license with the review provenance and the reason, the BSI distribution license finding no longer
     ///     names the package, a version range and the declared license of the conclusion reach the generator, a declared

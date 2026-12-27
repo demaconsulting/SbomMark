@@ -63,6 +63,17 @@ internal static class DiagnosticCatalog
     internal const string InvalidVariableFile = "SBM4010";
 
     /// <summary>
+    ///     SBM4011: A file that a decoration reads the hashes from is missing or cannot be read.
+    /// </summary>
+    internal const string HashFileUnreadable = "SBM4011";
+
+    /// <summary>
+    ///     SBM4012: A file that a decoration takes the license text or the copyright from is not in the package or cannot
+    ///     be used.
+    /// </summary>
+    internal const string TextFileUnusable = "SBM4012";
+
+    /// <summary>
     ///     SBM3001: The assets file is missing or is not a supported version.
     /// </summary>
     internal const string InvalidAssetsFile = "SBM3001";
@@ -191,6 +202,8 @@ internal static class DiagnosticCatalog
             ["SBM3048"] = (SbomSeverity.Error, "A reviewed license conclusion is not valid"),
             ["SBM3049"] = (SbomSeverity.Warning, "A reviewed license conclusion was not applied"),
             ["SBM3050"] = (SbomSeverity.Info, "Components that only the SBOM of a dependency package lists were kept and labeled upstream-asserted"),
+            ["SBM3051"] = (SbomSeverity.Error, "The subject license, package URL or home page is not valid"),
+            ["SBM3052"] = (SbomSeverity.Warning, "A package that the exclusion list names ships with the package and was kept"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
@@ -203,6 +216,8 @@ internal static class DiagnosticCatalog
             ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
             ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),
+            ["SBM4011"] = (SbomSeverity.Error, "A file that a decoration reads the hashes from is missing or cannot be read"),
+            ["SBM4012"] = (SbomSeverity.Error, "A file that a decoration takes the license text or the copyright from is not in the package or cannot be used"),
             // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy and conformance scope (73xx).
             // Every rule finding is a warning; the license policy findings that a policy forbids are errors. The findings that
             // only an upstream SBOM causes (SBM7308 to SBM7310) replace the rule code and follow the upstream conformance setting.

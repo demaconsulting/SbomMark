@@ -73,10 +73,33 @@ namespace DemaConsulting.SbomMark;
 ///         <c>concluded-license</c>: the CONCLUDED license, an SPDX expression. <c>license-text</c>: the full text,
 ///         required when either names a <c>LicenseRef-</c> identifier (and then exactly one such identifier is
 ///         allowed).</description></item>
+///         <item><description><c>license-text-file</c>, <c>copyright-file</c>, <c>copyright-pattern</c>,
+///         <c>copyright-line</c>: take the license text and the copyright from files that ship in the package (or in the
+///         payload folder), so that the notices carry the real text and the copyright cannot drift from the shipped
+///         file. A path is a literal package-relative path with <c>/</c> separators (no wildcard, no <c>..</c>) of a
+///         payload file; the file is read when the SBOM is generated, after the package is read, and only when its
+///         SHA-256 is the one that the document records for it. <c>license-text-file</c> replaces <c>license-text</c>
+///         and gives the text of the one <c>LicenseRef-</c> license, or of the one listed SPDX identifier (for example
+///         <c>GPL-2.0-or-later</c>) of the component: the text then goes into the <c>license.text</c> of CycloneDX and
+///         the <c>LicenseRef-sbommark-text-</c> entry of SPDX, and into the notices. <c>copyright-file</c> replaces
+///         <c>copyright</c>: the copyright is the first line that matches <c>copyright-pattern</c> (a non-backtracking
+///         regular expression of at most 256 characters, matched against each line without its surrounding blanks), or
+///         the line <c>copyright-line</c> (from 1), or, with neither, the whole file. A file that starts with
+///         <c>{\rtf</c> (Pandoc ships <c>COPYING.rtf</c>) is stripped to its text; any other file is UTF-8 text of at
+///         most 4 MiB. A file that is not in the package, differs from its hash, is not text, is empty or has no
+///         such line is SBM4012; two components that give one license identifier different texts are SBM4006.
+///         <see cref="SbomDocument.Apply(SbomDecoration)"/> has no package, so these keys are SBM4012 there.</description></item>
 ///         <item><description><c>homepage</c>, <c>download</c>, <c>source</c>: absolute URLs. <c>purl</c>: a package
 ///         URL starting with <c>pkg:</c>. <c>cpe</c>: a CPE 2.3 formatted string.</description></item>
 ///         <item><description><c>hashes</c>: a mapping with <c>sha256</c> (64 hexadecimal characters) and/or
-///         <c>sha512</c> (128). Hashes can only be given here, not in an override.</description></item>
+///         <c>sha512</c> (128), or with <c>sha512-file</c> instead of both: the path of a file whose SHA-256 and
+///         SHA-512 are computed when the decoration is applied (not when it is loaded), so CI does not have to hash a
+///         downloaded archive and pass the digest in. <c>${name}</c> variables work in the path; a relative path is
+///         relative to the folder of the decoration file (<see cref="Load(string, IReadOnlyDictionary{string, string})"/>)
+///         or to the current folder (<see cref="Parse"/>), and the file may lie outside the package: it is only read and
+///         never embedded. A missing or unreadable file is SBM4011 when the decoration is applied; combining
+///         <c>sha512-file</c> with <c>sha256</c> or <c>sha512</c> is SBM4009. Hashes can only be given here, not in an
+///         override.</description></item>
 ///         <item><description><c>dependencies-complete</c>: <c>true</c> when the component's own dependencies are all
 ///         listed, <c>false</c> when they are not.</description></item>
 ///         <item><description><c>linkage</c>: how the component is linked into the subject: <c>static</c>,
@@ -271,7 +294,7 @@ public sealed class SbomDecoration
             throw DiagnosticCatalog.Exception(DiagnosticCatalog.DecorationFileUnreadable, "the file was not found", path, null);
         }
 
-        return Parse(File.ReadAllText(path), path, variables);
+        return ParseFrom(File.ReadAllText(path), path, variables, Path.GetDirectoryName(Path.GetFullPath(path)));
     }
 
     /// <summary>
@@ -318,13 +341,28 @@ public sealed class SbomDecoration
     ///     Thrown when <paramref name="content"/> or <paramref name="sourceName"/> is null.
     /// </exception>
     /// <exception cref="SbomException">Thrown as for <see cref="Load(string)"/>, except that SBM4001 reports invalid YAML only.</exception>
-    public static SbomDecoration Parse(string content, string sourceName, IReadOnlyDictionary<string, string>? variables)
+    public static SbomDecoration Parse(string content, string sourceName, IReadOnlyDictionary<string, string>? variables) =>
+        ParseFrom(content, sourceName, variables, null);
+
+    /// <summary>
+    ///     Parses decoration text whose relative <c>sha512-file</c> paths are relative to a folder.
+    /// </summary>
+    /// <param name="content">The YAML or JSON text.</param>
+    /// <param name="sourceName">The name of the source for diagnostics.</param>
+    /// <param name="variables">The variable values, or null.</param>
+    /// <param name="baseDirectory">The folder of the decoration file, or null for the current folder.</param>
+    /// <returns>The decoration.</returns>
+    private static SbomDecoration ParseFrom(
+        string content,
+        string sourceName,
+        IReadOnlyDictionary<string, string>? variables,
+        string? baseDirectory)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(sourceName);
         try
         {
-            return new SbomDecoration(DecorationFileReader.Read(content, sourceName, variables), sourceName);
+            return new SbomDecoration(DecorationFileReader.Read(content, sourceName, variables, baseDirectory), sourceName);
         }
         catch (Exception ex) when (ex is not SbomException)
         {

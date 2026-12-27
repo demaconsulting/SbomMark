@@ -156,7 +156,7 @@ Units (each with its own unit design document):
   NuspecDetector, PackagesConfigDetector (with PackagesConfigFile and PackagesFolderLocator), DetectorCombiner,
   EmbeddedSbomDetector, EmbeddedSbomMerger and InputSbomDetector.
 - **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and VariableFileReader),
-  DecorationEngine (with DecorationGlob) and YamlLoader (with YamlNodes).
+  DecorationEngine (with DecorationGlob, PackageTextFiles and RtfText) and YamlLoader (with YamlNodes).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.
 - **Conformance**: RuleEngine, NtiaProfile, CisaProfile, BsiProfile and LicensePolicy.
 - **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts) and MarkdownText.
@@ -233,7 +233,8 @@ implemented.
 **Decoration file**: the input that adds facts the build cannot know.
 
 - *Type*: YAML or JSON file (schema `sbommark-decoration/1`), read-only [D3].
-- *Constraints*: strict YAML profile; errors carry file, line and column (SBM4001 to SBM4009).
+- *Constraints*: strict YAML profile; errors carry file, line and column (SBM4001 to SBM4010 when it is read; SBM4011
+  and SBM4012 when it is applied, for the files that it takes hashes, license texts and copyrights from).
 
 **Embedded `_manifest/` entries**: the SBOMs stored inside a package.
 
@@ -344,7 +345,9 @@ See the subsystem documents for the detail of each step.
   are balanced trees, so the recursive walks over a license expression stay shallow; glob and policy patterns are
   matched by the non-backtracking engine.
   The readers of untrusted input are fuzz tested (SharpFuzz and libFuzzer, see `fuzz/README.md`); every finding is a
-  regression seed that the core library tests replay.
+  regression seed that the core library tests replay. The RTF converter of the license text files (`RtfText`) has no
+  fuzz target yet: the `decoration` target skips the hash and text files because the model it applies to has no package,
+  so the converter is covered by unit tests and its bounded, iterative design only (a follow-up of D77).
 - **Fixed limits**: the reads from a package and from a trusted package folder, the restore files, the variable files
   and the input SBOMs are bounded by fixed, non-configurable limits, enforced on the bytes actually read, and the
   parsers bound the structure of every JSON and YAML text (nesting, alias expansion) and of license expressions; input
@@ -363,7 +366,7 @@ See the subsystem documents for the detail of each step.
   | Assets file | 128 MiB | AssetsFile | SBM3001 |
   | Nuspec | 4 MiB | PackageMetadataResolver, PayloadReader | treated as missing; SBM3007 for the package of the run |
   | `packages.config` | 4 MiB | PackagesConfigDetector | SBM3036 |
-  | License or notice text | 4 MiB | PayloadReader | treated as absent |
+  | License or notice text | 4 MiB | PackageTextFiles, PayloadReader | treated as absent; SBM4012 (decoration) |
   | Dependency SBOM | 16 MiB | EmbeddedSbomDetector | SBM3029 |
   | Input SBOM | 16 MiB | InputSbomDetector | SBM3041 |
   | Embedded SBOM read back | 16 MiB | NupkgVerifier [D73] | SBM3007 |

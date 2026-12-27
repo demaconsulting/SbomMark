@@ -133,7 +133,9 @@ The declared and concluded licenses are written to the one `licenses` array, eac
 
 - NOASSERTION: no entry.
 - NONE: `license {name: "NONE"}`, because CycloneDX has no NONE keyword.
-- A single listed id: `license {id}`.
+- A single listed id: `license {id}`; when the model holds a text for the identifier [D77], the first license object of
+  the component that names it (the declared one, else the concluded one) also has `text {content, contentType:
+  text/plain}`, so a text is written once per component and never on a file's license.
 - A single `LicenseRef-`: `license {name: "LicenseRef-...", text {content, contentType: text/plain}}` with the text of
   the extracted license, when known.
 - A compound expression: `expression`.

@@ -67,12 +67,13 @@ every text of the model is rendered through `MarkdownText` (see *Untrusted Text*
 - *Preconditions* and *Postconditions*: as for the report.
 
 The notices cover every redistributed component that is not first-party, whatever the report options say; a model with
-none gets one sentence that says so. Otherwise the document names the embedded SBOMs for the exact versions and
-holds: the section *Components* with one entry per component (name, license and copyright statement, **no version**);
-the section *License Texts* with one subsection per license identifier of the licenses (identifiers of compound
-expressions are split, operators and exceptions dropped), whose body is the text of the extracted `LicenseRef` license
-when the SBOM has one, else the standard text for the five embedded licenses, else a link to the SPDX License List
-page, followed by the components that use it; and the section *Upstream Notices* with the `NOTICE` text of each
+none gets one sentence that says so. Otherwise the document names the embedded SBOMs for the exact versions and holds:
+the section *Components* with one entry per component (name, license and copyright statement, **no version**); the
+section *License Texts* with one subsection per license identifier of the licenses (identifiers of compound expressions
+are split, operators and exceptions dropped), whose body is the text that the SBOM holds for the identifier (the
+extracted `LicenseRef` license, or the text of a listed license that a decoration took from a license file of the
+package [D77]) when it has one, else the standard text for the five embedded licenses, else a link to the SPDX License
+List page, followed by the components that use it; and the section *Upstream Notices* with the `NOTICE` text of each
 component that has one, in a code block.
 
 **CheckDepth**: Rejects a heading depth outside 1 to 6 with `ArgumentOutOfRangeException`. Headings that would go

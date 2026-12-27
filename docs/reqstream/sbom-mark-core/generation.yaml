@@ -160,6 +160,42 @@ sections:
               - GenerationSubsystem_BuildDependencies_DefaultIncluded
               - GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013
 
+          - id: SbomMarkCore-Generation-ExcludePackages
+            title: >-
+              The Generation subsystem shall leave out of the SBOM the packages that the caller names and, when the
+              caller asks, the implicit framework packages that the SDK adds to the project, only when they do not ship,
+              name them in the information SBM3013, keep a named package that ships and warn with SBM3052, ignore a name
+              that no package has, and leave the SBOM unchanged when neither is given.
+            justification: |
+              A project that only packs a nuspec gets NETStandard.Library and Microsoft.NETCore.Platforms from the SDK,
+              which are no part of what it ships, and a workaround that compiles an empty assembly warns. The caller
+              must be able to leave such packages out, without ever hiding a package that ships (decision D75, see the
+              Design Decisions document).
+            children:
+              - SbomMarkCore-AssetsFile-ImplicitPackages
+              - SbomMarkCore-DependencyClassifier-ExcludedPackages
+              - SbomMarkCore-DependencyClassifier-ExcludedPackagesShipped
+              - SbomMarkCore-DependencyClassifier-ImplicitPackages
+            tests:
+              - DependencyClassifier_Classify_NoExclusion_RecordsImplicitPackages
+              - DependencyClassifier_Classify_ExcludedPackages_LeavesNamedBuildOnlyPackagesOut
+              - DependencyClassifier_Classify_ExcludeImplicitPackages_LeavesOutTheImplicitClosure
+
+          - id: SbomMarkCore-Generation-DotnetToolKind
+            title: >-
+              The Generation subsystem shall read the package types of the nuspec of a package and, when the caller
+              names no kind, describe the subject as an application when the package type DotnetTool is declared, in any
+              letter case, and as a library otherwise, and shall let a kind that the caller names win.
+            justification: |
+              The nuspec of a tool that was packed without PackAsTool is the only evidence that the package is an
+              application (decision D76, see the Design Decisions document).
+            children:
+              - SbomMarkCore-GenerationEngine-SubjectKind
+              - SbomMarkCore-PackageMetadataResolver-PackageTypes
+            tests:
+              - GenerationEngine_Run_DotnetToolPackageType_SubjectIsApplication
+              - GenerationEngine_Run_NoDotnetToolPackageType_SubjectStaysLibrary
+
           - id: SbomMarkCore-Generation-ProjectReferences
             title: >-
               The Generation subsystem shall classify each project reference as a package dependency, a bundled
@@ -270,17 +306,21 @@ sections:
               The Generation subsystem shall describe a folder of files: hash and classify every file, take the
               packages, runtime packs and project references from the `*.deps.json` files as components with their
               package hash and dependency graph, run the detectors that apply to a folder, attribute each file to the
-              component that contributes it and the rest to the subject, report binaries that no component contains, and
+              component that contributes it and the rest to the subject, report binaries that no component contains,
+              take the license, package URL and home page of the subject from the options when they are given, and
               identify the document by the folder identity of decision D8.
             justification: |
               A publish folder or an installer payload has no package file, so its SBOM must come from the files and the
               deps files that the .NET publish writes, and from the packages list of a native build. The rules follow
-              decisions D6, D8, D28 and D41 (see the Design Decisions document).
+              decisions D6, D8, D28, D41 and D74 (see the Design Decisions document).
             children:
               - SbomMarkCore-FolderEngine-Generate
               - SbomMarkCore-FolderEngine-Inputs
               - SbomMarkCore-FolderEngine-Installer
               - SbomMarkCore-FolderEngine-Detectors
+              - SbomMarkCore-FolderEngine-SubjectOptions
+              - SbomMarkCore-FolderEngine-SubjectOptionsInvalid
+              - SbomMarkCore-FolderEngine-SubjectOptionsUnused
               - SbomMarkCore-DependencyGraphStage-SharedStage
               - SbomMarkCore-DepsFile-Read
             tests:
@@ -369,7 +409,8 @@ sections:
               file in addition to its deps files: the packages of the graph with their licenses, scopes and
               dependencies in place of the deps-file components of the same package URL, the packages that ship by
               declaration when the folder has no deps file, a binding that needs no target framework when the file has
-              one, and the information that a single-file bundle without an assets file lists no dependencies.
+              one, the union of the targets when several frameworks are bound, and the information that a single-file
+              bundle without an assets file lists no dependencies.
             justification: |
               A deps file records no license or scope, and a single-file publish or the output of a native project has
               none; the assets file of the project is the evidence of what the folder was built with (decisions D33 and
@@ -377,11 +418,13 @@ sections:
             children:
               - SbomMarkCore-AssetsDetector-Folder
               - SbomMarkCore-FolderEngine-RestoreGraph
+              - SbomMarkCore-FolderEngine-RestoreGraphFrameworks
               - SbomMarkCore-FolderEngine-SingleFile
             tests:
               - FolderAssets_Generate_PublishFolderWithAssets_AddsRestoreGraph
               - FolderAssets_Generate_SingleFilePublish_InformsAndListsPackagesWithAssets
               - FolderAssets_Generate_NativeProjectWithPackageReference_ListsNativePackages
+              - FolderAssets_Generate_OneFileSeveralFrameworks_UnionOfTargets
 
           - id: SbomMarkCore-Generation-InputSbom
             title: >-

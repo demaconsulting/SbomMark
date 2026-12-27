@@ -1,0 +1,1 @@
+This text file stands for the upstream archive that the native program was taken from. It lies outside the package: the pack only reads it to compute the hashes of the native component, and never embeds it.

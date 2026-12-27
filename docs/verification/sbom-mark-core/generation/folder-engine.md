@@ -32,7 +32,12 @@ developer mode); it is not linked to a requirement.
   installed bytes, the payload that is bound into the installer, or fallback evidence, which is SBM3022.
 - With an assets file the packages of the graph are components with their licenses and scopes, without a duplicate of
   a package of the deps file; a folder without a deps file lists the direct packages that are not development
-  dependencies as runtime dependencies; a host of a single-file bundle without an assets file is SBM3043.
+  dependencies as runtime dependencies; a host of a single-file bundle without an assets file is SBM3043; one assets
+  file with several target frameworks gives the union of the bound targets, in the list form and in the repeated form.
+- With the subject options the subject has the license (declared and concluded, first-party, without SBM3010), the
+  package URL and the home page of the options, which are also the fallback of the manufacturer and author URLs; a
+  decoration override of the license outranks the option; an invalid value is SBM3051 that names the option; blank or
+  absent options give byte-identical documents to a run without them.
 
 #### Test Scenarios
 
@@ -85,6 +90,31 @@ is tested by `FolderEngine_Generate_BadInput_Rejected`.
 **FolderEngine_Generate_SubjectKind_ChosenOrApplication**: The kind that the caller names is used, and the default is an
 application. This scenario is tested by `FolderEngine_Generate_SubjectKind_ChosenOrApplication`.
 
+**FolderEngine_Generate_SubjectOptions_SetLicensePurlAndHomepage**: A folder that is shaped like a tool wrapper with a
+bundled native tool (a zip of a .NET tool wrapper, invented names) is generated with a license, a package URL and a home
+page. The subject has the license as declared and concluded license with first-party provenance, the package URL as
+purl and key, and the home page; SBM3010 is not reported; the home page is the URL of the manufacturer and of the SBOM
+author. This scenario is tested by `FolderEngine_Generate_SubjectOptions_SetLicensePurlAndHomepage` (decision D74).
+
+**FolderEngine_Generate_SubjectUrlWithManufacturerAndAuthorUrl_TheirOptionsWin**: With a manufacturer URL and an author
+URL as well, they are the URLs of the manufacturer and of the author, and the home page stays the one of the subject.
+This scenario is tested by `FolderEngine_Generate_SubjectUrlWithManufacturerAndAuthorUrl_TheirOptionsWin`.
+
+**FolderEngine_Generate_NoSubjectOptions_OutputUnchanged**: Without the options, and with blank values, the subject has
+the generic purl, no license and no home page, the warning SBM3010 is reported, and the CycloneDX and the SPDX documents
+are byte-identical. This scenario is tested by `FolderEngine_Generate_NoSubjectOptions_OutputUnchanged`.
+
+**FolderEngine_Generate_InvalidSubjectOptions_ErrorSbm3051**: A license that is not an SPDX license expression (also
+NOASSERTION), a package URL without the `pkg:` scheme, a home page without a scheme and a home page with the scheme ftp
+are each the one error SBM3051 whose message names the option. This scenario is tested by
+`FolderEngine_Generate_InvalidSubjectOptions_ErrorSbm3051`.
+
+**FolderEngine_Generate_SubjectLicenseAndDecorationOverride_DecorationWins**: With the license MIT in the options and a
+decoration override of the subject that states Apache-2.0 as declared and concluded license, both licenses are
+Apache-2.0 with the provenance of the decoration, the package URL and the home page are those of the options, and no
+SBM3010, SBM3051 or SBM4009 is reported. This scenario is tested by
+`FolderEngine_Generate_SubjectLicenseAndDecorationOverride_DecorationWins`.
+
 **FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext**: With the evidence of the installed bytes the
 serial number is the UUID of the MSI derivation, which differs from that of a folder of the same name and version, and
 the creation context of both formats says that the hashes are those of the installed bytes, without SBM3022. This
@@ -118,6 +148,13 @@ listed as runtime dependencies of the subject with their licenses, a development
 be left out, and the output of a native project (an executable and symbols, no deps file) whose assets file has only the
 target `native,Version=v0.0` and whose packages get the linkage of their content. These scenarios are tested by the
 tests of the same names.
+
+**FolderAssets_Generate_OneFileSeveralFrameworks_UnionOfTargets**: One assets file with a `net8.0` and a `net10.0`
+target, with a package in both targets and one package in each (the project of a tool wrapper that is released as a zip
+for each framework, invented names), is bound to a folder without a deps file in the list form (both frameworks in one
+binding) and in the repeated form (one binding each): both give the three packages once each, without SBM3002, SBM3003
+or SBM3028; binding one framework gives the packages of that target only. This scenario is tested by
+`FolderAssets_Generate_OneFileSeveralFrameworks_UnionOfTargets` (decision D74).
 
 **SingleFileBundle_IsBundle_OffsetOfHeader_DecidesBundle**,
 **SingleFileBundle_IsBundle_NoOrPartialSignature_NotBundle**, **SingleFileBundle_IsBundle_SignatureAtChunkBorder_Found**

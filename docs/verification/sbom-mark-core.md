@@ -239,6 +239,19 @@ the official 1.6 schema and shows Pandoc with its nested file and the SDK as exc
 schema and semantic rules and shows Pandoc as a package with its file and a CONTAINS relationship. This scenario is
 tested by `SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles`.
 
+**SbomMarkCore_Apply_HashFileDecoration_HashesComeFromTheArchive**: A Pandoc component of a decoration declares
+`hashes.sha512-file` with the path of an upstream archive on disk instead of literal hashes, and the decoration is
+parsed and applied to the PandocTool-shaped document. The component has the SHA-256 and SHA-512 that the .NET hash
+functions give for the archive, both saved formats contain them, no warning is returned and the model is valid. This
+scenario is tested by `SbomMarkCore_Apply_HashFileDecoration_HashesComeFromTheArchive` (decision D76).
+
+**SbomMarkCore_Generate_TextFilesDecoration_NoticesCarryLicenseTextAndCopyrightFromThePackage**: The package of a
+repackaged Pandoc ships `docs/COPYING.rtf` and `docs/COPYRIGHT.txt`, and a decoration names them with
+`license-text-file`, `copyright-file` and `copyright-pattern`. The package is generated through the public API and the
+third-party notices are written: they print the text that was read from the RTF file (a sentence of it, no control
+words) and the copyright line of the shipped file, and not the sentence that links to the license list; the generation
+returns no error. This scenario is tested by the test of the same name (decision D77).
+
 **SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected**: A decoration file that declares `sbommark-decoration/2` is
 rejected with one SBM4002 error that names the version, the supported identifier and the position. This scenario is
 tested by `SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected`.
@@ -405,6 +418,20 @@ packages. This scenario is tested by `SbomMarkCore_Generate_Default_IncludesBuil
 **SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013**: With the option off, they are omitted and
 one SBM3013 information diagnostic names them. This scenario is tested by
 `SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013`.
+
+**SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages**: The pack-only project is
+generated with and without `ExcludeImplicitPackages` and each document is written in both formats: the default lists
+`NETStandard.Library` and `Microsoft.NETCore.Platforms` in CycloneDX and in SPDX, the option leaves both out of both
+formats, the build tool that the project references itself stays, and one SBM3013 information names what was left out.
+This scenario is tested by `SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages`
+(decision D75).
+
+**SbomMarkCore_Generate_DotnetToolPackageType_SubjectIsApplication**: A package whose nuspec declares the package type
+`DotnetTool` is generated with no kind, with the kind `library`, and beside a package without the package type, and each
+document is written in both formats: the tool is CycloneDX type `application` and SPDX `primaryPackagePurpose`
+`APPLICATION`, the explicit `library` wins and gives `library` and `LIBRARY`, and the package without the package type
+is a library in both formats. This scenario is tested by
+`SbomMarkCore_Generate_DotnetToolPackageType_SubjectIsApplication` (decision D76).
 
 **SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion**: A packable project reference is a
 NuGet dependency with the version that was built. This scenario is tested by

@@ -8,11 +8,11 @@ package SbomMarkCore_DecorationEngine {
     private import SbomMarkCore_DecorationFileReader::*;
 
     part def DecorationEngine {
-        doc /* Applies a validated decoration to the neutral model: adds components and moves their files, applies overrides (suppliers, licenses with the provenance decoration, which replace a reviewed conclusion, its reason and its reviewed declared license, completeness, scope reclassification), and adds relationships; idempotent and atomic. Applies several decorations in order and sets or removes the declared linkage; finds the concluded license that some decorations state for one component (decision D68). Includes the glob matcher. */
+        doc /* Applies a validated decoration to the neutral model: adds components and moves their files, applies overrides (suppliers, licenses with the provenance decoration, which replace a reviewed conclusion, its reason and its reviewed declared license, completeness, scope reclassification), and adds relationships; idempotent and atomic. Applies several decorations in order and sets or removes the declared linkage; finds the concluded license that some decorations state for one component (decision D68). Includes the glob matcher, the reading of the license text and copyright files of the package (PackageTextFiles, verified against the recorded SHA-256) and the bounded RTF-to-text converter (RtfText) (decision D77). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Decoration/DecorationEngine.cs", "src/DemaConsulting.SbomMark/Decoration/DecorationGlob.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Decoration/DecorationEngineTests.cs", "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationMultiAndLinkageTests.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Decoration/DecorationEngine.cs", "src/DemaConsulting.SbomMark/Decoration/DecorationGlob.cs", "src/DemaConsulting.SbomMark/Decoration/PackageTextFiles.cs", "src/DemaConsulting.SbomMark/Decoration/RtfText.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Decoration/DecorationEngineTests.cs", "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationMultiAndLinkageTests.cs", "test/DemaConsulting.SbomMark.Tests/Decoration/PackageTextFilesTests.cs", "test/DemaConsulting.SbomMark.Tests/Decoration/RtfTextTests.cs");
             designFiles = ("docs/design/sbom-mark-core/decoration/decoration-engine.md");
             verificationFiles = ("docs/verification/sbom-mark-core/decoration/decoration-engine.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/decoration/decoration-engine.yaml");

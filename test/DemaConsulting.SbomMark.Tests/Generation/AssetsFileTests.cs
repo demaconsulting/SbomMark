@@ -218,6 +218,39 @@ public class AssetsFileTests
     }
 
     /// <summary>
+    ///     Proves decision D75: the assets file reader lists the direct dependencies that the restore data marks
+    ///     <c>autoReferenced</c> as implicit packages of their framework, a subset of the direct packages, and nothing
+    ///     for a framework that the file does not have or a mark that is not a JSON true.
+    /// </summary>
+    [Fact]
+    public void AssetsFile_Read_AutoReferenced_ListedAsImplicitPackages()
+    {
+        // Arrange: a netstandard2.0 style file whose only auto-referenced package is NETStandard.Library (the package that
+        // it depends on is not a direct dependency), one package of the project and one with a mark that is not true
+        using var fixture = new PackageFixture();
+        var path = fixture.Assets("Fixture.Native", "netstandard2.0")
+            .Package("NETStandard.Library", "2.0.3", dependencies: new Dictionary<string, string> { ["Microsoft.NETCore.Platforms"] = "1.1.0" }, direct: true, autoReferenced: true)
+            .Package("Microsoft.NETCore.Platforms", "1.1.0")
+            .Package("Contoso.Tool", "1.0.0", direct: true)
+            .Write();
+        var text = File.ReadAllText(path).Replace(
+            "\"Contoso.Tool\":{",
+            "\"Contoso.Tool\":{\"autoReferenced\":\"true\",",
+            StringComparison.Ordinal);
+        File.WriteAllText(path, text);
+
+        // Act
+        var file = AssetsFile.Read(path, new DiagnosticList());
+
+        // Assert
+        Assert.NotNull(file);
+        Assert.Equal(["NETStandard.Library"], file.ImplicitPackages("netstandard2.0"));
+        Assert.Equal(["Contoso.Tool", "NETStandard.Library"], file.DirectPackages("netstandard2.0").OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(["NETStandard.Library"], file.ImplicitPackages(".NETStandard,Version=v2.0"));
+        Assert.Empty(file.ImplicitPackages("net10.0"));
+    }
+
+    /// <summary>
     ///     Proves decision D39: the native framework has one name whether it is written as <c>native</c>, as the nuspec
     ///     group <c>native0.0</c> or as the assets target <c>native,Version=v0.0</c>, and a target of that name is found by
     ///     the short name; a name that only starts with the same letters is not the native framework.

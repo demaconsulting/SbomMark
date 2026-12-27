@@ -75,35 +75,36 @@ project, and the local NuGet package folders.
 **Inputs.** `--nupkg <file>` names the package. Each `--assets` value
 binds a `project.assets.json` to the target frameworks the package is
 built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>][;bundled]`. Repeat the option for
-more files. Quote the value, because `;` ends a shell command. Without `tfm=` a package is an error.
+more files. Quote the value, because `;` ends a shell command.
 
 **Output.** `--output <folder>` (default: the current folder) receives
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
-`spdx`, or `all` (default) chooses which are written, as [[#formats]]
-shows. The same inputs and the same time stamp give identical files.
+`spdx`, or `all` (default) chooses which are written.
+The same inputs and the same time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files ([[#embed]]), and `--embed-notices`
-adds the third-party notices. A signed package is refused, so embed before you
-sign. `--report-file` and `--notices-file` write the dependency report and the notices, with the `--report-*` options
+adds the third-party notices. A signed package is refused: embed before you sign. `--report-file` and `--notices-file`
+write the dependency report and the notices, with the `--report-*` options
 `group`, `dependencies`, `third-party-only`, `build-dependencies` and `purl`, `--depth` (the report) and
 `--notices-depth`.
 
 **Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
 `<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed; the components come from its `*.deps.json` files,
-which record no license or supplier (add them with `--decoration`).
-`--assets <file>` adds the restore graph of the project that the folder was published from (a single-file publish needs
-it for its dependencies, `SBM3043`).
+which record no license or supplier (the topic `folder` sets the subject). `--assets <file>` adds the restore graph of
+the project that the folder was published from (a single-file publish needs it for its dependencies, `SBM3043`).
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder.
 
-**Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
+**Installers.** `--msi <file>` describes a Windows Installer package (topic `msi`).
 
 **Subject.** `--kind` (library, application, framework, container, file, or other), `--supplier`, `--author`,
-`--author-url`, `--author-email` and `--manufacturer-url` describe the package; the nuspec gives the defaults.
+`--author-url`, `--author-email` and `--manufacturer-url` describe the package; the nuspec gives the defaults
+(`DotnetTool` package: application).
 
 **Dependencies.** `--published-project <id>[=<version>]` (repeatable) names the projects published in the same
 release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and
-development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
+development-only packages. `--exclude-package <id>` (repeatable) and `--exclude-implicit-packages` leave out
+packages that do not ship. `--conclude-from-declared` copies the declared license of a third-party package to its
 concluded license. Reviewed: `--conclude-license`, `declared=` (`input-sbom`).
 `--project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or `file=<path>`; repeatable, percent-encoded) states the
 license of a project of the build that is published in the release (else `SBM3004`); add `&decoration=<path>` for its
@@ -112,24 +113,23 @@ own `concluded-license`.
 (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec` and `embedded-sbom`; an unknown
 name is `SBM3024`.
 
-**Package folders.** Package files are read only from `--package-folder <folder>` (repeatable; MSBuild passes them),
+**Package folders.** Package files are read only from `--package-folder <folder>` (repeatable),
 `NUGET_PACKAGES` and `~/.nuget/packages`. A folder that only `project.assets.json` names is skipped (`SBM3021`);
 `--trust-assets-package-folders` trusts it.
 
-**Decoration.** `--decoration <file>` (repeatable, applied in order) adds what the build cannot know, such as a bundled
-binary or a license conclusion. `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give its
-`${name}` variables; [[#decoration]] shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]`
-merges another tool's SBOM (topic `input-sbom`).
+**Decoration.** `--decoration <file>` (repeatable) adds what the build cannot know, such as a bundled binary;
+`hashes: { sha512-file: <path> }` hashes a file; `license-text-file` and `copyright-file` read package files.
+`--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give its `${name}` variables; [[#decoration]]
+shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]` merges another tool's SBOM (topic `input-sbom`).
 
-**Conformance.** `--conformance <profiles>|none` names the profiles that are
-evaluated on the generated SBOM, separated by `;` or `,` (default
-`bsi-tr-03183-2`). Each failed rule is one warning; `none` prints none.
+**Conformance.** `--conformance <profiles>|none` evaluates profiles on the generated SBOM, separated by `;` or `,`
+(default `bsi-tr-03183-2`); each failed rule is one warning.
 Components that do not ship are skipped (`SBM7307`; `--conformance-include-excluded` evaluates them).
 `--upstream-conformance warn|error|ignore`: the gate of upstream findings (see `check`).
 
 **Identity.** `--timestamp` sets the creation time; `--deterministic-timestamp` takes NuGet's `DeterministicTimestamp`
-when `--timestamp` is not given. `--namespace-base <uri>` sets the base of the SPDX namespace, and `--random-identity`
-uses random identifiers.
+when `--timestamp` is not given. `--namespace-base <uri>` sets the SPDX namespace base, `--random-identity` uses random
+identifiers.
 
 **Diagnostics.** Every finding has a code and a severity, one line each; an error exits 1. `--msbuild-diagnostics`
-prints `SbomMark : <severity> <code>: <message>` for MSBuild ([[#msbuild-format]]).
+prints `SbomMark : <severity> <code>: <message>` for MSBuild.

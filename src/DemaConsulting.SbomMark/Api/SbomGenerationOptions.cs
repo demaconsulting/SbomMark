@@ -106,6 +106,30 @@ public sealed class SbomGenerationOptions
     public string? SubjectVersion { get; init; }
 
     /// <summary>
+    ///     Gets the license of the subject of a folder SBOM (an SPDX license expression), or null. It is the declared and
+    ///     the concluded license of the subject (first-party, like the license of a package), so a folder that ships as a
+    ///     product can describe itself without a decoration, and the warning SBM3010 is not reported. A decoration
+    ///     override that states the license of the subject still wins (decision D51). A value that is not an SPDX license
+    ///     expression is the error SBM3051. A package takes its license from the nuspec and ignores this value.
+    /// </summary>
+    public string? SubjectLicense { get; init; }
+
+    /// <summary>
+    ///     Gets the package URL of the subject of a folder SBOM (<c>pkg:type/name@version</c>), or null to use
+    ///     <c>pkg:generic</c> with the subject name and version. A value that is not a package URL is the error SBM3051.
+    ///     A package takes its package URL from the nuspec and ignores this value.
+    /// </summary>
+    public string? SubjectPurl { get; init; }
+
+    /// <summary>
+    ///     Gets the home page of the subject of a folder SBOM (an absolute http or https URL), or null. It is also the URL
+    ///     of the manufacturer and of the SBOM author when neither <see cref="ManufacturerUrl"/> nor
+    ///     <see cref="AuthorUrl"/> is set. A value that is not an absolute http or https URL is the error SBM3051. A
+    ///     package takes its home page from the nuspec and ignores this value.
+    /// </summary>
+    public string? SubjectUrl { get; init; }
+
+    /// <summary>
     ///     Gets what <see cref="PayloadDirectory"/> stands for when it describes a Windows Installer (MSI) package: the
     ///     administrative image of the MSI (the installed bytes, <see cref="SbomInstallerEvidence.InstalledBytes"/>), the
     ///     payload that is bound into an installer that is not built yet (<see cref="SbomInstallerEvidence.PayloadFolder"/>,
@@ -129,16 +153,17 @@ public sealed class SbomGenerationOptions
     public string? ExpectedVersion { get; init; }
 
     /// <summary>
-    ///     Gets the kind of the subject: <c>library</c> (the default for a package; <c>application</c> for a folder),
+    ///     Gets the kind of the subject: <c>library</c> (the default for a package, except <c>application</c> for a
+    ///     package whose nuspec declares the <c>DotnetTool</c> package type; <c>application</c> for a folder),
     ///     <c>application</c>, <c>framework</c>,
-    ///     <c>container</c>, <c>file</c> or <c>other</c>, in any letter case.
+    ///     <c>container</c>, <c>file</c> or <c>other</c>, in any letter case. A value that is set always wins.
     /// </summary>
     public string? SubjectKind { get; init; }
 
     /// <summary>
     ///     Gets the supplier of the subject, or null to take the authors of the nuspec. For a folder there is no
     ///     nuspec, so set it. The license of a folder subject
-    ///     cannot be set here: add it with a decoration override that matches the subject by name.
+    ///     is set with <see cref="SubjectLicense"/> or a decoration override that matches the subject by name.
     /// </summary>
     public string? Supplier { get; init; }
 
@@ -337,6 +362,37 @@ public sealed class SbomGenerationOptions
     ///     Gets whether build-time and development-only packages are recorded. The default is true.
     /// </summary>
     public bool IncludeBuildDependencies { get; init; } = true;
+
+    /// <summary>
+    ///     Gets the ids of the packages that are left out of the SBOM when they do not ship (decision D75); the default
+    ///     is none. Ids are compared without regard to letter case. A named package that is build-only (a restore
+    ///     dependency of the build that the nuspec does not declare and that no payload file belongs to) is left out and
+    ///     reported with the information SBM3013, like a build-only package of <see cref="IncludeBuildDependencies"/>
+    ///     off. A named package that ships (the nuspec declares it, or the payload holds its files) is kept and
+    ///     reported with the warning SBM3052, because shipped content must not vanish from the SBOM. A name that matches
+    ///     no package of the dependency graph is ignored, so one list can be shared by several projects.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> ExcludedPackages
+    {
+        get => _excludedPackages;
+        init => _excludedPackages = Snapshot(value, nameof(ExcludedPackages));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="ExcludedPackages"/>.
+    /// </summary>
+    private IReadOnlyList<string> _excludedPackages = [];
+
+    /// <summary>
+    ///     Gets whether the implicit framework packages of the project (the packages that the SDK adds, such as
+    ///     <c>NETStandard.Library</c> and what only it depends on, which the restore data marks as auto-referenced) are
+    ///     left out of the SBOM when they do not ship (decision D75). The default is false. A package that another
+    ///     reference of the project also reaches stays. It applies to what the restore data lists, so it has no effect
+    ///     without an assets file. What it leaves out is reported with the information SBM3013, and a package that ships
+    ///     is never left out.
+    /// </summary>
+    public bool ExcludeImplicitPackages { get; init; }
 
     /// <summary>
     ///     Gets whether the declared license of a third-party package is copied to its concluded license, with the

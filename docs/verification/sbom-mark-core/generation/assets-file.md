@@ -18,6 +18,8 @@ N/A - standard test environment. The assets files are created in a temporary fol
   and the framework normalization are read correctly.
 - A missing, malformed or unsupported file gives exactly SBM3001 and no object.
 - Versions normalize to the NuGet form, and ranges follow NuGet's rules.
+- The direct packages that the restore data marks as auto-referenced are listed as implicit packages of their
+  framework, and no other mark is taken for one.
 
 #### Test Scenarios
 
@@ -68,6 +70,12 @@ case, leading zeros of numeric labels (also beyond 64 bits), a zero fourth part 
 **AssetsFile_NormalizeFramework_NativeSpellings_AreOneName**: `native`, `native0.0`, `Native,Version=v0.0`,
 `native,Version=v0.0,Profile=x` and `native,Version=v1.0` are `native`; `natively` and `native0.0.x` are not changed.
 This scenario is tested by `AssetsFile_NormalizeFramework_NativeSpellings_AreOneName`.
+
+**AssetsFile_Read_AutoReferenced_ListedAsImplicitPackages**: A `netstandard2.0` file whose direct dependency
+`NETStandard.Library` carries `autoReferenced: true` (the package that it depends on is no direct dependency) and
+whose other direct dependency carries the string `"true"` lists only `NETStandard.Library` as implicit, finds it by the
+long and the short framework name, lists both direct packages, and lists nothing for a framework that the file does not
+have. This scenario is tested by `AssetsFile_Read_AutoReferenced_ListedAsImplicitPackages` (decision D75).
 
 **AssetsFile_Read_LibraryWithoutIdentity_ReportsSbm3001**: Assets files whose library key is `Fuzz.Dep` (no version),
 `Fuzz.Dep/` (an empty version), `Fuzz.Dep/ ` (a white-space version) or `/1.0.0` (an empty name), or whose dependency

@@ -22,6 +22,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The text that the document holds for a listed license identifier is written as the plain text of the first license
+  object of the component that names it, once, and a document without such a text is written as before (decision D77).
 - For a loaded CycloneDX document the data of the extension bags is written again, a signature only when the save is no
   revision.
 - The document is CycloneDX 1.6 with the given serial number, the whole-second timestamp, the lifecycle, the tools,
@@ -193,3 +195,9 @@ writing the read model again gives the same component. This scenario is tested b
 property holds line breaks and control characters is read with the reason on one line, and the SPDX and CycloneDX
 documents written from the model read back with that same reason (see *SpdxWriter Verification*). This scenario is
 tested by the test of the same name (decision D54).
+
+**CycloneDxWriter_Write_ListedLicenseText_OnFirstEntryOnlyAndAbsentWithoutIt**: The full-package model, whose subject is
+declared and concluded under one listed identifier, is written without a text for the identifier: no license object
+has a `text`. With a text in the license texts of the model the declared license object has it, as plain text, and the
+concluded object of the same identifier has none; the document is valid under the official CycloneDX 1.6 schema. This
+scenario is tested by the test of the same name (decision D77).

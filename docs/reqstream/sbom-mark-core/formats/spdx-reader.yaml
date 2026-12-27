@@ -111,3 +111,16 @@ sections:
                 tests:
                   - SpdxReader_Read_NullArrayElement_ThrowsJsonException
                   - SpdxReader_Read_ExtensionArrayWithNull_KeptInBag
+
+              - id: SbomMarkCore-SpdxReader-ListedLicenseText
+                title: >-
+                  The SpdxReader class shall read an extracted-licensing entry named LicenseRef-sbommark-text- and a
+                  listed license identifier as the text of that identifier, and shall leave every other entry under its
+                  own identifier.
+                justification: |
+                  The text that the writer carries for a listed identifier must come back on the next revision, while
+                  the entries of other tools must not change meaning (decision D77, see the Design Decisions
+                  document).
+                tests:
+                  - SpdxReader_Read_ListedLicenseTextCarrier_ReadUnderTheListedIdentifier
+                  - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats

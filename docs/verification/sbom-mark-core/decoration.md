@@ -43,6 +43,14 @@ other than `YamlLoader` and its nested types are checked for SharpYaml types.
 - A supplier that a decoration sets (on an override or an added component) is tagged
   `sbommark:supplierSource=decoration` in both formats and is still decorated after the document loads back; a
   manufacturer-only override and a supplier that is not decorated get no such tag (decision D65).
+- A component whose decoration declares `hashes.sha512-file` has, in a generated document and in both saved formats,
+  the SHA-256 and SHA-512 that an independent computation of the file gives, with the path resolved against the
+  decoration file; a missing file fails the generation with SBM4011 (decision D76).
+- A component whose decoration names a license text file and a copyright file has, in a generated document, in both
+  saved formats and in the notices, the text that was read from the file of the package (an RTF file stripped to text)
+  and the line of the copyright file that the pattern selects; the same works for a payload folder; a file that the
+  package does not hold fails the generation with SBM4012, and a document that has no package cannot use the keys
+  (decision D77).
 
 ### Test Scenarios
 
@@ -170,3 +178,26 @@ without its pair is loaded with `SbomDecoration.LoadVariables` and rejected with
 name pattern has a thousand wildcards is refused with SBM4009; and an override whose name pattern has fifteen wildcards
 is applied to a package with a component of a 200-letter name and returns the information SBM4007 (the override matched
 nothing) without timing out. This scenario is tested by `DecorationSubsystem_HostileInput_ReportedWithTheirCodes`.
+
+**DecorationGeneration_Generate_HashFile_SameHashesAsIndependentComputationInBothFormats**: A decoration file in a
+folder declares a Pandoc component with `sha512-file: ../downloads/pandoc-${pandoc-version}.zip`, and the archive is a
+file outside that folder. The package generated with the loaded decoration has the SHA-256 and SHA-512 of the file in
+the model and in both saved formats, whatever the current folder is; after the archive is deleted, generating again
+throws one SBM4011 that names the file. This scenario is tested by the test of the same name (decision D76).
+
+**DecorationGeneration_Generate_TextFiles_NoticesAndBothFormatsCarryTheTexts**: A package with a native binary, an RTF
+license and a copyright file is generated with a decoration whose Pandoc component names the license text file, the
+copyright file and a pattern. The model has the copyright line of the file and the stripped RTF text under
+`GPL-2.0-or-later`; CycloneDX has the text in `license.text` and the copyright, SPDX has the carrier entry and the
+copyright text; both are valid under the official schemas and the SPDX semantic rules, and the document joins the
+exported corpus of the external validators; the notices have the text, the sentence of the file and the user of the
+license, and not the link; and each format loads back with the text under the listed identifier and saves it again. This
+scenario is tested by the test of the same name (decision D77).
+
+**DecorationGeneration_Generate_TextFilesFromFolder_ReadOrSbm4012**: The payload of that package is written as a folder
+and described as a folder SBOM: the texts are the same. A license file that the folder does not hold is one SBM4012 from
+the generator that names the file. This scenario is tested by the test of the same name.
+
+**DecorationGeneration_DocumentApply_TextFiles_Sbm4012WithoutAPackage**: The decoration with the text file keys is
+applied to the generated document with `SbomDocument.Apply`: two SBM4012 errors, and the saved document is unchanged;
+the same component without the keys applies without a warning. This scenario is tested by the test of the same name.

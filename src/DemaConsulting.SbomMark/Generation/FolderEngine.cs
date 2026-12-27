@@ -293,8 +293,31 @@ internal sealed class FolderEngine
             _diagnostics.Add("SBM3011", _options.NamespaceBase);
         }
 
+        ValidateSubjectOptions();
         return (name, version == null ? null : NuGetVersion.Normalize(version),
             GenerationEngine.ResolveTimestamp(_options, _diagnostics));
+    }
+
+    /// <summary>
+    ///     Validates the subject license, package URL and home page that the caller gives (decision D74).
+    /// </summary>
+    private void ValidateSubjectOptions()
+    {
+        if (GenerationEngine.Clean(_options.SubjectLicense) is { } license &&
+            !(LicenseValue.TryParse(license, out var value, out _) && value.IsExpression))
+        {
+            _diagnostics.Add("SBM3051", "SubjectLicense '" + license + "' is not an SPDX license expression");
+        }
+
+        if (GenerationEngine.Clean(_options.SubjectPurl) is { } purl && !PackageUrl.TryParse(purl, out _))
+        {
+            _diagnostics.Add("SBM3051", "SubjectPurl '" + purl + "' is not a package URL");
+        }
+
+        if (GenerationEngine.Clean(_options.SubjectUrl) is { } url && !GenerationEngine.IsValidHomePage(url))
+        {
+            _diagnostics.Add("SBM3051", "SubjectUrl '" + url + "' is not an absolute http or https URL");
+        }
     }
 
     /// <summary>
@@ -391,8 +414,12 @@ internal sealed class FolderEngine
     /// <returns>The subject.</returns>
     private Component CreateSubject(string name, string version, ComponentKind kind)
     {
-        var purl = PackageUrl.Parse("pkg:generic/" + Uri.EscapeDataString(name) + "@" + Uri.EscapeDataString(version));
+        var purlText = GenerationEngine.Clean(_options.SubjectPurl);
+        var purl = purlText != null
+            ? PackageUrl.Parse(purlText)
+            : PackageUrl.Parse("pkg:generic/" + Uri.EscapeDataString(name) + "@" + Uri.EscapeDataString(version));
         var supplier = GenerationEngine.Clean(_options.Supplier);
+        var homepage = GenerationEngine.Clean(_options.SubjectUrl);
         var subject = new Component
         {
             Key = purl.Key,
@@ -400,6 +427,7 @@ internal sealed class FolderEngine
             Name = name,
             Version = version,
             Purl = purl.ToString(),
+            Homepage = homepage,
             ContentCompleteness = Completeness.Complete,
         };
         if (supplier != null)
@@ -408,7 +436,7 @@ internal sealed class FolderEngine
             subject.Manufacturer = new Party
             {
                 Name = supplier,
-                Url = GenerationEngine.Clean(_options.ManufacturerUrl),
+                Url = GenerationEngine.Clean(_options.ManufacturerUrl) ?? homepage,
                 Source = ValueSource.Caller,
             };
         }
@@ -422,8 +450,19 @@ internal sealed class FolderEngine
         subject.Classification.Archive = false;
         subject.Classification.Structured = false;
 
-        // The license of a folder is not derivable; a decoration states it
-        _diagnostics.Add("SBM3010", name);
+        // The license of a folder is not derivable: the caller states it (first-party, so the concluded license is the
+        // declared one as for a package, decision D23), or a decoration does
+        if (GenerationEngine.Clean(_options.SubjectLicense) is { } license)
+        {
+            subject.DeclaredLicense = LicenseValue.Parse(license);
+            subject.ConcludedLicense = subject.DeclaredLicense;
+            subject.ConcludedProvenance = LicenseProvenance.FirstParty;
+        }
+        else
+        {
+            _diagnostics.Add("SBM3010", name);
+        }
+
         return subject;
     }
 
@@ -439,7 +478,7 @@ internal sealed class FolderEngine
             _model.Creation.Organizations.Add(new Party
             {
                 Name = author,
-                Url = GenerationEngine.Clean(_options.AuthorUrl) ?? GenerationEngine.Clean(_options.ManufacturerUrl),
+                Url = GenerationEngine.Clean(_options.AuthorUrl) ?? GenerationEngine.Clean(_options.ManufacturerUrl) ?? GenerationEngine.Clean(_options.SubjectUrl),
                 Email = GenerationEngine.Clean(_options.AuthorEmail),
                 Source = GenerationEngine.Clean(_options.Author) != null ? ValueSource.Caller : ValueSource.Declared,
             });

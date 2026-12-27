@@ -135,6 +135,9 @@ are counted per category.
 - Any other named license becomes `LicenseRef-{sanitized name}`, where every character other than a letter, a digit,
   `.` or `-` becomes `-`, with an extracted license that keeps the original name and the text. A text with the
   encoding `base64` is decoded as UTF-8; other texts are kept as written.
+- A license `id` with a listed identifier and an attached `text` whose content type is absent or `text/plain` records
+  the text as the extracted license of that identifier [D77]; a text of another content type is ignored, and the first
+  text of an identifier wins.
 - Several entries of one acknowledgment are joined with AND, because each of them applies; NOASSERTION entries are
   skipped, and a set without an expression is NONE when any entry is NONE, else NOASSERTION.
 - The provenance comes from `license.properties[{sbommark:licenseProvenance}]` of a concluded license object, or from

@@ -153,3 +153,76 @@ sections:
                   would time out as an internal error (decision D73).
                 tests:
                   - DecorationGlob_IsMatch_ManyWildcardsLongPath_ReturnsWithoutTimeout
+
+              - id: SbomMarkCore-DecorationEngine-HashFile
+                title: >-
+                  The DecorationEngine class shall give a component that declares a hash file the SHA-256 and SHA-512
+                  of the file, computed when the decoration is applied and equal to an independent computation, read the
+                  file only (nothing is added to the payload or the document), and report a file that is missing, is a
+                  folder or cannot be read as SBM4011 with the component and the path, leaving the model unchanged.
+                justification: |
+                  The hashes identify the downloaded binary that the component stands for; a rejected decoration changes
+                  nothing, as for the other checks of the engine (decision D76, see the Design Decisions document).
+                tests:
+                  - DecorationEngine_Apply_Sha512File_ComputesSha256AndSha512
+                  - DecorationEngine_Apply_MissingFileOrFolder_Sbm4011_ModelUnchanged
+
+              - id: SbomMarkCore-DecorationEngine-PackageTextFiles
+                title: >-
+                  The DecorationEngine class shall give a component that names a license text file or a copyright file
+                  the text of that payload file of the package or folder, read only when the file is listed by the
+                  document and its SHA-256 equals the recorded one, decoded as UTF-8 or, when it starts with an RTF
+                  signature, stripped from RTF; take the copyright from the first line that matches the pattern, the
+                  numbered line or the whole file; store the license text under the one LicenseRef or listed license
+                  identifier; and report a file that is not listed, differs from its hash, is too large, is not text or
+                  has no text, a pattern without a match, a line that does not exist and a decoration applied without a
+                  package as SBM4012, and two different texts for one identifier as SBM4006, leaving the model
+                  unchanged.
+                justification: |
+                  The text that reaches the SBOM must be the text of the file that was hashed into it, and a rejected
+                  decoration changes nothing, as for the other checks of the engine (decision D77, see the Design
+                  Decisions document).
+                tests:
+                  - DecorationEngine_Apply_TextFiles_LicenseTextAndCopyrightFromThePackage
+                  - DecorationEngine_Apply_UnusableTextFiles_Sbm4012_ModelUnchanged
+                  - DecorationEngine_Apply_TextFilesWithoutPackage_Sbm4012
+                  - DecorationEngine_ApplyAll_DifferentTextsForOneLicense_Sbm4006
+                  - PackageTextFiles_TryReadText_PlainTextFromPackageAndFolder_SameLfText
+                  - PackageTextFiles_TryReadText_RtfDetectedBySignatureNotName
+                  - PackageTextFiles_TryReadText_PathNotListedByTheDocument_Refused
+                  - PackageTextFiles_TryReadText_ListedButMissingOrOutsideTheFolder_Refused
+                  - PackageTextFiles_TryReadText_ContentDiffersFromRecordedHash_Refused
+                  - PackageTextFiles_TryReadText_TooLargeBinaryBrokenRtfOrEmpty_Refused
+                  - PackageTextFiles_TryDecode_InvalidUtf8Byte_ReadAsReplacementCharacter
+                  - PackageTextFiles_Create_FolderPreferredThenPackageThenNone
+                  - PackageTextFiles_TrySelectCopyright_Pattern_FirstMatchingLineTrimmed
+                  - PackageTextFiles_TrySelectCopyright_LineNumber_SelectedOrRefused
+                  - PackageTextFiles_TrySelectCopyright_NoMatchWholeFileAndLengthLimit
+                  - PackageTextFiles_TrySelectCopyright_HostilePattern_ReturnsQuickly
+
+              - id: SbomMarkCore-DecorationEngine-Rtf
+                title: >-
+                  The DecorationEngine class shall strip an RTF document to its text with one iterative pass: paragraph
+                  and line ends become line feeds, the escapes for special characters, Windows-1252 bytes and Unicode
+                  code units (with the fallback characters skipped) become their characters, and the groups that hold no
+                  text (font, color and style tables, information, headers, pictures, binary data and the groups that
+                  start with an asterisk) are skipped; and shall reject nesting deeper than 64 groups, unbalanced or
+                  truncated documents with a message, never an exception, and never produce more characters than it
+                  reads bytes.
+                justification: |
+                  A package ships the license of its native program as RTF (the Windows download of Pandoc ships
+                  COPYING.rtf), and the file is untrusted input that must not overflow the stack or hang the build
+                  (decisions D73 and D77, see the Design Decisions document).
+                tests:
+                  - RtfText_TryConvert_PandocShapedDocument_KeepsTheTextAndDropsTheTables
+                  - RtfText_TryConvert_PlainTextAndEscapes_Converted
+                  - RtfText_TryConvert_HexEscapes_Windows1252
+                  - RtfText_TryConvert_UnicodeEscapes_FallbackSkipped
+                  - RtfText_TryConvert_LoneSurrogate_Replaced
+                  - RtfText_TryConvert_Destinations_Skipped
+                  - RtfText_TryConvert_DeepNesting_BoundedWithoutRecursion
+                  - RtfText_TryConvert_UnbalancedOrTruncated_RejectedWithMessage
+                  - RtfText_TryConvert_HostileControlWords_DoNotFail
+                  - RtfText_TryConvert_Output_NeverLongerThanInput
+                  - RtfText_IsRtf_SignatureAfterWhiteSpaceOrBom_Accepted
+                  - RtfText_TryConvert_EmptyAndBlankLines_Normalized

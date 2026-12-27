@@ -32,12 +32,27 @@
     },
     "supplier": { "oneOf": [{ "$ref": "#/definitions/party" }, { "enum": ["unknown"] }] },
     "purl": { "type": "string", "pattern": "^pkg:" },
+    "packagePath": {
+      "description": "A literal path of a file inside the package, with / separators: no wildcard, no .. or empty segment, no backslash, not rooted, not a folder.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![/\\\\])(?!\\.$)(?!.*/\\.(?:/|$))(?!.*[\\\\*?])(?!(?:.*/)?\\.\\.(?:/|$))(?!.*//).*[^/]$"
+    },
     "scope": { "enum": ["runtime", "development", "build"] },
     "linkage": { "enum": ["static", "dynamic", "embedded-source", "none"] },
     "component": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name"],
+      "not": {
+        "anyOf": [
+          { "required": ["license-text", "license-text-file"] },
+          { "required": ["copyright", "copyright-file"] },
+          { "required": ["copyright-pattern", "copyright-line"] },
+          { "required": ["copyright-pattern"], "not": { "required": ["copyright-file"] } },
+          { "required": ["copyright-line"], "not": { "required": ["copyright-file"] } }
+        ]
+      },
       "properties": {
         "id": { "type": "string", "pattern": "^(?!subject$)[a-z0-9-]+$" },
         "name": { "$ref": "#/definitions/text" },
@@ -55,7 +70,28 @@
         "license": { "$ref": "#/definitions/text" },
         "concluded-license": { "$ref": "#/definitions/text" },
         "license-text": { "$ref": "#/definitions/text" },
+        "license-text-file": {
+          "description": "A file of the package (or of the payload folder) that the license text is read from when the SBOM is generated, instead of license-text. The text is the one of the single LicenseRef- license or the single listed SPDX identifier of the component. An RTF file (starting with {\\rtf) is stripped to text; any other file is UTF-8 text of at most 4 MiB.",
+          "$ref": "#/definitions/packagePath"
+        },
         "copyright": { "$ref": "#/definitions/text" },
+        "copyright-file": {
+          "description": "A file of the package (or of the payload folder) that the copyright is read from when the SBOM is generated, instead of copyright: the line that matches copyright-pattern, the line copyright-line, or the whole file.",
+          "$ref": "#/definitions/packagePath"
+        },
+        "copyright-pattern": {
+          "description": "A non-backtracking regular expression (no look-around assertions or back-references) of at most 256 characters; the copyright is the first line of copyright-file that matches it, without its surrounding blanks. Excludes copyright-line.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "copyright-line": {
+          "description": "The number, from 1, of the line of copyright-file that is the copyright. In the YAML profile it is a plain whole number. Excludes copyright-pattern.",
+          "anyOf": [
+            { "type": "integer", "minimum": 1 },
+            { "type": "string", "pattern": "^[1-9][0-9]{0,8}$" }
+          ]
+        },
         "description": { "$ref": "#/definitions/text" },
         "homepage": { "type": "string", "format": "uri" },
         "download": { "type": "string", "format": "uri" },
@@ -67,7 +103,12 @@
           "additionalProperties": false,
           "properties": {
             "sha256": { "type": "string", "pattern": "^[0-9A-Fa-f]{64}$" },
-            "sha512": { "type": "string", "pattern": "^[0-9A-Fa-f]{128}$" }
+            "sha512": { "type": "string", "pattern": "^[0-9A-Fa-f]{128}$" },
+            "sha512-file": { "type": "string", "minLength": 1 }
+          },
+          "not": {
+            "required": ["sha512-file"],
+            "anyOf": [ { "required": ["sha256"] }, { "required": ["sha512"] } ]
           }
         },
         "filename": { "$ref": "#/definitions/text" },

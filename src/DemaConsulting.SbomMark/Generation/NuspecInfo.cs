@@ -151,6 +151,18 @@ internal sealed class NuspecInfo
     public bool DevelopmentDependency { get; private set; }
 
     /// <summary>
+    ///     Gets the names of the package types that the <c>packageTypes</c> element declares, each once (compared without
+    ///     regard to case, the first spelling kept), in file order; empty when the nuspec declares none.
+    /// </summary>
+    public IReadOnlyList<string> PackageTypes { get; private set; } = [];
+
+    /// <summary>
+    ///     Gets whether the package declares the <c>DotnetTool</c> package type, which makes the package an application
+    ///     (decision D76).
+    /// </summary>
+    public bool IsDotnetTool => PackageTypes.Contains("DotnetTool", StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     ///     Gets the dependencies of all dependency groups, each package id once (the first range wins).
     /// </summary>
     public IReadOnlyList<NuspecDependency> Dependencies { get; private set; } = [];
@@ -206,6 +218,13 @@ internal sealed class NuspecInfo
         info.RepositoryUrl = metadata.Elements().FirstOrDefault(e => e.Name.LocalName == "repository") is { } repository
             ? (string?)repository.Attribute("url")
             : null;
+
+        info.PackageTypes = [.. metadata.Elements().Where(e => e.Name.LocalName == "packageTypes")
+            .SelectMany(e => e.Elements().Where(t => t.Name.LocalName == "packageType"))
+            .Select(t => ((string?)t.Attribute("name"))?.Trim())
+            .OfType<string>()
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
 
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var dependencies = new List<NuspecDependency>();

@@ -59,6 +59,7 @@ sections:
             children:
               - SbomMarkCore-SbomGenerator-Generate
               - SbomMarkCore-SbomGenerator-Folder
+              - SbomMarkCore-SbomGenerator-FolderSubjectDecoration
               - SbomMarkCore-SbomGenerator-Decoration
               - SbomMarkCore-SbomGenerator-Conformance
               - SbomMarkCore-SbomGenerator-ProjectLicenses
@@ -66,6 +67,7 @@ sections:
               - SbomMarkCore-SbomGenerator-ConformanceIncludeExcluded
               - SbomMarkCore-SbomGenerator-UpstreamConformance
               - SbomMarkCore-SbomGenerator-Detectors
+              - SbomMarkCore-SbomGenerator-DecorationTextFiles
             tests:
               - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
 

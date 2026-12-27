@@ -109,6 +109,43 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the <c>SbomMarkExcludePackage</c> items map to <c>--exclude-package</c>, once for each distinct id
+    ///     in a fixed order that does not depend on the order of the items, that the implicit-package property maps to its
+    ///     flag only when it is true, that nothing set gives no argument, and that a changed list changes the settings
+    ///     content, which is the input of the incremental build (decision D75).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ExcludePackageItems_MapToRepeatedOptionAndFlag()
+    {
+        // Arrange: the ids in two orders, one repeated in another letter case, and an empty one
+        var task = new SbomMarkWriteSettings
+        {
+            ExcludePackages = [new TaskItem("Microsoft.NETCore.Platforms"), new TaskItem("NETStandard.Library"), new TaskItem("netstandard.library"), new TaskItem(" ")],
+            ExcludeImplicitPackages = "true",
+        };
+        var reversed = new SbomMarkWriteSettings
+        {
+            ExcludePackages = [new TaskItem("NETStandard.Library"), new TaskItem("Microsoft.NETCore.Platforms")],
+            ExcludeImplicitPackages = "true",
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.ExcludePackages = [new TaskItem("Other.Package")];
+        var changed = task.BuildContent(null);
+
+        // Assert
+        Assert.Equal(
+            ["--exclude-package", "Microsoft.NETCore.Platforms", "--exclude-package", "NETStandard.Library", "--exclude-implicit-packages"],
+            arguments);
+        Assert.Equal(arguments, reversed.BuildArguments());
+        Assert.NotEqual(content, changed);
+        Assert.Empty(new SbomMarkWriteSettings { ExcludePackages = [], ExcludeImplicitPackages = "false" }.BuildArguments());
+        Assert.Empty(new SbomMarkWriteSettings { ExcludeImplicitPackages = string.Empty }.BuildArguments());
+    }
+
+    /// <summary>
     ///     Proves that several decoration files and several variable files map to repeated options in their order, and
     ///     that the variable files come before the single variables (decision D37).
     /// </summary>
@@ -447,6 +484,43 @@ public class SbomMarkWriteSettingsTests
 
         // Assert: the item value is not split
         Assert.Equal(["--variable", "channel=stable", "--variable", "list=a;b;c"], arguments);
+    }
+
+    /// <summary>
+    ///     Proves that an entry of the <c>SbomMarkDecorationVariables</c> property with an empty value is skipped, so the
+    ///     <c>variables</c> default of the decoration file applies, while an entry that merely ends with an equals sign
+    ///     inside its value stays.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_DecorationVariablesEmptyValue_Skipped()
+    {
+        // Arrange: empty values (also with blanks), and a value that ends with an equals sign after a text
+        var task = new SbomMarkWriteSettings { DecorationVariables = "a=;b=1; c = ;d=x=;e=" };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert: only the entries with a value
+        Assert.Equal(["--variable", "b=1", "--variable", "d=x="], arguments);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>SbomMarkDecorationVariable</c> item with an empty value is still passed, as the documented
+    ///     way to set a variable to the empty string.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_VariableItemWithEmptyValue_StillPassed()
+    {
+        // Arrange: an item without a value, next to a property entry with an empty value
+        var item = new Microsoft.Build.Utilities.TaskItem("channel");
+        item.SetMetadata("Value", string.Empty);
+        var task = new SbomMarkWriteSettings { DecorationVariables = "skipped=", DecorationVariableItems = [item] };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert: the property entry is skipped and the item keeps its explicit empty value
+        Assert.Equal(["--variable", "channel="], arguments);
     }
 
     /// <summary>

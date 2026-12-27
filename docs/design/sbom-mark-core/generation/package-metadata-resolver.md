@@ -28,7 +28,9 @@ as a `PackageFolder` below the trusted package cache folder, which every later r
 (`expression` or `file`), `License` (the expression or the package-relative file path), `LicenseUrl` (the deprecated
 URL), `RepositoryUrl`, `DevelopmentDependency` and `Dependencies` (a list of `NuspecDependency` with `Id`, `Range`,
 `Include` and `Exclude`, each package id once, over all dependency groups; the first range wins, except that the
-`include` and `exclude` of a group in which the assets flow replace those of a first group in which they do not). Empty
+`include` and `exclude` of a group in which the assets flow replace those of a first group in which they do not),
+`PackageTypes` (the `name` of each `packageType` of `packageTypes`, trimmed, each once without regard to case, in file
+order) and `IsDotnetTool` (whether `DotnetTool` is among them, in any letter case; decision D76). Empty
 elements are null. `Authors` is the
 trimmed text as written; the internal static `NormalizeAuthors(string?)` turns it into the text of the inferred
 supplier and manufacturer. `NuspecDependency.FlowsToConsumer` (decision D69) tells whether a compile, runtime or native

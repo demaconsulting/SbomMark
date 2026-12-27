@@ -10,9 +10,10 @@ relationships. It works on a generated model and on a loaded foreign model alike
 the same change to a model every time: the operation is idempotent, and a decoration that cannot be applied changes
 nothing.
 
-The unit is the static class `DecorationEngine`, with the glob matcher `DecorationGlob` in the same folder. Both are
-stateless and thread-safe; the model passed in is mutated. `SbomDocument.Apply` calls the engine, canonicalizes the
-model and rebuilds the read-only view.
+The unit is the static class `DecorationEngine`, with the glob matcher `DecorationGlob`, the reader of the text files of
+a package `PackageTextFiles` and the RTF converter `RtfText` in the same folder. The helpers are stateless (a
+`PackageTextFiles` instance only names the package or folder) and thread-safe; the model passed in is mutated.
+`SbomDocument.Apply` calls the engine, canonicalizes the model and rebuilds the read-only view.
 
 #### Data Model
 
@@ -27,7 +28,10 @@ colliding with it.
 
 **Apply**: Applies a decoration to a model.
 
-- *Parameters*: `SbomModel model`, `DecorationData data`, `string sourceName`.
+- *Parameters*: `SbomModel model`, `DecorationData data`, `string sourceName`, and optionally the set that receives
+  the attributed paths, a `PackageTextFiles? files` (the package or payload folder that `license-text-file` and
+  `copyright-file` are read from; `SbomGenerator` creates it from `PackagePath` or `PayloadDirectory`, and
+  `SbomDocument.Apply` passes none) and the license texts that the run has taken from files so far, by identifier.
 - *Returns*: `IReadOnlyList<SbomDiagnostic>` — the information SBM4007 and the warning SBM4008.
 - *Preconditions*: `model` and `data` are not null.
 - *Postconditions*: On return the model holds the decoration. On an `SbomException` it is unchanged.
@@ -44,15 +48,29 @@ Phase 1 of `Apply` plans and checks without touching the model:
   reference that no component of the document or of the decoration has.
 - SBM4009 for an override license with a `LicenseRef-` id whose text neither the document's extracted licenses nor a
   decoration component supplies.
+- SBM4011 for a component with `hashes.sha512-file` whose file is missing, is a folder or cannot be read. The files are
+  read here, one streaming pass each (`ContentHashes.ComputeFileHashes`), and only read: nothing is written and nothing
+  is added to the payload or the document. The error names the component id and the resolved full path (decision D76).
+- SBM4012 for a component with `license-text-file` or `copyright-file` whose file cannot be used (decision D77): without
+  a `PackageTextFiles` (a loaded document has no package) every such component; with one, a file that is not a payload
+  file of the model, whose bytes (at most 4 MiB, read again from the package or folder) do not have the SHA-256 that the
+  model records, that holds a NUL byte, that is RTF that `RtfText` rejects, that has no text, or from which the
+  `copyright-pattern` or `copyright-line` selects no line. The error names the component, the key, the path and the
+  reason. The text of a listed or local license is also compared with the texts that other components of the run
+  took for the same identifier: a different text is SBM4006 (the run shares one dictionary between the decorations of
+  `ApplyAll`).
 
 Phase 2 applies the operations in order:
 
 1. **Components**: each is created with its values (suppliers and manufacturers get the source `Decorated`; the
-   download address becomes the distribution reference; hashes, file name and completeness are set; a
+   download address becomes the distribution reference; hashes, file name and completeness are set, the hashes being the
+   literal ones or the SHA-256 and SHA-512 that phase 1 computed from the hash file, never the SHA-1; a
    `dependencies-complete` of true or false gives complete or incomplete, and no statement leaves it unknown [D20])
    and gets the marker
-   property. A concluded license is stored with the provenance `decoration` [D23]. The text of a `LicenseRef-`
-   license is stored as an extracted license.
+   property. A concluded license is stored with the provenance `decoration` [D23]. The text of a license is stored as an
+   extracted license: the `license-text` of a `LicenseRef-` license, or the text that phase 1 read from the
+   `license-text-file` under the one `LicenseRef-` or listed license identifier of the component [D77]. A copyright that
+   phase 1 read from `copyright-file` is the copyright of the component.
 2. **Files**: for each component with `files`, the subject gets a *contains* relationship to it, and each file whose
    path matches a glob (case-sensitive; `*` and `?` stay within a folder, `**` crosses folders) loses its *contains*
    edge from the subject and gains one from the component. A glob that matches no file is SBM4008 (aggregated).
@@ -97,10 +115,30 @@ Purl comparison ignores qualifiers and subpath, so `pkg:nuget/Foo@1.0.0` names t
 `**/` matches zero or more folders, `**` any characters, `*` any characters except `/`, `?` one character except `/`;
 every other character matches itself.
 
+**PackageTextFiles** and **RtfText**: read the text files of the package for `license-text-file` and `copyright-file`
+(decision D77).
+
+- `PackageTextFiles.TryReadText(model, path, out text, out problem)` finds the payload file in the model (`file:` and
+  the path, else the model file with that path), opens the package (a zip entry by exact name) or the payload folder
+  (the full path must stay inside the folder) again, reads at most 4 MiB with `BoundedReader`, compares the SHA-256 of
+  the bytes with the one of the model, and decodes: RTF when the first non-blank bytes (after an optional byte order
+  mark) are `{\rtf`, whatever the name, else UTF-8 with LF line ends and without surrounding blank lines; a NUL byte
+  or no text is a problem. It returns a message and never throws for a file that cannot be used.
+- `PackageTextFiles.TrySelectCopyright(text, pattern, line, ...)` returns the first line, trimmed, that the pattern
+  matches (the engine is non-backtracking), the numbered line, or the whole text; a copyright of more than 16 384
+  characters is refused.
+- `RtfText.TryConvert` is one loop over the bytes with an explicit stack of group states (skip flag and `\uc` count), so
+  no input recurses; a nesting of more than 64 groups, an unclosed group, a closing brace without a group, a document
+  without a group and a backslash at the end are returned as a message. The skipped destinations are the groups that
+  start with `\*` and the fonttbl, colortbl, stylesheet, info, pict, object, header and footer families, footnote,
+  annotation, fldinst, the list tables and the other tables that hold no text, and `\bin N` data is skipped by its
+  length (clamped to the input). The output is never longer than the input; a lone surrogate becomes U+FFFD.
+
 #### Error Handling
 
-The errors SBM4005, SBM4006 and SBM4009 are collected in phase 1 and thrown together in one `SbomException`, with the
-decoration's source name as the location. Phase 2 cannot fail for a checked decoration. The warnings are returned.
+The errors SBM4005, SBM4006, SBM4009, SBM4011 and SBM4012 are collected in phase 1 and thrown together in one
+`SbomException`, with the decoration's source name as the location. Phase 2 cannot fail for a checked decoration. The
+warnings are returned.
 
 `DecorationGlob` compiles a pattern with `RegexOptions.NonBacktracking`, which matches in time linear in the length of
 the text: the translation uses only `.*`, `[^/]*`, `[^/]`, `(?:.*/)?` and escaped characters, all of which the engine
@@ -112,8 +150,10 @@ its automaton: a pattern with about a thousand wildcards cannot be compiled (`No
 #### Dependencies
 
 - **SbomModel**, **Component**, **Relationship**, **PackageUrl**, **LicenseValue** (Model subsystem).
+- **BoundedReader** and `PayloadReader.MaxTextBytes` (Generation subsystem) — the bounded read of a text file.
 - **DiagnosticCatalog** and **DiagnosticList** (Api subsystem) — diagnostics with fixed severity and aggregation.
 
 #### Callers
 
 - **SbomDocument** (Api subsystem) — `Apply`.
+- **SbomGenerator** (Api subsystem) — `ApplyAll`, with the package or payload folder of the run.

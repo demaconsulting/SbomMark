@@ -259,6 +259,57 @@ public class FolderAssetsTests
     }
 
     /// <summary>
+    ///     Proves that one assets file with several target frameworks, which a tool wrapper that is released as a zip for
+    ///     each framework has, gives the union of its targets for a folder: when the binding names the frameworks in one
+    ///     list (<c>tfm=net8.0,net10.0</c>) and when the same file is bound once for each framework (the repeated
+    ///     <c>--assets</c> option); naming one framework reads only that target.
+    /// </summary>
+    [Fact]
+    public void FolderAssets_Generate_OneFileSeveralFrameworks_UnionOfTargets()
+    {
+        // Arrange: a folder without a deps file; one package is in both targets and one in each of them
+        using var packages = new PackageFixture();
+        var publish = WriteFolder(packages, ("DotnetToolWrapper.exe", PackageFixture.Binary("wrapper")));
+        packages.AddCachedPackage("Shared.Pkg", "1.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>");
+        packages.AddCachedPackage("Only.Net8.Pkg", "2.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>");
+        packages.AddCachedPackage("Only.Net10.Pkg", "3.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>");
+        var assets = packages.Assets("DotnetToolWrapper", "net8.0", "net10.0")
+            .Package("Shared.Pkg", "1.0.0", direct: true)
+            .Package("Only.Net8.Pkg", "2.0.0", direct: true, frameworks: ["net8.0"])
+            .Package("Only.Net10.Pkg", "3.0.0", direct: true, frameworks: ["net10.0"])
+            .Write();
+
+        // Act
+        var list = SbomGenerator.Generate(WrapperOptions(publish, packages, new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net8.0", "net10.0"] }));
+        var repeated = SbomGenerator.Generate(WrapperOptions(
+            publish,
+            packages,
+            new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net8.0"] },
+            new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }));
+        var one = SbomGenerator.Generate(WrapperOptions(publish, packages, new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net8.0"] }));
+
+        // Assert: both forms list the packages of both targets, once each, and report no problem
+        string[] both = ["Only.Net10.Pkg", "Only.Net8.Pkg", "Shared.Pkg"];
+        foreach (var result in new[] { list, repeated })
+        {
+            var model = ModelOf(result);
+            Assert.Equal(both, PackageNames(model));
+            Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3002" or "SBM3003" or "SBM3028");
+        }
+
+        // Assert: one framework reads its own target only
+        Assert.Equal(["Only.Net8.Pkg", "Shared.Pkg"], PackageNames(ModelOf(one)));
+    }
+
+    /// <summary>
+    ///     Gets the names of the packages of a model, without the subject, in ordinal order.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The names.</returns>
+    private static string[] PackageNames(SbomModel model) =>
+        [.. model.Components.Values.Where(c => c.Name.EndsWith(".Pkg", StringComparison.Ordinal)).Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal)];
+
+    /// <summary>
     ///     Proves that an assets file that does not exist is the error SBM3001 for a folder, as it is for a package.
     /// </summary>
     [Fact]
@@ -290,6 +341,25 @@ public class FolderAssetsTests
 
         return folder;
     }
+
+    /// <summary>
+    ///     Creates the options of a run for the folder of a tool wrapper with several assets bindings.
+    /// </summary>
+    /// <param name="folder">The folder to describe.</param>
+    /// <param name="packages">The fixture whose package folder is read.</param>
+    /// <param name="bindings">The assets bindings.</param>
+    /// <returns>The options.</returns>
+    private static SbomGenerationOptions WrapperOptions(string folder, PackageFixture packages, params SbomAssetsBinding[] bindings) =>
+        new()
+        {
+            PayloadDirectory = folder,
+            SubjectName = "DotnetToolWrapper",
+            SubjectVersion = "1.0.0",
+            Supplier = "DEMA Consulting",
+            Timestamp = GenerationScenarios.Timestamp,
+            Assets = bindings,
+            PackageFolders = [packages.Packages],
+        };
 
     /// <summary>
     ///     Creates the options of a folder run with the fixed timestamp.

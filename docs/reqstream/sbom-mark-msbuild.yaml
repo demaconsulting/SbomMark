@@ -627,6 +627,100 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool
 
+      - id: SbomMarkMsbuild-System-ExcludePackages
+        title: >-
+          SbomMarkMsbuild shall leave the packages that the SbomMarkExcludePackage items name out of the SBOMs when they
+          do not ship, and shall leave the implicit framework packages of the SDK out of the SBOMs of a project that
+          packs a NuspecFile and has no source file (single-targeted or multi-targeted), or of any project when the
+          SbomMarkExcludeImplicitPackages property is true, without a workaround property and without a warning from the
+          build, and shall leave the SBOMs of a project with source files unchanged.
+        tags: [system]
+        justification: |
+          A repackaged tool is packed by a project that only points at a nuspec. NETStandard.Library and
+          Microsoft.NETCore.Platforms are implicit framework references of such a project and no shipped content, and
+          the workaround (DisableImplicitFrameworkReferences and GenerateAssemblyInfo=false) compiles an empty assembly
+          and warns. The source files are decided on the evaluated project, the inner project of each target framework
+          for a multi-targeting one (decision D75, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ExcludePackages
+        tests:
+          - SbomMarkMsbuild_Pack_CodelessNuspecProject_OmitsImplicitFrameworkPackages
+          - SbomMarkMsbuild_Pack_NuspecProjectWithSource_KeepsImplicitPackages
+          - SbomMarkMsbuild_Pack_NuspecProjectWithSourceAndEmptyIntermediatePath_KeepsImplicitPackages
+          - SbomMarkMsbuild_Pack_ExcludeImplicitPackagesProperty_OverridesTheDetection
+          - SbomMarkMsbuild_Pack_ExcludePackageItem_LeavesNamedPackagesOut
+          - SbomMarkMsbuild_Pack_MultiTargetNuspecProject_DetectsCodeInTheOuterBuild
+
+      - id: SbomMarkMsbuild-System-DotnetToolKind
+        title: >-
+          SbomMarkMsbuild shall make the subject of a package that a project packs from a nuspec with the package type
+          DotnetTool an application in both SBOM formats without a property of the project, shall let an
+          SbomMarkSubjectKind of the project win, and shall leave the SBOMs of a nuspec without that package type and of
+          the other projects unchanged.
+        tags: [system]
+        justification: |
+          A repackaged tool is packed from a nuspec that declares the package type, and the project has neither
+          PackAsTool nor an executable output. The pack target passes no kind unless the project names one, so the
+          library decides from the nuspec, and an ordinary library project gets the same SBOM as before (decision D76,
+          see the Design Decisions document).
+        tests:
+          - SbomMarkMsbuild_Pack_NuspecDotnetTool_SubjectIsApplicationWithoutProperty
+          - SbomMarkMsbuild_Pack_NuspecDotnetToolWithExplicitKind_ExplicitWins
+          - SbomMarkMsbuild_Pack_NuspecWithoutDotnetTool_SubjectStaysLibrary
+          - SbomMarkMsbuild_Pack_KindOfOrdinaryProjects_Unchanged
+
+      - id: SbomMarkMsbuild-System-DecorationHashFile
+        title: >-
+          SbomMarkMsbuild shall give a component of the decoration file that declares hashes.sha512-file the SHA-256 and
+          SHA-512 of that file, read when the SBOM is generated and resolved against the folder of the decoration file,
+          in both SBOM formats and equal to the hashes that an independent computation gives, shall not embed the file
+          in the package, and shall fail the pack with SBM4011 when the file is missing.
+        tags: [system]
+        justification: |
+          A repackaged tool bundles a downloaded binary, and the build would otherwise have to hash the upstream archive
+          and pass the digests in as properties. The file may lie outside the package and is only read (decision D76,
+          see the Design Decisions document); a missing file must fail the pack instead of embedding an SBOM without
+          the hashes.
+        tests:
+          - SbomMarkMsbuild_Pack_DecorationHashFile_MatchesCiHashes
+          - SbomMarkMsbuild_Pack_DecorationHashFileMissing_FailsWithSbm4011
+          - SbomMarkMsbuild_Pack_NativeToolWithHashFile_VerifyPasses
+
+      - id: SbomMarkMsbuild-System-EmptyDecorationVariables
+        title: >-
+          SbomMarkMsbuild shall leave out an entry of the SbomMarkDecorationVariables property whose value is empty, so
+          that the default in the variables section of the decoration file applies, shall use a value that the property
+          has, and shall pass an SbomMarkDecorationVariable item with an empty value as the empty string.
+        tags: [system]
+        justification: |
+          A build that fills the property from other properties passes every name, also when its source is not set, and
+          the defaults of the file could never apply; the items stay the way to set an empty value on purpose (decision
+          D76, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-EmptyVariables
+        tests:
+          - SbomMarkMsbuild_Pack_EmptyDecorationVariable_UsesYamlDefault
+          - SbomMarkMsbuild_Pack_EmptyDecorationVariableItem_PassesEmptyValue
+
+      - id: SbomMarkMsbuild-System-DecorationTextFiles
+        title: >-
+          SbomMarkMsbuild shall give a component of the decoration file that names a license text file and a copyright
+          file the text of those files of the package, read from the packed package when the SBOM is generated (the
+          license as RTF or plain text, the copyright as the line that a pattern selects), in both SBOM formats, in the
+          notices that the pack embeds and in the notices that the tool writes from the package, shall leave a tool
+          package with a bundled native component with no workaround property verified and without a finding of the
+          NTIA 2021 profile, and shall fail the pack with SBM4012 when the package does not ship a named file.
+        tags: [system]
+        justification: |
+          A package that redistributes a native GPL program must carry the license text that it ships, and the copyright
+          must not drift from the shipped file; the files are the ones that the package holds, so the pack must fail
+          when a file is missing instead of embedding notices without the text (decision D77, see the Design Decisions
+          document).
+        tests:
+          - SbomMarkMsbuild_Pack_NativeToolTextFiles_LicenseTextAndCopyrightFromTheShippedFiles
+          - SbomMarkMsbuild_Pack_NativeToolAcceptance_VerifyNtiaAndNoticesWithoutWorkarounds
+          - SbomMarkMsbuild_Pack_LicenseTextFileMissingFromThePackage_FailsWithSbm4012
+
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-
           SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or

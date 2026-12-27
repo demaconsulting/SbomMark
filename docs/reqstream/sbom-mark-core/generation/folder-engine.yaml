@@ -127,3 +127,50 @@ sections:
                   - SingleFileBundle_IsBundle_SignatureAtChunkBorder_Found
                   - FolderAssets_Generate_SingleFilePublish_InformsAndListsPackagesWithAssets
                   - FolderAssets_Generate_NoBundle_NoInformation
+
+              - id: SbomMarkCore-FolderEngine-SubjectOptions
+                title: >-
+                  The FolderEngine class shall take the declared license, the package URL and the home page of the
+                  subject from the options when they are given: the license is the declared and the concluded license
+                  with first-party provenance and no SBM3010 warning, the package URL replaces the generic one as the
+                  identity of the subject, and the home page is the home page of the subject and the URL of its
+                  manufacturer and of the SBOM author when no option gives those.
+                justification: |
+                  A folder or an installer that ships as a product has no nuspec, so without these options its subject
+                  has no license, a generic package URL and no home page unless a decoration is written for it
+                  (decision D74, see the Design Decisions document).
+                tests:
+                  - FolderEngine_Generate_SubjectOptions_SetLicensePurlAndHomepage
+                  - FolderEngine_Generate_SubjectUrlWithManufacturerAndAuthorUrl_TheirOptionsWin
+
+              - id: SbomMarkCore-FolderEngine-SubjectOptionsInvalid
+                title: >-
+                  The FolderEngine class shall reject a subject license that is not an SPDX license expression, a
+                  subject package URL that is not a package URL and a subject home page that is not an absolute http or
+                  https URL with the error SBM3051 that names the option and the value.
+                justification: |
+                  A value that cannot be written to the SBOM as given must fail loudly instead of being dropped or
+                  guessed (decision D74).
+                tests:
+                  - FolderEngine_Generate_InvalidSubjectOptions_ErrorSbm3051
+
+              - id: SbomMarkCore-FolderEngine-SubjectOptionsUnused
+                title: >-
+                  The FolderEngine class shall describe the subject exactly as before when no subject license, package
+                  URL or home page is given or the values are blank: a generic package URL, no license, no home page
+                  and the warning SBM3010, with byte-identical documents.
+                justification: |
+                  The options are additive; a build that does not use them must not see its SBOM change (decision D74).
+                tests:
+                  - FolderEngine_Generate_NoSubjectOptions_OutputUnchanged
+
+              - id: SbomMarkCore-FolderEngine-RestoreGraphFrameworks
+                title: >-
+                  The FolderEngine class shall take the union of the targets of an assets file that several target
+                  frameworks are bound to, whether they are named in one binding or in one binding each, and only the
+                  named target when one framework is bound.
+                justification: |
+                  A tool that is released as a zip for each framework has one assets file with a target for each of
+                  them, and the SBOM of the folder must list the packages of all the frameworks that it ships for.
+                tests:
+                  - FolderAssets_Generate_OneFileSeveralFrameworks_UnionOfTargets

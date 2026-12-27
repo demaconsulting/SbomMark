@@ -19,6 +19,8 @@ N/A - standard test environment. The test of the timestamp precedence sets and r
 
 - All the listed unit and integration tests pass with zero failures.
 - A missing assets file, an unbound assets file and a missing target are coded errors.
+- The subject is an application when the nuspec declares the package type `DotnetTool` and the caller names no kind; a
+  kind that the caller names wins, and every other package is a library (decision D76).
 - The timestamp follows the precedence caller value, `DeterministicTimestamp`, `SOURCE_DATE_EPOCH`, clock, and an
   invalid value is a coded error.
 - The subject, the supplier, the manufacturer and the creation information are set as designed, the graph is the union
@@ -41,6 +43,15 @@ the epoch. This scenario is tested by
 kind name in any letter case, gives a library for no value and rejects an unknown kind; the namespace base must be an
 absolute http or https address without a query or a fragment. These scenarios are tested by the two tests of the same
 names.
+
+**GenerationEngine_Run_DotnetToolPackageType_SubjectIsApplication**,
+**GenerationEngine_Run_DotnetToolPackageTypeWithExplicitKind_ExplicitWins** and
+**GenerationEngine_Run_NoDotnetToolPackageType_SubjectStaysLibrary**: A package whose nuspec declares the package type
+`DotnetTool` (in either letter case, alone or beside `Template`) gets an application subject when the caller names no
+kind, and the subject has no property that records the inference. A kind that the caller names (`library`, `FRAMEWORK`)
+wins, a blank kind names none, and an unknown kind is still an `ArgumentException`. A nuspec without package types, with
+an empty element, or with other package types stays a library, and an explicit `application` is kept. These scenarios
+are tested by the three tests of the same names (decision D76).
 
 **GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002**, **GenerationSubsystem_BoundTargetMissing_ErrorSbm3002** and
 **GenerationSubsystem_MissingAssetsFile_ErrorSbm3001**: The three input errors are thrown as an `SbomException` with

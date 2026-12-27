@@ -176,6 +176,41 @@ internal abstract class LicenseExpression
     }
 
     /// <summary>
+    ///     Gets the distinct atomic license identifiers of the expression: the listed SPDX identifiers (without
+    ///     <c>+</c>) and the license references (with their document reference), but not the exception identifiers.
+    /// </summary>
+    /// <returns>The identifiers in order of appearance.</returns>
+    internal IEnumerable<string> GetAtomicIds()
+    {
+        var found = new List<string>();
+        Collect(this, found);
+        return found.Distinct(StringComparer.Ordinal);
+
+        // Walk the tree depth first
+        static void Collect(LicenseExpression node, List<string> found)
+        {
+            switch (node)
+            {
+                case LicenseIdExpression id:
+                    found.Add(id.Id);
+                    break;
+                case LicenseRefExpression reference:
+                    found.Add(reference.ToString());
+                    break;
+                case WithExpression with:
+                    Collect(with.License, found);
+                    break;
+                case CompoundExpression compound:
+                    Collect(compound.Left, found);
+                    Collect(compound.Right, found);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
     ///     Joins operands with one operator into a balanced tree.
     /// </summary>
     /// <remarks>

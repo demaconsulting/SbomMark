@@ -46,14 +46,16 @@ canonical order and derives the identity when it is saved.
 
 The steps, in order:
 
-1. **Subject kind**: `SubjectKind` is parsed without regard to case (hyphens and underscores are ignored); an unknown
-   value throws `ArgumentException`. No value means a library.
+1. **Subject kind**: `SubjectKind` is parsed without regard to case (hyphens and underscores are ignored) before any
+   input is read; an unknown value throws `ArgumentException`. A kind that is set wins. With no value (or a blank one)
+   the kind is decided after the payload is read (step 3): an `application` when the nuspec declares the package type
+   `DotnetTool` (`NuspecInfo.IsDotnetTool`), otherwise a library (decision D76).
 2. **Input validation**: a package path that is empty or does not exist gives SBM3007; a namespace base that is not an
    absolute http or https URI, or has a query or fragment, gives SBM3011; a restore graph that runs without an assets
    binding gives SBM3001 (the default set runs it only when a binding exists); a binding without target frameworks gives
    SBM3002. The timestamp is resolved here (see *Timestamp*). Collected errors are thrown as one `SbomException`.
 3. **Payload**: `PayloadReader.Read`; a file that is not a zip archive, or a nuspec without id and version, gives
-   SBM3007.
+   SBM3007. The subject kind is settled from the nuspec when the caller named none (step 1).
 4. **Detectors** (decision D31): `DetectorSelection.Select` chose the detectors before the inputs were validated (an
    unknown name is SBM3024), and the engine runs them in order. The standard detector `AssetsDetector` does the restore
    graph below, `PackagesConfigDetector` the packages that the named `packages.config` files list (decision D35) and

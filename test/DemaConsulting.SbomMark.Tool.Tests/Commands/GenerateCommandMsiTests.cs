@@ -127,6 +127,39 @@ public class GenerateCommandMsiTests
         Assert.True(File.Exists(Path.Join(output, "Setup.spdx.json")));
     }
     /// <summary>
+    ///     Test that the subject options are accepted for an installer as for a folder: the SBOM of the installer, here
+    ///     described from its fallback folder, has the license and the package URL of the options and no SBM3010.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_MsiSubjectOptions_Accepted()
+    {
+        // Arrange: a file that is not an installer, so that the fallback folder describes it on any operating system
+        using var folder = new TestFolder();
+        var wrapper = GenerateCommandFolderTests.WrapperFolder(folder);
+        var msi = folder.Combine("DotnetToolWrapper.msi");
+        File.WriteAllText(msi, "this is not a Windows Installer package");
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--msi", msi, "--fallback-folder", wrapper, "--subject-name", "DotnetToolWrapper", "--subject-version", "1.0.0",
+            "--supplier", "DEMA Consulting", "--timestamp", GenerationFixture.Timestamp, "--output", output,
+            "--subject-license", "MIT", "--subject-purl", "pkg:github/demaconsulting/dotnettoolwrapper@1.0.0",
+            "--subject-url", "https://github.com/demaconsulting/DotnetToolWrapper");
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("SBM3022", log);
+        Assert.DoesNotContain("SBM3010", log);
+        var cyclonedx = SbomDocument.Load(Path.Join(output, "DotnetToolWrapper.cdx.json"));
+        Assert.Equal("MIT", cyclonedx.Subject?.License);
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", cyclonedx.Subject?.Purl);
+    }
+
+    /// <summary>
     ///     Test that the restore graph of an assets file is read for an installer as for a folder: the fallback folder is
     ///     described and the packages of the graph join its components (decision D45).
     /// </summary>

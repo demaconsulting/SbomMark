@@ -60,12 +60,17 @@ internal static class DecorationFileReader
     /// <param name="content">The YAML or JSON text.</param>
     /// <param name="sourceName">The name of the source, for diagnostics.</param>
     /// <param name="suppliedVariables">The caller's variable values, which override the file's defaults, or null.</param>
+    /// <param name="baseDirectory">
+    ///     The folder that a relative <c>sha512-file</c> path is resolved against (the folder of the decoration file), or
+    ///     null for the current folder.
+    /// </param>
     /// <returns>The validated content.</returns>
     /// <exception cref="SbomException">Thrown with the error diagnostics SBM4001 to SBM4006 and SBM4009.</exception>
     public static DecorationData Read(
         string content,
         string sourceName,
-        IReadOnlyDictionary<string, string>? suppliedVariables)
+        IReadOnlyDictionary<string, string>? suppliedVariables,
+        string? baseDirectory = null)
     {
         var errors = new DecorationErrors(sourceName);
 
@@ -94,7 +99,7 @@ internal static class DecorationFileReader
         }
 
         errors.ThrowIfAny();
-        var data = new DecorationValidator(errors).Validate(map);
+        var data = new DecorationValidator(errors, baseDirectory).Validate(map);
         errors.ThrowIfAny();
         return data;
     }

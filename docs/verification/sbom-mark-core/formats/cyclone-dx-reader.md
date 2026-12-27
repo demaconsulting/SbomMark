@@ -26,6 +26,8 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 - The data that the model has no field for is kept in the extension bags of the document, the component and the file,
   and the data that exists only in CycloneDX 1.7 is counted and not kept.
 - All unit tests pass with zero failures.
+- The plain text attached to a license with a listed identifier is kept as the text of that identifier, a text of
+  another content type is not (decision D77).
 - The CycloneDX 1.4 legacy tools, the deprecated manufacture and author text, the timestamp and the source identity
   are read.
 - Nested files become files contained by the subject.
@@ -238,3 +240,8 @@ not in the bags. This scenario is tested by `CycloneDxReader_Read_Version17_Coun
 **CycloneDxReader_Read_ManyLicenses_ReadsWholeConjunction**: A component with 20,000 license entries of `MIT` is read;
 its license renders as one conjunction of the 20,000 identifiers, without overflowing the stack. This scenario is tested
 by `CycloneDxReader_Read_ManyLicenses_ReadsWholeConjunction`.
+
+**CycloneDxReader_Read_ListedLicenseWithPlainText_KeptUnderTheIdentifier**: A document with four components, whose
+licenses are listed identifiers with a plain text, an HTML text, a base64 plain text and no text, is read. The license
+texts of the model hold the plain text under `MIT` and the decoded text under `BSD-3-Clause` and nothing else. This
+scenario is tested by the test of the same name (decision D77).

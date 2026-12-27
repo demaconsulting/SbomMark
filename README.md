@@ -43,8 +43,10 @@ SbomMark provides:
 - 🔁 **Deterministic Output**: The same content gives byte-identical SBOMs on every OS
 - 🏗️ **SBOMs at Pack Time**: `dotnet pack` generates the SBOMs and embeds them in the package
 - 🔎 **Verify and Extract**: Check a package against its SBOMs and write sidecar SBOMs
-- 📁 **Folders and Installers**: Describes publish folders and Windows Installer (MSI) packages
-- ✍️ **Decoration**: Adds suppliers, licenses and bundled binaries from a YAML file
+- 📁 **Folders and Installers**: Describes publish folders and Windows Installer (MSI) packages, with the license,
+  package URL and home page of the product as options
+- ✍️ **Decoration**: Adds suppliers, licenses, license text and copyright from shipped files, and bundled binaries from
+  a YAML file
 - 📋 **Conformance and Reviewed Licenses**: Checks shipped components against NTIA, CISA and BSI; records reviewed
   licenses; reports the gaps that only the SBOM of a dependency package causes as their own warnings
   (`SbomMarkUpstreamConformance`) and labels the components that only that SBOM lists

@@ -186,8 +186,9 @@ reported apart, decision D69), and the policy with
   `WriteDependencyReport` and `WriteThirdPartyNotices` throw it for a null writer or options, and
   `ArgumentOutOfRangeException` for a heading depth outside 1 to 6 (nothing is written). `Apply` throws it for a null
   decoration.
-- `Apply` throws `SbomException` with SBM4005, SBM4006 or SBM4009 when the decoration cannot be applied to the document
-  (the document is unchanged), and wraps any other exception as SBM9001.
+- `Apply` throws `SbomException` with SBM4005, SBM4006, SBM4009, SBM4011 or SBM4012 when the decoration cannot be
+  applied to the document (the document is unchanged; SBM4012 is also the answer for a component that names a license
+  text file or a copyright file, because a document has no package), and wraps any other exception as SBM9001.
 - `Check` throws `SbomException` with SBM7306 for an unknown profile name and SBM7305 for a policy file that is
   missing or invalid; any other exception is wrapped as SBM9001.
 - `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`, as

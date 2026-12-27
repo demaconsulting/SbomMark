@@ -1203,7 +1203,16 @@ internal static class CycloneDxReader
             var license = choice.License;
             if (license?.Id != null)
             {
-                return FormatText.ReadLicense(license.Id, location, _diagnostics);
+                var listed = FormatText.ReadLicense(license.Id, location, _diagnostics);
+
+                // A listed identifier with an attached plain text keeps the text for the notices (decision D77)
+                if (listed.Expression?.IsSingleListedId == true && license.Text is { Content.Length: > 0 } attached &&
+                    (attached.ContentType == null || string.Equals(attached.ContentType, "text/plain", StringComparison.OrdinalIgnoreCase)))
+                {
+                    AddExtracted(listed.Expression.ToString(), null, attached);
+                }
+
+                return listed;
             }
 
             var name = license?.Name?.Trim();

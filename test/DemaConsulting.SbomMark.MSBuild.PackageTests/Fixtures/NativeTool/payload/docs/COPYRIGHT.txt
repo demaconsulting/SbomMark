@@ -1,0 +1,6 @@
+Native Core
+
+Copyright (C) 2006-2024 Sample Upstream <upstream at example dot org>
+Portions Copyright (C) 1999 Somebody Else
+
+The native program is distributed under the terms of the license in COPYING.

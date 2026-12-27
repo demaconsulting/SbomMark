@@ -28,8 +28,9 @@ namespace DemaConsulting.SbomMark.Fuzz.Targets;
 ///     <see cref="SbomDecoration.Parse"/> reads the YAML (or JSON) text through the bounded YAML loader, checks it
 ///     against the decoration schema, resolves the variables (two fixed values are supplied) and validates every
 ///     value. <see cref="SbomDocument.Apply"/> then runs the decoration engine, including its glob matching, on a
-///     fixed document. Handled by design: an <see cref="SbomException"/> with SBM4001 to SBM4010 from the parse, and
-///     SBM4005, SBM4006 and SBM4009 from the application.
+///     fixed document, except that a decoration that names a file to hash (<c>hashes.sha512-file</c>) is only parsed:
+///     the application would open a path of the input. Handled by design: an <see cref="SbomException"/> with SBM4001 to SBM4010 from the parse, and
+///     SBM4005, SBM4006, SBM4009 and SBM4012 (a license text or copyright file, which a document has no package to read) from the application.
 /// </remarks>
 internal static class DecorationTarget
 {
@@ -57,6 +58,13 @@ internal static class DecorationTarget
         catch (SbomException ex)
         {
             TargetSupport.ThrowIfDefect(ex);
+            return;
+        }
+
+        // A decoration that names a file to hash (hashes.sha512-file) reads a path of the fuzz input when it is applied:
+        // the parse and validation of that key were exercised above, but the fuzzer must not open arbitrary paths
+        if (decoration.Data.Components.Any(c => c.HashFile != null))
+        {
             return;
         }
 

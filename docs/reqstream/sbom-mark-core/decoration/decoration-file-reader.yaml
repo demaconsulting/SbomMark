@@ -168,3 +168,39 @@ sections:
                   the file, not a failure when the decoration is applied (decision D73).
                 tests:
                   - DecorationFileReader_Read_PatternWithTooManyWildcards_IsSbm4009
+
+              - id: SbomMarkCore-DecorationFileReader-HashFile
+                title: >-
+                  The DecorationFileReader class shall accept hashes.sha512-file in a component as a non-empty path
+                  without opening the file, substitute the variables in the path, resolve a relative path against the
+                  folder of the decoration file (the current folder when the text has no file), and report the key
+                  combined with sha256 or sha512, or empty, as SBM4009 with its position.
+                justification: |
+                  Loading stays free of file access, so a decoration that is only loaded, such as the one of a sibling
+                  project, hashes nothing; the schema and the reader must agree (decision D76).
+                tests:
+                  - DecorationFileReader_Read_HashFile_StoredAsFullPathWithoutReadingIt
+                  - SbomDecoration_ParseAndLoad_HashFile_RelativeToCurrentFolderAndToDecorationFolder
+                  - DecorationFileReader_Read_HashFileCombinedOrEmpty_RejectedSbm4009
+                  - DecorationFileReader_Schema_HashFile_DescribedAndNotCombinable
+
+              - id: SbomMarkCore-DecorationFileReader-TextFiles
+                title: >-
+                  The DecorationFileReader class shall accept license-text-file, copyright-file, copyright-pattern and
+                  copyright-line in a component without opening a file: each path is a literal package-relative path
+                  with the variables substituted and a leading ./ dropped, the license text file names the one
+                  LicenseRef or listed license identifier of the component, the pattern is a regular expression of at
+                  most 256 characters that the non-backtracking engine accepts, and the line is a whole number from 1;
+                  and shall report a text and a file for the same value, a pattern or a line without a copyright file, a
+                  pattern with a line, a path that is not literal and a license that is not one identifier as SBM4009
+                  with its position, in agreement with the embedded JSON Schema.
+                justification: |
+                  Loading stays free of file access, and the mistakes that would make the text belong to the wrong
+                  license or the pattern slow are refused with the position of the key (decision D77, see the Design
+                  Decisions document).
+                tests:
+                  - DecorationFileReader_Read_TextFiles_StoredWithoutReadingThem
+                  - DecorationFileReader_Read_TextFileRulesBroken_RejectedSbm4009
+                  - DecorationFileReader_Read_LicenseTextFileOneIdentifier_Accepted
+                  - DecorationFileReader_Read_CopyrightPatternLength_LimitedTo256
+                  - DecorationFileReader_Schema_TextFiles_DescribedAndExclusive

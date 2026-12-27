@@ -103,8 +103,8 @@ public static class SbomGenerator
     /// </exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-    ///     SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or fails, SBM3048 for an invalid reviewed
-    ///     license conclusion, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, SBM7306 for an unknown
+    ///     SBM3011 or SBM3012, SBM3051 for an invalid subject license, package URL or home page of a folder, SBM3024 or SBM3026 for a detector that cannot be used or fails, SBM3048 for an invalid reviewed
+    ///     license conclusion, SBM4005, SBM4006, SBM4009, SBM4011 or SBM4012 when a decoration cannot be applied, SBM7306 for an unknown
     ///     conformance profile, or SBM9001 on an internal error.
     /// </exception>
     public static SbomGenerationResult Generate(SbomGenerationOptions options)
@@ -136,7 +136,11 @@ public static class SbomGenerator
             if (decorations.Count > 0)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model
-                var warnings = DecorationEngine.ApplyAll(model, [.. decorations.Select(d => (d.Data, d.SourceName))], attributed);
+                var warnings = DecorationEngine.ApplyAll(
+                    model,
+                    [.. decorations.Select(d => (d.Data, d.SourceName))],
+                    attributed,
+                    PackageTextFiles.Create(options.PackagePath, options.PayloadDirectory));
                 diagnostics = [.. diagnostics, .. warnings];
             }
 

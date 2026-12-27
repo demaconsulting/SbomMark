@@ -98,6 +98,11 @@ internal sealed class AssetsFile
     private readonly Dictionary<string, List<string>> _directPackages = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
+    ///     The direct packages that the SDK adds (<c>autoReferenced</c>) per project framework alias.
+    /// </summary>
+    private readonly Dictionary<string, List<string>> _implicitPackages = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
     ///     The direct project references per project framework alias.
     /// </summary>
     private readonly Dictionary<string, List<string>> _directProjects = [with(StringComparer.OrdinalIgnoreCase)];
@@ -253,6 +258,15 @@ internal sealed class AssetsFile
     /// <param name="framework">The target framework.</param>
     /// <returns>The package ids; empty when the framework is not in the file.</returns>
     public IReadOnlyList<string> DirectPackages(string framework) => Lookup(_directPackages, framework);
+
+    /// <summary>
+    ///     Gets the ids of the direct packages that the SDK adds to the project for a target framework: the
+    ///     dependencies that the restore data marks <c>autoReferenced</c> (<c>NETStandard.Library</c> of a
+    ///     <c>netstandard2.0</c> project, for example). They are a subset of <see cref="DirectPackages"/>.
+    /// </summary>
+    /// <param name="framework">The target framework.</param>
+    /// <returns>The package ids; empty when the framework is not in the file or the SDK adds none.</returns>
+    public IReadOnlyList<string> ImplicitPackages(string framework) => Lookup(_implicitPackages, framework);
 
     /// <summary>
     ///     Gets the names of the projects that the project references directly for a target framework.
@@ -523,6 +537,14 @@ internal sealed class AssetsFile
                          .Where(f => f.Value.ValueKind == JsonValueKind.Object && HasObject(f.Value, DependenciesProperty)))
             {
                 _directPackages[framework.Name] = framework.Value.GetProperty(DependenciesProperty).EnumerateObject()
+                    .Select(d => d.Name)
+                    .ToList();
+
+                // The restore data marks the packages that the SDK adds with autoReferenced (a JSON true; any other
+                // value is not a mark)
+                _implicitPackages[framework.Name] = framework.Value.GetProperty(DependenciesProperty).EnumerateObject()
+                    .Where(d => d.Value.ValueKind == JsonValueKind.Object &&
+                                d.Value.TryGetProperty("autoReferenced", out var mark) && mark.ValueKind == JsonValueKind.True)
                     .Select(d => d.Name)
                     .ToList();
             }

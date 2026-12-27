@@ -109,3 +109,17 @@ sections:
                   (decision D73).
                 tests:
                   - GenerationEngine_Run_UnreadableEntries_ReportsSbm3007
+
+              - id: SbomMarkCore-GenerationEngine-SubjectKind
+                title: >-
+                  The GenerationEngine class shall use the subject kind that the caller names, and when none is named
+                  shall describe the subject as an application when the nuspec declares the package type DotnetTool and
+                  as a library otherwise, after the payload is read, and shall reject an unknown kind before it reads
+                  any input.
+                justification: |
+                  The kind is the fact that the nuspec states, and a kind that the caller names must always win
+                  (decision D76).
+                tests:
+                  - GenerationEngine_Run_DotnetToolPackageType_SubjectIsApplication
+                  - GenerationEngine_Run_DotnetToolPackageTypeWithExplicitKind_ExplicitWins
+                  - GenerationEngine_Run_NoDotnetToolPackageType_SubjectStaysLibrary

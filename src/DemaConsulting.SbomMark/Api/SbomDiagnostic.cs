@@ -58,9 +58,9 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description>3xxx, generation inputs. Thrown: SBM3001 (no assets file bound), SBM3002 (an assets
 ///         file without target frameworks, or a bound target that the file lacks), SBM3007 (the package or folder is
 ///         missing, is not a zip archive, or the subject name and version of a folder are missing), SBM3009 (invalid
-///         timestamp), SBM3011 and SBM3012. Warnings: SBM3003 (a package was not found in the package folders, so its
+///         timestamp), SBM3011, SBM3012 and SBM3051 (an invalid subject license, package URL or home page of a folder). Warnings: SBM3003 (a package was not found in the package folders, so its
 ///         license and supplier are unknown), SBM3004 and SBM3010 (no license), SBM3006 (no supplier), SBM3008 (empty
-///         folder), SBM3014 (the assets graph does not match the nuspec), SBM3016 and SBM3017 (unattributed binaries,
+///         folder), SBM3052 (an excluded package ships and was kept), SBM3014 (the assets graph does not match the nuspec), SBM3016 and SBM3017 (unattributed binaries,
 ///         unresolved versions), SBM3021 (an untrusted package folder was skipped).</description></item>
 ///         <item><description>4xxx, decoration files and their application (see <see cref="SbomDecoration"/>).
 ///         Thrown: SBM4001 (file missing or not YAML), SBM4002 (schema), SBM4003 (unknown key or forbidden YAML),
@@ -244,13 +244,15 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3009</c> (error, thrown): the timestamp is invalid. Use ISO 8601 or epoch
     ///         seconds.</description></item>
     ///         <item><description><c>SBM3010</c> (warning): the license of the package is not declared. Set it with a
-    ///         decoration override on the subject; the warning is evaluated before the decoration.</description></item>
+    ///         decoration override on the subject, or for a folder or an MSI with
+    ///         <see cref="SbomGenerationOptions.SubjectLicense"/>; the warning is evaluated before the decoration.</description></item>
     ///         <item><description><c>SBM3011</c> (error, thrown): the namespace base is invalid (an absolute http or
     ///         https URI without query or fragment).</description></item>
     ///         <item><description><c>SBM3012</c> (error, thrown): a payload path is unsafe or differs from another only
     ///         by case.</description></item>
     ///         <item><description><c>SBM3013</c> (info): build-only packages were left out of the SBOM
-    ///         (<see cref="SbomGenerationOptions.IncludeBuildDependencies"/>).</description></item>
+    ///         (<see cref="SbomGenerationOptions.IncludeBuildDependencies"/>, <see cref="SbomGenerationOptions.ExcludedPackages"/>
+    ///         or <see cref="SbomGenerationOptions.ExcludeImplicitPackages"/>).</description></item>
     ///         <item><description><c>SBM3014</c> (warning): the assets graph does not match the packed nuspec: the
     ///         restore is stale, the assets file belongs to another project, or the nuspec is hand-written. Restore
     ///         again and bind the right file.</description></item>
@@ -366,6 +368,14 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3050</c> (info): components that only the SBOM of a dependency package lists
     ///         (neither the nuspec of the dependency nor the restore graph does) were kept and labeled
     ///         <c>sbommark:delivery=upstream-asserted</c>, counted.</description></item>
+    ///         <item><description><c>SBM3051</c> (error, thrown): the subject license, package URL or home page of a folder
+    ///         is not valid: <see cref="SbomGenerationOptions.SubjectLicense"/> is not an SPDX license expression,
+    ///         <see cref="SbomGenerationOptions.SubjectPurl"/> is not a package URL, or
+    ///         <see cref="SbomGenerationOptions.SubjectUrl"/> is not an absolute http or https URL. The message names
+    ///         the option and the value.</description></item>
+    ///         <item><description><c>SBM3052</c> (warning): a package that <see cref="SbomGenerationOptions.ExcludedPackages"/>
+    ///         names ships with the package (the nuspec declares it or the payload holds its files), so it was kept in
+    ///         the SBOM; the message names the package. Shipped content never vanishes from the SBOM.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):
@@ -390,6 +400,15 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM4010</c> (error, thrown): a variable file (<see cref="SbomDecoration.LoadVariables"/>)
     ///         is missing, too large, not valid JSON or not of one of its two shapes, or has an invalid name or a value that
     ///         is not a string.</description></item>
+    ///         <item><description><c>SBM4011</c> (error, thrown): a file that a component reads its hashes from
+    ///         (<c>hashes.sha512-file</c>) is missing, is a folder or cannot be read when the decoration is applied.
+    ///         </description></item>
+    ///         <item><description><c>SBM4012</c> (error, thrown): a file that a component takes its license text or
+    ///         copyright from (<c>license-text-file</c>, <c>copyright-file</c>) is not a file of the package, differs from
+    ///         the hash that the document records for it, is too large, is not text or is RTF that cannot be read, has no
+    ///         text, has no line that matches <c>copyright-pattern</c> or has no line <c>copyright-line</c>; or the
+    ///         decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>, which has no package to read
+    ///         from. The same license identifier given two different texts is SBM4006.</description></item>
     ///     </list>
     ///     <para>
     ///         5xxx, packaging. The library raises SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010; the others come

@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D73. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D76. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -27,7 +27,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D73, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D76, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -276,6 +276,28 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   decode to dots are dropped. Readers of untrusted input are fuzz tested with SharpFuzz and libFuzzer. No new diagnostic
   code and no public API change. The direct reads of files that the caller names (an SBOM to load, a decoration or
   license policy file, the dependency manifests of a payload folder) are not size-limited yet (GitHub issue #71).
+- **D74** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issue #75): The subject of a folder or an
+  MSI SBOM can state its own license, package URL and home page with `generate --subject-license`, `--subject-purl` and
+  `--subject-url` (`SbomGenerationOptions.SubjectLicense`, `SubjectPurl` and `SubjectUrl`); a decoration override of the
+  license outranks the option, so there is no conflict to report; an invalid value is the error SBM3051; the options
+  apply to a folder or an MSI only (a package takes them from its nuspec), and without them the SBOM is unchanged
+  (refines D23, D45 and D51).
+- **D75** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issue #76): Packages that the SDK adds to a
+  project that only packs a nuspec (`NETStandard.Library`, `Microsoft.NETCore.Platforms`) can be left out of the SBOM:
+  `SbomMarkExcludePackage` items and `generate --exclude-package` name packages, and `SbomMarkExcludeImplicitPackages`
+  (on by default for a project with a `NuspecFile` and no source file) and `generate --exclude-implicit-packages` leave
+  out the implicit framework packages; only a package that does not ship is left out, a named package that ships is
+  kept with the warning SBM3052, and the SBOM is unchanged when neither is used (refines D6).
+- **D76** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issues #77 and #78): The kind of the subject
+  of a package follows its nuspec when the caller names none: a nuspec that declares the package type `DotnetTool` makes
+  the subject an `application`, otherwise it stays a `library`; a kind that the caller or the project names (`--kind`,
+  `SbomMarkSubjectKind`, or the kind that the project's `PackAsTool` or output type gives) always wins. The pack target
+  of the MSBuild extension passes the kind through the internal property `_SbomMarkPackKind`, which is empty when the
+  project has no kind, so the SBOM of every project that does not declare the package type is unchanged (refines D10).
+  Part 2 (#78): a decoration component can take its hashes from a file (`hashes: { sha512-file: <path> }`; SHA-256 and
+  SHA-512 computed when the decoration is applied, path relative to the decoration file, read only and never embedded, a
+  missing file is SBM4011), and the MSBuild task skips an empty entry of the `SbomMarkDecorationVariables` property, so
+  the `variables:` default of the YAML applies (items and `--variable name=` still pass an empty value).
 
 ## Decisions
 
@@ -3495,6 +3517,277 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   until GitHub issue #71 bounds it; the user guide says so.
 - **Not changed**: the diagnostic codes and their texts, the public API, the canonical text of license expressions, and
   every limit of D71.
+
+### D74. Subject license, package URL and home page of a folder or an MSI
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #75). It refines D23 (the
+  first-party license of the subject), D45 (the folder and MSI subject) and D51 (a decoration outranks what generation
+  derived). It adds SBM3051 and three properties of `SbomGenerationOptions`, and changes no output when they are not
+  used.
+- **Context**: A product that ships as a folder or a zip (a tool wrapper that is released for each framework, with
+  `IsPackable=false`) has no nuspec, so the subject of its SBOM has no license (SBM3010, then SBM7207 and SBM7214 on
+  conformance), the purl `pkg:generic`, and no home page, unless a decoration override is written for it. Other
+  packages that wrap native tools merge this SBOM, so its subject must be complete. The decoration has no key for the
+  package URL or the home page.
+- **Decision**:
+  1. **Options.** `--subject-license <SPDX expression>`, `--subject-purl <purl>` and `--subject-url <url>` of
+     `generate`, and `SbomGenerationOptions.SubjectLicense`, `SubjectPurl` and `SubjectUrl`. They apply to `--folder`
+     and `--msi`; with `--nupkg` the command rejects them like `--subject-name` ("applies only with --folder or --msi"),
+     and the library ignores them for a package, which takes the license, the package URL and the home page from its
+     nuspec.
+  2. **Effect.** The license is the declared and the concluded license of the subject with first-party provenance, as
+     for a package (D23), and SBM3010 is not reported. The purl replaces `pkg:generic/<name>@<version>` and is the
+     identity of the subject (its key, and the subject identity that the detectors see). The URL is the home page of the
+     subject, and the URL of its manufacturer and of the SBOM author when `--manufacturer-url` and `--author-url` are
+     not given, as the project URL of a nuspec is for a package.
+  3. **Precedence: the decoration wins.** The decoration is applied after generation and outranks what generation
+     derived (D51), so a decoration override of the license of the subject replaces the option, without a diagnostic. A
+     conflict is not reported: an error would break a script that passes a default license that a per-product decoration
+     refines, and a warning would be noise that nobody reads. The package URL and the home page have no decoration key,
+     so they cannot conflict. An override that states only `license` changes the declared license and leaves the
+     concluded license of the option, so a decoration should state both, as for a package.
+  4. **Validation.** A license that is not an SPDX license expression (the keywords NOASSERTION and NONE are not
+     expressions), a purl that `PackageUrl` does not parse, or a URL that is not an absolute http or https URL is the
+     error SBM3051, which names the option and the value; nothing is generated. A blank value is the same as no value.
+  5. **Several frameworks.** `--assets` already takes a list of target frameworks (`tfm=net8.0,net10.0`) and repeats,
+     and a folder ingests every named framework of every binding; one assets file with several targets needs the
+     frameworks named (SBM3002 otherwise). Tests confirm both forms; no behavior changes.
+- **Alternatives considered**: a conflict error or warning when both an option and a decoration state the license
+  (rejected: see 3); a decoration key for the package URL and the home page (rejected: the options serve the case, and
+  the decoration schema stays as it is); the option wins over the decoration (rejected: it breaks D51 and would make a
+  decoration unable to correct the subject); accepting `NOASSERTION` as a license (rejected: not stating a license is
+  the default, and the option exists to state one).
+- **Consequences**: A folder SBOM generated with the three options passes `check --profile ntia-2021` with no finding
+  and no decoration file. A build that does not use the options sees no change. An invalid value now stops the run with
+  SBM3051, where no such value could be given before.
+- **Not changed**: the decoration schema, the output when the options are not used, and the package SBOM.
+
+### D75. Leaving packages out of the SBOM: named packages and the implicit framework packages
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #76). It refines D6 (the
+  classification of build-only packages). It adds SBM3052, two properties of `SbomGenerationOptions`, one item and one
+  property of the MSBuild extension and two options of `generate`, and changes no output when they are not used.
+- **Context**: A project that only points at a nuspec (a repackaged tool with a native component) has no source file,
+  yet the SDK restores `NETStandard.Library` and, beneath it, `Microsoft.NETCore.Platforms` for it. D6 records every
+  package of the restore graph, so both appear in its SBOM as build tools, although they are no part of what the package
+  ships. The workaround (`DisableImplicitFrameworkReferences` and `GenerateAssemblyInfo=false`) compiles an empty
+  assembly and warns (CS2008, CS8021).
+- **Decision**:
+  1. **Named packages.** `SbomMarkExcludePackage` items (`Include` is an id) of the MSBuild extension,
+     `--exclude-package <id>` (repeatable) of `generate`, and `SbomGenerationOptions.ExcludedPackages`. Ids are compared
+     without regard to letter case.
+  2. **Only what does not ship.** A named package is left out only when the classifier finds it build-only (D6: the
+     nuspec does not declare it or reach it, and no payload file belongs to it, and it compiles no content files). It
+     is then named in the information SBM3013, like a package that `IncludeBuildDependencies=false` leaves out. A named
+     package that ships is kept and named in the warning SBM3052, because shipped content must not vanish from an SBOM
+     through a list entry. A name that no package of the graph has is ignored without a diagnostic, so one list in a
+     `Directory.Build.props` is safe for projects that do not all have the package.
+  3. **Implicit packages.** `SbomGenerationOptions.ExcludeImplicitPackages`, `generate --exclude-implicit-packages` and
+     the property `SbomMarkExcludeImplicitPackages`. The evidence of an implicit package is the mark `autoReferenced:
+     true` of a direct dependency in `project.frameworks.<tfm>.dependencies` of the assets file, which is what the SDK
+     writes for the packages that it adds. The packages that go are the closure of the marked packages that no
+     framework lists as a reference of the project itself, minus everything that the other direct packages and projects
+     reach: the closure is needed because `Microsoft.NETCore.Platforms` is no direct dependency and has no mark, and the
+     subtraction keeps a package that a build tool of the project needs too. The rule of point 2 applies (only
+     non-shipping packages), and the automatic skip reports no SBM3052 because no package was named. An exclusion also
+     outranks a decoration that names the package to keep it (D6): the caller asked for its absence explicitly.
+  4. **Automatic default.** `SbomMarkExcludeImplicitPackages` is `true` when the property is not set, the project sets
+     `NuspecFile` and has no source file. The source files are the `Compile` items without the files that the build
+     generated below `BaseIntermediateOutputPath` and `IntermediateOutputPath` (the SDK adds the generated assembly
+     info to a project without code, so `@(Compile)` itself is never empty after a build). The outer build of a
+     multi-targeting project has no `Compile` items, so the pack target evaluates the target `_SbomMarkGetSourceItems`
+     in the inner project of each target framework. A project that sets the property decides for itself. An
+     intermediate path that is empty is not excluded (the exclusion would be `**` and remove every file), so a project
+     that sets one to an empty value keeps its source files in the probe.
+  5. **Where it applies.** The library and the command line apply the options to a package, a folder and an MSI; the
+     MSBuild extension passes the items to the pack, the installer and the packages.config calls, and the property to
+     the pack call (computed) and the other two (only when the project sets it).
+- **Alternatives considered**: leaving out by `PrivateAssets` or by the `suppressParent` mark (rejected: D6 says that it
+  controls dependency flow and not shipping); leaving out only the direct implicit package and keeping its
+  dependencies (rejected: `Microsoft.NETCore.Platforms` would stay, which the issue names); a warning when the named
+  package is not in the graph (rejected: it breaks a shared list); removing a named package that ships (rejected: see
+  2); computing the default in the tool from the assets file alone (rejected: the assets file cannot tell a project
+  without source from a project with source, whereas the build can).
+- **Consequences**: The SBOM of a project that only packs a nuspec has no implicit framework package and needs no
+  workaround property. The SBOM of a project with source files, or of any call that does not use the options, is
+  unchanged. A project that has no source file and a `NuspecFile` but wants the implicit packages in its SBOM sets
+  `SbomMarkExcludeImplicitPackages` to `false`.
+- **Not changed**: the classification rules, the decoration schema, and the package SBOM of a project with source.
+
+### D76. The kind of a package subject follows the package type DotnetTool
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #77). It refines D10 (the identity
+  and kind of the subject come from the produced nuspec). It adds no option, no property for the project to set, no
+  diagnostic and no public API, and changes the SBOM of a package only when its nuspec declares the package type.
+- **Context**: A .NET tool that is packed from a `.nuspec` (a repackaged tool) declares itself a tool through
+  `<packageTypes><packageType name="DotnetTool" /></packageTypes>` and has no `PackAsTool` property. The MSBuild
+  extension inferred the kind `application` only from `PackAsTool` or an executable output type, so such a package got
+  CycloneDX type `library` and SPDX `primaryPackagePurpose` `LIBRARY`. The workaround was
+  `SbomMarkSubjectKind=application`. The extension also always wrote a kind (`library` as the last fallback), so the
+  engine could not tell an explicit `library` from no kind at all.
+- **Decision**:
+  1. **Rule.** The kind of a package subject is the kind that the caller names; else `application` when the nuspec of
+     the produced package declares the package type `DotnetTool` (the name is compared without regard to letter case);
+     else `library`. The engine reads the package types as `NuspecInfo.PackageTypes` (the `name` of each `packageType`
+     in `metadata/packageTypes`, trimmed, each once) and decides after the payload is read. An unknown explicit kind is
+     still an argument error before any input is read.
+  2. **Explicit wins.** `--kind`, `SbomGenerationOptions.SubjectKind` and `SbomMarkSubjectKind` outrank the package
+     type, so a tool that wants `library` keeps it. A blank value names no kind.
+  3. **No record.** The inference leaves no property in the SBOM: the kind is the fact, and the nuspec in the package
+     is the evidence.
+  4. **MSBuild.** The pack target passes `SubjectKind="$(_SbomMarkPackKind)"`. The property is evaluated in
+     `_SbomMarkPrepare` and holds `SbomMarkSubjectKind`, except that it is empty when the kind is only the `library`
+     fallback that the targets file sets when the project body and its defaults (`ConfigurationType`, `PackAsTool` and
+     the output type) leave no kind (the internal marker `_SbomMarkKindIsFallback`). An ordinary library project then
+     passes no `--kind`; the engine default for a package is `library`, so its SBOM is byte-identical. The fallback of
+     `SbomMarkSubjectKind` stays for the packages.config target, whose subject is a folder (a folder is an application
+     by default, so removing the fallback would change it), and the installer target has its own property.
+  5. **Where it applies.** Only a package (`--nupkg`) is inferred. A folder and an installer have no nuspec; their
+     defaults are unchanged.
+- **Alternatives considered**: a new property `SbomMarkInferKind` (rejected: the issue asks for no extra property, and a
+  tool that declares `DotnetTool` is an application); a property in the SBOM that records the inference (rejected: see
+  3); removing the `library` fallback of `SbomMarkSubjectKind` (rejected: it changes the kind of folder and installer
+  SBOMs, and a project that reads the property would see it unset); reading the package type of a dependency (rejected:
+  it describes the dependency, not the subject).
+- **Consequences**: A nuspec-packed `DotnetTool` gets an application subject without a property of the project. A
+  package without the package type, and every other call, is unchanged. A project that sets `SbomMarkSubjectKind` to
+  `library` in a file that is imported after the SbomMark targets, on a nuspec that declares `DotnetTool`, is not told
+  from the fallback; set it in the project body or on the command line.
+- **Not changed**: the kind of a folder or an installer subject, the kinds that the caller can name, and the decoration
+  `kind` override of a component.
+
+#### D76, part 2: a decoration takes hashes from a file, and an empty variable falls back to the YAML default (GitHub issue #78)
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #78), the second part of D76. It
+  extends the decoration schema `sbommark-decoration/1` with one optional key (a decoration file without it is read
+  and applied as before, so the schema version stays 1), adds the error SBM4011, and changes one rule of the MSBuild
+  extension for empty variable entries.
+- **Context**: The `hashes` of a decoration component must be typed as literals, so the CI of a repackaged tool had to
+  hash the upstream archive itself and pass the digests in as `SbomMarkDecorationVariables`. Separately,
+  `SbomMarkDecorationVariables` passed every `name=value` entry, also when the MSBuild property behind it was not
+  set, so the `variables:` defaults of the YAML never applied and an unset property forced an empty value.
+- **Decision**:
+  1. **Key.** `hashes: { sha512-file: <path> }` names a file. The SHA-256 and the SHA-512 of its content become the
+     `sha256` and `sha512` hashes of the component, in one streaming pass (`ContentHashes.ComputeFileHashes`; the SHA-1
+     of that pass is not recorded for a component). The key cannot be combined with `sha256` or `sha512` in the same
+     component (SBM4009 at load: the file gives both, and a literal next to it would be a second source that could
+     disagree). The name is the one that the issue proposes; one file gives both digests because SPDX and CycloneDX
+     consumers compare either one and the BSI profile reads SHA-512.
+  2. **Path.** `${name}` variables are substituted in the path like in any other scalar. A relative path is resolved
+     against the folder of the decoration file when the decoration comes from `SbomDecoration.Load` (the tool and the
+     MSBuild extension always load files), and against the current folder for `SbomDecoration.Parse`, which has no
+     file. An absolute path and `..` are allowed: the file is read only, never embedded, never listed as a payload file
+     and never added to the document, and it may lie outside the package (the downloads folder of the build). The full
+     path is stored when the file is loaded.
+  3. **When.** The file is read when the decoration is applied (`DecorationEngine.Apply`, once per generation), not when
+     it is loaded. Loading stays free of file access, so a decoration that is loaded only to read the concluded
+     licenses of a sibling project hashes nothing, and a decoration object stays immutable and thread-safe.
+  4. **Error.** A path that does not exist, is a folder, or cannot be read is the new error SBM4011, which names the
+     component id and the resolved path. It belongs to the phase-1 checks of the engine, so the model is unchanged
+     (the rule of every error of the engine). The pack fails with the code, as for any other decoration error.
+  5. **Empty variables.** The MSBuild task skips an entry of the `SbomMarkDecorationVariables` **property** whose value
+     is empty (`name=`), so the default of the `variables:` section of the YAML applies. The probe that returns the
+     variables of a sibling project applies the same rule, so the sibling's decoration is read with the same values.
+     An `SbomMarkDecorationVariable` item and `--variable name=` on the command line still pass an explicit empty value:
+     that is the documented way to set a variable to the empty string.
+- **Alternatives considered**: document the current behavior only (rejected: the owner's proposal is to skip, and a
+  property that a build leaves unset is the usual way a default is wanted); skip empty values for items and the command
+  line too (rejected: an empty value is then impossible to state); hash at load time (rejected: see 3); a
+  `sha256-file` key and separate keys per algorithm (rejected: one file yields both digests, and one key is easier to
+  read); embed or copy the file (rejected: the issue says read only and never embedded); require the file inside the
+  package folder (rejected: the downloads of a build are outside it).
+- **Consequences**: A decoration with `sha512-file` gives the same hashes as computing them in CI, and CI no longer
+  passes them. A decoration without the key, and every existing project, is unchanged. **Behavior change**: a property
+  entry that is empty and has no YAML default is now the error SBM4004 (the variable is not defined) instead of an
+  empty substitution; a project that relied on the empty substitution sets an item with an empty `Value`, or gives the
+  variable the default `""` in the YAML. The fuzz target for decorations only parses a decoration that names a hash
+  file and does not apply it, so fuzzing never opens a path that its input names.
+- **Not changed**: the other decoration keys, the schema version, `SbomMarkDecorationVariable` items, the
+  `--variable` option, and the hashes of payload files.
+
+### D77. A decoration takes the license text and the copyright from files of the package
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #79). It extends the decoration
+  schema `sbommark-decoration/1` with four optional component keys (a decoration file without them is read and applied
+  as before, so the schema version stays 1), adds the error SBM4012, and stores the text of a listed license
+  identifier in both SBOM formats. It adds no public API.
+- **Context**: A package that redistributes a GPL program, such as a .NET tool that wraps Pandoc, must carry the license
+  text. `copyright` and `license-text` are literals, the notices say only "the text is at spdx.org" for
+  `GPL-2.0-or-later`, and a hand-typed copyright year goes stale when the upstream file changes. The Windows download of
+  Pandoc ships `COPYING.rtf` and `COPYRIGHT.txt`.
+- **Decision**:
+  1. **Keys.** `license-text-file` and `copyright-file`, with the optional `copyright-pattern` or `copyright-line`. Each
+     path is a literal package-relative path with `/` separators (a leading `./` is dropped; no wildcard, no `..` or
+     empty segment, no backslash, not rooted, no drive). `license-text-file` excludes `license-text` and needs exactly
+     one license identifier in `license` and `concluded-license`: one `LicenseRef-` license (as `license-text` does) or
+     one listed SPDX identifier that both fields share (the Pandoc case); an expression with an operator or an exception
+     is not accepted, so the text cannot belong to the wrong license. `copyright-file` excludes `copyright`.
+     `copyright-pattern` (a regular expression of at most 256 characters, run by the non-backtracking engine, so a
+     hostile text cannot make it slow, and without look-around assertions and back-references) and `copyright-line` (a
+     whole number from 1) need `copyright-file` and exclude each other. The copyright is the first line that matches the
+     pattern, matched against the line without its surrounding blanks, or the numbered line, trimmed; with neither key
+     the whole file is the copyright (at most 16 384 characters: a license file named by mistake is an error, not a
+     copyright). Every breach is SBM4009 at load, with its position.
+  2. **The files must be in the package.** The file is a payload file that the document lists (a `.nupkg` entry or a
+     file of the payload folder of a folder SBOM), so it is hashed like every payload file. It is read after the engine
+     has read the package, by a helper that opens the package (or folder) again, reads at most 4 MiB, and uses the text
+     only when the SHA-256 of the bytes it read equals the SHA-256 that the document records for the file: the text
+     that reaches the SBOM is the text of the hashed file, even when the package changes between the two reads (the
+     same containment as D12 and D73). A path that the document does not list (also the packaging bookkeeping under
+     `_manifest/`), a file that differs from its hash, one that is too large or not text (a NUL byte), RTF that cannot
+     be read, an empty text, a pattern that matches no line and a line that does not exist are SBM4012 with the
+     component, the key, the path and the reason. The check is a phase-1 check of the engine, so the model is unchanged.
+     `SbomDocument.Apply` has no package: a component that uses the keys is SBM4012 there. The decoration of a sibling
+     project (read only for its concluded licenses) never reads the files.
+  3. **RTF is stripped to text.** A file whose first non-blank bytes are `{\rtf` (a byte order mark is allowed),
+     whatever its name, is converted by `RtfText`; any other file is UTF-8 with a byte order mark honored and LF line
+     ends. RTF is converted and not rejected because the Pandoc Windows download ships `COPYING.rtf` and the notices
+     are better with the text than with a diagnostic. The converter is one iterative loop over the bytes with an
+     explicit group stack (the nesting is limited to 64 groups as D71 limits YAML, so no input can overflow the call
+     stack), never produces more characters than it reads bytes, and reports an unbalanced or truncated document and
+     too deep nesting as a message (SBM4012), never as an exception. It keeps the visible text: `\par`, `\line`,
+     `\sect`, `\page` and `\column` become line feeds, `\tab` a tab, `\~` a space, `\_` a hyphen, `\\ \{ \}` their
+     characters, `\'hh` the Windows-1252 character (a table, so no code page provider is needed), `\uN` the UTF-16 code
+     unit (signed 16 bit, the fallback characters that `\ucN` announces are skipped, a lone surrogate becomes U+FFFD),
+     and the common typographic words (`\emdash`, `\endash`, the quotation marks, `\bullet`). Skipped as a whole are the
+     groups that start with `\*` and the font, color, style, list, information, header, footer, footnote, picture,
+     object and field-instruction groups, and the data of `\bin N`. The structure was modeled on the real
+     `COPYING.rtf` of Pandoc (font and color tables, paragraphs in groups with `\par`, `\line`, `{\b 0.}`, `\u8217'`
+     and `\u8211-`); the fixtures use synthetic text with the same control words, not the license.
+  4. **Where the text goes.** The copyright is the copyright of the component, already stored by both formats. The text
+     of a `LicenseRef-` license is stored as before. The text of a listed identifier is stored in
+     `SbomModel.ExtractedLicenses` under the identifier (the notices already look it up there before the five embedded
+     texts and the link), and both formats persist and restore it, so `report --notices` of a package, which reads the
+     embedded SBOM, sees it and not only the in-memory document of `--embed-notices`:
+     - CycloneDX: the `license` object of a listed identifier carries `text` (`contentType` `text/plain`). The text is
+       written once per component, on the first license object that names the identifier (the declared one). The
+       official schema allows `text` next to `id`. The reader keeps the `text` of an `id` license when its content type
+       is absent or `text/plain` (base64 is decoded); a foreign document that does this now keeps the text too.
+     - SPDX 2.3 has no place for the text of a license that is on the license list: an entry of
+       `hasExtractedLicensingInfos` has to be a `LicenseRef-`. The text is therefore carried by the entry
+       `LicenseRef-sbommark-text-<identifier>` (valid `LicenseRef-` syntax) with the identifier as its `name`, that no
+       package refers to. The reader maps that prefix back to the listed identifier, so the text survives a revision.
+       The entry is validated: the official 2.3 JSON schema, the semantic rules of the test suite and pyspdxtools (the
+       exported corpus of `build.ps1 -Validators`) accept an entry that no package references. The documented fallback
+       that the plan kept (attribution text with a marker) was not needed.
+     Two components of a run that take different texts for one license identifier are SBM4006 (within a decoration and
+     across the decorations of a run).
+  5. **Public surface.** `DecorationEngine.Apply` and `ApplyAll` (internal) take the package or folder as an optional
+     parameter; `SbomGenerator` creates it from `PackagePath` or `PayloadDirectory`. No public member changes.
+- **Alternatives considered**: reject RTF with a diagnostic (rejected: see 3); keep the text only in memory
+  (rejected: `report --notices` of a package would not see it); a marker in `attributionTexts` for SPDX (kept as the
+  fallback only, not needed); a glob for the paths (rejected: one file is meant, and a wildcard could match a wrong
+  license); read the files from disk next to the decoration (rejected: the issue says the files must be in the package,
+  so that they are hashed and the text is the shipped text); a library for RTF (rejected: a small bounded converter has
+  no dependency and a fixed attack surface); a fuzz target for the converter (not added: the converter is covered by the
+  nesting, truncation and binary tests, and the `decoration` target already reaches the validator; adding it is a
+  follow-up).
+- **Consequences**: The notices of a package that redistributes a GPL program contain the license text that the package
+  ships, and the copyright cannot drift from the shipped file. A decoration without the keys, and every existing
+  document, is unchanged byte for byte. A foreign CycloneDX document with `license.text` next to a listed `id` keeps
+  that text when it is saved again.
+- **Not changed**: the other decoration keys, the schema version, the override keys (an override has no text keys), and
+  the notices code (it already looked up the text by identifier).
 
 ## Review Disposition
 

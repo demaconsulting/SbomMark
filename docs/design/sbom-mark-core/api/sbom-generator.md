@@ -35,6 +35,10 @@ immutable or init-only data.
 - `PayloadDirectory`: `string?` — a folder of files to describe instead of a package; `SubjectName` and
   `SubjectVersion`: `string?` — the name and the version of the subject of a folder, which are required with it. See
   *Folder generation* in the Generation design.
+- `SubjectLicense`, `SubjectPurl` and `SubjectUrl`: `string?` — the license (an SPDX license expression), the package
+  URL and the home page (an absolute http or https URL) of the subject of a folder or an MSI, which have no nuspec to
+  state them; an invalid value is SBM3051, a decoration override of the license outranks `SubjectLicense`, and a package
+  ignores all three [D74].
 - `InstallerEvidence`: `SbomInstallerEvidence` — what `PayloadDirectory` stands for when it describes a Windows
   Installer (MSI) package: `InstalledBytes` (the administrative image of the MSI, whose file hashes are those of the
   installed bytes), `PayloadFolder` (the payload that is bound into an installer that is not built yet, SBM3023) or
@@ -43,8 +47,11 @@ immutable or init-only data.
   an MSI [D8] and labels the evidence in its creation context.
 - `ExpectedName` and `ExpectedVersion`: `string?` — the identity that the caller expects; they are cross-checked against
   the nuspec only (a different value gives SBM5003) and the nuspec wins [D10].
-- `SubjectKind`: `string?` — `library` (the default), `application`, `framework`, `container`, `file` or `other`, in any
-  letter case. It is a string because the neutral component kind is internal; the enumeration `SbomComponentKind` of
+- `SubjectKind`: `string?` — `library` (the default for a package whose nuspec does not declare the package type
+  `DotnetTool`; the nuspec of such a tool makes it `application`, decision D76), `application`, `framework`,
+  `container`, `file` or `other`, in any
+  letter case; a value that is set always wins. It is a string because the neutral component kind is internal; the
+  enumeration `SbomComponentKind` of
   the design sketch is not added.
 - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: `string?` — the supplier of the subject and the
   BSI SBOM creator and subject creator values; each defaults from the nuspec as the Generation design describes.
@@ -73,6 +80,11 @@ immutable or init-only data.
   extension (`SbomMarkDetectors`) set `Detectors` and never load a plugin, because decision D31 leaves the loading of
   third-party detectors open and this step adds no assembly loading.
 - `IncludeBuildDependencies`: `bool`, default true [D6].
+- `ExcludedPackages`: `IReadOnlyList<string>` — the ids of packages that are left out of the SBOM when they do not ship
+  (compared without regard to letter case; a snapshot, a null list is an `ArgumentNullException`).
+  `ExcludeImplicitPackages`: `bool`, default false — leaves out the packages that the SDK adds to the project and what
+  only they bring. A package that ships is kept and the warning SBM3052 names it; a name that no package has is ignored
+  [D75].
 - `ConcludeFromDeclared`: `bool`, default false [D23].
 - `LicenseConclusions`: `IReadOnlyList<SbomLicenseConclusion>` — the reviewed license conclusions of single packages
   (decisions D54 and D55), each with `PackageId`, an optional `Version` (a version, which is exactly that version, or a
@@ -174,17 +186,18 @@ read) and `ProjectLicenses` with `LicenseResolver.ValidateProjectLicenses` (an `
 calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the reviewed
 conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the diagnostics in
 code order; decisions D54 and D55), applies the decoration with `DecorationEngine.ApplyAll` for `Decoration` and
-`Decorations` (step 11 of the pipeline, before the model is canonicalized), decides the completeness statements that
-embedded SBOMs made about their packages, and the statements that the build makes about its bundled first-party projects
-(decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the
-decorations, so that a decoration that adds an edge or states the completeness is respected), reports the components
-that remain `upstream-asserted` in SBM3050 from that same final model with `EmbeddedSbomMerger.ReportUpstreamAsserted`
-(decision D69), wraps the model in an
-`SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
-`RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`, decision D54: by default the components that do
-not ship are skipped and one SBM7307 information reports them, and with `UpstreamConformance`, decision D69: the
-findings that only an upstream SBOM causes are SBM7308 warnings by default, SBM7309 errors or one SBM7310 information);
-the decoration warnings and the conformance warnings are added to the diagnostics.
+`Decorations` (step 11 of the pipeline, before the model is canonicalized; the package of `PackagePath`, or the payload
+folder, is the source of the files that `license-text-file` and `copyright-file` name, decision D77), decides the
+completeness statements that embedded SBOMs made about their packages, and the statements that the build makes about its
+bundled first-party projects (decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63:
+after the plugins and the decorations, so that a decoration that adds an edge or states the completeness is respected),
+reports the components that remain `upstream-asserted` in SBM3050 from that same final model with
+`EmbeddedSbomMerger.ReportUpstreamAsserted` (decision D69), wraps the model in an `SbomDocument` with no load
+diagnostics, and evaluates `ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with
+`ConformanceIncludeExcluded`, decision D54: by default the components that do not ship are skipped and one SBM7307
+information reports them, and with `UpstreamConformance`, decision D69: the findings that only an upstream SBOM causes
+are SBM7308 warnings by default, SBM7309 errors or one SBM7310 information); the decoration warnings and the conformance
+warnings are added to the diagnostics.
 
 #### Error Handling
 
@@ -194,7 +207,7 @@ the decoration warnings and the conformance warnings are added to the diagnostic
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
   SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM3041 for an input SBOM
   that cannot be used, SBM3048 for an invalid reviewed license conclusion (all of them in one exception), SBM4005,
-  SBM4006 or SBM4009 when a decoration cannot be applied, or SBM7306 for an unknown
+  SBM4006, SBM4009, SBM4011 or SBM4012 when a decoration cannot be applied, or SBM7306 for an unknown
   conformance profile (see *Api Design* for the catalog). An unknown `SubjectKind` or `InstallerEvidence` is an
   `ArgumentException`.
 - Any other exception, including I/O errors, is wrapped as `SbomException` with SBM9001 and the original exception as

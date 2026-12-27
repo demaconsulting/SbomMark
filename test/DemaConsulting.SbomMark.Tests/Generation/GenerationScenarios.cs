@@ -236,6 +236,38 @@ internal static class GenerationScenarios
     }
 
     /// <summary>
+    ///     Creates a pack-only project: a package without managed code of its own whose restore graph holds what the
+    ///     SDK adds to a <c>netstandard2.0</c> project (<c>NETStandard.Library</c> and, beneath it,
+    ///     <c>Microsoft.NETCore.Platforms</c>) and a build tool that the project references itself.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="platformsAlsoNeededByTool">True when the build tool depends on <c>Microsoft.NETCore.Platforms</c> too.</param>
+    /// <returns>The package path and the assets path; the assets file has the target <c>netstandard2.0</c>.</returns>
+    public static (string Package, string Assets) PackOnlyProject(PackageFixture fixture, bool platformsAlsoNeededByTool = false)
+    {
+        const string metadata = "<authors>Microsoft</authors><license type=\"expression\">MIT</license>";
+        fixture.AddCachedPackage("NETStandard.Library", "2.0.3", metadata);
+        fixture.AddCachedPackage("Microsoft.NETCore.Platforms", "1.1.0", metadata);
+        fixture.AddCachedPackage("Fixture.BuildTool", "1.0.0", "<authors>Fixture</authors><license type=\"expression\">MIT</license>");
+        var assets = fixture.Assets("Fixture.Native", "netstandard2.0")
+            .Package("NETStandard.Library", "2.0.3", dependencies: new Dictionary<string, string> { ["Microsoft.NETCore.Platforms"] = "1.1.0" }, direct: true, autoReferenced: true)
+            .Package("Microsoft.NETCore.Platforms", "1.1.0")
+            .Package(
+                "Fixture.BuildTool",
+                "1.0.0",
+                dependencies: platformsAlsoNeededByTool ? new Dictionary<string, string> { ["Microsoft.NETCore.Platforms"] = "1.1.0" } : null,
+                direct: true,
+                suppress: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.native.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Native", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]> { ["tools/readme.txt"] = PackageFixture.Text("native tool") },
+            "Fixture.Native.nuspec");
+        return (package, assets);
+    }
+
+    /// <summary>
     ///     Gets the model of a generated document.
     /// </summary>
     /// <param name="result">The result.</param>
