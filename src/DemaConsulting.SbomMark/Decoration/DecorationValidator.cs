@@ -282,7 +282,9 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
 
     /// <summary>
     ///     Finds the license that <c>license-text-file</c> gives the text of: the one <c>LicenseRef-</c> license, as
-    ///     <c>license-text</c> does, or the one listed SPDX license identifier of the component.
+    ///     <c>license-text</c> does, or the one listed SPDX license identifier of the component. Exactly one distinct
+    ///     atomic identifier may occur across <c>license</c> and <c>concluded-license</c> together, so a listed license
+    ///     next to a <c>LicenseRef-</c> one is refused.
     /// </summary>
     /// <param name="map">The component mapping.</param>
     /// <param name="component">The component being filled.</param>
@@ -301,14 +303,19 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
             .Where(l => l is { IsExpression: true })
             .Select(l => l!.Expression!)
             .ToList();
-        if (references.Count == 1)
+
+        // Exactly one distinct atomic identifier across both expressions: one LicenseRef- or one listed identifier
+        var identifiers = listed
+            .SelectMany(e => e.GetAtomicIds())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (identifiers.Count == 1 && references.Count == 1)
         {
             component.LicenseTextId = references[0];
         }
-        else if (references.Count == 0 && listed.Count > 0 && listed.All(e => e.IsSingleListedId) &&
-                 listed.Select(e => e.ToString()).Distinct(StringComparer.Ordinal).Count() == 1)
+        else if (identifiers.Count == 1 && references.Count == 0 && listed.All(e => e.IsSingleListedId))
         {
-            component.LicenseTextId = listed[0].ToString();
+            component.LicenseTextId = identifiers[0];
         }
         else
         {

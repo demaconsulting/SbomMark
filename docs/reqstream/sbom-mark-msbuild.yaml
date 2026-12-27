@@ -646,6 +646,7 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_CodelessNuspecProject_OmitsImplicitFrameworkPackages
           - SbomMarkMsbuild_Pack_NuspecProjectWithSource_KeepsImplicitPackages
+          - SbomMarkMsbuild_Pack_NuspecProjectWithSourceAndEmptyIntermediatePath_KeepsImplicitPackages
           - SbomMarkMsbuild_Pack_ExcludeImplicitPackagesProperty_OverridesTheDetection
           - SbomMarkMsbuild_Pack_ExcludePackageItem_LeavesNamedPackagesOut
           - SbomMarkMsbuild_Pack_MultiTargetNuspecProject_DetectsCodeInTheOuterBuild

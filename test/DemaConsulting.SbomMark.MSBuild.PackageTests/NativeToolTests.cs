@@ -95,6 +95,36 @@ public class NativeToolTests
     }
 
     /// <summary>
+    ///     Proves that a project with source whose <c>BaseIntermediateOutputPath</c> is empty keeps the implicit
+    ///     framework packages: an empty path is not excluded from the source files, so the project does not look like a
+    ///     project without code. An empty <c>IntermediateOutputPath</c> cannot be tested: the SDK itself fails the
+    ///     build with it (the <c>FindUnderPath</c> task of <c>Microsoft.Common.targets</c> gets no path), before the
+    ///     pack reaches the SbomMark target, so only the base path can be emptied through the command line.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NuspecProjectWithSourceAndEmptyIntermediatePath_KeepsImplicitPackages()
+    {
+        // Arrange: the fixture compiles the source file explicitly, because the SDK's own default items cannot be
+        // evaluated with an empty intermediate path (their exclusion is then a wildcard of the whole drive)
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        File.WriteAllText(workspace.PathOf("Source.cs"), SourceFile);
+        File.WriteAllText(
+            workspace.PathOf("Directory.Build.targets"),
+            "<Project><ItemGroup><Compile Include=\"Source.cs\" /></ItemGroup></Project>");
+
+        // Act: the property is a global property with an empty value, which the SDK and the project cannot override
+        workspace.Pack("SampleNativeTool.csproj", FixedTimestamp, "-p:EnableDefaultItems=false", "-p:BaseIntermediateOutputPath=").Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg"));
+        var names = ComponentNames(cyclonedx);
+        foreach (var implicitPackage in ImplicitPackages)
+        {
+            Assert.Contains(implicitPackage, names);
+        }
+    }
+
+    /// <summary>
     ///     Proves that <c>SbomMarkExcludeImplicitPackages</c> set to <c>false</c> keeps the implicit packages of a
     ///     project without code, and set to <c>true</c> leaves them out of a project with code.
     /// </summary>

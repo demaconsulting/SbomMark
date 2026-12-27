@@ -3596,8 +3596,9 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      generated below `BaseIntermediateOutputPath` and `IntermediateOutputPath` (the SDK adds the generated assembly
      info to a project without code, so `@(Compile)` itself is never empty after a build). The outer build of a
      multi-targeting project has no `Compile` items, so the pack target evaluates the target `_SbomMarkGetSourceItems`
-     in the inner project of each target framework. A project that sets the property decides for itself, and a project
-     that sets an intermediate path to an empty value must set it.
+     in the inner project of each target framework. A project that sets the property decides for itself. An
+     intermediate path that is empty is not excluded (the exclusion would be `**` and remove every file), so a project
+     that sets one to an empty value keeps its source files in the probe.
   5. **Where it applies.** The library and the command line apply the options to a package, a folder and an MSI; the
      MSBuild extension passes the items to the pack, the installer and the packages.config calls, and the property to
      the pack call (computed) and the other two (only when the project sets it).

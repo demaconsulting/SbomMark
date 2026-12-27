@@ -496,6 +496,13 @@ itself, and the pack output has neither CS2008 nor CS8021. This scenario is test
 implicit packages, so the SBOM of an existing project does not change. This scenario is tested by the test of the same
 name.
 
+**SbomMarkMsbuild_Pack_NuspecProjectWithSourceAndEmptyIntermediatePath_KeepsImplicitPackages**: The same project with
+one source file (compiled explicitly, because the SDK's default items cannot be evaluated with an empty path) is packed
+with `BaseIntermediateOutputPath` set to an empty value on the command line. An empty path is not excluded from the
+source files (it would exclude every file), so the project still counts as one with code and its SBOM keeps both
+implicit packages. An empty `IntermediateOutputPath` cannot be tested, because the SDK itself fails the build with it
+before the pack reaches the SbomMark target. This scenario is tested by the test of the same name.
+
 **SbomMarkMsbuild_Pack_ExcludeImplicitPackagesProperty_OverridesTheDetection**:
 `-p:SbomMarkExcludeImplicitPackages=false` keeps the implicit packages of the project without source, and `true` leaves
 them out of the project with source. This scenario is tested by the test of the same name (a theory).

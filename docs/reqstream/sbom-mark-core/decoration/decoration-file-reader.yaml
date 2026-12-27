@@ -201,5 +201,6 @@ sections:
                 tests:
                   - DecorationFileReader_Read_TextFiles_StoredWithoutReadingThem
                   - DecorationFileReader_Read_TextFileRulesBroken_RejectedSbm4009
+                  - DecorationFileReader_Read_LicenseTextFileOneIdentifier_Accepted
                   - DecorationFileReader_Read_CopyrightPatternLength_LimitedTo256
                   - DecorationFileReader_Schema_TextFiles_DescribedAndExclusive

@@ -335,7 +335,8 @@ dependency of the consumer's package (decision D62).
   `BaseIntermediateOutputPath` and `IntermediateOutputPath` (the SDK adds the generated assembly info to a project
   without code, so the plain `@(Compile)` is never empty after a build). The outer build of a multi-targeting project
   has no `Compile` items, so the target `_SbomMarkGetSourceItems` asks the inner project of each target framework. A
-  project that sets one of the intermediate paths to an empty value sets the property itself. The value is evaluated in
+  project that sets one of the intermediate paths to an empty value does not exclude it (an empty path would exclude
+  every file), so its source still counts. The value is evaluated in
   `_SbomMarkPrepare` and written into the settings file, so a change generates the SBOMs again. The installer and
   packages.config targets use the property only when the project sets it.
 - `SbomMarkReportFile`: none; when set, the dependency report is written there during the build, so that the

@@ -227,8 +227,14 @@ scenario is tested by the test of the same name (decision D77).
 and has a position: a text and a file for one value, a pattern or a line without a copyright file, a pattern with a
 line, a line of 0, `two` or `-1`, a pattern that is not a valid regular expression, uses a look-around or a
 back-reference, a path with a wildcard, a parent segment, a leading `/`, a backslash, a drive, a trailing `/` or an
-empty or `.` segment, and a license text file with no license, an expression, two different identifiers, an exception or
-NOASSERTION. This scenario is tested by the test of the same name (a theory; decision D77).
+empty or `.` segment, and a license text file with no license, an expression, two different identifiers (also one listed
+and one `LicenseRef-` across `license` and `concluded-license`), an exception or NOASSERTION. This scenario is tested by
+the test of the same name (a theory; decision D77).
+
+**DecorationFileReader_Read_LicenseTextFileOneIdentifier_Accepted**: A license text file is accepted for exactly one
+distinct identifier across `license` and `concluded-license`, however often it is repeated: one listed identifier or one
+`LicenseRef-` license, and the data names it as the license of the text. This scenario is tested by the test of the same
+name (a theory; decision D77).
 
 **DecorationFileReader_Read_CopyrightPatternLength_LimitedTo256**: A pattern of 256 characters is accepted and one of
 257 is SBM4009. This scenario is tested by the test of the same name.

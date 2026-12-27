@@ -119,11 +119,17 @@
   </Target>
 
   <!-- Returns the source files of the project (decision D75): its Compile items without the generated files of the
-       intermediate folders. The outer build of a multi-targeting project runs it in the inner project of each target
-       framework, because it has no Compile items of its own. It evaluates only; nothing is built. -->
+       intermediate folders. An intermediate folder is excluded only when its property is not empty, because an empty
+       one would make the exclusion `**` and remove every item. The outer build of a multi-targeting project runs it in
+       the inner project of each target framework, because it has no Compile items of its own. It evaluates only;
+       nothing is built. -->
   <Target Name="_SbomMarkGetSourceItems" Returns="@(_SbomMarkInnerSource)">
+    <PropertyGroup>
+      <_SbomMarkInnerExclude Condition="'$(BaseIntermediateOutputPath)' != ''">$(BaseIntermediateOutputPath)**</_SbomMarkInnerExclude>
+      <_SbomMarkInnerExclude Condition="'$(IntermediateOutputPath)' != ''">$(_SbomMarkInnerExclude);$(IntermediateOutputPath)**</_SbomMarkInnerExclude>
+    </PropertyGroup>
     <ItemGroup>
-      <_SbomMarkInnerSource Include="@(Compile)" Exclude="$(BaseIntermediateOutputPath)**;$(IntermediateOutputPath)**" />
+      <_SbomMarkInnerSource Include="@(Compile)" Exclude="$(_SbomMarkInnerExclude)" />
     </ItemGroup>
   </Target>
 
@@ -302,11 +308,15 @@
          says it (true or false); unset, it is true when the project sets NuspecFile and has no source. The source is the
          Compile items without the generated files of the intermediate folders (the assembly info that the SDK generates
          is a Compile item of a project without code). The outer build of a multi-targeting project has no Compile items
-         of its own, so the inner project of each target framework is asked instead. A project that sets
-         BaseIntermediateOutputPath or IntermediateOutputPath to an empty value would exclude every item, so it sets the
-         property itself. -->
+         of its own, so the inner project of each target framework is asked instead. An intermediate folder is excluded
+         only when its property is not empty, because an empty one would make the exclusion `**` and remove every
+         item, so that a project with source would look code-less. -->
+    <PropertyGroup Condition="'$(SbomMarkExcludeImplicitPackages)' == '' and '$(NuspecFile)' != '' and '$(IsCrossTargetingBuild)' != 'true'">
+      <_SbomMarkSourceExclude Condition="'$(BaseIntermediateOutputPath)' != ''">$(BaseIntermediateOutputPath)**</_SbomMarkSourceExclude>
+      <_SbomMarkSourceExclude Condition="'$(IntermediateOutputPath)' != ''">$(_SbomMarkSourceExclude);$(IntermediateOutputPath)**</_SbomMarkSourceExclude>
+    </PropertyGroup>
     <ItemGroup Condition="'$(SbomMarkExcludeImplicitPackages)' == '' and '$(NuspecFile)' != '' and '$(IsCrossTargetingBuild)' != 'true'">
-      <_SbomMarkSourceItem Include="@(Compile)" Exclude="$(BaseIntermediateOutputPath)**;$(IntermediateOutputPath)**" />
+      <_SbomMarkSourceItem Include="@(Compile)" Exclude="$(_SbomMarkSourceExclude)" />
     </ItemGroup>
     <ItemGroup Condition="'$(SbomMarkExcludeImplicitPackages)' == '' and '$(NuspecFile)' != '' and '$(IsCrossTargetingBuild)' == 'true'">
       <_SbomMarkInnerFramework Include="$(TargetFrameworks)" />

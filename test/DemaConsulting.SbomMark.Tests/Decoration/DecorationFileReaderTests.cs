@@ -978,6 +978,12 @@ public class DecorationFileReaderTests
     [InlineData("license: MIT\n    concluded-license: Apache-2.0\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
     [InlineData("license: GPL-2.0-only WITH Classpath-exception-2.0\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
     [InlineData("license: NOASSERTION\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: MIT\n    concluded-license: LicenseRef-vendor\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: LicenseRef-vendor\n    concluded-license: MIT\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: MIT AND LicenseRef-vendor\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: LicenseRef-a\n    concluded-license: LicenseRef-b\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: MIT\n    concluded-license: MIT+\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
+    [InlineData("license: LicenseRef-a OR DocumentRef-x:LicenseRef-b\n    license-text-file: a.txt", "license-text-file needs exactly one license identifier")]
     public void DecorationFileReader_Read_TextFileRulesBroken_RejectedSbm4009(string component, string expected)
     {
         // Act
@@ -989,6 +995,31 @@ public class DecorationFileReaderTests
         Assert.Contains(expected, diagnostic.Message, StringComparison.Ordinal);
         Assert.StartsWith("test.yaml", diagnostic.Location, StringComparison.Ordinal);
         Assert.NotEqual("test.yaml", diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that <c>license-text-file</c> is accepted for exactly one distinct atomic identifier across
+    ///     <c>license</c> and <c>concluded-license</c>, however often it is repeated: the one listed identifier or the
+    ///     one <c>LicenseRef-</c> license, also with parentheses, a repeated operand or an exception on the reference.
+    /// </summary>
+    /// <param name="keys">The license keys of the component.</param>
+    /// <param name="expectedId">The identifier that the text file belongs to.</param>
+    [Theory]
+    [InlineData("license: MIT", "MIT")]
+    [InlineData("license: MIT\n    concluded-license: MIT", "MIT")]
+    [InlineData("concluded-license: Apache-2.0", "Apache-2.0")]
+    [InlineData("license: LicenseRef-vendor", "LicenseRef-vendor")]
+    [InlineData("license: LicenseRef-vendor\n    concluded-license: LicenseRef-vendor", "LicenseRef-vendor")]
+    [InlineData("license: LicenseRef-vendor OR LicenseRef-vendor", "LicenseRef-vendor")]
+    [InlineData("license: (LicenseRef-vendor)\n    concluded-license: LicenseRef-vendor", "LicenseRef-vendor")]
+    public void DecorationFileReader_Read_LicenseTextFileOneIdentifier_Accepted(string keys, string expectedId)
+    {
+        // Act
+        var data = Read(Header + "components:\n  - id: a\n    name: A\n    " + keys + "\n    license-text-file: a.txt\n");
+
+        // Assert
+        Assert.Equal("a.txt", data.Components[0].LicenseTextFile);
+        Assert.Equal(expectedId, data.Components[0].LicenseTextId);
     }
 
     /// <summary>
