@@ -1002,6 +1002,30 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that <c>--subject-license</c>, <c>--subject-purl</c> and <c>--subject-url</c> are value options of the
+    ///     generate command, whose values reach the command unchanged, and that the other commands refuse them.
+    /// </summary>
+    [Fact]
+    public void Context_Parse_GenerateSubjectOptions_AreValueOptions()
+    {
+        // Act: the options between other options
+        using var context = Context.Create(
+        [
+            "generate", "--folder", "publish", "--subject-license", "MIT OR Apache-2.0",
+            "--subject-purl", "pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", "--format", "spdx",
+            "--subject-url", "https://github.com/demaconsulting/DotnetToolWrapper"
+        ]);
+
+        // Assert: the values are kept, and the options around them keep theirs
+        Assert.Equal("MIT OR Apache-2.0", context.GetOption("--subject-license"));
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", context.GetOption("--subject-purl"));
+        Assert.Equal("https://github.com/demaconsulting/DotnetToolWrapper", context.GetOption("--subject-url"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--subject-license", "MIT"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["report", "a.json", "--subject-purl", "pkg:generic/a@1"]));
+    }
+
+    /// <summary>
     ///     Test that <c>--upstream-conformance</c> is a value option of the generate and the check commands, and that the
     ///     other commands refuse it (decision D69).
     /// </summary>

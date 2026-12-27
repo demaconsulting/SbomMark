@@ -68,6 +68,17 @@ sections:
                   - FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence
                   - FolderEngine_Generate_UndefinedInstallerEvidence_Rejected
 
+              - id: SbomMarkCore-SbomGenerator-FolderSubjectDecoration
+                title: >-
+                  The SbomGenerator class shall let a decoration override of the license of the subject outrank the
+                  subject license of the options for a folder, report no diagnostic for the difference, and keep the
+                  subject package URL and home page of the options.
+                justification: |
+                  The decoration is applied after the engine and outranks what generation derived or was given
+                  (decisions D51 and D74), so a script can pass a default license that a per-product decoration refines.
+                tests:
+                  - FolderEngine_Generate_SubjectLicenseAndDecorationOverride_DecorationWins
+
               - id: SbomMarkCore-SbomGenerator-Decoration
                 title: >-
                   The SbomGenerator class shall apply the decoration of the options to the generated document before

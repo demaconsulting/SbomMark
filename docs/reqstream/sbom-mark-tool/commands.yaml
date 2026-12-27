@@ -123,16 +123,22 @@ sections:
           - id: SbomMarkTool-Commands-GenerateFolder
             title: >-
               The Commands subsystem shall write the SBOMs of the folder that the generate command names, named after
-              the subject and its version.
+              the subject and its version, with the license, package URL and home page of the subject that the options
+              give.
             justification: |
-              Publish folders and installer payloads have no package file, so the command takes a folder.
+              Publish folders and installer payloads have no package file, so the command takes a folder, and a folder
+              that ships as a product has no nuspec, so the command takes the description of its subject.
             children:
               - SbomMarkTool-GenerateCommand-Folder
               - SbomMarkTool-GenerateCommand-FolderRejected
               - SbomMarkTool-GenerateCommand-FolderAssets
+              - SbomMarkTool-GenerateCommand-FolderAssetsFrameworks
               - SbomMarkTool-GenerateCommand-FolderAssetsMissing
               - SbomMarkTool-GenerateCommand-FolderSingleFileBundle
               - SbomMarkTool-GenerateCommand-FolderMissing
+              - SbomMarkTool-GenerateCommand-FolderSubject
+              - SbomMarkTool-GenerateCommand-FolderSubjectInvalid
+              - SbomMarkTool-GenerateCommand-SubjectOptionsRejected
             tests:
               - CommandsSubsystem_Generate_Folder_WritesBothFormats
 
@@ -149,6 +155,7 @@ sections:
               - SbomMarkTool-GenerateCommand-MsiPayload
               - SbomMarkTool-GenerateCommand-MsiRejected
               - SbomMarkTool-GenerateCommand-MsiAssets
+              - SbomMarkTool-GenerateCommand-MsiSubject
             tests:
               - CommandsSubsystem_Generate_Msi_PayloadAndFallbackAreLabeled
               - windows@CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes

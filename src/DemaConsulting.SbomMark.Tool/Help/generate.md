@@ -91,9 +91,8 @@ sign. `--report-file` and `--notices-file` write the dependency report and the n
 **Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
 `<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed; the components come from its `*.deps.json` files,
-which record no license or supplier (add them with `--decoration`).
-`--assets <file>` adds the restore graph of the project that the folder was published from (a single-file publish needs
-it for its dependencies, `SBM3043`).
+which record no license or supplier (the topic `folder` sets the subject). `--assets <file>` adds the restore graph of
+the project that the folder was published from (a single-file publish needs it for its dependencies, `SBM3043`).
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder.
 
 **Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
@@ -121,9 +120,8 @@ binary or a license conclusion. `--variable <name>=<value>` and `--variable-file
 `${name}` variables; [[#decoration]] shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]`
 merges another tool's SBOM (topic `input-sbom`).
 
-**Conformance.** `--conformance <profiles>|none` names the profiles that are
-evaluated on the generated SBOM, separated by `;` or `,` (default
-`bsi-tr-03183-2`). Each failed rule is one warning; `none` prints none.
+**Conformance.** `--conformance <profiles>|none` evaluates profiles on the generated SBOM, separated by `;` or `,`
+(default `bsi-tr-03183-2`); each failed rule is one warning.
 Components that do not ship are skipped (`SBM7307`; `--conformance-include-excluded` evaluates them).
 `--upstream-conformance warn|error|ignore`: the gate of upstream findings (see `check`).
 

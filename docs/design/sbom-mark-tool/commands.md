@@ -38,7 +38,9 @@ holds only the Markdown. A command prints no banner.
   with the options `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`, `--author`,
   `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable), `--detector <name>`
   (repeatable), `--package-folder <dir>` (repeatable), `--packages-config <file>` (repeatable), `--packages-dir <dir>`,
-  `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--decoration <file>` (repeatable) with
+  `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--subject-license <spdx>`,
+  `--subject-purl <purl>` and `--subject-url <url>` (the subject of a folder or an MSI, decision D74),
+  `--decoration <file>` (repeatable) with
   `--variable k=v` and `--variable-file <json>` (repeatable),
   --input-sbom <file>[;role=<role>][;scope=<scope>]`
   (repeatable), `--conclude-license "id=<id>[&version=<v or range>][&declared=<spdx>]&license=<spdx>&reason=<text>"`

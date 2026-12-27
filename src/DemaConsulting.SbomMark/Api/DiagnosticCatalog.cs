@@ -191,6 +191,7 @@ internal static class DiagnosticCatalog
             ["SBM3048"] = (SbomSeverity.Error, "A reviewed license conclusion is not valid"),
             ["SBM3049"] = (SbomSeverity.Warning, "A reviewed license conclusion was not applied"),
             ["SBM3050"] = (SbomSeverity.Info, "Components that only the SBOM of a dependency package lists were kept and labeled upstream-asserted"),
+            ["SBM3051"] = (SbomSeverity.Error, "The subject license, package URL or home page is not valid"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),

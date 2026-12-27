@@ -109,6 +109,9 @@ public sealed class SbomGenerationOptions                                       
     public string? PayloadDirectory { get; init; }        // PR 9: a folder instead of a package (deps.json components)
     public string? SubjectName { get; init; }             // PR 9: required with PayloadDirectory
     public string? SubjectVersion { get; init; }          // PR 9: required with PayloadDirectory
+    public string? SubjectLicense { get; init; }          // folder or MSI: SPDX expression; a decoration outranks it [D74]
+    public string? SubjectPurl { get; init; }             // folder or MSI: replaces pkg:generic [D74]
+    public string? SubjectUrl { get; init; }              // folder or MSI: home page, absolute http or https [D74]
     public SbomInstallerEvidence InstallerEvidence { get; init; } // PR 10: the folder stands for an MSI [D8, D30]
     public string? SubjectKind { get; init; }             // "library" (default), "application", "framework", ...
     public string? ExpectedName { get; init; }            // cross-checked against the nuspec only, SBM5003 [D10]
@@ -447,6 +450,8 @@ The generation codes (3xxx):
   changed since review: was X, now Y" [D55].
 - **SBM3050** (info): components that only the SBOM of a dependency package lists (neither its nuspec nor the restore
   graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted on the final model [D69].
+- **SBM3051** (error): the subject license of a folder or an MSI is not an SPDX license expression, its package URL is
+  not a package URL, or its home page is not an absolute http or https URL [D74].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

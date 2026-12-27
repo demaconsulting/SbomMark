@@ -58,6 +58,8 @@ temporary folder (see *Generation Verification*).
   - `PackagePath`: the `.nupkg`; the identity comes from its nuspec [D10];
   - `PayloadDirectory`, `SubjectName` and `SubjectVersion`: a folder of files to describe instead of a package, with the
     name and version of its subject (see *Folder generation*);
+  - `SubjectLicense`, `SubjectPurl` and `SubjectUrl`: the license, package URL and home page of the subject of a folder
+    or an MSI [D74];
   - `SubjectKind`: the kind of the subject as a string (`library` by default);
   - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: the supplier and the BSI SBOM creator and
     subject creator values;

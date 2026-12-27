@@ -34,6 +34,10 @@ N/A - standard test environment.
   such; the options that do not fit are rejected.
 - `--detector` names the standard detectors or fails with SBM3024 and no file, and with a folder it is ignored: the
   SBOMs are written and the warning SBM3028 is printed (decision D31).
+- `--subject-license`, `--subject-purl` and `--subject-url` give the subject of a folder or an installer its license,
+  package URL and home page: the SBOM passes `check --profile ntia-2021` with no finding and no decoration file; an
+  invalid value is SBM3051 with exit code 1 and no file; with `--nupkg` the options are rejected (decision D74). Several
+  target frameworks of one assets file are read in the list form and in the repeated form.
 - A real installer that the test writes with the Windows Installer API is described through its administrative image,
   and the SBOMs carry the hash of the installed bytes (Windows only).
 
@@ -141,6 +145,33 @@ SBM3013. This scenario is tested by the test of the same name.
 **GenerateCommand_Run_FolderWithMissingAssets_ErrorSbm3001**: An assets file that does not exist gives SBM3001, exit
 code 1 and no output folder. This scenario is tested by the test of the same name.
 
+**GenerateCommand_Run_FolderAssetsSeveralFrameworks_BothTargetsRead**: The fixture's assets file gets a second target,
+`net8.0`, with a package that the `net10.0` target lacks. `--assets "<file>;tfm=net8.0,net10.0"` (list form) and two
+`--assets` options with one framework each (repeated form) give the packages of both targets in the SBOM of a wrapper
+folder, with no SBM3002; one framework gives that target only. This scenario is tested by the test of the same name
+(decision D74).
+
+**GenerateCommand_Run_FolderSubjectOptions_WritesCompleteSubject**: Defined in `GenerateCommandFolderTests.cs`. The
+folder of a tool wrapper (the wrapper assembly, a bundled `pandoc.exe` and its runtime configuration, with no deps file;
+invented names) is generated with `--subject-license MIT`,
+`--subject-purl pkg:github/demaconsulting/dotnettoolwrapper@1.0.0` and
+`--subject-url https://github.com/demaconsulting/DotnetToolWrapper`, with no decoration. The log has no SBM3010; both
+documents give the subject the license and the package URL, and the CycloneDX document holds the home page. This
+scenario is tested by the test of the same name (decision D74).
+
+**GenerateCommand_Run_FolderSubjectOptions_PassNtia2021WithoutFindings**: The same folder with the restore graph of the
+fixture and `--conformance ntia-2021` gives no SBM70xx line and no SBM3010 on generation, and
+`check --profile ntia-2021` over each written file exits with 0 and prints `No findings.` This scenario is the
+acceptance of the issue and is tested by the test of the same name.
+
+**GenerateCommand_Run_FolderInvalidSubjectOption_ErrorSbm3051**: `--subject-license Not-A-License`, `--subject-purl`
+without the `pkg:` scheme and `--subject-url` without a scheme each give `error SBM3051:` that names the option, exit
+code 1 and no output folder. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_NupkgWithSubjectOptions_Rejected**: `--subject-license`, `--subject-purl` and `--subject-url`
+with `--nupkg` are each an `ArgumentException` that says that the option applies only with `--folder` or `--msi`. This
+scenario is tested by the test of the same name.
+
 **GenerateCommand_Run_FolderWithSingleFileBundle_InformsSbm3043**: A folder that holds only a host with the bundle
 marker gives SBM3043 that names the executable; with `--assets` the information is gone and the packages of the file are
 listed. This scenario is tested by the test of the same name.
@@ -148,6 +179,10 @@ listed. This scenario is tested by the test of the same name.
 **GenerateCommand_Run_MsiWithAssets_AddsRestoreGraph**: `--msi` with a fallback folder, `--assets` and
 `--package-folder` describes the folder with the packages of its deps file and of the assets file, still labeled as
 fallback evidence. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_MsiSubjectOptions_Accepted**: `--msi` with a fallback folder and the three subject options gives
+SBM3022 and no SBM3010, and the SBOM of the installer has the license and the package URL of the options. This scenario
+is tested by the test of the same name (decision D74).
 
 **GenerateCommand_Run_MsiAdministrativeImageWithAssets_ListsRestoreGraph**: On Windows, the administrative image of the
 installer of the test (which holds no deps file) and `--assets` give the packages of the file as components with the

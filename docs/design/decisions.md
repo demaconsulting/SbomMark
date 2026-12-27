@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D73. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D74. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -27,7 +27,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D73, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D74, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -276,6 +276,12 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   decode to dots are dropped. Readers of untrusted input are fuzz tested with SharpFuzz and libFuzzer. No new diagnostic
   code and no public API change. The direct reads of files that the caller names (an SBOM to load, a decoration or
   license policy file, the dependency manifests of a payload folder) are not size-limited yet (GitHub issue #71).
+- **D74** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issue #75): The subject of a folder or an
+  MSI SBOM can state its own license, package URL and home page with `generate --subject-license`, `--subject-purl` and
+  `--subject-url` (`SbomGenerationOptions.SubjectLicense`, `SubjectPurl` and `SubjectUrl`); a decoration override of the
+  license outranks the option, so there is no conflict to report; an invalid value is the error SBM3051; the options
+  apply to a folder or an MSI only (a package takes them from its nuspec), and without them the SBOM is unchanged
+  (refines D23, D45 and D51).
 
 ## Decisions
 
@@ -3495,6 +3501,50 @@ The summary lists every decision, D1 to D73, in order, each with the status that
   until GitHub issue #71 bounds it; the user guide says so.
 - **Not changed**: the diagnostic codes and their texts, the public API, the canonical text of license expressions, and
   every limit of D71.
+
+### D74. Subject license, package URL and home page of a folder or an MSI
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #75). It refines D23 (the
+  first-party license of the subject), D45 (the folder and MSI subject) and D51 (a decoration outranks what generation
+  derived). It adds SBM3051 and three properties of `SbomGenerationOptions`, and changes no output when they are not
+  used.
+- **Context**: A product that ships as a folder or a zip (a tool wrapper that is released for each framework, with
+  `IsPackable=false`) has no nuspec, so the subject of its SBOM has no license (SBM3010, then SBM7207 and SBM7214 on
+  conformance), the purl `pkg:generic`, and no home page, unless a decoration override is written for it. Other
+  packages that wrap native tools merge this SBOM, so its subject must be complete. The decoration has no key for the
+  package URL or the home page.
+- **Decision**:
+  1. **Options.** `--subject-license <SPDX expression>`, `--subject-purl <purl>` and `--subject-url <url>` of
+     `generate`, and `SbomGenerationOptions.SubjectLicense`, `SubjectPurl` and `SubjectUrl`. They apply to `--folder`
+     and `--msi`; with `--nupkg` the command rejects them like `--subject-name` ("applies only with --folder or --msi"),
+     and the library ignores them for a package, which takes the license, the package URL and the home page from its
+     nuspec.
+  2. **Effect.** The license is the declared and the concluded license of the subject with first-party provenance, as
+     for a package (D23), and SBM3010 is not reported. The purl replaces `pkg:generic/<name>@<version>` and is the
+     identity of the subject (its key, and the subject identity that the detectors see). The URL is the home page of the
+     subject, and the URL of its manufacturer and of the SBOM author when `--manufacturer-url` and `--author-url` are
+     not given, as the project URL of a nuspec is for a package.
+  3. **Precedence: the decoration wins.** The decoration is applied after generation and outranks what generation
+     derived (D51), so a decoration override of the license of the subject replaces the option, without a diagnostic. A
+     conflict is not reported: an error would break a script that passes a default license that a per-product decoration
+     refines, and a warning would be noise that nobody reads. The package URL and the home page have no decoration key,
+     so they cannot conflict. An override that states only `license` changes the declared license and leaves the
+     concluded license of the option, so a decoration should state both, as for a package.
+  4. **Validation.** A license that is not an SPDX license expression (the keywords NOASSERTION and NONE are not
+     expressions), a purl that `PackageUrl` does not parse, or a URL that is not an absolute http or https URL is the
+     error SBM3051, which names the option and the value; nothing is generated. A blank value is the same as no value.
+  5. **Several frameworks.** `--assets` already takes a list of target frameworks (`tfm=net8.0,net10.0`) and repeats,
+     and a folder ingests every named framework of every binding; one assets file with several targets needs the
+     frameworks named (SBM3002 otherwise). Tests confirm both forms; no behavior changes.
+- **Alternatives considered**: a conflict error or warning when both an option and a decoration state the license
+  (rejected: see 3); a decoration key for the package URL and the home page (rejected: the options serve the case, and
+  the decoration schema stays as it is); the option wins over the decoration (rejected: it breaks D51 and would make a
+  decoration unable to correct the subject); accepting `NOASSERTION` as a license (rejected: not stating a license is
+  the default, and the option exists to state one).
+- **Consequences**: A folder SBOM generated with the three options passes `check --profile ntia-2021` with no finding
+  and no decoration file. A build that does not use the options sees no change. An invalid value now stops the run with
+  SBM3051, where no such value could be given before.
+- **Not changed**: the decoration schema, the output when the options are not used, and the package SBOM.
 
 ## Review Disposition
 

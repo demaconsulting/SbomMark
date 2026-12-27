@@ -310,6 +310,15 @@ internal sealed class GenerationEngine
         text.IndexOf('#') < 0;
 
     /// <summary>
+    ///     Checks a home page of the subject: an absolute http or https URL.
+    /// </summary>
+    /// <param name="text">The URL.</param>
+    /// <returns>True when the URL is valid.</returns>
+    internal static bool IsValidHomePage(string text) =>
+        Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    /// <summary>
     ///     Chooses the timestamp by the precedence of decision D7.
     /// </summary>
     /// <param name="options">The generation options.</param>

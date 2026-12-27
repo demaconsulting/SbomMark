@@ -252,6 +252,11 @@ rejects the option. This scenario is tested by the test of the same name.
 `--upstream-conformance` and the values of the options around it; `report` and `verify` reject the option (decision
 D69). This scenario is tested by the test of the same name.
 
+**Context_Parse_GenerateSubjectOptions_AreValueOptions**: `generate --folder publish --subject-license "MIT OR
+Apache-2.0" --subject-purl ... --format spdx --subject-url ...` keeps the three values exactly as given and the options
+around them; `check` and `report` reject the options. This scenario is tested by the test of the same name (decision
+D74).
+
 **Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption**: `generate` with two `--conclude-license` values
 around `--format spdx` keeps both values exactly as given (they hold `&` and `=` as separators and `%3B`-style escapes)
 in the order of the options and keeps the other option; `check` rejects the option, and the option without a value is an

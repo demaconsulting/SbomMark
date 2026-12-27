@@ -106,6 +106,30 @@ public sealed class SbomGenerationOptions
     public string? SubjectVersion { get; init; }
 
     /// <summary>
+    ///     Gets the license of the subject of a folder SBOM (an SPDX license expression), or null. It is the declared and
+    ///     the concluded license of the subject (first-party, like the license of a package), so a folder that ships as a
+    ///     product can describe itself without a decoration, and the warning SBM3010 is not reported. A decoration
+    ///     override that states the license of the subject still wins (decision D51). A value that is not an SPDX license
+    ///     expression is the error SBM3051. A package takes its license from the nuspec and ignores this value.
+    /// </summary>
+    public string? SubjectLicense { get; init; }
+
+    /// <summary>
+    ///     Gets the package URL of the subject of a folder SBOM (<c>pkg:type/name@version</c>), or null to use
+    ///     <c>pkg:generic</c> with the subject name and version. A value that is not a package URL is the error SBM3051.
+    ///     A package takes its package URL from the nuspec and ignores this value.
+    /// </summary>
+    public string? SubjectPurl { get; init; }
+
+    /// <summary>
+    ///     Gets the home page of the subject of a folder SBOM (an absolute http or https URL), or null. It is also the URL
+    ///     of the manufacturer and of the SBOM author when neither <see cref="ManufacturerUrl"/> nor
+    ///     <see cref="AuthorUrl"/> is set. A value that is not an absolute http or https URL is the error SBM3051. A
+    ///     package takes its home page from the nuspec and ignores this value.
+    /// </summary>
+    public string? SubjectUrl { get; init; }
+
+    /// <summary>
     ///     Gets what <see cref="PayloadDirectory"/> stands for when it describes a Windows Installer (MSI) package: the
     ///     administrative image of the MSI (the installed bytes, <see cref="SbomInstallerEvidence.InstalledBytes"/>), the
     ///     payload that is bound into an installer that is not built yet (<see cref="SbomInstallerEvidence.PayloadFolder"/>,
@@ -138,7 +162,7 @@ public sealed class SbomGenerationOptions
     /// <summary>
     ///     Gets the supplier of the subject, or null to take the authors of the nuspec. For a folder there is no
     ///     nuspec, so set it. The license of a folder subject
-    ///     cannot be set here: add it with a decoration override that matches the subject by name.
+    ///     is set with <see cref="SubjectLicense"/> or a decoration override that matches the subject by name.
     /// </summary>
     public string? Supplier { get; init; }
 

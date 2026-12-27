@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
+using System.Text.Json.Nodes;
 using DemaConsulting.SbomMark.Tool.Commands;
 
 namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
@@ -212,6 +214,224 @@ public class GenerateCommandFolderTests
         var cyclonedx = SbomDocument.Load(Path.Join(folder.Combine("out2"), "MyApp.1.2.3.cdx.json"));
         Assert.Contains(cyclonedx.Components, c => c.Name == "Fixture.Dep");
     }
+
+    /// <summary>
+    ///     Test that <c>--subject-license</c>, <c>--subject-purl</c> and <c>--subject-url</c> describe the subject of a folder
+    ///     in both formats, without a decoration and without the warning SBM3010: the license, the package URL and the
+    ///     home page of a tool wrapper that is released as a zip.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_FolderSubjectOptions_WritesCompleteSubject()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var wrapper = WrapperFolder(folder);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(GenerateCommand.Run, folder, out var log, WrapperArguments(wrapper, "--output", output));
+
+        // Assert: the log has no warning about the license and the options are not reported as misplaced
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("SBM3010", log);
+
+        // Assert: the license and the home page are in the CycloneDX document, and the purl is the identity of the subject
+        var cyclonedx = SbomDocument.Load(Path.Join(output, "DotnetToolWrapper.1.0.0.cdx.json"));
+        Assert.Equal("MIT", cyclonedx.Subject?.License);
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", cyclonedx.Subject?.Purl);
+        var text = File.ReadAllText(Path.Join(output, "DotnetToolWrapper.1.0.0.cdx.json"));
+        Assert.Contains("https://github.com/demaconsulting/DotnetToolWrapper", text, StringComparison.Ordinal);
+
+        // Assert: the SPDX document says the same
+        var spdx = SbomDocument.Load(Path.Join(output, "DotnetToolWrapper.1.0.0.spdx.json"));
+        Assert.Equal("MIT", spdx.Subject?.License);
+        Assert.Equal("pkg:github/demaconsulting/dotnettoolwrapper@1.0.0", spdx.Subject?.Purl);
+    }
+
+    /// <summary>
+    ///     Test the acceptance of the subject options: a folder SBOM with the three options passes the NTIA 2021 profile
+    ///     with no finding, when it is generated and when the written file is checked, with no decoration file.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_FolderSubjectOptions_PassNtia2021WithoutFindings()
+    {
+        // Arrange: the wrapper folder with the restore graph of its project
+        using var folder = new TestFolder();
+        var wrapper = WrapperFolder(folder);
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act: generate with the profile, then check the written file with the check command
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            WrapperArguments(wrapper, "--output", output, "--conformance", "ntia-2021", "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder));
+        var checkCode = CommandRunner.Run(
+            CheckCommand.Run,
+            folder,
+            out var checkLog,
+            "check", Path.Join(output, "DotnetToolWrapper.1.0.0.cdx.json"), "--profile", "ntia-2021");
+        var spdxCode = CommandRunner.Run(
+            CheckCommand.Run,
+            folder,
+            out var spdxLog,
+            "check", Path.Join(output, "DotnetToolWrapper.1.0.0.spdx.json"), "--profile", "ntia-2021");
+
+        // Assert: no conformance finding is reported on generation, and both written files have none
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("SBM70", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3010", log, StringComparison.Ordinal);
+        Assert.Equal(0, checkCode);
+        Assert.Contains("No findings.", checkLog, StringComparison.Ordinal);
+        Assert.Equal(0, spdxCode);
+        Assert.Contains("No findings.", spdxLog, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a subject license, package URL or home page that is not valid is the error SBM3051 and writes nothing.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_FolderInvalidSubjectOption_ErrorSbm3051()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var wrapper = WrapperFolder(folder);
+        var output = folder.Combine("out");
+
+        // Act
+        var license = CommandRunner.Run(GenerateCommand.Run, folder, out var licenseLog, WrapperArguments(wrapper, "--output", output, "--subject-license", "Not-A-License"));
+        var purl = CommandRunner.Run(GenerateCommand.Run, folder, out var purlLog, WrapperArguments(wrapper, "--output", output, "--subject-purl", "dotnettoolwrapper"));
+        var url = CommandRunner.Run(GenerateCommand.Run, folder, out var urlLog, WrapperArguments(wrapper, "--output", output, "--subject-url", "github.com/demaconsulting"));
+
+        // Assert: each value is an error that names its option, and no file is written
+        Assert.Equal([1, 1, 1], [license, purl, url]);
+        Assert.Contains("error SBM3051:", licenseLog);
+        Assert.Contains("SubjectLicense", licenseLog, StringComparison.Ordinal);
+        Assert.Contains("error SBM3051:", purlLog);
+        Assert.Contains("SubjectPurl", purlLog, StringComparison.Ordinal);
+        Assert.Contains("error SBM3051:", urlLog);
+        Assert.Contains("SubjectUrl", urlLog, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that the subject options apply to a folder or an MSI only: with a package they are rejected like
+    ///     <c>--subject-name</c>, because the package takes them from its nuspec.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_NupkgWithSubjectOptions_Rejected()
+    {
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        AssertRejected(folder, "--subject-license applies only with --folder or --msi", "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--subject-license", "MIT");
+        AssertRejected(folder, "--subject-purl applies only with --folder or --msi", "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--subject-purl", "pkg:generic/a@1");
+        AssertRejected(folder, "--subject-url applies only with --folder or --msi", "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--subject-url", "https://example.org");
+    }
+
+    /// <summary>
+    ///     Test that one assets file with several target frameworks is read for a folder, in the list form
+    ///     (<c>tfm=net8.0,net10.0</c>) and in the repeated form (<c>--assets</c> twice), so that a wrapper that is released
+    ///     as a zip for each framework lists the packages of all of them.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_FolderAssetsSeveralFrameworks_BothTargetsRead()
+    {
+        // Arrange: an assets file whose net10.0 target has Fixture.Dep and whose net8.0 target has Fixture.Legacy
+        using var folder = new TestFolder();
+        var wrapper = WrapperFolder(folder);
+        var fixture = GenerationFixture.Create(folder.Path);
+        AddNet8Target(fixture.Assets);
+        var list = folder.Combine("list");
+        var repeated = folder.Combine("repeated");
+        var single = folder.Combine("single");
+
+        // Act
+        var listCode = CommandRunner.Run(
+            GenerateCommand.Run, folder, out var listLog,
+            WrapperArguments(wrapper, "--output", list, "--assets", $"{fixture.Assets};tfm=net8.0,net10.0", "--package-folder", fixture.PackagesFolder));
+        var repeatedCode = CommandRunner.Run(
+            GenerateCommand.Run, folder, out var repeatedLog,
+            WrapperArguments(wrapper, "--output", repeated, "--assets", $"{fixture.Assets};tfm=net8.0", "--assets", $"{fixture.Assets};tfm=net10.0", "--package-folder", fixture.PackagesFolder));
+        CommandRunner.Run(
+            GenerateCommand.Run, folder, out _,
+            WrapperArguments(wrapper, "--output", single, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder));
+
+        // Assert: both forms list the packages of both targets and report no problem with the binding
+        Assert.Equal(0, listCode);
+        Assert.Equal(0, repeatedCode);
+        Assert.DoesNotContain("SBM3002", listLog + repeatedLog, StringComparison.Ordinal);
+        foreach (var directory in new[] { list, repeated })
+        {
+            var components = SbomDocument.Load(Path.Join(directory, "DotnetToolWrapper.1.0.0.cdx.json")).Components;
+            Assert.Contains(components, c => c.Name == "Fixture.Dep");
+            Assert.Contains(components, c => c.Name == "Fixture.Legacy");
+        }
+
+        // Assert: the binding of one framework reads that target only
+        var onlyNet10 = SbomDocument.Load(Path.Join(single, "DotnetToolWrapper.1.0.0.cdx.json")).Components;
+        Assert.Contains(onlyNet10, c => c.Name == "Fixture.Dep");
+        Assert.DoesNotContain(onlyNet10, c => c.Name == "Fixture.Legacy");
+    }
+
+    /// <summary>
+    ///     Adds a <c>net8.0</c> target with a package that the <c>net10.0</c> target lacks to the assets file of the fixture.
+    /// </summary>
+    /// <param name="assets">The path of the assets file.</param>
+    private static void AddNet8Target(string assets)
+    {
+        var root = JsonNode.Parse(File.ReadAllText(assets))!;
+        root["targets"]!["net8.0"] = new JsonObject { ["Fixture.Legacy/2.0.0"] = new JsonObject { ["type"] = "package" } };
+        root["libraries"]!["Fixture.Legacy/2.0.0"] = new JsonObject
+        {
+            ["sha512"] = "DDDD",
+            ["type"] = "package",
+            ["path"] = "fixture.legacy/2.0.0",
+            ["files"] = new JsonArray("fixture.legacy.nuspec"),
+        };
+        root["projectFileDependencyGroups"]!["net8.0"] = new JsonArray("Fixture.Legacy >= 2.0.0");
+        root["project"]!["frameworks"]!["net8.0"] = new JsonObject
+        {
+            ["targetAlias"] = "net8.0",
+            ["dependencies"] = new JsonObject
+            {
+                ["Fixture.Legacy"] = new JsonObject { ["target"] = "Package", ["version"] = "[2.0.0, )" },
+            },
+        };
+        File.WriteAllText(assets, root.ToJsonString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    ///     Creates the folder of a tool wrapper that is released as a zip: the wrapper and the native tool that it runs,
+    ///     with no deps file.
+    /// </summary>
+    /// <param name="folder">The test folder.</param>
+    /// <returns>The path of the wrapper folder.</returns>
+    internal static string WrapperFolder(TestFolder folder)
+    {
+        var wrapper = folder.Combine("wrapper");
+        Directory.CreateDirectory(wrapper);
+        File.WriteAllBytes(Path.Join(wrapper, "DotnetToolWrapper.dll"), [(byte)'M', (byte)'Z', 3]);
+        File.WriteAllBytes(Path.Join(wrapper, "pandoc.exe"), [(byte)'M', (byte)'Z', 4]);
+        File.WriteAllText(Path.Join(wrapper, "DotnetToolWrapper.runtimeconfig.json"), "{}");
+        return wrapper;
+    }
+
+    /// <summary>
+    ///     Builds the arguments of the generate command for the wrapper folder, with the three subject options.
+    /// </summary>
+    /// <param name="wrapper">The folder.</param>
+    /// <param name="extra">More arguments.</param>
+    /// <returns>The arguments.</returns>
+    internal static string[] WrapperArguments(string wrapper, params string[] extra) =>
+    [
+        "generate", "--folder", wrapper, "--subject-name", "DotnetToolWrapper", "--subject-version", "1.0.0",
+        "--supplier", "DEMA Consulting", "--timestamp", GenerationFixture.Timestamp,
+        "--subject-license", "MIT",
+        "--subject-purl", "pkg:github/demaconsulting/dotnettoolwrapper@1.0.0",
+        "--subject-url", "https://github.com/demaconsulting/DotnetToolWrapper", .. extra
+    ];
 
     /// <summary>
     ///     Gets the bytes of a host executable that is a single-file bundle: a PE header, the offset of the bundle header and

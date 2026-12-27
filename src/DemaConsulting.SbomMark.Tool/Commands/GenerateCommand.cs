@@ -127,6 +127,9 @@ internal static class GenerateCommand
             InstallerEvidence = evidence,
             SubjectName = context.GetOption("--subject-name"),
             SubjectVersion = context.GetOption("--subject-version"),
+            SubjectLicense = context.GetOption("--subject-license"),
+            SubjectPurl = context.GetOption("--subject-purl"),
+            SubjectUrl = context.GetOption("--subject-url"),
             ExpectedName = context.GetOption("--expected-name"),
             ExpectedVersion = context.GetOption("--expected-version"),
             SubjectKind = context.GetOption("--kind"),
@@ -270,7 +273,7 @@ internal static class GenerateCommand
         // (decision D31). --packages-config and --packages-dir are evidence, which every input accepts (decision D33),
         // and so are --assets, --package-folder and --published-project, which feed the restore graph of a folder
         // (decision D45).
-        string[] subjectOnly = ["--subject-name", "--subject-version"];
+        string[] subjectOnly = ["--subject-name", "--subject-version", "--subject-license", "--subject-purl", "--subject-url"];
         string[] packageOnly = ["--expected-name", "--expected-version"];
         var misplaced = (nupkg != null ? subjectOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
         if (misplaced != null)

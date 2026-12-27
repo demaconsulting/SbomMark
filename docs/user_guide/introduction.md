@@ -149,6 +149,8 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
+- `--subject-license`, `--subject-purl` and `--subject-url` describe the subject of a folder or an installer, which
+  has no nuspec (see *SBOMs of a Folder*); with `--nupkg` they are an argument error
 - `--published-project <id>[=<version>]` (repeatable) names projects that are published as packages in the same release;
   a published project that the package bundles has the version of the package unless the entry names another
 - `--assets <file>` also works with `--folder` and `--msi` (see *The Restore Graph of a Folder or an Installer*)
@@ -539,8 +541,40 @@ sbommark generate --folder publish --subject-name MyApp --subject-version 1.2.3 
 Every file is hashed. The packages and runtime packs of the deps files become NuGet components with their package hash
 and dependencies, the referenced projects become first-party components, and each file is contained by the component
 that contributes it. A binary that no component accounts for is reported (`SBM3016`). A deps file records no license or
-supplier, so add them with `--decoration`. Links in the folder are not followed. The files are named
+supplier, so give the supplier with `--supplier`, the license, package URL and home page of the subject with the options
+below, and the rest with `--decoration`. Links in the folder are not followed. The files are named
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`.
+
+## The Subject of a Folder or an Installer
+
+A product that ships as a folder or a zip has no nuspec, so its subject has no license (`SBM3010`, and `SBM7207` and
+`SBM7214` when conformance is checked), a `pkg:generic` package URL and no home page. Three options of `generate`
+describe it, for `--folder` and for `--msi`, without a decoration file:
+
+```bash
+sbommark generate --folder publish --subject-name DotnetToolWrapper --subject-version 1.0.0 \
+  --supplier "DEMA Consulting" --subject-license MIT \
+  --subject-purl pkg:github/demaconsulting/dotnettoolwrapper@1.0.0 \
+  --subject-url https://github.com/demaconsulting/DotnetToolWrapper \
+  --assets "obj/project.assets.json;tfm=net8.0,net10.0" --output sbom
+```
+
+- `--subject-license <SPDX expression>` is the declared and the concluded license of the subject (first-party, as the
+  license of a package), and `SBM3010` is not reported.
+- `--subject-purl <purl>` replaces `pkg:generic/<name>@<version>` as the package URL, and so as the identity, of the
+  subject. Other packages that merge this SBOM then find the subject under the address that you publish it at.
+- `--subject-url <url>` is the home page of the subject. It is also the URL of the manufacturer and of the SBOM author
+  unless `--manufacturer-url` and `--author-url` give them.
+- **A decoration wins.** A decoration override that states the license of the subject (state both `license` and
+  `concluded-license`) replaces `--subject-license`, with no message, so a script can pass a default license that the
+  decoration of a product refines. The package URL and the home page have no decoration key.
+- A value that is not valid is the error `SBM3051` and nothing is generated: the license must be an SPDX license
+  expression, the package URL a purl and the home page an absolute `http` or `https` URL.
+- A package takes all three from its nuspec, so the options are an argument error with `--nupkg`. When none is given the
+  SBOM is exactly what it was before the options existed.
+
+The result passes `sbommark check --profile ntia-2021` with no finding and no decoration file when the folder has a
+supplier and its dependencies are known (here from the restore graph).
 
 The packages of a native build come from its `packages.config` instead: `--packages-config packages.config` lists them,
 `--packages-dir` names the folder that holds them, and a static library of the folder is an ordinary file (see
@@ -571,6 +605,10 @@ says in `sbommark:detector` that the restore graph found it.
   has the targets `net10.0` and `net10.0/win-x64`, and `;rid=win-x64` chooses the second. Several targets without a
   choice are the error `SBM3002`: name one, for example `"obj/project.assets.json;tfm=net10.0"`. The assets file is
   restore output of one project, so a stale file gives a wrong graph; restore before you publish.
+- **Several frameworks.** A project that targets several frameworks (a wrapper that is released as one zip for each) has
+  one target for each in its one `project.assets.json`. Name the frameworks in one value,
+  `--assets "obj/project.assets.json;tfm=net8.0,net10.0"`, or repeat `--assets` with one framework each; the SBOM lists
+  the packages of all the named targets, once each. Name one framework to describe one zip.
 - **Without a deps file** the graph is the only statement of what ships, so a package that the project references
   directly and does not mark as a development dependency is a runtime dependency, and so are its dependencies.
 - **Native projects** that restore with `PackageReference` have the target `native,Version=v0.0` (the tool treats
@@ -985,7 +1023,8 @@ after the installer, `MyApp.cdx.json` and `MyApp.spdx.json`, and their paths are
 names the payload that the installer was built from and the tool describes that folder; the SBOM then says in its
 creation context that its hashes are **fallback evidence**, not verified against the installed bytes (`SBM3022`).
 `--folder <dir> --msi-payload` describes a payload before the installer is built, to produce SBOMs that the installer
-carries itself (`SBM3023`).
+carries itself (`SBM3023`). `--subject-license`, `--subject-purl` and `--subject-url` give the subject of an installer
+its license, package URL and home page, as for a folder (see *The Subject of a Folder or an Installer*).
 
 # Checking an SBOM
 
@@ -2991,7 +3030,8 @@ source format when the data matters, or to accept the loss.
   built; it is expected when a decoration supplies all the content.
 - **SBM3009** (error): the timestamp is invalid. Remedy: use an ISO 8601 date and time in UTC, or whole epoch seconds.
 - **SBM3010** (warning): the package does not declare a license. Remedy: declare one in the project
-  (`PackageLicenseExpression`) or set it with a decoration override on the subject.
+  (`PackageLicenseExpression`) or set it with a decoration override on the subject; for a folder or an installer pass
+  `--subject-license`.
 - **SBM3011** (error): the namespace base is invalid (`generate --namespace-base`, `SbomMarkNamespaceBaseUri`,
   `SbomGenerationOptions.NamespaceBase`, `extract --namespace-base` or `SbomExtractOptions.NamespaceBase`).
   Remedy: use an absolute `http` or `https` URI without a query or a fragment.
@@ -3094,6 +3134,10 @@ source format when the data matters, or to accept the loss.
   after all the detectors and decorations have run.
   The upstream SBOM asserts them and nothing proves that they are not delivered. Remedy: none; a decoration can state
   their data, and `SBM7308` reports what is still missing.
+- **SBM3051** (error): the subject license, package URL or home page of a folder or an installer is not valid:
+  `--subject-license` is not an SPDX license expression (`NOASSERTION` and `NONE` are not), `--subject-purl` is not a
+  package URL, or `--subject-url` is not an absolute `http` or `https` URL. The message names the option and the value.
+  Remedy: fix the value; nothing is generated.
 
 ## Decoration (SBM4xxx)
 

@@ -59,6 +59,12 @@ is generated. This scenario is tested by the test of the same name (decision D68
 **GenerationSubsystem_Folder_BothFormatsRoundTrip**: A publish folder is described and both formats round trip. This
 scenario is tested by `GenerationSubsystem_Folder_BothFormatsRoundTrip`.
 
+**FolderEngine_Generate_SubjectLicenseAndDecorationOverride_DecorationWins**: A folder with `SubjectLicense` MIT, the
+package URL and the home page of a tool wrapper, and a decoration override of the subject that states Apache-2.0 as the
+declared and the concluded license: the document says Apache-2.0 with the provenance of the decoration, keeps the
+package URL and the home page of the options, and reports no SBM3010, SBM3051 or SBM4009 (decision D74). This scenario
+is tested by `FolderEngine_Generate_SubjectLicenseAndDecorationOverride_DecorationWins`.
+
 **FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext**,
 **FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence**,
 **FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence** and

@@ -35,6 +35,10 @@ immutable or init-only data.
 - `PayloadDirectory`: `string?` — a folder of files to describe instead of a package; `SubjectName` and
   `SubjectVersion`: `string?` — the name and the version of the subject of a folder, which are required with it. See
   *Folder generation* in the Generation design.
+- `SubjectLicense`, `SubjectPurl` and `SubjectUrl`: `string?` — the license (an SPDX license expression), the package
+  URL and the home page (an absolute http or https URL) of the subject of a folder or an MSI, which have no nuspec to
+  state them; an invalid value is SBM3051, a decoration override of the license outranks `SubjectLicense`, and a package
+  ignores all three [D74].
 - `InstallerEvidence`: `SbomInstallerEvidence` — what `PayloadDirectory` stands for when it describes a Windows
   Installer (MSI) package: `InstalledBytes` (the administrative image of the MSI, whose file hashes are those of the
   installed bytes), `PayloadFolder` (the payload that is bound into an installer that is not built yet, SBM3023) or

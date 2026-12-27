@@ -58,7 +58,7 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description>3xxx, generation inputs. Thrown: SBM3001 (no assets file bound), SBM3002 (an assets
 ///         file without target frameworks, or a bound target that the file lacks), SBM3007 (the package or folder is
 ///         missing, is not a zip archive, or the subject name and version of a folder are missing), SBM3009 (invalid
-///         timestamp), SBM3011 and SBM3012. Warnings: SBM3003 (a package was not found in the package folders, so its
+///         timestamp), SBM3011, SBM3012 and SBM3051 (an invalid subject license, package URL or home page of a folder). Warnings: SBM3003 (a package was not found in the package folders, so its
 ///         license and supplier are unknown), SBM3004 and SBM3010 (no license), SBM3006 (no supplier), SBM3008 (empty
 ///         folder), SBM3014 (the assets graph does not match the nuspec), SBM3016 and SBM3017 (unattributed binaries,
 ///         unresolved versions), SBM3021 (an untrusted package folder was skipped).</description></item>
@@ -244,7 +244,8 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3009</c> (error, thrown): the timestamp is invalid. Use ISO 8601 or epoch
     ///         seconds.</description></item>
     ///         <item><description><c>SBM3010</c> (warning): the license of the package is not declared. Set it with a
-    ///         decoration override on the subject; the warning is evaluated before the decoration.</description></item>
+    ///         decoration override on the subject, or for a folder or an MSI with
+    ///         <see cref="SbomGenerationOptions.SubjectLicense"/>; the warning is evaluated before the decoration.</description></item>
     ///         <item><description><c>SBM3011</c> (error, thrown): the namespace base is invalid (an absolute http or
     ///         https URI without query or fragment).</description></item>
     ///         <item><description><c>SBM3012</c> (error, thrown): a payload path is unsafe or differs from another only
@@ -366,6 +367,11 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3050</c> (info): components that only the SBOM of a dependency package lists
     ///         (neither the nuspec of the dependency nor the restore graph does) were kept and labeled
     ///         <c>sbommark:delivery=upstream-asserted</c>, counted.</description></item>
+    ///         <item><description><c>SBM3051</c> (error, thrown): the subject license, package URL or home page of a folder
+    ///         is not valid: <see cref="SbomGenerationOptions.SubjectLicense"/> is not an SPDX license expression,
+    ///         <see cref="SbomGenerationOptions.SubjectPurl"/> is not a package URL, or
+    ///         <see cref="SbomGenerationOptions.SubjectUrl"/> is not an absolute http or https URL. The message names
+    ///         the option and the value.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

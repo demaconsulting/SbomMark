@@ -50,11 +50,12 @@ twice.
 
 **Run**: Generates the model.
 
-- *Parameters*: `SbomGenerationOptions options`, with `PayloadDirectory`, `SubjectName` and `SubjectVersion`.
+- *Parameters*: `SbomGenerationOptions options`, with `PayloadDirectory`, `SubjectName` and `SubjectVersion`, and
+  optionally `SubjectLicense`, `SubjectPurl` and `SubjectUrl`.
 - *Returns*: the model and the warnings of the run.
 - *Errors*: `SbomException` with SBM3007 (folder missing, name or version missing, or both a package and a folder),
-  SBM3009 (timestamp), SBM3011 (namespace base) or SBM3012 (paths that differ only by case); `ArgumentException` for an
-  unknown subject kind.
+  SBM3009 (timestamp), SBM3011 (namespace base), SBM3012 (paths that differ only by case) or SBM3051 (a subject
+  license, package URL or home page that is not valid); `ArgumentException` for an unknown subject kind.
 
 The steps are:
 
@@ -65,10 +66,14 @@ The steps are:
    SBM3008. A binary with the extension `.exe`, or none, is also scanned for the marker of a single-file bundle
    (*SingleFileBundle*, decision D45): the host executable carries a signature that is preceded by the offset of the
    bundle header, which is non-zero once the file was bundled.
-3. Create the subject. With installer evidence the diagnostic is SBM3022 for `FallbackFolder` (a warning: the hashes
-   are those of the payload files and not verified against the installed bytes) and SBM3023 for `PayloadFolder`
+3. Create the subject. With installer evidence the diagnostic is SBM3022 for `FallbackFolder` (a warning: the hashes are
+   those of the payload files and not verified against the installed bytes) and SBM3023 for `PayloadFolder`
    (information: the payload that is bound into an installer); `InstalledBytes` adds none. Without a supplier the
-   warning is SBM3006, and the license of a folder, which nothing in it declares, is SBM3010; a decoration states both.
+   warning is SBM3006. The license of a folder, which nothing in it declares, is the `SubjectLicense` of the options
+   when it is given (declared and concluded, first-party, as the license of a package, decision D23) and SBM3010
+   otherwise; a decoration override of the license outranks the option (D51, D74). `SubjectPurl`, when given, replaces
+   the generic purl `pkg:generic/{name}@{version}` and is the key of the subject; `SubjectUrl` is its home page and the
+   fallback of the manufacturer and author URLs (decision D74).
 4. Read each `*.deps.json` file with `DepsFile`; a file that cannot be read is SBM3019. For each library of type
    `package` or `runtimepack` create a NuGet component with its package SHA-512 as the deployable hash; for each project
    other than the application of the deps file create a first-party component with the generic purl
@@ -105,7 +110,9 @@ The steps are:
 #### Error Handling
 
 - Input errors are collected, not thrown one at a time: SBM3007 (folder missing, name or version missing, or both a
-  package and a folder), SBM3009 (timestamp) and SBM3011 (namespace base) are added to the diagnostics, and the engine
+  package and a folder), SBM3009 (timestamp), SBM3011 (namespace base) and SBM3051 (a subject license that is not an
+  SPDX license expression, a subject purl that is not a package URL, a subject URL that is not an absolute http or https
+  URL) are added to the diagnostics, and the engine
   throws one `SbomException` with all of them before it reads any file. SBM3012 (paths that differ only by case) is an
   error that stops the run in the same way.
 - An unknown installer evidence value is a programming error and throws `ArgumentException`.

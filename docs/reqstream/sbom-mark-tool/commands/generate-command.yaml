@@ -369,6 +369,49 @@ sections:
                 tests:
                   - GenerateCommand_Run_FolderWithMissingAssets_ErrorSbm3001
 
+              - id: SbomMarkTool-GenerateCommand-FolderAssetsFrameworks
+                title: >-
+                  The GenerateCommand class shall accept several target frameworks for one assets file of a folder, in
+                  one --assets value (`tfm=net8.0,net10.0`) and in one --assets option each, and read the targets of
+                  all of them.
+                justification: |
+                  A tool that is released as a zip for each framework has one assets file with a target for each of
+                  them, and the issue asks that several frameworks can be passed.
+                tests:
+                  - GenerateCommand_Run_FolderAssetsSeveralFrameworks_BothTargetsRead
+
+              - id: SbomMarkTool-GenerateCommand-FolderSubject
+                title: >-
+                  The GenerateCommand class shall pass `--subject-license`, `--subject-purl` and `--subject-url` of a
+                  folder to the generator, so that the SBOM of the subject has the license, the package URL and the home
+                  page in both formats and passes the NTIA 2021 profile with no finding and no decoration file.
+                justification: |
+                  A product that ships as a folder or a zip has no nuspec and must be able to describe itself on the
+                  command line (decision D74, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_FolderSubjectOptions_WritesCompleteSubject
+                  - GenerateCommand_Run_FolderSubjectOptions_PassNtia2021WithoutFindings
+
+              - id: SbomMarkTool-GenerateCommand-FolderSubjectInvalid
+                title: >-
+                  The GenerateCommand class shall report a subject license, package URL or home page that is not valid
+                  with the error SBM3051, exit with code 1 and write nothing.
+                justification: |
+                  A value that cannot be written to the SBOM must fail the build instead of being dropped (decision
+                  D74).
+                tests:
+                  - GenerateCommand_Run_FolderInvalidSubjectOption_ErrorSbm3051
+
+              - id: SbomMarkTool-GenerateCommand-SubjectOptionsRejected
+                title: >-
+                  The GenerateCommand class shall reject `--subject-license`, `--subject-purl` and `--subject-url`
+                  with `--nupkg` as options that apply only with --folder or --msi.
+                justification: |
+                  A package takes its license, package URL and home page from its nuspec, so an option that would be
+                  ignored must fail loudly (decision D74).
+                tests:
+                  - GenerateCommand_Run_NupkgWithSubjectOptions_Rejected
+
               - id: SbomMarkTool-GenerateCommand-FolderSingleFileBundle
                 title: >-
                   The GenerateCommand class shall report a single-file bundle that is described without --assets with
@@ -389,6 +432,15 @@ sections:
                 tests:
                   - GenerateCommand_Run_MsiWithAssets_AddsRestoreGraph
                   - windows@GenerateCommand_Run_MsiAdministrativeImageWithAssets_ListsRestoreGraph
+
+              - id: SbomMarkTool-GenerateCommand-MsiSubject
+                title: >-
+                  The GenerateCommand class shall accept `--subject-license`, `--subject-purl` and `--subject-url` with
+                  --msi and give the SBOM of the installer the license and the package URL that they state.
+                justification: |
+                  An installer that ships as a product describes itself the same way as a folder (decision D74).
+                tests:
+                  - GenerateCommand_Run_MsiSubjectOptions_Accepted
               - id: SbomMarkTool-GenerateCommand-FolderMissing
                 title: >-
                   The GenerateCommand class shall report a folder that does not exist with its code and exit with

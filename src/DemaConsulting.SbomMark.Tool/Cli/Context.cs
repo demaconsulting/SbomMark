@@ -344,7 +344,7 @@ internal sealed class Context : IDisposable
                         "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",
                         "--report-group", "--report-dependencies", "--notices-depth",
-                        "--folder", "--subject-name", "--subject-version", "--msi", "--fallback-folder",
+                        "--folder", "--subject-name", "--subject-version", "--subject-license", "--subject-purl", "--subject-url", "--msi", "--fallback-folder",
                         "--packages-config", "--packages-dir", "--input-sbom", "--variable-file", "--conclude-license",
                         "--project-license", "--upstream-conformance"
                     },
