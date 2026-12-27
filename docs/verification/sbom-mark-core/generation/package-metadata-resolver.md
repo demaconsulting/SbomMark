@@ -24,8 +24,15 @@ N/A - standard test environment. The package cache is created in a temporary fol
 - The `include` and `exclude` of a nuspec dependency decide whether a compile, runtime or native asset flows to the
   consumer: the NuGet default exclude of Build and Analyzers does not make a dependency build-only, and a package that
   two groups list flows when any group says so (decision D69).
+- The package types of a nuspec are read as trimmed names, each once without regard to case, and only the package type
+  `DotnetTool`, in any letter case, makes a package a .NET tool (decision D76).
 
 #### Test Scenarios
+
+**NuspecInfo_Parse_PackageTypes_ReadsNames**: A nuspec without package types, with an empty element, with one or
+several package types (a name with blanks, a repeated name in another letter case, an entry without a name, a version
+attribute) and with the types `Dependency`, `Template` or `MSBuildSdk` gives the expected names, and only `DotnetTool`
+(in any letter case) makes `IsDotnetTool` true. This scenario is tested by the test of the same name (a theory).
 
 **PackageMetadataResolver_Resolve_CachedPackage_ReadsNuspecAndSource**: A package `Some.Pkg` from a private feed is
 resolved; its nuspec authors are `Someone`, it is not from nuget.org, a library with another path resolves to null, the

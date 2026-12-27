@@ -181,6 +181,21 @@ sections:
               - DependencyClassifier_Classify_ExcludedPackages_LeavesNamedBuildOnlyPackagesOut
               - DependencyClassifier_Classify_ExcludeImplicitPackages_LeavesOutTheImplicitClosure
 
+          - id: SbomMarkCore-Generation-DotnetToolKind
+            title: >-
+              The Generation subsystem shall read the package types of the nuspec of a package and, when the caller
+              names no kind, describe the subject as an application when the package type DotnetTool is declared, in any
+              letter case, and as a library otherwise, and shall let a kind that the caller names win.
+            justification: |
+              The nuspec of a tool that was packed without PackAsTool is the only evidence that the package is an
+              application (decision D76, see the Design Decisions document).
+            children:
+              - SbomMarkCore-GenerationEngine-SubjectKind
+              - SbomMarkCore-PackageMetadataResolver-PackageTypes
+            tests:
+              - GenerationEngine_Run_DotnetToolPackageType_SubjectIsApplication
+              - GenerationEngine_Run_NoDotnetToolPackageType_SubjectStaysLibrary
+
           - id: SbomMarkCore-Generation-ProjectReferences
             title: >-
               The Generation subsystem shall classify each project reference as a package dependency, a bundled

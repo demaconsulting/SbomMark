@@ -95,10 +95,11 @@ which record no license or supplier (the topic `folder` sets the subject). `--as
 the project that the folder was published from (a single-file publish needs it for its dependencies, `SBM3043`).
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder.
 
-**Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
+**Installers.** `--msi <file>` describes a Windows Installer package (topic `msi`).
 
 **Subject.** `--kind` (library, application, framework, container, file, or other), `--supplier`, `--author`,
-`--author-url`, `--author-email` and `--manufacturer-url` describe the package; the nuspec gives the defaults.
+`--author-url`, `--author-email` and `--manufacturer-url` describe the package; the nuspec gives the defaults
+(`DotnetTool` package: application).
 
 **Dependencies.** `--published-project <id>[=<version>]` (repeatable) names the projects published in the same
 release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and

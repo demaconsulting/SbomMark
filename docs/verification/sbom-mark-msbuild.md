@@ -502,6 +502,25 @@ implicit packages out without source files and keeps them with one, because the 
 This scenario is tested by the test of the same name (a theory). The package tests run against the packed extension
 (`build.ps1` packs it into `test/packages` first); a run that skips them is no evidence.
 
+**SbomMarkMsbuild_Pack_NuspecDotnetTool_SubjectIsApplicationWithoutProperty**: The `NativeTool` fixture, whose nuspec
+declares the package type `DotnetTool` and whose project sets no `SbomMarkSubjectKind`, is really packed with the packed
+extension and `-p:SbomMarkConformance=ntia-2021`. The subject is CycloneDX type `application` and SPDX
+`primaryPackagePurpose` `APPLICATION`, the settings file has no `--kind` line, the subject records no `DotnetTool`
+property, and the pack output has no SBM70xx finding. This scenario is tested by the test of the same name (decision
+D76).
+
+**SbomMarkMsbuild_Pack_NuspecDotnetToolWithExplicitKind_ExplicitWins**: The same pack with
+`-p:SbomMarkSubjectKind=library` gives CycloneDX `library` and SPDX `LIBRARY`. This scenario is tested by the test of
+the same name.
+
+**SbomMarkMsbuild_Pack_NuspecWithoutDotnetTool_SubjectStaysLibrary**: The same project with another package type in the
+nuspec gives `library` and `LIBRARY`. This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_KindOfOrdinaryProjects_Unchanged**: The `Direct` fixture (a library) is packed and the subject is
+`library` with no `--kind` in the settings file, so its SBOM does not change; the `Tool` fixture (`PackAsTool`) is an
+`application` and its settings file still names the kind. This scenario is tested by the test of the same name (a
+theory).
+
 **SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance**: The `Direct` fixture gets an
 `SbomMarkConclude` item for the SbomMark package (the one component of its graph) through a `Directory.Build.props`,
 with the license `Apache-2.0` and a reason with `;`, `&` and `%`, once without and once with the resolved version. The

@@ -413,6 +413,13 @@ formats, the build tool that the project references itself stays, and one SBM301
 This scenario is tested by `SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages`
 (decision D75).
 
+**SbomMarkCore_Generate_DotnetToolPackageType_SubjectIsApplication**: A package whose nuspec declares the package type
+`DotnetTool` is generated with no kind, with the kind `library`, and beside a package without the package type, and each
+document is written in both formats: the tool is CycloneDX type `application` and SPDX `primaryPackagePurpose`
+`APPLICATION`, the explicit `library` wins and gives `library` and `LIBRARY`, and the package without the package type
+is a library in both formats. This scenario is tested by
+`SbomMarkCore_Generate_DotnetToolPackageType_SubjectIsApplication` (decision D76).
+
 **SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion**: A packable project reference is a
 NuGet dependency with the version that was built. This scenario is tested by
 `SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion`.

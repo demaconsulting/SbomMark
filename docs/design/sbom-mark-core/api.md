@@ -113,7 +113,7 @@ public sealed class SbomGenerationOptions                                       
     public string? SubjectPurl { get; init; }             // folder or MSI: replaces pkg:generic [D74]
     public string? SubjectUrl { get; init; }              // folder or MSI: home page, absolute http or https [D74]
     public SbomInstallerEvidence InstallerEvidence { get; init; } // PR 10: the folder stands for an MSI [D8, D30]
-    public string? SubjectKind { get; init; }             // "library" (default), "application", "framework", ...
+    public string? SubjectKind { get; init; }             // "library" (default; "application" for a DotnetTool package), "application", "framework", ...
     public string? ExpectedName { get; init; }            // cross-checked against the nuspec only, SBM5003 [D10]
     public string? ExpectedVersion { get; init; }         // cross-checked against the nuspec only, SBM5003 [D10]
     public string? Supplier { get; init; }

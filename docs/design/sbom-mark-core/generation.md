@@ -60,7 +60,8 @@ temporary folder (see *Generation Verification*).
     name and version of its subject (see *Folder generation*);
   - `SubjectLicense`, `SubjectPurl` and `SubjectUrl`: the license, package URL and home page of the subject of a folder
     or an MSI [D74];
-  - `SubjectKind`: the kind of the subject as a string (`library` by default);
+  - `SubjectKind`: the kind of the subject as a string (`library` by default; `application` for a package whose nuspec
+    declares the package type `DotnetTool`; a value that is set always wins) [D76];
   - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: the supplier and the BSI SBOM creator and
     subject creator values;
   - `Assets`: a list of `SbomAssetsBinding` (an assets file, its target frameworks, an optional runtime identifier and

@@ -52,6 +52,10 @@
     <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == '' and '$(UsingMicrosoftNETSdk)' != 'true' and '$(ConfigurationType)' == 'Application'">application</SbomMarkSubjectKind>
     <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == '' and '$(UsingMicrosoftNETSdk)' != 'true' and ('$(ConfigurationType)' == 'DynamicLibrary' or '$(ConfigurationType)' == 'StaticLibrary')">library</SbomMarkSubjectKind>
     <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == '' and ('$(PackAsTool)' == 'true' or '$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">application</SbomMarkSubjectKind>
+    <!-- When no kind is left here, the library below is only a fallback for the targets of folders and installers. The
+         pack target passes no kind then (see _SbomMarkPackKind), so that the nuspec decides: the package type DotnetTool
+         makes the package an application. -->
+    <_SbomMarkKindIsFallback Condition="'$(SbomMarkSubjectKind)' == ''">true</_SbomMarkKindIsFallback>
     <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == ''">library</SbomMarkSubjectKind>
     <SbomMarkRandomIdentity Condition="'$(SbomMarkRandomIdentity)' == ''">false</SbomMarkRandomIdentity>
     <SbomMarkConcludeFromDeclared Condition="'$(SbomMarkConcludeFromDeclared)' == ''">false</SbomMarkConcludeFromDeclared>
@@ -316,6 +320,8 @@
     <PropertyGroup>
       <_SbomMarkExcludeImplicit>$(SbomMarkExcludeImplicitPackages)</_SbomMarkExcludeImplicit>
       <_SbomMarkExcludeImplicit Condition="'$(_SbomMarkExcludeImplicit)' == '' and '$(NuspecFile)' != '' and '@(_SbomMarkSourceItem)' == ''">true</_SbomMarkExcludeImplicit>
+      <_SbomMarkPackKind>$(SbomMarkSubjectKind)</_SbomMarkPackKind>
+      <_SbomMarkPackKind Condition="'$(_SbomMarkKindIsFallback)' == 'true' and '$(SbomMarkSubjectKind)' == 'library'"></_SbomMarkPackKind>
     </PropertyGroup>
 
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
@@ -326,7 +332,7 @@
                            AuthorUrl="$(SbomMarkAuthorUrl)"
                            AuthorEmail="$(SbomMarkAuthorEmail)"
                            ManufacturerUrl="$(SbomMarkManufacturerUrl)"
-                           SubjectKind="$(SbomMarkSubjectKind)"
+                           SubjectKind="$(_SbomMarkPackKind)"
                            Timestamp="$(SbomMarkTimestamp)"
                            DeterministicTimestamp="$(DeterministicTimestamp)"
                            NamespaceBase="$(SbomMarkNamespaceBaseUri)"

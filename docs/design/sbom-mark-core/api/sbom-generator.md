@@ -47,8 +47,11 @@ immutable or init-only data.
   an MSI [D8] and labels the evidence in its creation context.
 - `ExpectedName` and `ExpectedVersion`: `string?` — the identity that the caller expects; they are cross-checked against
   the nuspec only (a different value gives SBM5003) and the nuspec wins [D10].
-- `SubjectKind`: `string?` — `library` (the default), `application`, `framework`, `container`, `file` or `other`, in any
-  letter case. It is a string because the neutral component kind is internal; the enumeration `SbomComponentKind` of
+- `SubjectKind`: `string?` — `library` (the default for a package whose nuspec does not declare the package type
+  `DotnetTool`; the nuspec of such a tool makes it `application`, decision D76), `application`, `framework`,
+  `container`, `file` or `other`, in any
+  letter case; a value that is set always wins. It is a string because the neutral component kind is internal; the
+  enumeration `SbomComponentKind` of
   the design sketch is not added.
 - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: `string?` — the supplier of the subject and the
   BSI SBOM creator and subject creator values; each defaults from the nuspec as the Generation design describes.

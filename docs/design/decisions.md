@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D75. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D76. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -27,7 +27,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D75, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D76, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -288,6 +288,12 @@ The summary lists every decision, D1 to D75, in order, each with the status that
   (on by default for a project with a `NuspecFile` and no source file) and `generate --exclude-implicit-packages` leave
   out the implicit framework packages; only a package that does not ship is left out, a named package that ships is
   kept with the warning SBM3052, and the SBOM is unchanged when neither is used (refines D6).
+- **D76** (**Accepted (orchestrator, owner-delegated)**, 2026-12-26; GitHub issue #77): The kind of the subject of a
+  package follows its nuspec when the caller names none: a nuspec that declares the package type `DotnetTool` makes the
+  subject an `application`, otherwise it stays a `library`; a kind that the caller or the project names (`--kind`,
+  `SbomMarkSubjectKind`, or the kind that the project's `PackAsTool` or output type gives) always wins. The pack target
+  of the MSBuild extension passes the kind through the internal property `_SbomMarkPackKind`, which is empty when the
+  project has no kind, so the SBOM of every project that does not declare the package type is unchanged (refines D10).
 
 ## Decisions
 
@@ -3602,6 +3608,48 @@ The summary lists every decision, D1 to D75, in order, each with the status that
   unchanged. A project that has no source file and a `NuspecFile` but wants the implicit packages in its SBOM sets
   `SbomMarkExcludeImplicitPackages` to `false`.
 - **Not changed**: the classification rules, the decoration schema, and the package SBOM of a project with source.
+
+### D76. The kind of a package subject follows the package type DotnetTool
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-26 (GitHub issue #77). It refines D10 (the identity
+  and kind of the subject come from the produced nuspec). It adds no option, no property for the project to set, no
+  diagnostic and no public API, and changes the SBOM of a package only when its nuspec declares the package type.
+- **Context**: A .NET tool that is packed from a `.nuspec` (a repackaged tool) declares itself a tool through
+  `<packageTypes><packageType name="DotnetTool" /></packageTypes>` and has no `PackAsTool` property. The MSBuild
+  extension inferred the kind `application` only from `PackAsTool` or an executable output type, so such a package got
+  CycloneDX type `library` and SPDX `primaryPackagePurpose` `LIBRARY`. The workaround was
+  `SbomMarkSubjectKind=application`. The extension also always wrote a kind (`library` as the last fallback), so the
+  engine could not tell an explicit `library` from no kind at all.
+- **Decision**:
+  1. **Rule.** The kind of a package subject is the kind that the caller names; else `application` when the nuspec of
+     the produced package declares the package type `DotnetTool` (the name is compared without regard to letter case);
+     else `library`. The engine reads the package types as `NuspecInfo.PackageTypes` (the `name` of each `packageType`
+     in `metadata/packageTypes`, trimmed, each once) and decides after the payload is read. An unknown explicit kind is
+     still an argument error before any input is read.
+  2. **Explicit wins.** `--kind`, `SbomGenerationOptions.SubjectKind` and `SbomMarkSubjectKind` outrank the package
+     type, so a tool that wants `library` keeps it. A blank value names no kind.
+  3. **No record.** The inference leaves no property in the SBOM: the kind is the fact, and the nuspec in the package
+     is the evidence.
+  4. **MSBuild.** The pack target passes `SubjectKind="$(_SbomMarkPackKind)"`. The property is evaluated in
+     `_SbomMarkPrepare` and holds `SbomMarkSubjectKind`, except that it is empty when the kind is only the `library`
+     fallback that the targets file sets when the project body and its defaults (`ConfigurationType`, `PackAsTool` and
+     the output type) leave no kind (the internal marker `_SbomMarkKindIsFallback`). An ordinary library project then
+     passes no `--kind`; the engine default for a package is `library`, so its SBOM is byte-identical. The fallback of
+     `SbomMarkSubjectKind` stays for the packages.config target, whose subject is a folder (a folder is an application
+     by default, so removing the fallback would change it), and the installer target has its own property.
+  5. **Where it applies.** Only a package (`--nupkg`) is inferred. A folder and an installer have no nuspec; their
+     defaults are unchanged.
+- **Alternatives considered**: a new property `SbomMarkInferKind` (rejected: the issue asks for no extra property, and a
+  tool that declares `DotnetTool` is an application); a property in the SBOM that records the inference (rejected: see
+  3); removing the `library` fallback of `SbomMarkSubjectKind` (rejected: it changes the kind of folder and installer
+  SBOMs, and a project that reads the property would see it unset); reading the package type of a dependency (rejected:
+  it describes the dependency, not the subject).
+- **Consequences**: A nuspec-packed `DotnetTool` gets an application subject without a property of the project. A
+  package without the package type, and every other call, is unchanged. A project that sets `SbomMarkSubjectKind` to
+  `library` in a file that is imported after the SbomMark targets, on a nuspec that declares `DotnetTool`, is not told
+  from the fallback; set it in the project body or on the command line.
+- **Not changed**: the kind of a folder or an installer subject, the kinds that the caller can name, and the decoration
+  `kind` override of a component.
 
 ## Review Disposition
 

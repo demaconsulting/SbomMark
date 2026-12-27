@@ -109,7 +109,9 @@ internal sealed class GenerationEngine
     /// </summary>
     private void Execute()
     {
-        var kind = ParseKind(_options.SubjectKind);
+        // An explicit kind is validated first (an unknown kind fails before any input is read); without one the kind
+        // follows the package type of the nuspec, which is known after the payload is read (decision D76)
+        var explicitKind = string.IsNullOrWhiteSpace(_options.SubjectKind) ? (ComponentKind?)null : ParseKind(_options.SubjectKind);
         var detectors = DetectorSelection.Select(_options, _diagnostics);
         var restoreGraph = detectors.Any(d => d is AssetsDetector);
         var timestamp = ValidateInputs(restoreGraph);
@@ -129,6 +131,7 @@ internal sealed class GenerationEngine
         ThrowIfErrors();
         var nuspec = _payload.Nuspec!;
         CrossCheckIdentity(nuspec);
+        var kind = explicitKind ?? (nuspec.IsDotnetTool ? ComponentKind.Application : ComponentKind.Library);
 
         // Detectors: the restore graph and package metadata, and the evidence of the plugins (decision D31); the
         // detectors that merge into the model run after the classification

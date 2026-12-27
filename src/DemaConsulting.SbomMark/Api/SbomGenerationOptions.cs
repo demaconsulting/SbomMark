@@ -153,9 +153,10 @@ public sealed class SbomGenerationOptions
     public string? ExpectedVersion { get; init; }
 
     /// <summary>
-    ///     Gets the kind of the subject: <c>library</c> (the default for a package; <c>application</c> for a folder),
+    ///     Gets the kind of the subject: <c>library</c> (the default for a package, except <c>application</c> for a
+    ///     package whose nuspec declares the <c>DotnetTool</c> package type; <c>application</c> for a folder),
     ///     <c>application</c>, <c>framework</c>,
-    ///     <c>container</c>, <c>file</c> or <c>other</c>, in any letter case.
+    ///     <c>container</c>, <c>file</c> or <c>other</c>, in any letter case. A value that is set always wins.
     /// </summary>
     public string? SubjectKind { get; init; }
 

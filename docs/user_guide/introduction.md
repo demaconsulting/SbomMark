@@ -148,7 +148,8 @@ after the package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A packa
 file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
-- `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
+- `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package;
+  without `--kind` the package is an application when its nuspec declares the package type `DotnetTool`, else a library
 - `--subject-license`, `--subject-purl` and `--subject-url` describe the subject of a folder or an installer, which
   has no nuspec (see *SBOMs of a Folder*); with `--nupkg` they are an argument error
 - `--published-project <id>[=<version>]` (repeatable) names projects that are published as packages in the same release;
@@ -826,6 +827,21 @@ you reference yourself (the SbomMark package, for example) stay, and the SBOM of
 change. Set `SbomMarkExcludeImplicitPackages` to `true` or `false` to decide for yourself, and name other packages with
 `SbomMarkExcludePackage` items (`--exclude-package` on the command line).
 
+**A .NET tool packed from a nuspec.** A nuspec that declares the package type `DotnetTool` makes the subject of the
+SBOM an application (CycloneDX type `application`, SPDX `primaryPackagePurpose` `APPLICATION`), with no property in
+the project. Set `SbomMarkSubjectKind` (or pass `--kind`) to name another kind; a kind that you name always wins:
+
+```xml
+<package>
+  <metadata>
+    <id>Contoso.RepackagedTool</id>
+    <packageTypes>
+      <packageType name="DotnetTool" />
+    </packageTypes>
+  </metadata>
+</package>
+```
+
 ## Declaring the Toolchain Once
 
 A compiler or a packager is not a dependency that any file lists, and the build tools of a dependency do not flow to
@@ -1233,7 +1249,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail` (default: supplier, project URL, none): the SBOM creator
   (BSI TR-03183-2)
 - `SbomMarkManufacturerUrl` (default: project URL, else repository URL): the manufacturer URL of the package
-- `SbomMarkSubjectKind` (default: `application` for tools and executables, else `library`): the kind of the package
+- `SbomMarkSubjectKind` (default: `application` for tools and executables and for a nuspec with the package type
+  `DotnetTool`, else `library`): the kind of the package; a value that you set always wins
 - `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release, each
   optionally `id=version`; a bundled one has the version of the package unless the entry names another
 - `SbomMarkKeepPackageOnError` (default: `false`): by default a pack whose SbomMark task failed (an error, also a

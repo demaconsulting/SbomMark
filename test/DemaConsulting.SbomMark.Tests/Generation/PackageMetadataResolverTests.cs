@@ -263,4 +263,34 @@ public class PackageMetadataResolverTests
         Assert.Equal("1.0.0", flat.Range);
         Assert.True(flat.FlowsToConsumer);
     }
+
+    /// <summary>
+    ///     Proves that the package types of a nuspec are read as trimmed names, each once without regard to case in file
+    ///     order, that a nuspec without package types or with an empty entry has none, and that only the
+    ///     <c>DotnetTool</c> package type, in any letter case, makes the package a tool.
+    /// </summary>
+    /// <param name="packageTypes">The <c>packageTypes</c> element as XML text, or an empty string for none.</param>
+    /// <param name="expected">The expected names.</param>
+    /// <param name="isTool">Whether the package is a .NET tool.</param>
+    [Theory]
+    [InlineData("", new string[0], false)]
+    [InlineData("<packageTypes />", new string[0], false)]
+    [InlineData("<packageTypes><packageType name=\"DotnetTool\" /></packageTypes>", new[] { "DotnetTool" }, true)]
+    [InlineData("<packageTypes><packageType name=\" dotnetTool \" /></packageTypes>", new[] { "dotnetTool" }, true)]
+    [InlineData("<packageTypes><packageType name=\"Template\" /><packageType name=\"DotnetTool\" version=\"1.0\" /><packageType name=\"TEMPLATE\" /></packageTypes>", new[] { "Template", "DotnetTool" }, true)]
+    [InlineData("<packageTypes><packageType name=\"Template\" /><packageType /><packageType name=\"  \" /></packageTypes>", new[] { "Template" }, false)]
+    [InlineData("<packageTypes><packageType name=\"MSBuildSdk\" /></packageTypes>", new[] { "MSBuildSdk" }, false)]
+    public void NuspecInfo_Parse_PackageTypes_ReadsNames(string packageTypes, string[] expected, bool isTool)
+    {
+        // Arrange
+        var xml = $"<package><metadata><id>A</id><version>1.0.0</version>{packageTypes}</metadata></package>";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+
+        // Act
+        var nuspec = NuspecInfo.Parse(stream);
+
+        // Assert
+        Assert.Equal(expected, nuspec.PackageTypes);
+        Assert.Equal(isTool, nuspec.IsDotnetTool);
+    }
 }

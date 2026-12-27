@@ -183,6 +183,113 @@ public class NativeToolTests
     }
 
     /// <summary>
+    ///     Proves decision D76: a nuspec that declares the <c>DotnetTool</c> package type makes the packed package an
+    ///     application without any property of the project: CycloneDX type <c>application</c>, SPDX
+    ///     <c>primaryPackagePurpose</c> <c>APPLICATION</c>, no property that records the inference, no <c>--kind</c> in the
+    ///     settings, and no NTIA finding on the pack output.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NuspecDotnetTool_SubjectIsApplicationWithoutProperty()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+
+        // Act
+        var result = workspace.Pack("SampleNativeTool.csproj", FixedTimestamp, "-p:SbomMarkConformance=ntia-2021").Succeeded();
+
+        // Assert: the subject is an application in both formats
+        var package = workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        Assert.Equal("application", SbomJson.Text(SbomJson.Subject(cyclonedx), "type"));
+        Assert.Equal("APPLICATION", SpdxPurpose(package));
+
+        // Assert: the project set no kind, so the tool was not given one, and the SBOM records no inference
+        var settings = File.ReadAllLines(Assert.Single(Directory.GetFiles(workspace.PathOf("obj"), "settings.rsp", SearchOption.AllDirectories)));
+        Assert.DoesNotContain(settings, line => line == "--kind");
+        Assert.DoesNotContain("DotnetTool", SbomJson.Subject(cyclonedx).GetRawText(), StringComparison.Ordinal);
+
+        // Assert: the application subject has no NTIA 2021 finding
+        Assert.DoesNotContain("SBM70", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a kind that the project sets wins over the package type of the nuspec.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NuspecDotnetToolWithExplicitKind_ExplicitWins()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+
+        // Act
+        workspace.Pack("SampleNativeTool.csproj", FixedTimestamp, "-p:SbomMarkSubjectKind=library").Succeeded();
+
+        // Assert
+        var package = workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        Assert.Equal("library", SbomJson.Text(SbomJson.Subject(cyclonedx), "type"));
+        Assert.Equal("LIBRARY", SpdxPurpose(package));
+    }
+
+    /// <summary>
+    ///     Proves that a nuspec without the <c>DotnetTool</c> package type leaves the subject a library.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NuspecWithoutDotnetTool_SubjectStaysLibrary()
+    {
+        // Arrange: the same project and nuspec without the package type
+        using var workspace = PackageTestHarness.Prepare("NativeTool");
+        var nuspec = workspace.PathOf("SampleNativeTool.nuspec");
+        File.WriteAllText(
+            nuspec,
+            File.ReadAllText(nuspec).Replace("<packageType name=\"DotnetTool\" />", "<packageType name=\"Dependency\" />", StringComparison.Ordinal));
+
+        // Act
+        workspace.Pack("SampleNativeTool.csproj", FixedTimestamp).Succeeded();
+
+        // Assert
+        var package = workspace.OnlyPackage("Sample.NativeTool.1.2.3.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        Assert.Equal("library", SbomJson.Text(SbomJson.Subject(cyclonedx), "type"));
+        Assert.Equal("LIBRARY", SpdxPurpose(package));
+    }
+
+    /// <summary>
+    ///     Proves that the pack target no longer passes the library fallback as a kind, so the SBOM of an ordinary library
+    ///     project does not change (a library), and that a project that is a tool or an executable still passes
+    ///     <c>application</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("Direct", "SampleLib.csproj", "SampleLib.*.nupkg", "library")]
+    [InlineData("Tool", "SampleTool.csproj", "SampleTool.*.nupkg", "application")]
+    public void SbomMarkMsbuild_Pack_KindOfOrdinaryProjects_Unchanged(string fixture, string project, string package, string expected)
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare(fixture);
+
+        // Act
+        workspace.Pack(project, FixedTimestamp).Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage(package));
+        Assert.Equal(expected, SbomJson.Text(SbomJson.Subject(cyclonedx), "type"));
+        var settings = File.ReadAllLines(Assert.Single(Directory.GetFiles(workspace.PathOf("obj"), "settings.rsp", SearchOption.AllDirectories)));
+        Assert.Equal(expected == "application", settings.Contains("--kind"));
+    }
+
+    /// <summary>
+    ///     Reads the primary package purpose of the subject from the embedded SPDX SBOM of a package.
+    /// </summary>
+    /// <param name="package">The package path.</param>
+    /// <returns>The purpose of the package that is named like the subject.</returns>
+    private static string? SpdxPurpose(string package)
+    {
+        using var spdx = System.Text.Json.JsonDocument.Parse(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry));
+        var subject = spdx.RootElement.GetProperty("packages").EnumerateArray().First(p => SbomJson.Text(p, "name") == "Sample.NativeTool");
+        return SbomJson.Text(subject, "primaryPackagePurpose");
+    }
+
+    /// <summary>
     ///     Lists the names of the components of an SBOM other than the subject.
     /// </summary>
     /// <param name="cyclonedx">The CycloneDX document.</param>

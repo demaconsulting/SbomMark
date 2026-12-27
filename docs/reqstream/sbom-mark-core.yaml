@@ -353,6 +353,20 @@ sections:
         tests:
           - SbomMarkCore_Generate_ExcludeImplicitPackages_PackOnlyProjectHasNoImplicitPackages
 
+      - id: SbomMarkCore-System-DotnetToolKind
+        title: >-
+          The library shall describe the subject of a package whose nuspec declares the package type DotnetTool as an
+          application, with no option and no extra property, shall let a kind that the caller names win, and shall leave
+          the kind of every other package a library.
+        tags: [system]
+        justification: |
+          A .NET tool that is packed from a nuspec is an application, and the nuspec says so; the workaround is a
+          property that every such project must know (decision D76, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Generation-DotnetToolKind
+        tests:
+          - SbomMarkCore_Generate_DotnetToolPackageType_SubjectIsApplication
+
       - id: SbomMarkCore-System-ProjectReferences
         title: >-
           The library shall list a packable project reference that becomes a package dependency as a NuGet dependency

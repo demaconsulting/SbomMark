@@ -294,7 +294,11 @@ dependency of the consumer's package (decision D62).
   project URL of the nuspec, then its repository URL; none (decision D22).
 - `SbomMarkManufacturerUrl`: the BSI creator of the subject; defaults to the project URL of the nuspec, then its
   repository URL.
-- `SbomMarkSubjectKind`: `application` for `PackAsTool` or an executable, otherwise `library`.
+- `SbomMarkSubjectKind`: `application` for `PackAsTool` or an executable, otherwise `library`. The pack target passes
+  the kind through the internal property `_SbomMarkPackKind` (evaluated in `_SbomMarkPrepare`), which is empty when the
+  kind is only the `library` fallback (the marker `_SbomMarkKindIsFallback`), so that the library then decides from the
+  nuspec: a nuspec that declares the package type `DotnetTool` makes the subject an `application` (decision D76). The
+  packages.config target keeps the fallback, because its subject is a folder.
 - `SbomMarkDetectors`: the names of the standard detectors that find the dependencies, separated by semicolons; empty
   (the default) runs every standard detector, which is the behavior without the property. `SbomMarkWriteSettings` passes
   each name as `--detector`, so the setting is part of the settings file and a change regenerates the SBOMs. A name that

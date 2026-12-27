@@ -7,8 +7,12 @@
     <description>A package that repackages a tool and has no managed code of its own.</description>
     <license type="expression">MIT</license>
     <projectUrl>https://example.org/native-tool</projectUrl>
+    <packageTypes>
+      <packageType name="DotnetTool" />
+    </packageTypes>
   </metadata>
   <files>
     <file src="payload/readme.txt" target="tools" />
+    <file src="payload/win-x64/native-tool.exe" target="tools/win-x64" />
   </files>
 </package>

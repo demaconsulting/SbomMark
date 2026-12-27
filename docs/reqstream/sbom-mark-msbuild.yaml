@@ -650,6 +650,24 @@ sections:
           - SbomMarkMsbuild_Pack_ExcludePackageItem_LeavesNamedPackagesOut
           - SbomMarkMsbuild_Pack_MultiTargetNuspecProject_DetectsCodeInTheOuterBuild
 
+      - id: SbomMarkMsbuild-System-DotnetToolKind
+        title: >-
+          SbomMarkMsbuild shall make the subject of a package that a project packs from a nuspec with the package type
+          DotnetTool an application in both SBOM formats without a property of the project, shall let an
+          SbomMarkSubjectKind of the project win, and shall leave the SBOMs of a nuspec without that package type and of
+          the other projects unchanged.
+        tags: [system]
+        justification: |
+          A repackaged tool is packed from a nuspec that declares the package type, and the project has neither
+          PackAsTool nor an executable output. The pack target passes no kind unless the project names one, so the
+          library decides from the nuspec, and an ordinary library project gets the same SBOM as before (decision D76,
+          see the Design Decisions document).
+        tests:
+          - SbomMarkMsbuild_Pack_NuspecDotnetTool_SubjectIsApplicationWithoutProperty
+          - SbomMarkMsbuild_Pack_NuspecDotnetToolWithExplicitKind_ExplicitWins
+          - SbomMarkMsbuild_Pack_NuspecWithoutDotnetTool_SubjectStaysLibrary
+          - SbomMarkMsbuild_Pack_KindOfOrdinaryProjects_Unchanged
+
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-
           SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or

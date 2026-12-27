@@ -189,6 +189,12 @@ option, both framework packages are left out and one SBM3013 names them, the bui
 package has are not mentioned. These scenarios are tested by the tests of the same names (decision D75; the other
 scenarios of the exclusions are in the verification of the *DependencyClassifier* unit).
 
+**GenerationEngine_Run_DotnetToolPackageType_SubjectIsApplication** and
+**GenerationEngine_Run_NoDotnetToolPackageType_SubjectStaysLibrary**: The subject of a package is an application when
+its nuspec declares the package type `DotnetTool` and the caller names no kind, and a library otherwise (decision D76).
+These scenarios are tested by the tests of the same names; the scenarios of the explicit kind and of the reading of the
+package types are in the verification of the *GenerationEngine* and *PackageMetadataResolver* units.
+
 **GenerationSubsystem_PackableReference_BuiltVersionNotRange**: A project reference whose id is in the nuspec
 dependencies is a package dependency with the version that was built, not the range of the nuspec. This scenario is
 tested by `GenerationSubsystem_PackableReference_BuiltVersionNotRange`.

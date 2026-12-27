@@ -577,6 +577,46 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that a package of the package type <c>DotnetTool</c> gets an application subject in both formats with
+    ///     no option and no extra property (CycloneDX <c>application</c>, SPDX <c>APPLICATION</c>), that a kind that the
+    ///     caller names wins, and that the same package without the package type stays a library.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_DotnetToolPackageType_SubjectIsApplication()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        string Pack(string name, string packageTypes) => fixture.WriteNupkg(
+            name + ".1.0.0.nupkg",
+            PackageFixture.Nuspec(name, "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>" + packageTypes),
+            new Dictionary<string, byte[]> { ["tools/readme.txt"] = PackageFixture.Text("a tool") },
+            name + ".nuspec");
+        var tool = Pack("Sample.Tool", "<packageTypes><packageType name=\"DotnetTool\" /></packageTypes>");
+        var plain = Pack("Sample.Lib", string.Empty);
+        static SbomGenerationOptions With(string package, string? kind = null) => new() { PackagePath = package, SubjectKind = kind, Timestamp = Timestamp };
+
+        // Act
+        var inferred = SbomGenerator.Generate(With(tool)).Document;
+        var explicitLibrary = SbomGenerator.Generate(With(tool, "library")).Document;
+        var withoutType = SbomGenerator.Generate(With(plain)).Document;
+
+        // Assert: the inferred application in both formats, with no option and no property that records the inference
+        var cdx = TestSupport.SaveJson(inferred.Model, SbomFormat.CycloneDx).Root;
+        var spdx = TestSupport.SaveJson(inferred.Model, SbomFormat.Spdx).Root;
+        Assert.Equal("application", TestSupport.Text(cdx.GetProperty("metadata").GetProperty("component"), "type"));
+        Assert.Equal("APPLICATION", TestSupport.Text(TestSupport.SpdxPackage(spdx, "Sample.Tool"), "primaryPackagePurpose"));
+
+        // The explicit kind wins, and a package without the package type is a library in both formats a package without the package type is a library in both formats
+        foreach (var (document, type, purpose) in new[] { (explicitLibrary, "library", "LIBRARY"), (withoutType, "library", "LIBRARY") })
+        {
+            var cdxOther = TestSupport.SaveJson(document.Model, SbomFormat.CycloneDx).Root;
+            var spdxOther = TestSupport.SaveJson(document.Model, SbomFormat.Spdx).Root;
+            Assert.Equal(type, TestSupport.Text(cdxOther.GetProperty("metadata").GetProperty("component"), "type"));
+            Assert.Equal(purpose, TestSupport.Text(TestSupport.SpdxPackage(spdxOther, document.Subject!.Name), "primaryPackagePurpose"));
+        }
+    }
+
+    /// <summary>
     ///     Proves that a packable project reference becomes a NuGet dependency with the version actually built.
     /// </summary>
     [Fact]
