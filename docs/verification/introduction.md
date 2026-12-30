@@ -136,7 +136,7 @@ libraries of the core library) and HelpCards and TestResults (the libraries of t
 `build.ps1 -Validators` writes, including the rejection of negative controls. NJsonSchema is verified by the core
 library schema system tests that use it, which contain negative controls, on every target framework.
 
-The readers of untrusted input are fuzz tested (`Quality-FuzzTesting`). A harness outside the solution
+The readers of untrusted input are fuzz tested (`Quality-FuzzTesting`). A harness
 (`fuzz/DemaConsulting.SbomMark.Fuzz`, see `fuzz/README.md`) drives sixteen targets, each a real code path of the core
 library that reads untrusted input; SharpFuzz instruments the core library, SharpYaml and FileScope, and libFuzzer
 mutates the inputs. A target treats any exception that the API does not document, and any internal error SBM9001, as a

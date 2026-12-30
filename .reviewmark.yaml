@@ -1581,7 +1581,7 @@ reviews:
       - "docs/design/ots/tools/libfuzzer.md"
       - "docs/verification/ots/tools/libfuzzer.md"
 
-  # The fuzz harness is test code outside the solution, so it has its own review-set
+  # The fuzz harness is test code that the normal build only compiles, so it has its own review-set
   - id: SbomMarkCore-FuzzHarness
     title: Review that the Fuzz Harness Drives the Real Code Paths and Treats Escapes as Crashes
     context:

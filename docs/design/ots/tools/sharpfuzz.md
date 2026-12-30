@@ -22,15 +22,16 @@ that crash, hang, or exhaust the memory of SbomMark.
 
 ### Integration Pattern
 
-The fuzz harness (`fuzz/DemaConsulting.SbomMark.Fuzz`) is an executable outside `SbomMark.slnx` and outside the project
-roots of `build.ps1`, so the build and the test runs never see it. It references the `SharpFuzz` package, pinned to an
-exact version, and the core library project, to which it has access through `InternalsVisibleTo`. The package reference
+The fuzz harness (`fuzz/DemaConsulting.SbomMark.Fuzz`) is an executable that is in `SbomMark.slnx` (so that the one
+Dependabot NuGet entry sees it) but outside the project roots of `build.ps1`, so the test runs never run it. It
+references the `SharpFuzz` package with a plain version, and the core library project, to which it has access through
+`InternalsVisibleTo`. The package reference
 is the only place where SharpFuzz appears in code: the fuzz targets (`fuzz/.../Targets`) are plain functions of a span
 of bytes, so they are also compiled into the core library tests and replayed there without SharpFuzz.
 
-The `sharpfuzz` tool is pinned to the same version in `.config/dotnet-tools.json`, and `fuzz/run-fuzz.ps1` refuses to
-build when the two versions differ. The script publishes the harness, copies the published folder, and instruments the
-copy:
+The `sharpfuzz` tool has the same version in `.config/dotnet-tools.json`, and `fuzz/run-fuzz.ps1` refuses to build when
+the two versions differ; the one Dependabot update stream bumps both in the same pull request. The script
+publishes the harness, copies the published folder, and instruments the copy:
 
 1. Every library is instrumented except the harness assembly itself, `SharpFuzz*.dll`, `dnlib.dll`, and the `System.*`
    assemblies. **The assembly that holds the `LibFuzzer.Run` call must never be instrumented**: doing so crashes the

@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Fuzz harness for SbomMark. This project is deliberately outside SbomMark.slnx and outside the project roots of
-       build.ps1, so the normal build and test runs never see it. Build it with 'pwsh ./fuzz/run-fuzz.ps1 -Mode Build',
-       which always passes -p:TargetFrameworks=net10.0: the SbomMark core library multi-targets net10.0 and net11.0,
-       and the harness needs one framework only. The core library uses C# 15 language features, so the .NET 11 SDK is
+  <!-- Fuzz harness for SbomMark. This project is in SbomMark.slnx (so that the one Dependabot NuGet entry updates it
+       with the rest) but outside the project roots of build.ps1, so the test runs never run it. Build it for
+       fuzzing with 'pwsh ./fuzz/run-fuzz.ps1 -Mode Build', which always passes -p:TargetFrameworks=net10.0: the
+       SbomMark core library multi-targets net10.0 and net11.0, and the harness needs one framework only. The core library uses C# 15 language features, so the .NET 11 SDK is
        required to build it (the .NET 10 runtime runs the harness). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -25,10 +25,9 @@
 
   <!-- Fuzzing Dependencies -->
   <ItemGroup>
-    <!-- SharpFuzz is pinned to an exact version: it must match the pinned sharpfuzz.commandline tool of
-         .config/dotnet-tools.json that instruments the assemblies (run-fuzz.ps1 refuses to run when they differ), and
-         is bumped together with it. Only this executable references it; the code under test and the replay tests do
-         not. -->
+    <!-- SharpFuzz must have the same version as the sharpfuzz.commandline tool of .config/dotnet-tools.json that
+         instruments the assemblies (run-fuzz.ps1 refuses to run when they differ); Dependabot bumps both in one pull
+         request. Only this executable references it; the code under test and the replay tests do not. -->
     <PackageReference Include="SharpFuzz" Version="2.3.0" />
   </ItemGroup>
 

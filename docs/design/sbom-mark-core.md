@@ -263,7 +263,7 @@ integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platfor
   of the framework.
 - **SharpYaml**: used only by the `YamlLoader` unit of Decoration, which reads the decoration file (parsing events with
   marks under the strict profile [D3]) and the license policy file (the bounded node tree) within fixed limits [D71];
-  it is an exact-pin package dependency of the library and listed in the third-party notices.
+  it is a package dependency of the library and listed in the third-party notices.
 - **FileScope** (`DemaConsulting.FileScope`): used by the `ConfinedFiles` unit of the
   Generation subsystem, to confine the reads of untrusted package paths to the package cache folder [D12]. It is a
   package dependency of the library and listed in the third-party notices; no FileScope type is public.

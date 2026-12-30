@@ -130,7 +130,7 @@ The other OTS items listed in Scope above are OTS tools that never ship; they ar
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
-- **fuzz/** - fuzz testing of the readers of untrusted input (test code, outside the solution and the build; see
+- **fuzz/** - fuzz testing of the readers of untrusted input (test code, built but not run by the normal build; see
   `fuzz/README.md`)
   - **DemaConsulting.SbomMark.Fuzz/** - the harness: the fuzz targets (`Targets/`, also compiled into the core library
     tests, which replay the corpora), the seed generator (`Seeds/`) and the entry point

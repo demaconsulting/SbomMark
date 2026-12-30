@@ -32,7 +32,7 @@ before `Context.Create`, and the package builds the catalog only when the first 
 
 The tool project references the package directly, because only a project with its own package
 reference embeds cards; the test project receives the test helpers through its project reference to
-the tool. The package is stable, so the project file pins its exact version; upgrading it requires
+the tool. The package is stable and the project file references a plain (minimum) version; upgrading it requires
 re-running the help tests and a review of this design.
 
 The root topic index prints the header `Help topics (sbommark help <topic>):` followed by one

@@ -1,7 +1,8 @@
 ---
 version: 2
 updates:
-  # Maintain dependencies for NuGet
+  # Maintain dependencies for NuGet. One entry (and one group, so one pull request) covers the solution, which includes
+  # the fuzz harness, and the tools of .config/dotnet-tools.json, so SharpFuzz and sharpfuzz.commandline bump together.
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
@@ -10,20 +11,6 @@ updates:
     open-pull-requests-limit: 10
     groups:
       nuget-dependencies:
-        patterns:
-          - "*"
-
-  # Maintain dependencies for the fuzz harness (outside the solution, so the root entry does not see it). SharpFuzz must
-  # stay at the version of the sharpfuzz.commandline tool of .config/dotnet-tools.json: fuzz/run-fuzz.ps1 refuses to
-  # build when they differ, so bump both together.
-  - package-ecosystem: "nuget"
-    directory: "/fuzz/DemaConsulting.SbomMark.Fuzz"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
-    groups:
-      fuzz-nuget-dependencies:
         patterns:
           - "*"
 
