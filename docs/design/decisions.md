@@ -254,7 +254,8 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   with complete dependencies and no runtime dependency states `DEPENDS_ON NONE` even when tools relate to it, as the
   `complete` composition of CycloneDX does (refines D6 and D20).
 - **D71** (**Accepted (owner)**, 2026-12-19): YAML parsing with SharpYaml. The decoration file and the license policy
-  file are read with SharpYaml (exact pin) instead of YamlDotNet, only through the `YamlLoader` unit, within fixed
+  file are read with SharpYaml (a plain version; an exact pin until 2026-12-30) instead of YamlDotNet, only through the
+  `YamlLoader` unit, within fixed
   bounds: at most 64 levels of nesting, no alias ever expanded in a decoration (the strict profile rejects them from
   the parsing events), at most 100,000 alias-expanded nodes in a license policy (the bounded deserializer, never the
   model loader); text only, positions converted in one place, repeated keys detected by SbomMark, and tags outside the
@@ -3328,8 +3329,10 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   is the YAML library that the organization chose; it takes a nesting limit in its event parser and in its
   deserializer, and an alias expansion limit in its deserializer.
 - **Decision**:
-  1. **One library, one unit.** SharpYaml replaces YamlDotNet as an exact-pin package reference of the core library.
-     Only the `YamlLoader` unit of the Decoration subsystem references it (an architecture test checks the compiled
+  1. **One library, one unit.** SharpYaml replaces YamlDotNet as a package reference of the core library (an exact
+     pin when this decision was accepted; amended 2026-12-30 by the owner's plain-versions decision: a plain, minimum
+     version like the other packages, with the behavior proved by the OTS tests, not by a version check). Only the
+     `YamlLoader` unit of the Decoration subsystem references it (an architecture test checks the compiled
      library); no SharpYaml type leaves the unit, and the license policy of the Conformance subsystem reads its file
      through it.
   2. **Fixed limits, stated in the code.** The nesting limit is 64 levels of mappings and sequences, on the event
@@ -3362,15 +3365,17 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   the library, and the organization chose SharpYaml); reading decorations with the bounded deserializer (rejected: it
   hides aliases and anchors and their positions, and a bounded expansion is weaker than none); an internal exception
   type for the failures (rejected: the static analysis requires exceptions to be public, and a public type would change
-  the public API); a version range instead of an exact pin (rejected: the bounds and the lenient places that SbomMark
-  guards are pinned by tests, and a new version must be reviewed on purpose).
+  the public API); a version range instead of an exact pin (rejected when accepted: the bounds and the lenient places
+  that SbomMark guards are pinned by tests, and a new version must be reviewed on purpose; since the amendment of
+  2026-12-30 the reference is a plain version, and a new release that changes one of them fails those tests).
 - **Consequences**: A decoration or policy file nested deeper than 64 levels is now SBM4001 or SBM7305 with its
   position (before, it was accepted, and a file nested a few thousand levels deep ended the process). A control
   character outside the YAML 1.2 character set, quoted or not, is now SBM4001 or SBM7305 (a NUL was already rejected).
   In a policy, a tag outside the Core schema and aliases that expand beyond 100,000 nodes are now SBM7305. The reason
   text of a YAML syntax error comes from SharpYaml and can differ from before, and SBM7305 messages for YAML errors
   name the line and column. A decoration text given to `SbomDecoration.Parse` that starts with a byte order mark is
-  now read (before, the mark became part of the first key). The exact pin is an exact-version package dependency of
+  now read (before, the mark became part of the first key). The reference (an exact pin until the amendment of
+  2026-12-30, a plain version since) is a package dependency of
   `DemaConsulting.SbomMark`. The YAML 1.1 typing changes of YAML 1.2 (`yes`, `no`, `on`, `off`, octal `010`) do not
   apply: SbomMark reads every value as text.
 - **Not changed**: the strict profile of D3, the JSON Schema of decoration files, the diagnostic codes, and the public
@@ -3487,7 +3492,9 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      name is not read (SBM3019). NuGet never writes either, and no component can be identified from them.
   7. **Package URLs.** A subpath segment that decodes to `.` or `..` is dropped like the plain segments, so the
      canonical text of a package URL parses again to itself (D27).
-  8. **Fuzz testing.** The readers of untrusted input are fuzz tested by a harness outside the solution, a scheduled
+  8. **Fuzz testing.** The readers of untrusted input are fuzz tested by a harness (outside the solution when this
+     decision was accepted; in `SbomMark.slnx` since 2026-12-30, so that the one Dependabot NuGet entry updates it, but
+     outside the project roots of `build.ps1`, so the tests never run it), a scheduled
      workflow, and a replay of every committed seed in the normal test run; every finding is kept as a regression seed
      and a unit test.
   9. **Scope.** The size limits cover the reads from packages and trusted package folders, the restore files, the
