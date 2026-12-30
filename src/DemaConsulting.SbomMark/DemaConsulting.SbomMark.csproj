@@ -106,12 +106,12 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
        stable FileScope release, so a stable SbomMark package can depend on it (NU5104, see ROADMAP.md).
        System.Text.Json, the serializer and the source generator of SbomMark's own CycloneDX and SPDX JSON types
        (decision D29), is part of the framework; no SBOM format library is referenced. SharpYaml (MIT) reads the
-       decoration and license policy YAML through the YamlLoader unit only (decision D71). It is an exact pin: a new
-       version changes parsing behavior, so it is bumped deliberately together with its OTS evidence, and the pin test
-       SharpYaml_Assembly_IsTheReviewedVersion fails on any other version. -->
+       decoration and license policy YAML through the YamlLoader unit only (decision D71). It is a plain (minimum)
+       version like the other packages: the OTS tests in test/OtsSoftwareTests prove the parsing behavior that
+       SbomMark relies on, so a release that changes it fails them. -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
-    <PackageReference Include="SharpYaml" Version="[3.19.1]" />
+    <PackageReference Include="SharpYaml" Version="3.19.1" />
   </ItemGroup>
 
   <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) and the JSON Schema of
@@ -162,7 +162,7 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
   </ItemGroup>
 
   <!-- The Tool and MSBuild projects use only the public API, so no InternalsVisibleTo is granted to them. The fuzz
-       harness (fuzz/DemaConsulting.SbomMark.Fuzz, test only, never shipped and outside the solution) drives the
+       harness (fuzz/DemaConsulting.SbomMark.Fuzz, test only, never shipped) drives the
        internal readers of untrusted input directly, like the tests. -->
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.SbomMark.Tests" />

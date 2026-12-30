@@ -85,7 +85,7 @@
     <ProjectReference Include="..\..\src\DemaConsulting.SbomMark\DemaConsulting.SbomMark.csproj" />
   </ItemGroup>
 
-  <!-- Fuzz Corpus Replay: the targets of the fuzz harness (fuzz/DemaConsulting.SbomMark.Fuzz, outside the solution) are
+  <!-- Fuzz Corpus Replay: the targets of the fuzz harness (fuzz/DemaConsulting.SbomMark.Fuzz) are
        compiled into this assembly from their source files, so the seed corpora are replayed on every test run through
        the same code the fuzzer drives, without a dependency on the fuzzing libraries. The seeds are copied next to the
        tests. -->

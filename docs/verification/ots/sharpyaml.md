@@ -25,15 +25,16 @@ is verified by integration tests that call the library the way the `YamlLoader` 
 with the nesting limit of 64, and `YamlSerializer.Deserialize<YamlElement>` with explicit options (a nesting limit of
 64, an alias expansion limit of 100,000 and the Core schema), never the model loader. The tests in
 `test/OtsSoftwareTests/SharpYamlTests.cs` run on `net10.0` and `net11.0` only, the frameworks of the core library (the
-class compiles to nothing on the `net481` leg of the project), with the same exact version as the core library. They
+class compiles to nothing on the `net481` leg of the project), with the same version as the core library. They
 pin the behaviors that SbomMark relies on or guards against, so that an upgrade that changes one of them fails here
 first. The tests of the YamlLoader unit, the decoration reader and the license policy add usage evidence: they run the
 real library on the same inputs through SbomMark's code.
 
 ### Test Scenarios
 
-**Reviewed Version**: The informational version of the assembly starts with the pinned version, so that another
-version fails here first. This scenario is tested by `SharpYaml_Assembly_IsTheReviewedVersion`.
+**Expected Package**: The assembly is named `SharpYaml` and reports a version, whichever version the project
+resolves; the behavior is proved by the scenarios below. This scenario is tested by
+`SharpYaml_Assembly_IsTheExpectedPackage`.
 
 **Scalars, Styles and Zero-Based Marks**: A plain, a double-quoted and a literal scalar are parsed; the values are text
 (`1.10` stays `1.10`), the styles are plain, double-quoted and literal, and the marks count from zero. This scenario is

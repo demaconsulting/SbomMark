@@ -22,6 +22,7 @@ source then uses the same modern language level as the rest of the repository.
 The MSBuild task project references the package as a private (`PrivateAssets="All"`), compile-time-only dependency and
 imports the `Polyfills` namespace globally. Its source is compiled into the task assembly, so the package ships as
 embedded code (decision D6): it appears in the SBOM and in `THIRD-PARTY-NOTICES.md` of the MSBuild extension, and
-nothing of the package flows to the consumers as a dependency. There is no separate assembly. The task runs in the
-.NET Framework MSBuild of Visual Studio as well as in the .NET SDK MSBuild, so the OTS test project uses the same
-configuration, so that its tests prove the features on `net481`. The package is pinned in the project file.
+nothing of the package flows to the consumers as a dependency. There is no separate assembly. The task runs in the .NET
+Framework MSBuild of Visual Studio as well as in the .NET SDK MSBuild, so the OTS test project uses the same
+configuration, so that its tests prove the features on `net481`. The package is referenced by a plain version in the
+project file.

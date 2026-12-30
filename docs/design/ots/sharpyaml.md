@@ -31,7 +31,7 @@ a runtime OTS item.
 
 ### Integration Pattern
 
-SharpYaml is an exact-pin package reference of the core library project. All YAML reading goes through the
+SharpYaml is a plain-version package reference of the core library project. All YAML reading goes through the
 `YamlLoader` unit of the Decoration subsystem (see *YamlLoader Design*), the only code of the library that references
 the package; the architecture test `DecorationSubsystem_SharpYaml_ReferencedOnlyByYamlLoader` checks it. No SharpYaml
 type leaves the unit: callers receive SbomMark's own tree, problems and failures.
@@ -65,10 +65,9 @@ type leaves the unit: callers receive SbomMark's own tree, problems and failures
 - **Positions.** Marks count from zero; the loader converts them to the 1-based line and column of SbomMark's messages
   in one place.
 
-The package version is an exact pin because the behavior that SbomMark relies on (the limits, the lenient places it
-guards, the reasons and positions of errors) can change between releases. An upgrade is a deliberate change that, in
-the same change, re-runs the pin tests in `test/OtsSoftwareTests/SharpYamlTests.cs` (whose
-`SharpYaml_Assembly_IsTheReviewedVersion` fails on any other version), reviews the license in the package SBOM and the
-third-party notices, and updates this design and the OTS requirements. The exact pin also becomes an exact-version
-dependency of the `DemaConsulting.SbomMark` package, so a consumer that references another SharpYaml version gets a
-NuGet version conflict to resolve.
+The package version is a plain (minimum) version. The behavior that SbomMark relies on (the limits, the lenient places
+it guards, the reasons and positions of errors) can change between releases, so it is proved by the tests in
+`test/OtsSoftwareTests/SharpYamlTests.cs`, not by a version check: an update that changes one of them fails there, and
+is then handled in that change by fixing the loader or the tests, reviewing the license in the package SBOM and the
+third-party notices, and updating this design and the OTS requirements. The plain version becomes a minimum-version
+dependency of the `DemaConsulting.SbomMark` package, so a consumer may resolve a newer SharpYaml version.

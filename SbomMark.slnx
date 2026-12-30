@@ -4,6 +4,9 @@
     <Project Path="src/DemaConsulting.SbomMark.MSBuild/DemaConsulting.SbomMark.MSBuild.csproj" />
     <Project Path="src/DemaConsulting.SbomMark.Tool/DemaConsulting.SbomMark.Tool.csproj" />
   </Folder>
+  <Folder Name="/fuzz/">
+    <Project Path="fuzz/DemaConsulting.SbomMark.Fuzz/DemaConsulting.SbomMark.Fuzz.csproj" />
+  </Folder>
   <Folder Name="/test/">
     <Project Path="test/DemaConsulting.SbomMark.Tests/DemaConsulting.SbomMark.Tests.csproj" />
     <Project Path="test/DemaConsulting.SbomMark.MSBuild.PackageTests/DemaConsulting.SbomMark.MSBuild.PackageTests.csproj" />
