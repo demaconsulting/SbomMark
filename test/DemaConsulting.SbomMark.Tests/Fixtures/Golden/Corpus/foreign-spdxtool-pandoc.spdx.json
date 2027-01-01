@@ -854,36 +854,6 @@
       "comment": "DotNet 11.0.100 used to package DemaConsulting.PandocTool",
       "relationshipType": "BUILD_TOOL_OF",
       "relatedSpdxElement": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
-    },
-    {
-      "spdxElementId": "SPDXRef-DemaConsulting-DotnetToolWrapper",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-DotNet-11.0.100",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Pandoc-3.14",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

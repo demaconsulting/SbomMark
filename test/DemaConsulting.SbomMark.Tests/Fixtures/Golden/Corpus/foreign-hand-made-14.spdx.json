@@ -93,21 +93,6 @@
       "spdxElementId": "SPDXRef-Package-Legacy.App-4.0.0-5e74958e",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Legacy.Lib-1.2.0-ee1e8dd6"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Legacy.App-4.0.0-5e74958e",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Legacy.BadLicense-0.1.0-d57e873d",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Legacy.Lib-1.2.0-ee1e8dd6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

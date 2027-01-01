@@ -301,11 +301,6 @@
       "relatedSpdxElement": "NONE"
     },
     {
-      "spdxElementId": "SPDXRef-Package-xunit.v3-4.0.3-39838717",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
       "spdxElementId": "SPDXRef-Package-YamlDotNet-16.3.0-1d00ccc1",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "NONE"

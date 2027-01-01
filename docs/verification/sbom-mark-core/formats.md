@@ -45,12 +45,13 @@ operating system of the CI build. No other setup is required.
   rule, writes completeness as compositions, and uses the BSI taxonomy literals including
   `bsi:component:effectiveLicense`.
 - SPDX output describes the subject with `DESCRIBES` only, maps the scopes to relationship types that read back to the
-  same scopes, writes `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION`, writes `packageFileName` and the actual extracted
+  same scopes, writes `DEPENDS_ON NONE` (complete) and `DEPENDS_ON NOASSERTION` (incomplete, and nothing for unknown),
+  writes `packageFileName` and the actual extracted
   license text, writes no verification code for packages without files, has a SHA-1 on every file of every corpus
   model, and uses validator-accepted actor and timestamp formats.
 - The CycloneDX reader maps the assembly composition with the containment hint to *contains* and reads the CycloneDX
-  1.4 legacy tools and deprecated manufacture; the SPDX reader reads `DEPENDS_ON NONE` as known-empty and
-  `BUILD_TOOL_OF` as the build scope.
+  1.4 legacy tools and deprecated manufacture; the SPDX reader reads `DEPENDS_ON NONE` as known-empty,
+  `DEPENDS_ON NOASSERTION` as incomplete and `BUILD_TOOL_OF` as the build scope.
 - The output of both writers has LF line endings, no byte order mark and exactly one final newline.
 - Each kind of dropped data gives exactly one warning with its count, with the expected set of codes per format.
 - Duplicate input references are reported (SBM1102), and written references are unique in both formats.

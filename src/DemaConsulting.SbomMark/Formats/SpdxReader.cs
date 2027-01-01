@@ -845,22 +845,23 @@ internal static class SpdxReader
             }
 
             ApplyCommentScopes();
-            // A document that states its known unknowns (SPDX clause 11.1) knows the dependencies of every element it
-            // does not mark; a document without any statement says nothing about completeness
+            // DEPENDS_ON NONE is known-empty and DEPENDS_ON NOASSERTION is the explicit statement of known unknowns
+            // (SPDX clause 11.1): incomplete, whether or not the component has other dependencies. The dependencies
+            // that a document with such statements lists for a component it does not mark are what the author knows
+            // of it; a component without a statement and without dependencies was not stated about and stays Unknown
             var statesCompleteness = _knownEmpty.Count + _noAssertion.Count > 0;
             foreach (var component in _model.Components.Values)
             {
-                var hasDependencies = _model.Relationships.Exists(r =>
-                    r.Kind == RelationshipKind.DependsOn && r.From == component.Key);
                 if (_knownEmpty.Contains(component.Key))
                 {
                     component.DependencyCompleteness = Completeness.Complete;
                 }
                 else if (_noAssertion.Contains(component.Key))
                 {
-                    component.DependencyCompleteness = hasDependencies ? Completeness.Incomplete : Completeness.Unknown;
+                    component.DependencyCompleteness = Completeness.Incomplete;
                 }
-                else if (statesCompleteness)
+                else if (statesCompleteness && _model.Relationships.Exists(r =>
+                             r.Kind == RelationshipKind.DependsOn && r.From == component.Key))
                 {
                     component.DependencyCompleteness = Completeness.Complete;
                 }

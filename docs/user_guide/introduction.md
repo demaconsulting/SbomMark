@@ -808,7 +808,8 @@ of the package under its `lib/` folder like any other payload file, and raise no
 
 A nuspec lists what its author declared, not what the package holds: vendored headers or sources are common, and an
 empty dependency group proves nothing. So the dependencies of the package and of the packages found this way have
-unknown completeness (an SPDX `DEPENDS_ON NOASSERTION`), and the information `SBM3035` says so, next to `SBM3034`, which
+unknown completeness (stated by no SPDX relationship and by an `unknown` CycloneDX composition), and the information
+`SBM3035` says so, next to `SBM3034`, which
 says that the restore graph was skipped because no assets file was given. A decoration states what you know:
 
 ```yaml
@@ -1372,7 +1373,8 @@ Each profile is a set of rules, and each rule has a code and cites the clause of
 
 - **`ntia-2021`** (SBM7001 to SBM7008): the NTIA 2021 minimum elements: supplier, component name, version, unique
   identifier, dependency relationship, author, timestamp, and known unknowns (a component that lists no dependency must
-  state whether that is complete).
+  state whether that is complete). A component that lists a contained component counts as listing a dependency, in
+  CycloneDX and in SPDX alike (see *Completeness in CycloneDX and SPDX*).
 - **`cisa-2025`** (SBM7101 to SBM7104): the four elements that the CISA 2025 draft adds: hash, license, tool name and
   generation context. Name `ntia-2021` as well to check the whole draft. The name changes if the final version differs.
 - **`bsi-tr-03183-2`** (SBM7201 to SBM7216): BSI TR-03183-2 v2.1.0, the baseline for the EU Cyber Resilience Act:
@@ -2784,6 +2786,28 @@ JSON object or a VersionMark capture, which `Load` takes as its `variables`. The
 `declared`. When build-time packages are left out of the SBOM, an override that names one by purl (or by name together
 with a `scope`), or a relationship that names it by `purl:`, keeps that package so that the decoration can promote it to
 shipped. The decoration properties of the MSBuild extension arrive with the MSBuild integration.
+
+### Completeness in CycloneDX and SPDX
+
+The key `dependencies-complete` sets one of three states for the dependencies of a component, and both formats write
+and read the same three:
+
+- **`true` (complete)**: CycloneDX lists the component in a `complete` composition; SPDX writes
+  `DEPENDS_ON NONE` for a component without a runtime dependency (a component with dependencies states them and nothing
+  more).
+- **`false` (incomplete)**: CycloneDX lists it in an `incomplete` composition; SPDX writes `DEPENDS_ON NOASSERTION`,
+  the explicit SPDX statement of known unknowns, whether or not the component has other dependencies.
+- **Not set (unknown)**: CycloneDX lists it in an `unknown` composition; SPDX writes no statement, because nothing was
+  stated. A file that SbomMark reads gives the same states back: `NOASSERTION` is incomplete, and a component with
+  neither a statement nor a dependency is unknown.
+
+The NTIA 2021 check (`SBM7008`) therefore agrees for the two formats of one SBOM: it reports a component of unknown
+completeness that has no dependency and contains nothing, and it does not report an incomplete one, in CycloneDX and in
+SPDX alike. **Change after 0.3.0**: before, SbomMark wrote `DEPENDS_ON NOASSERTION` for an unknown component as well, so
+an SPDX file said "incomplete" where the source said nothing, and a component that you declared `false` with no
+dependency of its own read back as unknown and failed `SBM7008` in SPDX only. One case cannot be told apart in SPDX: an
+unknown component that lists dependencies is written as those relationships alone, which SPDX readers take as complete
+when the document states completeness for another component; state `dependencies-complete` for such a component.
 
 ### YAML Version and Limits
 

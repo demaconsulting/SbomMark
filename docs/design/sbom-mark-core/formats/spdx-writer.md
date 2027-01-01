@@ -10,7 +10,8 @@ with `SpdxJsonContext`; it never converts a CycloneDX document. The
 output satisfies the semantic rules that the official SPDX validator checks: a SHA-1 on every file, `filesAnalyzed`
 true only with files, a verification code only with files, at least one creator, `DESCRIBES` relationships, prefixed
 suppliers, whole-second timestamps, and an extracted-licensing entry for every `LicenseRef-`. Dependency scopes map to
-relationship types [D6, D70] and completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` [D20].
+relationship types [D6, D70] and completeness to `DEPENDS_ON NONE` (complete) and `DEPENDS_ON NOASSERTION` (incomplete);
+unknown dependencies get no statement [D20].
 
 The unit is in `SpdxWriter.cs`. The unit also uses the shared helpers of the FormatShared unit (see *FormatShared
 Design*).
@@ -192,7 +193,10 @@ Each item names the model data and the SPDX 2.3 relationship that is written:
   so a complete component that only build tools and development dependencies relate to states `DEPENDS_ON NONE`, as
   CycloneDX lists it in a `complete` composition [D70].
 - Dependency completeness `Complete` with a written dependency: no statement.
-- Dependency completeness `Incomplete` or `Unknown`: `{A} DEPENDS_ON NOASSERTION` [D20].
+- Dependency completeness `Incomplete`: `{A} DEPENDS_ON NOASSERTION` [D20], the explicit SPDX statement of known
+  unknowns, whether or not A has written dependencies.
+- Dependency completeness `Unknown`: no statement, so that nothing stated does not become a statement (GitHub issue
+  #97).
 
 Relationship comments are written to the relationship `comment`.
 

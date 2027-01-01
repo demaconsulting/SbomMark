@@ -278,7 +278,7 @@ The result in each format:
 
 - *SPDX*: Pandoc and the wrapper are packages with `hasFiles` and `CONTAINS` from the subject. Pandoc also has
   `DEPENDS_ON` (it is not complete, so `Pandoc DEPENDS_ON NOASSERTION` is written to say that its dependencies are
-  unknown). The SDK has `BUILD_TOOL_OF`.
+  incomplete). The SDK has `BUILD_TOOL_OF`.
 - *CycloneDX*: Pandoc and the wrapper are top-level components, with their `file` components nested inside them, listed
   in the subject's `dependsOn` and in an `assemblies` composition. Pandoc is in an `unknown` dependencies composition.
   The SDK has `scope: excluded`.

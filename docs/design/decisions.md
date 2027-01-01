@@ -724,9 +724,28 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   data). Known-empty (a complete component with no dependencies) is distinct from unknown:
   - **CycloneDX**: known-empty is an empty `dependsOn` under a `complete` composition; unknown is
     `compositions[{aggregate: unknown}]`.
-  - **SPDX**: known-empty is `X DEPENDS_ON NONE`; unknown is `X DEPENDS_ON NOASSERTION` (clause 11.1, "known
-    unknowns"). Known-empty means no runtime dependency: a `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF` toward X does not
+  - **SPDX**: known-empty is `X DEPENDS_ON NONE`; incomplete is `X DEPENDS_ON NOASSERTION`, the explicit SPDX statement
+    of known unknowns (clause 11.1); unknown is no statement at all (refined by GitHub issue #97, which wrote
+    `NOASSERTION` for unknown too, so that an SPDX document stated what nobody had stated and a reader could not tell
+    the two apart). Known-empty means no runtime dependency: a `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF` toward X does not
     prevent `DEPENDS_ON NONE` (refined by D70).
+  - **Mapping** (the same three states in both formats, read and written; issue #97):
+    - **Complete**: the CycloneDX composition `complete` (of the dependencies); in SPDX `X DEPENDS_ON NONE` when X has
+      no runtime dependency.
+    - **Incomplete**: a CycloneDX composition `incomplete` (on reading, any aggregate other than `complete`, `unknown`
+      and `not_specified`); in SPDX `X DEPENDS_ON NOASSERTION`, with or without other dependencies.
+    - **Unknown**: the CycloneDX composition `unknown` (or `not_specified`, or no composition at all); in SPDX no
+      statement.
+    The SPDX reader reads `NONE` as Complete and `NOASSERTION` as Incomplete. A component without a statement that
+    has listed `DEPENDS_ON` dependencies in a document that states completeness for some component is Complete (what
+    the author lists, the author knows: the writer states nothing for a complete component with dependencies), and
+    every other component without a statement is Unknown, including a leaf in a document with statements (the writer
+    states `NONE` for a complete leaf). SPDX has no statement for "the listed dependencies are of unknown
+    completeness", so one cell does not round-trip: an Unknown component with dependencies is written as its bare
+    relationships and reads back as Complete when the document states completeness for another component. The NTIA
+    known-unknowns rule (SBM7008) is unaffected, because a component with a dependency is never reported.
+    A component that contains a component counts as having a dependency for SBM7008 in both formats, because
+    CycloneDX lists contents in `dependsOn`, where SPDX has `CONTAINS`.
 
 ### D21. Revision and preservation
 
@@ -1357,8 +1376,8 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      for the packages that either detector found.
   3. **Completeness is honest.** The nuspec lists what the author declared, not what is inside (vendored headers are
      common, and an empty dependency group is no proof). A package described from its nuspec alone has the dependency
-     completeness Unknown (an SPDX `DEPENDS_ON NOASSERTION`), and so has each of its dependencies, unless the
-     decoration asserts `dependencies-complete: true`.
+     completeness Unknown (no SPDX completeness statement, refined by issue #97), and so has each of its
+     dependencies, unless the decoration asserts `dependencies-complete: true`.
 - **Alternatives considered**: (a) Keep the error and tell the user to restore a throwaway project. Rejected: a
   hand-packed native package has no restore. (b) Run `nuspec` always, next to the assets file. Rejected: two sources
   for the same fact, with possibly different versions.

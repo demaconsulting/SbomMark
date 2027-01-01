@@ -151,21 +151,6 @@
       "spdxElementId": "SPDXRef-Package-Other.Package-1.0.0-b29170a7",
       "relationshipType": "BUILD_TOOL_OF",
       "relatedSpdxElement": "SPDXRef-Package-Platform.Package-1.0.0-23408da6"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Demo.Drops-3.0.0-b5ad5e27",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Other.Package-1.0.0-b29170a7",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Platform.Package-1.0.0-23408da6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

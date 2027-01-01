@@ -373,8 +373,8 @@ public class SpdxWriterTests
     }
 
     /// <summary>
-    ///     Proves that known-empty dependencies are DEPENDS_ON NONE and unknown or incomplete ones DEPENDS_ON
-    ///     NOASSERTION (decision D20).
+    ///     Proves that known-empty dependencies are DEPENDS_ON NONE and incomplete ones DEPENDS_ON NOASSERTION, and that
+    ///     unknown ones state nothing (decision D20, GitHub issue #97).
     /// </summary>
     [Fact]
     public void SpdxWriter_Write_Completeness_NoneAndNoAssertion()
@@ -385,7 +385,8 @@ public class SpdxWriterTests
 
         // Assert: the completeness statements
         Assert.Single(SpdxRelationships(root, Id("YamlDotNet"), "DEPENDS_ON", "NONE"));
-        Assert.Single(SpdxRelationships(root, Id("xunit.v3"), "DEPENDS_ON", "NOASSERTION"));
+        Assert.Empty(SpdxRelationships(root, Id("xunit.v3"), "DEPENDS_ON", "NOASSERTION"));
+        Assert.Empty(SpdxRelationships(root, Id("xunit.v3"), "DEPENDS_ON", "NONE"));
         Assert.Single(SpdxRelationships(root, Id("Bundled.Tool"), "DEPENDS_ON", "NOASSERTION"));
         Assert.Empty(SpdxRelationships(root, Id("DemaConsulting.Sample"), "DEPENDS_ON", "NONE"));
     }
@@ -425,11 +426,11 @@ public class SpdxWriterTests
     }
 
     /// <summary>
-    ///     Proves that a component with unknown dependencies that only tool relationships reach gets DEPENDS_ON
-    ///     NOASSERTION and no DEPENDS_ON NONE (decision D20).
+    ///     Proves that a component with unknown dependencies that only tool relationships reach states nothing, neither
+    ///     DEPENDS_ON NONE nor DEPENDS_ON NOASSERTION (decision D20, GitHub issue #97).
     /// </summary>
     [Fact]
-    public void SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone()
+    public void SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoStatement()
     {
         // Arrange: a subject of unknown completeness with only a build tool
         var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
@@ -441,8 +442,8 @@ public class SpdxWriterTests
         var root = WriteSpdx(model).Root;
         string? Id(string name) => Text(SpdxPackage(root, name), "SPDXID");
 
-        // Assert: the subject says that its dependencies are not known
-        Assert.Single(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NOASSERTION"));
+        // Assert: nothing is stated about the dependencies of the subject
+        Assert.Empty(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NOASSERTION"));
         Assert.Empty(SpdxRelationships(root, Id("Demo.App"), "DEPENDS_ON", "NONE"));
     }
 

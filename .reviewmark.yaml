@@ -432,6 +432,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/CompletenessRoundTripTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxReader
     title: Review that SbomMarkCore Formats SpdxReader Implementation is Correct
@@ -447,6 +448,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Formats/SpdxReader.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/CompletenessRoundTripTests.cs"
 
   - id: SbomMarkCore-Formats-JsonOutput
     title: Review that SbomMarkCore Formats JsonOutput Implementation is Correct
@@ -1279,6 +1281,7 @@ reviews:
       - "test/**/Commands/GenerateCommandOutputNameTests.cs"
       - "test/**/Commands/GenerateCommandConformanceTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
+      - "test/**/Commands/GenerateCommandCompletenessTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"
       - "test/**/Commands/GenerateCommandInputSbomTests.cs"

@@ -41,8 +41,8 @@ sections:
             title: >-
               The Formats subsystem shall write SPDX 2.3 according to the design mapping table: DESCRIBES
               relationships, and no deprecated `documentDescribes`; `DEPENDS_ON`, `DEV_DEPENDENCY_OF` and
-              `BUILD_TOOL_OF`; `DEPENDS_ON NONE` for known-empty and `DEPENDS_ON NOASSERTION` for unknown
-              dependencies; and `packageFileName`.
+              `BUILD_TOOL_OF`; `DEPENDS_ON NONE` for known-empty and `DEPENDS_ON NOASSERTION` for incomplete
+              dependencies, and no completeness statement for unknown ones; and `packageFileName`.
             justification: |
               The mapping table fixes how each model element is expressed in SPDX 2.3, including the relationship
               types for dependency scopes. The rule follows decision D6 (see the Design Decisions document).
@@ -102,7 +102,8 @@ sections:
             title: >-
               The Formats subsystem shall read SPDX 2.2 and 2.3 relationships onto the relationship set
               (`BUILD_TOOL_OF` as build, and `BUILD_DEPENDENCY_OF` as runtime per clause 11), including `NONE` and
-              `NOASSERTION` targets as completeness.
+              `NOASSERTION` targets as completeness (known-empty as complete, and the explicit statement of known
+              unknowns as incomplete).
             justification: |
               SPDX relationship types map onto the model's scopes and completeness states, so that loaded SPDX
               documents can be checked, reported and decorated like generated ones.

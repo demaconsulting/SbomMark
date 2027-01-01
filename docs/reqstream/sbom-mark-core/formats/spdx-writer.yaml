@@ -57,14 +57,15 @@ sections:
                   the scope of a dependency that does not ship in its package comment, contained components as CONTAINS,
                   derived-from relationships as DESCENDANT_OF from the derived component to its origin, complete
                   dependencies without a runtime dependency as DEPENDS_ON NONE whether or not build tools or development
-                  dependencies relate to the component, and unknown or incomplete dependencies as DEPENDS_ON
-                  NOASSERTION, each with the comment of its relationship.
+                  dependencies relate to the component, and incomplete dependencies as DEPENDS_ON NOASSERTION, and
+                  unknown dependencies with no completeness statement, each with the comment of its relationship.
                 justification: |
                   These are the relationship rows of the Formats design mapping (decisions D6, D20, D60 and D70). SPDX
                   2.3 defines BUILD_TOOL_OF and DEV_DEPENDENCY_OF as relationships to the component that is built, so
                   what a build tool or a development dependency needs to run is its dependency, and the scope that SPDX
                   cannot put on a package must survive a read. A consumer must be able to tell a component without
-                  dependencies from one whose dependencies are not known, as CycloneDX states it in a composition.
+                  dependencies from one whose dependencies are incomplete, as CycloneDX states it in a composition, and
+                  nothing stated must not become a statement (GitHub issue #97).
                 tests:
                   - SpdxWriter_Write_Scopes_DependsOnDevDependencyAndBuildTool
                   - SpdxWriter_Write_BuildToolDependency_DependsOnFromToolWithScopeLine
@@ -74,7 +75,8 @@ sections:
                   - SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn
                   - SpdxWriter_Write_Completeness_NoneAndNoAssertion
                   - SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone
-                  - SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone
+                  - SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoStatement
+                  - CompletenessRoundTrip_SpdxWriter_NoAssertionOnlyForIncomplete
                   - SpdxWriter_Write_DerivedFromWithComment_DescendantOfWithComment
 
               - id: SbomMarkCore-SpdxWriter-LinkTypes

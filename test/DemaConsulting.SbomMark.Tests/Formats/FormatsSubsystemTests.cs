@@ -185,7 +185,7 @@ public class FormatsSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that known-empty and unknown dependencies are written as NONE and NOASSERTION.
+    ///     Proves that known-empty dependencies are written as NONE and incomplete ones as NOASSERTION.
     /// </summary>
     [Fact]
     public void FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion()

@@ -95,6 +95,32 @@ public class NtiaProfileTests
     }
 
     /// <summary>
+    ///     Proves that a component that contains a component passes the known-unknowns rule even when its completeness
+    ///     is unknown, as the same SBOM does in CycloneDX, where the contents are <c>dependsOn</c> (GitHub issue #97),
+    ///     and that one that only contains a file does not.
+    /// </summary>
+    [Fact]
+    public void NtiaProfile_KnownUnknowns_ContainedComponent_Passes()
+    {
+        // Arrange: a container of unknown completeness with a contained component, and one with only a file
+        var model = ConformanceFixtures.ConformantModel();
+        var container = ConformanceFixtures.AddDependency(model, "Container.One", c => c.DependencyCompleteness = Completeness.Unknown, true, true);
+        var good = model.Components.Keys.First(k => k.Contains("good.dependency", StringComparison.Ordinal));
+        model.Relationships.Add(new Relationship(container.Key, RelationshipKind.Contains, null, good));
+        var filed = ConformanceFixtures.AddDependency(model, "Filed.One", c => c.DependencyCompleteness = Completeness.Unknown, true, true);
+        model.Relationships.Add(new Relationship(filed.Key, RelationshipKind.Contains, null, "file:payload.bin"));
+
+        // Act: check NTIA
+        var findings = ConformanceFixtures.Check(model, ConformanceFixtures.Ntia);
+
+        // Assert: only the component with a file alone is reported
+        var finding = Assert.Single(findings);
+        Assert.Equal("SBM7008", finding.Code);
+        Assert.Contains("Filed.One", finding.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Container.One", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a component that only build or development relationships reach is skipped by the component
     ///     rules by default and reported with one SBM7307 information, and that the same component as a runtime
     ///     dependency is evaluated.

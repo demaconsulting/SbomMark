@@ -171,8 +171,10 @@ public class SpdxReaderTests
     }
 
     /// <summary>
-    ///     Proves that DEPENDS_ON NONE reads as known-empty, DEPENDS_ON NOASSERTION as unknown, and that a document
-    ///     with such statements knows the dependencies of the elements it does not mark.
+    ///     Proves that DEPENDS_ON NONE reads as known-empty, DEPENDS_ON NOASSERTION as incomplete (the explicit statement
+    ///     of known unknowns), that a document with such statements takes the dependencies that it lists for an element
+    ///     it does not mark as complete, and that an unmarked element without dependencies stays unknown (GitHub
+    ///     issue #97).
     /// </summary>
     [Fact]
     public void SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness()
@@ -180,10 +182,11 @@ public class SpdxReaderTests
         // Act: read the annotated fixture
         var (model, _) = ReadSpdx(File.ReadAllText(Fixture("Foreign", "spdx-annotated-23.spdx.json")));
 
-        // Assert: complete, unknown, and complete by the known-unknowns convention
+        // Assert: complete, incomplete, complete by the known-unknowns convention, and unknown without any statement
         Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Package-runtime"].DependencyCompleteness);
-        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Package-devtool"].DependencyCompleteness);
+        Assert.Equal(Completeness.Incomplete, model.Components["SPDXRef-Package-devtool"].DependencyCompleteness);
         Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Package-app"].DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Package-build-tool"].DependencyCompleteness);
     }
 
     /// <summary>
@@ -204,10 +207,44 @@ public class SpdxReaderTests
         // Act: read the document
         var (model, _) = ReadSpdx(json);
 
-        // Assert: the application is complete and keeps its build tool; the tool is not known
+        // Assert: the application is complete and keeps its build tool; the tool is incomplete
         Assert.Equal(Completeness.Complete, model.Components["SPDXRef-App"].DependencyCompleteness);
         Assert.Contains(new Relationship("SPDXRef-App", RelationshipKind.DependsOn, DependencyScope.Build, "SPDXRef-Tool"), model.Relationships);
-        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Tool"].DependencyCompleteness);
+        Assert.Equal(Completeness.Incomplete, model.Components["SPDXRef-Tool"].DependencyCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that DEPENDS_ON NOASSERTION is incomplete dependencies whether or not the component has other
+    ///     dependencies, and that a component without a statement and without dependencies stays unknown in a document
+    ///     that states completeness for other components (GitHub issue #97).
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_DependsOnNoAssertion_IncompleteWithOrWithoutDependencies()
+    {
+        // Arrange: a component with only the statement, one with the statement and a dependency, a leaf without a
+        // statement, and a leaf that states NONE
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Bare") + "," + SpdxPackage("Mixed") + "," + SpdxPackage("Silent") + "," +
+            SpdxPackage("Leaf"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("App", "DEPENDS_ON", "Bare") + "," +
+            SpdxRelationship("App", "DEPENDS_ON", "Mixed") + "," +
+            SpdxRelationship("App", "DEPENDS_ON", "Silent") + "," +
+            SpdxRelationship("Mixed", "DEPENDS_ON", "Leaf") + "," +
+            SpdxRelationship("Bare", "DEPENDS_ON", "NOASSERTION") + "," +
+            SpdxRelationship("Mixed", "DEPENDS_ON", "NOASSERTION") + "," +
+            SpdxRelationship("Leaf", "DEPENDS_ON", "NONE"));
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the statement is incomplete either way, the listed dependencies of the unmarked App are complete, and
+        // the silent leaf is unknown
+        Assert.Equal(Completeness.Incomplete, model.Components["SPDXRef-Bare"].DependencyCompleteness);
+        Assert.Equal(Completeness.Incomplete, model.Components["SPDXRef-Mixed"].DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, model.Components["SPDXRef-App"].DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Leaf"].DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Silent"].DependencyCompleteness);
     }
 
     /// <summary>
