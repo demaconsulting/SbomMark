@@ -111,8 +111,8 @@ they are parts of the `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *
       and the CycloneDX and SPDX readers and writers
     - **Generation/** - SBOM generation for a NuGet package or a folder: payload, restore graph, metadata, confined
       reads, trusted package folders, licenses, classification and the engines
-    - **Reporting/** - the Markdown dependency report and third-party notices, with `license-texts/`, the standard
-      license texts embedded as resources
+    - **Reporting/** - the Markdown dependency report and third-party notices, with `license-texts/` and
+      `exception-texts/`, the standard license and license exception texts embedded as resources
     - **Packaging/** - embedding into, verifying and extracting from a NuGet package (`NupkgEmbedder.cs`,
       `NupkgVerifier.cs` and `NupkgExtractor.cs`; the public entry point `NupkgSbom` is in `Api/`)
   - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source (`SbomMarkTask.cs` and `SbomMarkWriteSettings.cs`)

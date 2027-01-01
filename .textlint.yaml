@@ -235,3 +235,7 @@ overrides:
   # not ours to change; the README of the folder is still checked)
   - filename: src/**/Commands/Schemas/**/*.json
     enabled: false
+  # Skipped: the exception texts are the text of the SPDX License List data, embedded without change (the spelling of
+  # the licensors, including British English and names, is theirs)
+  - filename: src/**/exception-texts/**
+    enabled: false

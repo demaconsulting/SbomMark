@@ -920,7 +920,11 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      that takes an options object. The CLI `report` command, the MSBuild generation and other embedders all use it.
   2. The notice and license texts come from the SBOM itself: the generator records the text of each package's license
      file and any `NOTICE` file that the package folder holds (offline), and the notices generator adds the standard
-     text of an SPDX-listed license when no package text exists. The notices therefore need no network access.
+     text of an SPDX-listed license when no package text exists, and the standard text of each license exception of a
+     `WITH` expression (for example `LLVM-exception` of `Apache-2.0 WITH LLVM-exception`; GitHub issue #98: the
+     exception is part of the terms of redistribution), as its own subsection with its own list of users. The exception
+     texts are embedded from the same SPDX License List release as the identifiers. The notices therefore need no
+     network access.
   3. MSBuild writes both documents to configured files during the build (so the documentation build can include them)
      and, when requested, embeds the notices into the package as the entry
      `_manifest/notices/THIRD-PARTY-NOTICES.md` (an owned entry, see D19). The packages of SbomMark itself do so.

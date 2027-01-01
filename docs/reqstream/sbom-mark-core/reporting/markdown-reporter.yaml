@@ -132,3 +132,28 @@ sections:
                   Decisions document).
                 tests:
                   - MarkdownReporter_Notices_ListedLicenseTextInTheDocument_PrintedInsteadOfLinkAndStandardText
+
+              - id: SbomMarkCore-MarkdownReporter-ExceptionTexts
+                title: >-
+                  The MarkdownReporter class shall print in the License Texts section of the notices, for each license
+                  exception of a WITH expression, the standard text of the exception under its own heading, after the
+                  licenses, with the components that use it, once for every component that uses it and for every
+                  exception of an expression that has several, and shall name the SPDX License List page of an
+                  exception for which the library has no text, so that no exception is left out silently. An exception
+                  that is not on the SPDX License List makes the expression invalid (SBM1104), as an unknown license
+                  does.
+                justification: |
+                  The exception is part of the terms under which a component is redistributed, so the notices of a
+                  package that redistributes a component under Apache-2.0 WITH LLVM-exception must carry the text of
+                  the exception as they carry the text of the license (GitHub issue #98). The texts are embedded, so
+                  the notices need no network access (decision D25).
+                tests:
+                  - MarkdownReporter_Notices_ApacheWithLlvmException_ExceptionTextUnderItsOwnHeading
+                  - MarkdownReporter_Notices_TwoExceptions_EachTextOnceWithItsOwnUsers
+                  - MarkdownReporter_Notices_ExceptionAtDepth_OneLevelBelowTheSection
+                  - MarkdownReporter_Notices_UnknownException_Sbm1104AndNoInventedText
+                  - StandardLicenseTexts_FindException_EveryListedException_HasTheText
+                  - StandardLicenseTexts_FindException_Llvm_NormalizedText
+                  - GenerateCommand_Run_NoticesFileAndReportNotices_ExceptionTextInEveryPath
+                  - GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNoticesAndReport
+                  - SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText

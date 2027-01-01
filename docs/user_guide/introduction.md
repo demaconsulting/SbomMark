@@ -376,7 +376,13 @@ writes the third-party notices instead (every redistributed component, without v
 `--output` apply to it. A package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a
 zip archive is `SBM3007`. For each license the notices print the license text that the SBOM holds (the text of a
 `LicenseRef-` license, or the text that a decoration took from a license file of the package with `license-text-file`),
-else the standard text of the five embedded licenses, else a link to the license list.
+else the standard text of the five embedded licenses, else a link to the license list. For each license exception of a
+`WITH` expression (`Apache-2.0 WITH LLVM-exception`) the notices also print the text of the exception, under its own
+heading (`### LLVM-exception`) after the licenses, with its own "Used by" list: the library embeds the text of every
+exception on the SPDX License List, so the notices of `report --notices`, `generate --notices-file`,
+`generate --embed-notices` and `SbomMarkEmbedNotices` carry them without network access. An exception that is not on
+the list makes the license expression invalid (`SBM1104`, and the license is `NOASSERTION`), as an unknown license does.
+**Change after 0.3.0**: before, the notices left the exception text out.
 
 With `--group license` or `--group supplier` the report has one table per license or per supplier, under a heading that
 names it, and the tables leave out the column of the grouped-by field: no License column when you group by license, and
@@ -1652,7 +1658,9 @@ one or a variable regenerates the SBOMs, and an invalid file fails the pack with
 
 The report and the notices are generated from the SBOM, so they are written by `dotnet pack`, after the package; a
 documentation build that includes them runs after the pack. The notices cover every redistributed component and name no
-version, so a dependency update cannot make them stale. Several packages from one project give one report, from the
+version, so a dependency update cannot make them stale, and they carry the text of each license exception of a `WITH`
+expression next to the license texts (see *Dependency Report and Notices*). Several packages from one project give one
+report, from the
 package that is named after the project (otherwise the first). The same properties work in a `Directory.Build.props`.
 
 Projects of one repository that bundle each other (a tool that ships an internal library and a published library, for

@@ -23,11 +23,12 @@ using System.Reflection;
 namespace DemaConsulting.SbomMark.Reporting;
 
 /// <summary>
-///     The standard texts of the SPDX-listed licenses that the notices can print when the SBOM holds no package
-///     text (decision D25).
+///     The standard texts of the SPDX-listed licenses and license exceptions that the notices can print when the SBOM
+///     holds no package text (decision D25).
 /// </summary>
 /// <remarks>
-///     The texts are embedded resources from the SPDX License List data (CC0-1.0), without their copyright line
+///     The texts are embedded resources from the SPDX License List data (CC0-1.0), release 3.29.0: a few common
+///     licenses, and every listed exception. They are without their copyright line
 ///     because the copyright statements of the components are listed with the components. Stateless and thread-safe.
 /// </remarks>
 internal static class StandardLicenseTexts
@@ -38,14 +39,32 @@ internal static class StandardLicenseTexts
     private const string ResourcePrefix = "DemaConsulting.SbomMark.Reporting.license-texts.";
 
     /// <summary>
+    ///     The prefix of the embedded resource names of the license exceptions.
+    /// </summary>
+    private const string ExceptionResourcePrefix = "DemaConsulting.SbomMark.Reporting.exception-texts.";
+
+    /// <summary>
     ///     Finds the standard text of a license.
     /// </summary>
     /// <param name="licenseId">The SPDX license identifier.</param>
     /// <returns>The text with LF line endings, or null when the library has no text for the license.</returns>
-    public static string? Find(string licenseId)
+    public static string? Find(string licenseId) => Read(ResourcePrefix + licenseId + ".txt");
+
+    /// <summary>
+    ///     Finds the standard text of a license exception of a <c>WITH</c> expression.
+    /// </summary>
+    /// <param name="exceptionId">The SPDX license exception identifier.</param>
+    /// <returns>The text with LF line endings, or null when the library has no text for the exception.</returns>
+    public static string? FindException(string exceptionId) => Read(ExceptionResourcePrefix + exceptionId + ".txt");
+
+    /// <summary>
+    ///     Reads an embedded text and normalizes it.
+    /// </summary>
+    /// <param name="resourceName">The name of the embedded resource.</param>
+    /// <returns>The text with LF line endings, or null when there is no such resource.</returns>
+    private static string? Read(string resourceName)
     {
-        using var stream = typeof(StandardLicenseTexts).GetTypeInfo().Assembly
-            .GetManifestResourceStream(ResourcePrefix + licenseId + ".txt");
+        using var stream = typeof(StandardLicenseTexts).GetTypeInfo().Assembly.GetManifestResourceStream(resourceName);
         if (stream == null)
         {
             return null;

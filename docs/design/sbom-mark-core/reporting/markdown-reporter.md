@@ -32,10 +32,12 @@ works for SBOMs from other tools):
   data keeps its own attribution, decision D60), or contains payload files, or is compiled in as
   embedded source (the subject itself is never redistributed).
 
-**StandardLicenseTexts**: `static class` with `Find(string licenseId)` returning the text of an embedded resource or
-null. The resources are the standard texts of MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause and ISC from the SPDX License
-List data (published under CC0-1.0), without their copyright placeholder line, because the copyright statements of the
-components are listed with the components.
+**StandardLicenseTexts**: `static class` with `Find(string licenseId)` and `FindException(string exceptionId)`, each
+returning the text of an embedded resource or null. The resources are the standard texts of MIT, Apache-2.0,
+BSD-2-Clause, BSD-3-Clause and ISC (`license-texts/*.txt`), and of every license exception of the embedded SPDX License
+List (`exception-texts/*.txt`), from the SPDX License List data (published under CC0-1.0), without their copyright
+placeholder line, because the copyright statements of the components are listed with the components. The exception
+texts are from the same release as the identifiers and are refreshed with them (see *SpdxLicenseList Design*).
 
 #### Key Methods
 
@@ -70,10 +72,13 @@ The notices cover every redistributed component that is not first-party, whateve
 none gets one sentence that says so. Otherwise the document names the embedded SBOMs for the exact versions and holds:
 the section *Components* with one entry per component (name, license and copyright statement, **no version**); the
 section *License Texts* with one subsection per license identifier of the licenses (identifiers of compound expressions
-are split, operators and exceptions dropped), whose body is the text that the SBOM holds for the identifier (the
+are split, operators dropped), whose body is the text that the SBOM holds for the identifier (the
 extracted `LicenseRef` license, or the text of a listed license that a decoration took from a license file of the
 package [D77]) when it has one, else the standard text for the five embedded licenses, else a link to the SPDX License
-List page, followed by the components that use it; and the section *Upstream Notices* with the `NOTICE` text of each
+List page, followed by the components that use it, and then one subsection per license exception of a `WITH`
+expression, in the same way, whose body is the embedded standard text of the exception (else the link to its page),
+followed by the components whose expression uses that exception (GitHub issue #98); and the section *Upstream
+Notices* with the `NOTICE` text of each
 component that has one, in a code block.
 
 **CheckDepth**: Rejects a heading depth outside 1 to 6 with `ArgumentOutOfRangeException`. Headings that would go

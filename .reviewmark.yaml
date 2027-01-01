@@ -1049,6 +1049,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Reporting/ReportGraph.cs"
       - "src/DemaConsulting.SbomMark/Reporting/StandardLicenseTexts.cs"
       - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterExceptionTests.cs"
 
   - id: SbomMarkCore-Reporting-MarkdownText
     title: Review that SbomMarkCore Reporting MarkdownText Implementation is Correct
@@ -1282,6 +1283,7 @@ reviews:
       - "test/**/Commands/GenerateCommandConformanceTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
       - "test/**/Commands/GenerateCommandCompletenessTests.cs"
+      - "test/**/Commands/GenerateCommandExceptionNoticesTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"
       - "test/**/Commands/GenerateCommandInputSbomTests.cs"

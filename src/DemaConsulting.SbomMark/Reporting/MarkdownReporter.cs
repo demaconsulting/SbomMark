@@ -355,11 +355,71 @@ internal static class MarkdownReporter
     /// <param name="components">The redistributed components.</param>
     private static void WriteLicenseTexts(StringBuilder text, int depth, SbomModel model, List<Component> components)
     {
-        // License identifier to the components that use it, over every identifier of every expression
+        // Identifier to the components that use it, over every license identifier and every exception identifier of
+        // every expression: the exception of a WITH expression is part of the terms of the license (decision D25)
+        var licenses = UsersOf(components, exceptions: false);
+        var exceptions = UsersOf(components, exceptions: true);
+        if (licenses.Count + exceptions.Count == 0)
+        {
+            return;
+        }
+
+        text.Append(Heading(depth, "License Texts")).Append('\n');
+        foreach (var pair in licenses)
+        {
+            var body = model.ExtractedLicenses.TryGetValue(pair.Key, out var extracted) &&
+                       extracted.Text?.Trim() is { Length: > 0 } packageText
+                ? packageText
+                : StandardLicenseTexts.Find(pair.Key);
+            WriteTermText(text, depth + 1, pair.Key, pair.Value, body, "license");
+        }
+
+        foreach (var pair in exceptions)
+        {
+            WriteTermText(text, depth + 1, pair.Key, pair.Value, StandardLicenseTexts.FindException(pair.Key), "license exception");
+        }
+    }
+
+    /// <summary>
+    ///     Writes the subsection of one license or exception of the notices: the text (or a link to the SPDX License
+    ///     List page when the library has none) and the components that use it.
+    /// </summary>
+    /// <param name="text">The output.</param>
+    /// <param name="depth">The heading depth of the subsection.</param>
+    /// <param name="id">The identifier.</param>
+    /// <param name="users">The names of the components that use it.</param>
+    /// <param name="body">The text, or null when there is none.</param>
+    /// <param name="kind">What the identifier names, for the sentence that links the page.</param>
+    private static void WriteTermText(StringBuilder text, int depth, string id, SortedSet<string> users, string? body, string kind)
+    {
+        text.Append(Heading(depth, id)).Append('\n');
+        if (body != null)
+        {
+            text.Append(Fenced(body)).Append('\n');
+        }
+        else
+        {
+            text.Append("The text of this ").Append(kind).Append(" is at ")
+                .Append(MarkdownText.Autolink(SpdxLicenseUrlPrefix + id + ".html"))
+                .Append(".\n\n");
+        }
+
+        text.Append("Used by: ").Append(string.Join(", ", users.Select(MarkdownText.Inline))).Append(".\n\n");
+    }
+
+    /// <summary>
+    ///     Maps each license identifier, or each exception identifier, of the components to the names of the components
+    ///     that use it.
+    /// </summary>
+    /// <param name="components">The redistributed components.</param>
+    /// <param name="exceptions">True for the exceptions of <c>WITH</c> expressions, false for the licenses.</param>
+    /// <returns>The identifiers in ordinal order, each with the component names in ordinal order.</returns>
+    private static SortedDictionary<string, SortedSet<string>> UsersOf(List<Component> components, bool exceptions)
+    {
         var users = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         foreach (var component in components)
         {
-            foreach (var id in LicenseIds(component))
+            foreach (var id in TermIds(component, exceptions))
             {
                 if (!users.TryGetValue(id, out var names))
                 {
@@ -371,32 +431,7 @@ internal static class MarkdownReporter
             }
         }
 
-        if (users.Count == 0)
-        {
-            return;
-        }
-
-        text.Append(Heading(depth, "License Texts")).Append('\n');
-        foreach (var pair in users)
-        {
-            text.Append(Heading(depth + 1, pair.Key)).Append('\n');
-            var body = model.ExtractedLicenses.TryGetValue(pair.Key, out var extracted) &&
-                       extracted.Text?.Trim() is { Length: > 0 } packageText
-                ? packageText
-                : StandardLicenseTexts.Find(pair.Key);
-            if (body != null)
-            {
-                text.Append(Fenced(body)).Append('\n');
-            }
-            else
-            {
-                text.Append("The text of this license is at ")
-                    .Append(MarkdownText.Autolink(SpdxLicenseUrlPrefix + pair.Key + ".html"))
-                    .Append(".\n\n");
-            }
-
-            text.Append("Used by: ").Append(string.Join(", ", pair.Value.Select(MarkdownText.Inline))).Append(".\n\n");
-        }
+        return users;
     }
 
     /// <summary>
@@ -431,11 +466,12 @@ internal static class MarkdownReporter
         (component.ConcludedLicense.IsExpression ? component.ConcludedLicense : component.DeclaredLicense).ToString();
 
     /// <summary>
-    ///     Lists the license identifiers of a component's expression, without operators and exceptions.
+    ///     Lists the license identifiers, or the exception identifiers, of a component's expression, without operators.
     /// </summary>
     /// <param name="component">The component.</param>
+    /// <param name="exceptions">True for the identifiers that follow <c>WITH</c>, false for the license identifiers.</param>
     /// <returns>The distinct identifiers in order.</returns>
-    private static IEnumerable<string> LicenseIds(Component component)
+    private static IEnumerable<string> TermIds(Component component, bool exceptions)
     {
         var license = component.ConcludedLicense.IsExpression ? component.ConcludedLicense : component.DeclaredLicense;
         if (!license.IsExpression)
@@ -452,12 +488,16 @@ internal static class MarkdownReporter
             if (skipNext)
             {
                 skipNext = false;
+                if (exceptions && seen.Add(token))
+                {
+                    yield return token;
+                }
             }
             else if (token == "WITH")
             {
                 skipNext = true;
             }
-            else if (token is not ("AND" or "OR") && seen.Add(token.TrimEnd('+')))
+            else if (!exceptions && token is not ("AND" or "OR") && seen.Add(token.TrimEnd('+')))
             {
                 yield return token.TrimEnd('+');
             }

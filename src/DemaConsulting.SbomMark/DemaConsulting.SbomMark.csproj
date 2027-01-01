@@ -121,9 +121,11 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
     <EmbeddedResource Include="Decoration\sbommark-decoration-1.schema.json" LogicalName="DemaConsulting.SbomMark.Decoration.sbommark-decoration-1.schema.json" />
   </ItemGroup>
 
-  <!-- Embedded Resources: the standard texts of common SPDX-listed licenses for the third-party notices (decision D25) -->
+  <!-- Embedded Resources: the standard texts of common SPDX-listed licenses and of every SPDX-listed license exception
+       for the third-party notices (decision D25) -->
   <ItemGroup>
     <EmbeddedResource Include="Reporting\license-texts\*.txt" LogicalName="DemaConsulting.SbomMark.Reporting.license-texts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Reporting\exception-texts\*.txt" LogicalName="DemaConsulting.SbomMark.Reporting.exception-texts.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
