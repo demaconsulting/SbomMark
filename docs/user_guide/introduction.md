@@ -529,9 +529,10 @@ Example validation report:
 ✓ SbomMarkTool_CheckRejectsBadInput - Passed
 ✓ SbomMarkTool_CheckAndReportBothFormats - Passed
 ✓ SbomMarkTool_UsageErrors - Passed
+✓ SbomMarkTool_ValidateCommand - Passed
 
-Total Tests: 17
-Passed: 17
+Total Tests: 18
+Passed: 18
 Failed: 0
 ```
 
@@ -569,16 +570,19 @@ small fixture package in a temporary folder, so they need no network access and 
 - **`SbomMarkTool_UsageErrors`** - an unknown command, an unknown option, a command without its input, a missing
   option value, an unknown format and `--results` without `--validate` are refused as argument errors, and a refused
   command line leaves no file behind.
+- **`SbomMarkTool_ValidateCommand`** - `validate` accepts the generated CycloneDX and SPDX SBOMs (exit code 0), rejects
+  a copy with a component of an unknown type with `SBM8001` (exit code 1), and a call without a file and a missing file
+  are usage errors that exit with 2, while another command exits with 1.
 
 The failure tests check the exit code and the code of the error that the run logged, so a command that fails for
 another reason does not pass.
 
-The coverage boundary is these seventeen tests: the main paths and the failure paths of `generate`, `verify`,
-`extract`, `check` and `report` for a package, in both formats. They do not exercise folder and installer generation,
+The coverage boundary is these eighteen tests: the main paths and the failure paths of `generate`, `verify`, `extract`,
+`check`, `validate` and `report` for a package, in both formats. They do not exercise folder and installer generation,
 the Windows Installer fallback, response files or the help-card catalog; the test suite of the repository covers those
 (decision D61), so cite it where you need them. A passing run shows that the installed tool works for the package
-workflow and fails where it should. This list changes with the validation suite; the report of your installed version
-is the authority.
+workflow and fails where it should. This list changes with the validation suite; the report of your installed version is
+the authority.
 
 ## Silent Mode
 
@@ -601,8 +605,9 @@ The folder of the log file is created when it does not exist, for example with
 
 ## Error Handling
 
-Unrecognized arguments cause the tool to print an error message to standard error and exit
-with a non-zero exit code. For example:
+The exit code is 0 for success and 1 for an error, with one exception: the `validate` command exits with 2 for a usage
+error (see *Validating an SBOM*). Unrecognized arguments cause the tool to print an error message to standard error and
+exit with a non-zero exit code. For example:
 
 ```text
 Error: Unsupported argument '--unknown'
@@ -628,8 +633,10 @@ The following command-line options are supported:
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 | `--log <file>` | Write output to log file |
 
-The `check` command takes its own options after the command; see *Checking an SBOM*. The `verify` and
-`extract` commands are described in *Verifying and Extracting*.
+The `check` command takes its own options after the command; see *Checking an SBOM*. The `validate` command, which
+validates SBOM files against the official schemas, is described in *Validating an SBOM*; it is not the flag
+`--validate`, which runs the self-validation. The `verify` and `extract` commands are described in *Verifying and
+Extracting*.
 
 # Verifying and Extracting
 
@@ -1435,6 +1442,59 @@ exceptions:
   `SBM7305` with its line and column. See *YAML Version and Limits*.
 
 The concluded license of a component is checked when it has one, and its declared license otherwise.
+
+# Validating an SBOM
+
+`sbommark validate <file>...` validates SBOM files against the official JSON schemas of their formats, without a
+network: the schemas are part of the tool. It answers a different question from `check`: a schema says whether a
+document is well formed (its members, types and allowed values), and a profile says whether it has the data that a
+standard asks for. `validate` is the command word; `--validate` (two dashes) is the self-validation of the tool.
+
+```bash
+sbommark validate My.Lib.1.0.0.cdx.json My.Lib.1.0.0.spdx.json
+```
+
+The format and the version come from the content, never from the file name. These versions are validated, each against
+the unmodified official schema that ships in the tool:
+
+| Format | Versions |
+| ------ | -------- |
+| CycloneDX JSON | 1.4, 1.5, 1.6, 1.7 |
+| SPDX JSON | 2.2, 2.3 |
+
+Any other version (CycloneDX 1.3 and earlier, SPDX 3) is reported as invalid with `SBM1004`, which names the version
+that was found and the versions above. The input is an SBOM file, not a `.nupkg` (use `check` or `report` for the SBOM
+that a package embeds), and a file of more than 16 MiB is not validated (`SBM8002`).
+
+The tool prints one line per file on the standard output. A valid file gives `{file}: valid (CycloneDX 1.6)`. An invalid
+file gives `{file}: invalid (CycloneDX 1.6): 2 violation(s)`, then one indented line per violation: `error SBM8001`, the
+location in the document (`#/components[0].type`), the kind of violation (`NotInEnumeration`) and the line. At most 100
+violations are printed for a file, followed by the number of the others. A file that is not JSON (`SBM1002`), not an
+SBOM (`SBM1003`) or of another version (`SBM1004`) is invalid in the same way, and the last line says how many files
+were invalid.
+
+`--profile <name>` also checks each file that conforms to its schema against a conformance profile of `check`
+(`ntia-2021`, `cisa-2025` or `bsi-tr-03183-2`); repeat the option, or separate the names with `;` or `,`. A finding of
+warning severity or higher then makes the file invalid, except the upstream data-quality warning `SBM7308`, as in
+`check`. A file that does not conform to its schema is not checked against the profiles, and the output says so. The
+options and the license policy of `check` (`--fail-on`, `--policy` and the others) are not available: use `check` for a
+gate of that kind.
+
+```bash
+sbommark validate sbom/*.cdx.json --profile bsi-tr-03183-2
+```
+
+The exit code is 0 when every file is valid and clean for every profile, and 1 when at least one file is invalid (not
+JSON, not an SBOM, an unsupported version, a schema violation or a profile finding). It is 2 for a usage error: no file,
+an unknown option, an unknown or blank profile name, or a file that does not exist or cannot be read; nothing is
+validated then.
+
+Every other command exits with 1 for its errors; only `validate` keeps a document that does not conform (1) apart from a
+wrong call (2). The validation is a command of the tool only: the core library has no validator (its package depends on
+DemaConsulting.FileScope and SharpYaml alone), and the tool package carries the schema engine (NJsonSchema with
+Newtonsoft.Json, Namotion.Reflection and NJsonSchema.Annotations) and the schemas. The copy of the tool that the
+`DemaConsulting.SbomMark.MSBuild` package bundles leaves the schema engine out, so it runs the other commands but not
+`validate` (it fails with `SBM9001`, which names the missing assembly): install the tool package to validate.
 
 # MSBuild Extension
 
@@ -2571,7 +2631,9 @@ names what the SBOM lacks, and SbomMark never invents it.
 
 The core library, package `DemaConsulting.SbomMark`, is the engine that the tool and the MSBuild extension share, and
 other tools can embed it. It targets `net10.0` and `net11.0`, so the process that embeds it needs .NET 10 or later,
-while the SBOMs that it builds can describe any kind of software. Add it to a project with the .NET CLI:
+while the SBOMs that it builds can describe any kind of software. Its package depends on DemaConsulting.FileScope and
+SharpYaml only; the validation against the JSON schemas is a command of the tool (see *Validating an SBOM*), not part
+of the library. Add it to a project with the .NET CLI:
 
 ```bash
 dotnet add package DemaConsulting.SbomMark
@@ -3026,6 +3088,8 @@ var result = SbomGenerator.Generate(new SbomGenerationOptions
   still loads.
 - **Not supported**: CycloneDX 1.3 and earlier, SPDX 2.1 and earlier, and SPDX 3.0 are rejected with SBM1004, which
   names the detected format and version.
+- **Validation**: every supported version can be validated against its official JSON schema with the `validate`
+  command of the tool (see *Validating an SBOM*); the library has no validator.
 - **Round trip**: a loaded document that is saved in its own format keeps the data that the library does not
   interpret (services, vulnerabilities, annotations, pedigree, properties, relationship types and similar). A save in
   the other format reports what that format cannot carry.
@@ -3050,6 +3114,10 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   are the findings that only an upstream SBOM causes. `SbomGenerationResult.Conformance` groups the conformance
   diagnostics of a generation by profile (`SbomConformanceSummary`, `SbomProfileResult`); `SBM7311` is written by the
   tool when its opt-in conformance gate fails and is not returned by the library.
+- **SBM8001 to SBM8004**: schema validation findings of the `validate` command of the tool, never returned by the
+  library: a violation of the official schema (`SBM8001`), a document that is too large or cannot be read for
+  validation (`SBM8002`), no schema for the version (`SBM8003`), and a missing schema resource (`SBM8004`, which stops
+  the command).
 - **SBM1001 to SBM1004** (errors, thrown by `Load`): the file was not found, the input is not valid JSON, the input is
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102, SBM1104 and SBM1107** (warnings, in `LoadDiagnostics`): dangling references were dropped,
@@ -3613,6 +3681,22 @@ as `SBM7308` (see *Upstream Findings*) instead of its own code.
   (the MSBuild property `SbomMarkConformanceFailOn`) found that many findings at or above the severity, the upstream
   warnings `SBM7308` not counted. The report file is written first and the SBOMs are written too. Remedy: fix the
   findings (see the report or `--verbose`), or leave the gate at `none`.
+
+## Schema Validation (SBM8xxx)
+
+The findings of `sbommark validate`, written by the tool and never returned by the library. `SBM8001` to `SBM8003` are
+printed for the file, and the tool exits with 1 for a file with one of them; `SBM8004` stops the command.
+
+- **SBM8001** (error): the document violates the official JSON schema of its format and version. One finding for each
+  violation, with the location in the document (`#/components[0].type`), the kind of violation and the line; the tool
+  prints at most 100 for a file. Remedy: fix the producer of the document; the location says which member is wrong.
+- **SBM8002** (error): the document is larger than 16 MiB, or cannot be read for validation: the schema engine cannot
+  parse it (for example it is nested more than 64 levels deep) or cannot convert a number (for example an integer
+  beyond 64 bits). Remedy: validate a smaller document, or fix the producer.
+- **SBM8003** (error): no schema is embedded for the format or version. A guard: a version that SbomMark does not read
+  is refused earlier with `SBM1004`. Remedy: none; report it.
+- **SBM8004** (error): an embedded schema resource is missing, which means that the package is damaged. Remedy:
+  reinstall the package, or report it as an issue.
 
 ## Internal (SBM9xxx)
 

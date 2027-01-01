@@ -42,3 +42,4 @@ sections:
               - FuzzCorpusReplay_InputSbomTarget_EverySeed_IsHandled
               - FuzzCorpusReplay_EmbeddedSbomTarget_EverySeed_IsHandled
               - FuzzCorpusReplay_XmlTarget_EverySeed_IsHandled
+              - SchemaFuzzReplay_SchemaTarget_EverySeed_IsHandled

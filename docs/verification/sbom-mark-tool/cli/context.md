@@ -302,3 +302,14 @@ another command. This scenario is tested by `Context_Create_VerifyCommand_Parses
 **Context_Create_ExtractCommand_ParsesInputAndOptions**: an `extract` command line with a package, `--output`,
 `--format` and `--namespace-base` exposes the command, the package and the three option values; `--sbom` is rejected as
 an option of another command. This scenario is tested by `Context_Create_ExtractCommand_ParsesInputAndOptions`.
+
+**Context_Create_ValidateCommand_ParsesFilesAndProfiles**: a `validate` command line with two files and two `--profile`
+values exposes the command, the files in order and the profile values in order; `--policy` is rejected as an option of
+another command, `--profile` without a value is an error and `--profile` is rejected for `generate`. This scenario is
+tested by `Context_Create_ValidateCommand_ParsesFilesAndProfiles`.
+
+**Context_TryFindCommand_Arguments_ReturnsCommandOrNull** and **Context_TryFindCommand_ResponseFile_FollowsTheFile**:
+the command is found behind global options (`--silent`, `--log run.log`) and inside a response file, the first command
+word wins, and an unknown command, an unknown option before the command, the self-test flag and a missing response file
+give null without an exception. These scenarios are tested by `Context_TryFindCommand_Arguments_ReturnsCommandOrNull`
+and `Context_TryFindCommand_ResponseFile_FollowsTheFile`.

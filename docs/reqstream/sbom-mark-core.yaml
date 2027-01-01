@@ -1041,3 +1041,18 @@ sections:
           - SbomMarkCore-Packaging-EmbeddedSbomTotalLimit
         tests:
           - SbomMarkCore_FixedLimits_InputBeyondLimit_ReportedWithTheirCodes
+
+      - id: SbomMarkCore-System-NoSchemaEngine
+        title: >-
+          The library shall not contain or depend on a JSON Schema engine or the official SBOM schemas, so that the
+          library package and the MSBuild extension that uses it do not depend on NJsonSchema, NJsonSchema.Annotations,
+          Newtonsoft.Json or Namotion.Reflection.
+        tags: [system]
+        justification: |
+          The validation of a document against the official schemas is a command of the tool, and its dependency tree
+          belongs to the tool package alone; an embedder of the library and a consumer of the MSBuild extension pay for
+          no dependency that they do not use (decision D81, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Formats-NoSchemaEngine
+        tests:
+          - FormatsSubsystem_NJsonSchema_NotReferencedByTheCoreLibrary

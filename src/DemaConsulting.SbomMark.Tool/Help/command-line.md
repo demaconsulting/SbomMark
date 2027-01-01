@@ -13,6 +13,7 @@ see-also:
   - report
   - self-validation
   - check
+  - validate
   - verify
   - extract
 examples:
@@ -49,8 +50,8 @@ examples:
     expect: "Response file 'missing.rsp' was not found"
 ---
 Options start with `--` (or a single letter after `-`) and may be given in
-any order. A command (see [[generate]], [[report]], [[check]], [[verify]] and [[extract]]) comes first, after
-any global option, and has options of its own.
+any order. A command (see [[generate]], [[report]], [[check]], [[validate]], [[verify]] and [[extract]]) comes first,
+after any global option, and has options of its own.
 
 | Option | Meaning |
 | --- | --- |
@@ -81,7 +82,7 @@ An argument that starts with `@@` is the literal argument without its
 first `@`. A missing file is an error ([[#missing-response-file]]).
 
 **Errors.** An unknown argument, an option without its value, or `--results`
-without `--validate` prints `Error: ...` and exits 1 ([[#unknown-option]]).
+without `--validate` prints `Error: ...` and exits 1 ([[#unknown-option]]); the `validate` command exits 2 for these.
 These errors are found
 before `--silent` and `--log` take effect, so they are always printed and
 never logged. Errors found later, such as a results file that cannot be
@@ -93,6 +94,8 @@ code, as `<severity> <code>: <message>`. An error finding sets exit code
 1. `--msbuild-diagnostics` adds the origin `SbomMark :` in front, which
 is the format that MSBuild logs as a warning or an error with its code.
 Information lines have the severity `info`, which MSBuild logs as messages.
+
+**Validate.** `--validate` (two dashes) is the self-test. The command `validate` ([[validate]]) validates SBOM files.
 
 **Help.** `help` is a command, not an option, and must be the first
 argument. `--silent` and `--log` do not apply to it, and an unknown topic

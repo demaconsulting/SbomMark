@@ -7,6 +7,7 @@ package SbomMarkTool_Program {
     private import SbomMarkTool_GenerateCommand::*;
     private import SbomMarkTool_HelpCommand::*;
     private import SbomMarkTool_ReportCommand::*;
+    private import SbomMarkTool_ValidateCommand::*;
     private import SbomMarkTool_Validation::*;
     private import SbomMarkTool_VerifyCommand::*;
 
@@ -34,6 +35,7 @@ package SbomMarkTool_Program {
     dependency Program to GenerateCommand;
     dependency Program to ReportCommand;
     dependency Program to CheckCommand;
+    dependency Program to ValidateCommand;
     dependency Program to VerifyCommand;
     dependency Program to ExtractCommand;
 }

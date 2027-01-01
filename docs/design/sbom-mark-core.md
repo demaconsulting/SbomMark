@@ -129,6 +129,10 @@ flowchart TB
 - `Model` references no third-party library.
 - Only `Formats` knows the CycloneDX and SPDX serializations (its own JSON types [D29]). Only the `YamlLoader` unit of
   `Decoration` references SharpYaml; `Conformance` reads the license policy file through it [D71].
+- No type of the library references NJsonSchema or the libraries that it brings (NJsonSchema.Annotations,
+  Newtonsoft.Json and Namotion.Reflection): the validation of a document against the official JSON schemas is the
+  `validate` command of the tool, so the library package and the MSBuild extension that uses it do not depend on them
+  [D81].
 - `Conformance` evaluates the **model**, whose fields map one to one to the field placement that the CycloneDX writer
   produces, so the BSI rules check what is actually written (a test round-trips a conformant document through
   CycloneDX).
@@ -264,6 +268,9 @@ integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platfor
 - **SharpYaml**: used only by the `YamlLoader` unit of Decoration, which reads the decoration file (parsing events with
   marks under the strict profile [D3]) and the license policy file (the bounded node tree) within fixed limits [D71];
   it is a package dependency of the library and listed in the third-party notices.
+- **NJsonSchema** is not used by the library: it is an OTS item of the tool, which validates documents against the
+  embedded official schemas for its `validate` command [D81] (see *SbomMarkTool Design*). The library tests use it only
+  to apply the official schemas to everything that SbomMark writes; it is not a dependency of the package.
 - **FileScope** (`DemaConsulting.FileScope`): used by the `ConfinedFiles` unit of the
   Generation subsystem, to confine the reads of untrusted package paths to the package cache folder [D12]. It is a
   package dependency of the library and listed in the third-party notices; no FileScope type is public.

@@ -94,6 +94,9 @@ This document covers the verification design for the following software items:
     - **CheckCommand** — the `check` command
     - **VerifyCommand** — the `verify` command
     - **ExtractCommand** — the `extract` command
+    - **ValidateCommand** — the `validate` command
+    - **SbomValidator** — the validation of an SBOM file against its official JSON schema
+    - **SchemaValidator** — the JSON Schema engine adapter and the embedded official schemas
   - **SelfTest** subsystem
     - **Validation** — self-validation test runner
   - **Utilities** subsystem
@@ -109,7 +112,8 @@ This document covers the verification design for the following software items:
 - **HelpCards** — built-in help library
 - **LibFuzzer** — fuzzing driver (`libfuzzer-dotnet`) of the scheduled fuzz campaign
 - **LintMark** — Markdown lint and auto-fix tool
-- **NJsonSchema** — JSON Schema engine that validates the written SBOMs in process against the official schemas
+- **NJsonSchema** — JSON Schema engine of the SchemaValidator unit of the tool, which validates SBOMs against the
+  embedded official schemas (`net10.0` and `net11.0`)
 - **Polyfill** — source-only language support for the `netstandard2.0` MSBuild task assembly
 - **PrintMark** — Markdown-to-PDF document compiler
 - **PythonJsonSchema** — the Python `jsonschema` package, which applies the official CycloneDX 1.6 schema
@@ -131,19 +135,23 @@ This document covers the verification design for the following software items:
 
 The runtime OTS libraries are verified by integration tests in the fixed project `test/OtsSoftwareTests/`, one test file
 per item: Polyfill (the library of the MSBuild task, with a `net481` leg on Windows), SharpYaml and FileScope (the
-libraries of the core library) and HelpCards and TestResults (the libraries of the tool). The SBOM validators
-(SpdxTools, PythonJsonSchema and Sbomqs) are verified by the evidence of their CI run: FileAssert checks the logs that
-`build.ps1 -Validators` writes, including the rejection of negative controls. NJsonSchema is verified by the core
-library schema system tests that use it, which contain negative controls, on every target framework.
+libraries of the core library) and HelpCards, NJsonSchema and TestResults (the libraries of the tool). The SBOM
+validators (SpdxTools, PythonJsonSchema and Sbomqs) are verified by the evidence of their CI run: FileAssert checks the
+logs that `build.ps1 -Validators` writes, including the rejection of negative controls. The core library schema system
+tests that use NJsonSchema (a test-only reference of the core tests, not a dependency of the core package) contain
+negative controls and run on every target framework, as independent evidence for it.
 
 The readers of untrusted input are fuzz tested (`Quality-FuzzTesting`). A harness
-(`fuzz/DemaConsulting.SbomMark.Fuzz`, see `fuzz/README.md`) drives sixteen targets, each a real code path of the core
-library that reads untrusted input; SharpFuzz instruments the core library, SharpYaml and FileScope, and libFuzzer
-mutates the inputs. A target treats any exception that the API does not document, and any internal error SBM9001, as a
+(`fuzz/DemaConsulting.SbomMark.Fuzz`, see `fuzz/README.md`) drives seventeen targets, each a real code path that reads
+untrusted input: sixteen of the core library and `schema`, the validator of the tool, which the harness reaches through
+`InternalsVisibleTo`. SharpFuzz instruments the core library, SharpYaml and FileScope, and libFuzzer mutates the
+inputs. A target treats any exception that the API does not document, and any internal error SBM9001, as a
 crash. The scheduled workflow `.github/workflows/fuzz.yaml` runs the campaign weekly and on demand; it is not part of
 the pull request build. Every committed seed, including the `regression-*.seed` input of every finding, is replayed
-through its target on every build by `Fuzz/FuzzCorpusReplayTests.cs` of the core library tests, which compile the target
-sources, so a finding cannot return unnoticed; these tests are the evidence of the SharpFuzz and LibFuzzer OTS items.
+through its target on every build: by `Fuzz/FuzzCorpusReplayTests.cs` of the core library tests, which compile the
+sixteen targets of the core library, and by `Fuzz/SchemaFuzzReplayTests.cs` of the tool tests, which compile the
+`schema` target, so a finding cannot return unnoticed; these tests are the evidence of the SharpFuzz and LibFuzzer OTS
+items.
 
 The licenses of the package dependencies (`Quality-DependencyLicenses`) are verified by the `licenses` check of
 `lint.ps1`, which runs in the CI merge gate. It reads the license metadata of the restored packages: every package
@@ -176,7 +184,8 @@ test/
 │   └── Fixtures/                                  — foreign, unsupported, golden and report SBOM and Markdown files
 ├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
 ├── DemaConsulting.SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
-├── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
+├── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests (with Fuzz/, the replay of
+│                                                    the `schema` fuzz target)
 └── OtsSoftwareTests/                              — integration tests of the runtime OTS items
 ```
 

@@ -323,7 +323,7 @@ The format is `SBM` plus four digits [D13], with a fixed severity per code. An i
 message. The codes marked *(PR 3)* or *(PR 5)* are implemented in `DiagnosticCatalog` (see *SbomDiagnostic Design*);
 SBM1106, SBM2016 and SBM2017 are implemented with the round trip (PR 4), and the other codes with the PRs that raise
 them. The numbering is grouped: 1xxx input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and
-packaging, 6xxx verification, 7xxx conformance, 9xxx internal.
+packaging, 6xxx verification, 7xxx conformance, 8xxx schema validation (written by the tool), 9xxx internal.
 
 The input and loading codes (1xxx):
 
@@ -541,6 +541,17 @@ The conformance codes (7xxx, severity per rule):
   components that do not ship (D54); 7308 (warning), 7309 (error) and 7310 (info) the finding of a rule that only the
   SBOM of a dependency package causes, as the upstream conformance setting says (D69). Every rule finding of the SBM70xx
   to SBM72xx ranges is a warning.
+
+The schema validation codes (8xxx), written by the `validate` command of the tool and never returned by the library
+[D81]:
+
+- **SBM8001** (error): the document violates the official JSON schema of its format and version; one error per violation
+  (at most 100 are listed) with the location, the kind and the line.
+- **SBM8002** (error): the document is larger than 16 MiB, or the schema engine cannot parse it (for example it is
+  nested too deeply) or convert a number.
+- **SBM8003** (error): no schema is embedded for the format or version (a guard: the command refuses such a version with
+  SBM1004 first).
+- **SBM8004** (error): an embedded schema resource is missing, which means that the package is damaged.
 
 The internal code (9xxx):
 

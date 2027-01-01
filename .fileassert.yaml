@@ -84,7 +84,8 @@ tests:
                 # FileScope and SharpYaml are the dependencies of every build (FileScope confines the reads of untrusted
                 # package paths, decision D12; SharpYaml reads the decoration file and the license policy file,
                 # decision D71); System.Text.Json is part of the framework and no other package is a dependency
-                # (decisions D29 and D52)
+                # (decisions D29 and D52). The JSON Schema engine of the validate command (NJsonSchema with Newtonsoft.Json,
+                # Namotion.Reflection and NJsonSchema.Annotations, decision D81) is a dependency of the tool only.
                 - matches: '<group targetFramework="net10\.0">\s*<dependency id="DemaConsulting\.FileScope"
                     version="[^"]+" exclude="Build,Analyzers" />\s*<dependency id="SharpYaml"
                     version="[^"]+" exclude="Build,Analyzers" />\s*</group>'
@@ -95,6 +96,9 @@ tests:
                 - does-not-contain: "YamlDotNet"
                 - does-not-contain-regex: '<dependency
                     id="(?!DemaConsulting\.FileScope"|SharpYaml")'
+                - does-not-contain: "NJsonSchema"
+                - does-not-contain: "Newtonsoft"
+                - does-not-contain: "Namotion"
                 - does-not-contain: "id=\"CycloneDX"
                 - does-not-contain: "Polyfill"
             - pattern: "THIRD-PARTY-NOTICES.md"
@@ -200,6 +204,17 @@ tests:
             - pattern: "tools/net10.0/SharpYaml.dll"
               min: 1
               max: 1
+            # The JSON Schema engine of the validate command (decision D81) is a dependency of the tool package alone:
+            # the bundled tool of the extension neither carries it nor its libraries, nor a dependency manifest
+            # (*.deps.json) that would list them
+            - pattern: "**/NJsonSchema*.dll"
+              max: 0
+            - pattern: "**/Namotion.Reflection.dll"
+              max: 0
+            - pattern: "**/Newtonsoft.Json.dll"
+              max: 0
+            - pattern: "tools/**/*.deps.json"
+              max: 0
             - pattern: "tools/**/YamlDotNet*.dll"
               max: 0
             - pattern: "tools/netstandard2.0/**"
@@ -264,6 +279,26 @@ tests:
             - pattern: "tools/net11.0/any/SharpYaml.dll"
               min: 1
               max: 1
+            # The JSON Schema engine of the validate command and its libraries (decision D81), which only the tool package
+            # carries
+            - pattern: "tools/net10.0/any/NJsonSchema.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net11.0/any/NJsonSchema.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net10.0/any/NJsonSchema.Annotations.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net10.0/any/Namotion.Reflection.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net10.0/any/Newtonsoft.Json.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net11.0/any/Newtonsoft.Json.dll"
+              min: 1
+              max: 1
             - pattern: "tools/**/YamlDotNet*.dll"
               max: 0
             # No third-party SBOM format library or its dependencies is bundled any more (decision D29)
@@ -282,6 +317,7 @@ tests:
                 - contains: "Polyfill"
                 - contains: "FileScope"
                 - contains: "SharpYaml"
+                - contains: "NJsonSchema"
                 - contains: "MIT License"
                 - does-not-contain: "CycloneDX.Core"
                 - does-not-contain: "JsonSchema.Net"
@@ -548,6 +584,8 @@ tests:
           - contains: "Negative control rejected: GPL package"
           - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net10.0 SharpYaml "
           - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net11.0 SharpYaml "
+          - contains: "PASS src/DemaConsulting.SbomMark.Tool/DemaConsulting.SbomMark.Tool.csproj net10.0 NJsonSchema "
+          - contains: "PASS src/DemaConsulting.SbomMark.Tool/DemaConsulting.SbomMark.Tool.csproj net11.0 NJsonSchema "
           - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net10.0 DemaConsulting.FileScope
               "
           - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net11.0 DemaConsulting.FileScope

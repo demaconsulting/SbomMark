@@ -107,6 +107,7 @@ internal static class Validation
         RunCheckRejectsBadInputTest(context, testResults);
         RunBothFormatsTest(context, testResults);
         RunUsageErrorsTest(context, testResults);
+        RunValidateCommandTest(context, testResults);
         var totalTests = testResults.Results.Count;
         var passedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Passed);
         var failedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Failed);
@@ -737,6 +738,62 @@ internal static class Validation
             return Directory.Exists(output) || File.Exists(results)
                 ? "A refused command line left files behind"
                 : null;
+        });
+
+    /// <summary>
+    ///     Runs a test that the validate command accepts the generated SBOMs of both formats (exit code 0), rejects a
+    ///     corrupted copy with the code of a schema violation (exit code 1), and refuses a call without a file and a file
+    ///     that does not exist as usage errors (exit code 2).
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunValidateCommandTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_ValidateCommand", directory =>
+        {
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            if (RunProgram(GenerateArguments(fixture, output)) != 0)
+            {
+                return "Generation failed";
+            }
+
+            // Both generated documents conform to the official schema of their format
+            foreach (var name in FixtureDocumentNames)
+            {
+                var accepted = ExpectSuccess(directory, $"The validation of {name}", "validate", Path.Join(output, name));
+                if (accepted != null)
+                {
+                    return accepted;
+                }
+            }
+
+            // A copy with a component of an unknown type does not, and is reported with the code of a schema violation
+            var document = Path.Join(output, FixtureCycloneDxName);
+            const string valid = "\"type\": \"library\"";
+            var text = File.ReadAllText(document);
+            if (!text.Contains(valid, StringComparison.Ordinal))
+            {
+                return "The generated CycloneDX SBOM has no library component to corrupt";
+            }
+
+            var corrupted = Path.Join(directory, "corrupted.cdx.json");
+            File.WriteAllText(corrupted, text.Replace(valid, "\"type\": \"gadget\"", StringComparison.Ordinal));
+            var rejected = ExpectCodedFailure(directory, "The validation of a corrupted SBOM", "SBM8001", "validate", corrupted);
+            if (rejected != null)
+            {
+                return rejected;
+            }
+
+            // A call without a file and a file that does not exist are usage errors, which exit with 2 and not with 1
+            var missing = Path.Join(directory, "missing.cdx.json");
+            if (!IsUsageError(["validate"]) || !IsUsageError(["validate", missing]))
+            {
+                return "A validate command without a file, or with a missing file, was not refused as a usage error";
+            }
+
+            return Program.ExitCodeOfExpectedError(["validate", missing]) == 2 && Program.ExitCodeOfExpectedError(["check", missing]) == 1
+                ? null
+                : "The usage error of validate does not exit with 2, or another command does not exit with 1";
         });
 
     /// <summary>

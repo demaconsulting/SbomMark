@@ -28,10 +28,10 @@ the minimum width of the value column of the information table.
 
 Calls `PrintValidationHeader`, constructs a `TestResults` object named
 `"SbomMark Self-Validation"`, calls `RunVersionTest`, `RunHelpTest`, `RunGenerateTest`,
-`RunDeterminismTest`, `RunReportTest`, `RunVerifyTest` and `RunExtractTest`, then the ten negative and edge runners
+`RunDeterminismTest`, `RunReportTest`, `RunVerifyTest` and `RunExtractTest`, then the eleven negative and edge runners
 (`RunGenerateSingleFormatsTest`, `RunVerifyModifiedTest`, `RunVerifyRemovedTest`, `RunExtractRoundTripTest`,
 `RunNoEmbeddedSbomTest`, `RunCheckFailsTest`, `RunCheckPassesTest`, `RunCheckRejectsBadInputTest`,
-`RunBothFormatsTest` and `RunUsageErrorsTest`), prints
+`RunBothFormatsTest`, `RunUsageErrorsTest` and `RunValidateCommandTest`), prints
 totals (using `WriteError` if any tests failed), and calls `WriteResultsFile` if
 `context.ResultsFile` is set.
 
@@ -120,6 +120,9 @@ The helpers `RunLogged` (a run whose log is read back), `ExpectSuccess`, `Expect
   document.
 - `SbomMarkTool_UsageErrors`: an unknown command or option, a command without its input, a missing option value, an
   unknown format and `--results` without `--validate` are refused, and leave no file.
+- `SbomMarkTool_ValidateCommand`: `validate` exits 0 for the generated CycloneDX and SPDX SBOMs, exits 1 with SBM8001
+  for a copy with a component of an unknown type, and a call without a file and a missing file are refused as usage
+  errors that exit with 2 (`Program.ExitCodeOfExpectedError`), while another command exits with 1 (decision D81).
 
 **WriteResultsFile**: Serializes `testResults` to `context.ResultsFile`.
 

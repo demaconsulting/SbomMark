@@ -7,8 +7,8 @@
 SbomMarkTool is the command-line tool of SbomMark, delivered as the `DemaConsulting.SbomMark.Tool` .NET
 tool package with the command `sbommark`. It is structured as one system containing one top-level unit
 (`Program`) and four subsystems (`Cli`, `Commands`, `SelfTest`, `Utilities`). `Commands` holds the SBOM
-commands (`generate`, `check`, `report`, `verify` and `extract`), each a thin caller of the public API of
-SbomMarkCore; all five (`generate`, `check`, `report`, `verify` and `extract`) are implemented
+commands (`generate`, `check`, `report`, `validate`, `verify` and `extract`), each a thin caller of the public API of
+SbomMarkCore; all six (`generate`, `check`, `report`, `validate`, `verify` and `extract`) are implemented
 (see the roadmap). The tool is also the engine of the MSBuild extension:
 the MSBuild package bundles it and runs it out of process.
 
@@ -23,6 +23,9 @@ flowchart TD
         GenerateCommand
         ReportCommand
         CheckCommand
+        ValidateCommand
+        SbomValidator
+        SchemaValidator
         VerifyCommand
         ExtractCommand
     end
@@ -38,6 +41,7 @@ flowchart TD
     Program --> GenerateCommand
     Program --> ReportCommand
     Program --> CheckCommand
+    Program --> ValidateCommand
     Program --> VerifyCommand
     Program --> ExtractCommand
     Program --> Validation
@@ -47,6 +51,7 @@ flowchart TD
     GenerateCommand --> Context
     ReportCommand --> Context
     CheckCommand --> Context
+    ValidateCommand --> Context
     VerifyCommand --> Context
     ExtractCommand --> Context
     GenerateCommand --> PathHelpers
@@ -55,23 +60,28 @@ flowchart TD
     GenerateCommand -->|"SbomGenerator, NupkgSbom.Embed, SbomDecoration"| Core
     ReportCommand -->|"SbomDocument reports"| Core
     CheckCommand -->|"SbomDocument.Check"| Core
+    ValidateCommand -->|"SbomDocument.Check"| Core
+    ValidateCommand --> SbomValidator
+    SbomValidator --> SchemaValidator
+    SbomValidator -->|"SbomFormat"| Core
     VerifyCommand -->|"NupkgSbom.Verify"| Core
     ExtractCommand -->|"NupkgSbom.Extract"| Core
 ```
 
-`Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the
-`help` command from the built-in help cards; otherwise it creates a `Context` from the `Cli`
-subsystem (which also expands response files), dispatches to `Validation` when `--validate` is passed, to
-the command unit (`GenerateCommand`, `ReportCommand`, `CheckCommand`, `VerifyCommand` or `ExtractCommand`) when the
-arguments name that command, and returns the exit code from
-`Context`. Each command unit calls the public API of SbomMarkCore: `generate` the generator (`SbomGenerator`), the
-embedding of `NupkgSbom` and the decoration, `report` the dependency report and the notices of `SbomDocument`, `check`
-`SbomDocument.Check` (the Conformance subsystem), and `verify` and `extract` `NupkgSbom` (the Packaging subsystem).
-`Validation` calls `Program.Run` recursively to exercise the tool during self-testing,
-and uses `PathHelpers` to construct safe temporary file paths. `Context`, `Validation` and the commands that write
-files (`generate`, `report` and `check`)
-use `PathHelpers` to create the folder of an output file before writing it. The commands `generate`, `report`,
-`check`, `verify` and `extract` are units of the `Commands` subsystem.
+`Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the `help` command from the
+built-in help cards; otherwise it creates a `Context` from the `Cli` subsystem (which also expands response files),
+dispatches to `Validation` when `--validate` is passed, to the command unit (`GenerateCommand`, `ReportCommand`,
+`CheckCommand`, `ValidateCommand`, `VerifyCommand` or `ExtractCommand`) when the arguments name that command, and
+returns the exit code from `Context`; an expected failure of the `validate` command returns 2 instead of 1 (decision
+D81). Each command unit calls the public API of SbomMarkCore: `generate` the generator (`SbomGenerator`), the embedding
+of `NupkgSbom` and the decoration, `report` the dependency report and the notices of `SbomDocument`, `check`
+`SbomDocument.Check` (the Conformance subsystem), `validate` the `SbomValidator` unit of its own `Commands` subsystem
+(the official schemas and NJsonSchema belong to the tool, decision D81) and, for `--profile`, `SbomDocument.Check`, and
+`verify` and `extract` `NupkgSbom` (the Packaging subsystem). `Validation` calls `Program.Run` recursively to exercise
+the tool during self-testing, and uses `PathHelpers` to construct safe temporary file paths. `Context`, `Validation` and
+the commands that write files (`generate`, `report` and `check`) use `PathHelpers` to create the folder of an output
+file before writing it. The commands `generate`, `report`, `check`, `validate`, `verify` and `extract` are units of the
+`Commands` subsystem.
 
 ## External Interfaces
 
@@ -80,11 +90,12 @@ use `PathHelpers` to create the folder of an output file before writing it. The 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment invokes the system with command-line arguments).
 - *Contract*: Accepts the `help` command as the first argument (see Help Command below), the `generate`, `report`,
-  `check`, `verify` and `extract` commands (see SBOM Commands below), or the
+  `check`, `validate`, `verify` and `extract` commands (see SBOM Commands below), or the
   arguments `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
   `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`,
   `--log <file>` and `--msbuild-diagnostics`. An argument that starts with `@` is replaced by the arguments
-  of the response file it names. Returns exit code 0 for success and 1 for failures.
+  of the response file it names. Returns exit code 0 for success and 1 for failures; the `validate` command returns 2
+  for a usage error and 1 for a document that is invalid (decision D81).
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr.
   *Error reporting and `--silent`/`--log`*: argument errors, and a log file that cannot be
   opened, are found while the `Context` is being created, before `--silent` and `--log` take
@@ -104,8 +115,8 @@ use `PathHelpers` to create the folder of an output file before writing it. The 
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed,
   so `--silent` and `--log` do not apply and no banner is printed.
 
-**SBOM Commands**: The SBOM commands, answered by the `Commands` subsystem (`generate`, `report`, `check`, `verify` and
-`extract`).
+**SBOM Commands**: The SBOM commands, answered by the `Commands` subsystem (`generate`, `report`, `check`, `validate`,
+`verify` and `extract`).
 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment or the MSBuild extension invokes them).
@@ -166,12 +177,16 @@ use `PathHelpers` to create the folder of an output file before writing it. The 
   integration design).
 - **DemaConsulting.HelpCards**: loads, validates, and serves the built-in help cards for the
   `help` command (see *HelpCards*, the OTS integration design).
-- **Embedded third-party material**: the tool package redistributes no third-party assemblies (SbomMarkCore uses its
-  own CycloneDX and SPDX JSON types, decision D29); the core library assembly embeds the SPDX
-  License List identifiers. The package carries `THIRD-PARTY-NOTICES.md` at its root for them: an interim,
-  hand-written and version-free file that names each component with its license and copyright and reproduces the
-  required license texts. The SBOM embedded in the package gives the exact versions, and the notices generated
-  from that SBOM replace the file in PR 6 (decision D25).
+- **Embedded third-party material**: the tool package redistributes the assemblies of the core library dependencies
+  (FileScope and SharpYaml), the JSON Schema engine of its `validate` command (NJsonSchema and its libraries
+  NJsonSchema.Annotations, Namotion.Reflection and Newtonsoft.Json, an OTS item of this tool, decision D81) and no SBOM
+  format library (SbomMarkCore uses its own CycloneDX and SPDX JSON types, decision D29); the tool assembly embeds the
+  official CycloneDX and SPDX JSON schemas (decision D81) and the core library assembly the SPDX License List
+  identifiers. The core library package and the MSBuild extension contain and depend on neither the engine nor the
+  schemas. The package carries `THIRD-PARTY-NOTICES.md` at its
+  root for them: an interim, hand-written and version-free file that names each component with its license and copyright
+  and reproduces the required license texts. The SBOM embedded in the package gives the exact versions, and the notices
+  generated from that SBOM replace the file in PR 6 (decision D25).
 
 ## Risk Control Measures
 
@@ -195,13 +210,14 @@ N/A - not a safety-classified software item.
        then return.
      - `--validate` flag → `Validation.Run(context)`.
      - An SBOM command as the first argument → `GenerateCommand.Run`, `ReportCommand.Run`, `CheckCommand.Run`,
-       `VerifyCommand.Run` or `ExtractCommand.Run`, which calls the public API of SbomMarkCore (the generator,
-       the report, the conformance check, or the packaging capability) and reports its diagnostics through the
-       `Context`.
+       `ValidateCommand.Run`, `VerifyCommand.Run` or `ExtractCommand.Run`, which calls the public API of SbomMarkCore
+       (the generator, the report, the conformance check, or the packaging capability) and reports its diagnostics
+       through the `Context`.
      - No flags → `RunToolLogic(context)`.
 5. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An
    expected failure that escapes to `Program.Main` (an argument, operation, file-system, or
-   bad-data exception) is written to stderr as `Error: {message}` and causes exit code 1; any
+   bad-data exception) is written to stderr as `Error: {message}` and causes exit code 1 (2 for the `validate` command,
+   see `Program.ExitCodeOfExpectedError`); any
    other exception is written as `Unexpected error: {message}` and re-thrown.
 
 ## Design Constraints

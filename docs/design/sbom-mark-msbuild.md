@@ -220,7 +220,17 @@ The package is a development dependency with this layout:
   `UsingTask` elements and the targets).
 - `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly and its only file.
 - `tools/net10.0/`: a framework-dependent publish of the tool (without symbols, which are in the symbol package), with
-  the core library and its dependencies.
+  the core library and its dependencies. The JSON Schema engine of the tool's `validate` command is left out (decision
+  D81): the package has none of NJsonSchema.dll, NJsonSchema.Annotations.dll, Namotion.Reflection.dll and
+  Newtonsoft.Json.dll, and none of the `*.deps.json` files, because the dependency manifest of the tool lists those
+  assemblies and the .NET host refuses to start a program whose manifest names a missing assembly (without a
+  manifest the host resolves the assemblies of the folder, which is all the bundled tool needs). The
+  `PackSbomMarkTool` target
+  filters them out of the publish folder. The task runs the tool out of process for the generation commands only, so the
+  bundled tool cannot run `validate` (it fails with SBM9001, which names the missing assembly) and runs `generate`,
+  `check`, `report`, `verify` and `extract` as before; the extension stays free of the schema engine, as the core
+  library package is. The SBOM of the package lists the NJsonSchema family only as excluded (development-scope)
+  evidence of the restore data of the tool, not as shipped.
 - `THIRD-PARTY-NOTICES.md`: the hand-written third-party notices, until SbomMark generates the notices of its own
   packages from their SBOMs (decisions D16 and D25; the dogfooding is a later pull request).
 
@@ -528,7 +538,9 @@ N/A - not a safety-classified software item.
   that `netstandard2.0` lacks (compiled into the task assembly, see *Polyfill* in the OTS design). The bundled tool
   targets `net10.0`; the core library has targeted only `net10.0` and `net11.0` since decision D52.
 - Packaging: the task assembly is packed from the build output into `tasks/` (`BuildOutputTargetFolder`) and the tool is
-  published and packed by the `PackSbomMarkTool` target. The package has a `.snupkg` with the portable symbols of
+  published and packed by the `PackSbomMarkTool` target, without the four assemblies of the schema engine and without
+  the `*.deps.json` of the tool (see the package layout above and decision D81). The package has a `.snupkg` with the
+  portable symbols of
   the task assembly, the tool and the core library, at the paths of their assemblies (`PackSymbols` target); they are
   kept out of the `.nupkg`.
 - Failure safety: a failed or cancelled build never corrupts a package. `Cancel()` ends the tool process, and the

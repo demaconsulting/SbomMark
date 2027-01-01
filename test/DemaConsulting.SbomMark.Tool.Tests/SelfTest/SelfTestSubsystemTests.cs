@@ -66,7 +66,7 @@ public class SelfTestSubsystemTests
                 exitCode = context.ExitCode;
             }
 
-            // Assert: all seventeen tests are listed as passed
+            // Assert: all eighteen tests are listed as passed
             var log = File.ReadAllText(logFile);
             Assert.Equal(0, exitCode);
             foreach (var name in new[]
@@ -77,13 +77,13 @@ public class SelfTestSubsystemTests
                          "SbomMarkTool_VerifyDetectsModifiedFile", "SbomMarkTool_VerifyDetectsRemovedFile",
                          "SbomMarkTool_ExtractRoundTrip", "SbomMarkTool_NoEmbeddedSbom", "SbomMarkTool_CheckFailsOnFinding",
                          "SbomMarkTool_CheckPassesCleanDocument", "SbomMarkTool_CheckRejectsBadInput",
-                         "SbomMarkTool_CheckAndReportBothFormats", "SbomMarkTool_UsageErrors"
+                         "SbomMarkTool_CheckAndReportBothFormats", "SbomMarkTool_UsageErrors", "SbomMarkTool_ValidateCommand"
                      })
             {
                 Assert.Contains($"{name} - Passed", log);
             }
 
-            Assert.Contains("Total Tests: 17", log);
+            Assert.Contains("Total Tests: 18", log);
         }
         finally
         {

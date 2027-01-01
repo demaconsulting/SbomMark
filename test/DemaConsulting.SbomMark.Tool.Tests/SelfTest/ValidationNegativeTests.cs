@@ -44,6 +44,7 @@ public class ValidationNegativeTests
         "SbomMarkTool_CheckRejectsBadInput",
         "SbomMarkTool_CheckAndReportBothFormats",
         "SbomMarkTool_UsageErrors",
+        "SbomMarkTool_ValidateCommand",
     ];
 
     /// <summary>

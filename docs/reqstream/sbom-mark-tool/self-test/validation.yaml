@@ -179,6 +179,17 @@ sections:
                 tests:
                   - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
 
+              - id: SbomMarkTool-Validation-ValidateCommand
+                title: >-
+                  The Validation class shall run a test that the validate command accepts the SBOMs of both formats that
+                  the tool generated, rejects a corrupted copy with the code of a schema violation, and refuses a call
+                  without a file and a missing file as usage errors that exit with 2 while another command exits with 1.
+                justification: |
+                  A schema gate that never fails is no gate, and its three exit codes (valid, invalid, usage error) are
+                  the contract of a pipeline step, so the qualification shows each of them (decision D81).
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
               - id: SbomMarkTool-Validation-StableNames
                 title: >-
                   The Validation class shall record every test in the results file under a stable name, so that a

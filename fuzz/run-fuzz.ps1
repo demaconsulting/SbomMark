@@ -48,7 +48,7 @@ $HeapHardLimit = '0x100000000'
 $MaxLenDefault = 65536
 $MaxLenByTarget = @{
     'purl' = 4096; 'version-range' = 4096; 'glob' = 4096
-    'cyclonedx' = 262144; 'spdx' = 262144; 'nupkg' = 262144; 'generate' = 262144; 'input-sbom' = 262144; 'embedded-sbom' = 262144
+    'cyclonedx' = 262144; 'spdx' = 262144; 'nupkg' = 262144; 'generate' = 262144; 'input-sbom' = 262144; 'embedded-sbom' = 262144; 'schema' = 262144
 }
 
 function Show-Usage {
@@ -56,14 +56,14 @@ function Show-Usage {
 run-fuzz.ps1 - build, instrument, and run the SbomMark fuzz harness (SharpFuzz + libFuzzer).
 
   -Target <name|All>    The fuzz target (default All). Names: assets cyclonedx decoration deps embedded-sbom generate
-                        glob input-sbom license-expression license-policy nupkg purl spdx variables version-range xml
+                        glob input-sbom license-expression license-policy nupkg purl schema spdx variables version-range xml
                         (-Mode List prints them).
   -Mode <mode>          Fuzz (default): fuzz with libFuzzer, then report crash artifacts.
                         Replay: run the committed seeds and any saved crashes once, with no fuzzer (any OS).
                         Build: only build and instrument the harness.   List: print the target names.
   -Duration <seconds>   Fuzzing time per target (default 600).
   -MaxLen <bytes>       Override the longest input per target (default: 4 KiB purl, version-range and glob; 256 KiB
-                        cyclonedx, spdx, nupkg, generate, input-sbom and embedded-sbom; else 64 KiB).
+                        cyclonedx, spdx, schema, nupkg, generate, input-sbom and embedded-sbom; else 64 KiB).
   -WorkDir <folder>     Working corpora, crash artifacts, and logs (default fuzz/work).
   -LibFuzzerPath <exe>  Use this libfuzzer-dotnet instead of downloading the pinned release.
   -Instrument <dlls>    File names to instrument instead of every library (for example DemaConsulting.SbomMark.dll).

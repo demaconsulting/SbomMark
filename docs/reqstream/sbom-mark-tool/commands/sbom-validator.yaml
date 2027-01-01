@@ -1,0 +1,84 @@
+---
+# Software Unit Requirements for the SbomValidator Unit
+#
+# The SbomValidator class validates an SBOM file or stream against the official JSON schema of its format and version
+# for the validate command of the tool. It detects the format from the content, bounds the read, hands the text to the
+# SchemaValidator unit and turns the violations into coded findings in a result. Its result type is
+# SbomValidationResult. It is a unit of the tool: the core library does not contain or depend on it (decision D81).
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: SbomValidator Unit Requirements
+            requirements:
+              - id: SbomMarkTool-SbomValidator-Validate
+                title: >-
+                  The SbomValidator class shall validate a CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3 JSON file or stream,
+                  detecting the format and version from the content, and shall return a result that is valid, with the
+                  format and version, and no finding for a document that conforms to its schema.
+                justification: |
+                  A pipeline needs to know that an SBOM conforms to the published schema of its format before it is
+                  sent to a recipient, whatever the file is called (decisions D24 and D81).
+                tests:
+                  - SbomValidator_Validate_ValidDocument_IsValidWithFormatAndVersion
+                  - SbomValidator_Validate_File_SameAsStream
+                  - SbomValidator_Validate_ConformingForeignFixture_IsValid
+                  - SbomValidator_Validate_SavedDocuments_ValidAndTamperedInvalid
+
+              - id: SbomMarkTool-SbomValidator-Violations
+                title: >-
+                  The SbomValidator class shall return each schema violation as an SBM8001 error finding that names the
+                  location, the kind and the line, shall list at most 100 of them, and shall return the total number.
+                justification: |
+                  The first violations are enough to fix the producer of a document, and a document with thousands of
+                  violations must not flood a log; the total says how many were not listed.
+                tests:
+                  - SbomValidator_Validate_SchemaViolation_Sbm8001WithLocationKindAndLine
+                  - SbomValidator_Validate_SpdxViolation_Sbm8001
+                  - SbomValidator_Validate_ManyViolations_ListIsCappedAndCountIsTotal
+                  - SbomValidator_Validate_NonConformingForeignFixture_NamesTheMember
+
+              - id: SbomMarkTool-SbomValidator-Unsupported
+                title: >-
+                  The SbomValidator class shall return, and not throw, an invalid result with SBM1002 for content that
+                  is not JSON, SBM1003 for JSON that is not an SBOM and SBM1004 for a format or version that has no
+                  schema, and the SBM1004 message shall name the detected version and every version that is validated.
+                justification: |
+                  A validation exists to answer whether a document conforms, so a document that is not an SBOM is an
+                  answer and not a failure of the call; the versions that are validated are named so that the reader
+                  knows what to convert to. The tool uses only the public API of the core library, so it applies the
+                  detection rules of the library itself, with the same codes.
+                tests:
+                  - SbomValidator_Validate_UnsupportedVersion_Sbm1004NamesTheValidatedVersions
+                  - SbomValidator_Validate_NotASupportedDocument_ReturnsTheLoadCode
+                  - SbomValidator_Validate_UnsupportedFixture_ReturnsTheLoadCode
+                  - SbomValidator_SchemaVersions_NamesTheSixVersions
+
+              - id: SbomMarkTool-SbomValidator-Limits
+                title: >-
+                  The SbomValidator class shall read at most 16 MiB of a file or stream and return SBM8002 for more,
+                  shall read a document of exactly 16 MiB, and shall return an invalid result and not throw for a
+                  document that is nested too deeply for the parsers.
+                justification: |
+                  The document is untrusted input and the limit is the one that every SBOM read by SbomMark has
+                  (decision D73); a hostile nesting must be a coded finding and never a crash.
+                tests:
+                  - SbomValidator_Validate_LargerThanLimit_Sbm8002
+                  - SbomValidator_Validate_ExactlyTheLimit_IsRead
+                  - SbomValidator_Validate_TooDeeplyNested_IsInvalid
+
+              - id: SbomMarkTool-SbomValidator-Guards
+                title: >-
+                  The SbomValidator class shall throw a FileNotFoundException for a file that does not exist (an empty
+                  path or a folder counts as missing) and an ArgumentNullException for a null path or stream, and the
+                  SchemaValidationException that carries a code of the validation shall build its message from the
+                  title of the code.
+                justification: |
+                  A call that names nothing to validate is a mistake of the caller and not a finding about a document;
+                  the command reports it as a usage error (decision D81).
+                tests:
+                  - SbomValidator_Validate_MissingFile_ThrowsFileNotFound
+                  - SbomValidator_Validate_NullArguments_Throw
+                  - SchemaValidationException_Describe_TitleAndDetail

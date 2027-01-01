@@ -91,14 +91,15 @@ namespace base of the embedded document), and `context.ExitCode` is 0. This scen
 `Validation_Run_WithSilentContext_PassesVerifyAndExtractTests`.
 
 **Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests**: Defined in `ValidationNegativeTests.cs`.
-`Validation.Run` is called with a silent context and a log file; the log has the `Passed` lines of the ten negative and
-edge tests (`SbomMarkTool_GenerateSingleFormats`, `SbomMarkTool_VerifyDetectsModifiedFile`,
+`Validation.Run` is called with a silent context and a log file; the log has the `Passed` lines of the eleven negative
+and edge tests (`SbomMarkTool_GenerateSingleFormats`, `SbomMarkTool_VerifyDetectsModifiedFile`,
 `SbomMarkTool_VerifyDetectsRemovedFile`, `SbomMarkTool_ExtractRoundTrip`, `SbomMarkTool_NoEmbeddedSbom`,
 `SbomMarkTool_CheckFailsOnFinding`, `SbomMarkTool_CheckPassesCleanDocument`, `SbomMarkTool_CheckRejectsBadInput`,
-`SbomMarkTool_CheckAndReportBothFormats` and `SbomMarkTool_UsageErrors`), no line is marked as failed, and
-`context.ExitCode` is 0. This scenario is tested by `Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests`.
+`SbomMarkTool_CheckAndReportBothFormats`, `SbomMarkTool_UsageErrors` and `SbomMarkTool_ValidateCommand`), no line is
+marked as failed, and `context.ExitCode` is 0. This scenario is tested by
+`Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests`.
 
 **Validation_Run_WithTrxResultsFile_ListsNegativeAndEdgeTestsByName**: Defined in `ValidationNegativeTests.cs`.
-`Validation.Run` is called with a context whose `ResultsFile` is a `.trx` path; the file names each of the ten tests as
-a result (`testName="..."`), so that a requirements file can cite them. This scenario is tested by
+`Validation.Run` is called with a context whose `ResultsFile` is a `.trx` path; the file names each of the eleven tests
+as a result (`testName="..."`), so that a requirements file can cite them. This scenario is tested by
 `Validation_Run_WithTrxResultsFile_ListsNegativeAndEdgeTestsByName`.

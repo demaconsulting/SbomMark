@@ -42,6 +42,12 @@ collection.
   default, as SBM7309 errors that fail it with `--upstream-conformance error`, and as one SBM7310 information with
   `ignore` (decision D69).
 - An unknown command and an option of another command are errors with exit code 1.
+- `validate` validates the generated SBOMs of both formats (exit code 0), reports a corrupted copy with SBM8001 (exit
+  code 1) and refuses a call without a file and a missing file as usage errors (exit code 2), and only the usage errors
+  of `validate` exit with 2 (decision D81).
+- The documents that the core library saves validate against the embedded official schemas, and a tampered copy is
+  reported with SBM8001; no type of the tool but the `SchemaValidator` unit references NJsonSchema or the libraries it
+  brings (decision D81).
 - `extract` writes the SPDX file under the namespace base of the embedded SPDX document, or under the base of
   `--namespace-base`, and an invalid base is SBM3011 with exit code 1.
 - The report and notices files of generate, the payload and fallback evidence of an MSI, the report of an embedded SBOM,
@@ -232,3 +238,27 @@ the same name.
 `--decoration` and `--variable-file` runs through `Program.Main`; the exit code is 0, no error is printed and the SPDX
 SBOM lists the vendored component and the compiler at the version of the capture. This scenario is tested by the test of
 the same name.
+
+**CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo**: `generate` writes both SBOMs of
+the fixture package, and `validate` is run through `Program.Main` on them (exit code 0, `valid (CycloneDX 1.6)` and
+`valid (SPDX 2.3)`, nothing on standard error), on a copy with a component of an unknown type (exit code 1,
+`error SBM8001:`), without a file (exit code 2) and on a file that does not exist (exit code 2), and `check` without its
+input (exit code 1). This scenario is tested by
+`CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo` (decision D81).
+
+**CommandsSubsystem_UsageErrors_OnlyValidateExitsTwo**: Usage errors of `validate` (an unknown option, an option without
+its value, an unknown profile, the command behind `--silent`, the command inside a response file) exit with 2, and the
+usage errors of `check`, `verify`, `report`, `extract` and `generate`, an unknown option, a missing response file and a
+results file without `--validate` exit with 1. This scenario is tested by
+`CommandsSubsystem_UsageErrors_OnlyValidateExitsTwo`.
+
+**CommandsSubsystem_SchemaValidation_SavedDocuments_ValidAndTamperedInvalid**: A foreign CycloneDX document is loaded
+through the public API of the core library and saved in both formats; `SbomValidator` reports the CycloneDX 1.6 and the
+SPDX 2.3 document as valid with that format and version, and a copy of each with a component of an unknown type or a
+data license that is not a string as invalid with SBM8001 findings only. This scenario is tested by
+`CommandsSubsystem_SchemaValidation_SavedDocuments_ValidAndTamperedInvalid` (decision D81).
+
+**CommandsSubsystem_NJsonSchema_ReferencedOnlyBySchemaValidator**: Every type of the tool assembly is examined for a
+reference to NJsonSchema, NJsonSchema.Annotations, Newtonsoft.Json or Namotion.Reflection in its base type, interfaces,
+fields, properties, signatures and the member references of its compiled code; the `SchemaValidator` unit does, and no
+other type does. This scenario is tested by the test of the same name (decision D81).

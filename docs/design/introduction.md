@@ -43,7 +43,8 @@ OTS items:
 - **HelpCards**: integration and usage design.
 - **LibFuzzer**: integration and usage design of the driver of the scheduled fuzz campaign.
 - **LintMark**: integration and usage design.
-- **NJsonSchema**: integration and usage design of the test-only JSON Schema engine.
+- **NJsonSchema**: integration and usage design of the JSON Schema engine that the tool uses to validate SBOMs against
+  the embedded official schemas.
 - **Polyfill**: integration and usage design.
 - **PrintMark**: integration and usage design.
 - **PythonJsonSchema**: integration and usage design of the Python `jsonschema` package.
@@ -80,15 +81,13 @@ The following topics are out of scope:
 
 ## Software Structure
 
-The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to the diagram
-below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
-directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
-elsewhere in this document. The systems capture the shipped runtime composition only: their
-subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): SharpYaml and FileScope in
-SbomMarkCore, Polyfill (source compiled into the `netstandard2.0` task assembly) in SbomMarkMsbuild, and
-HelpCards and TestResults in SbomMarkTool.
-The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
-`Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
+The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to the diagram below by SysML2Tools as
+part of the build pipeline. AI agents should query the SysML2 model directly (see the `sysml2tools-query` skill) rather
+than parsing this diagram or the prose elsewhere in this document. The systems capture the shipped runtime composition
+only: their subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): SharpYaml and FileScope in
+SbomMarkCore, Polyfill (source compiled into the `netstandard2.0` task assembly) in SbomMarkMsbuild, and HelpCards,
+NJsonSchema and TestResults in SbomMarkTool. The other OTS items listed in Scope above are OTS tools that never ship;
+they are parts of the `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
 ![Software Structure](SoftwareStructureView.svg)
 
@@ -126,14 +125,18 @@ The other OTS items listed in Scope above are OTS tools that never ship; they ar
   - **DemaConsulting.SbomMark.Tool/** - command-line tool source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
     - **Commands/** - SBOM commands subsystem (`GenerateCommand.cs`, including `--embed` and the folder and MSI forms,
-      `ReportCommand.cs`, `CheckCommand.cs`, `VerifyCommand.cs` and `ExtractCommand.cs`)
+      `ReportCommand.cs`, `CheckCommand.cs`, `VerifyCommand.cs`, `ExtractCommand.cs` and `ValidateCommand.cs`), with the
+      schema validation of the `validate` command: the units `SbomValidator` and `SchemaValidator` (the only code that
+      references NJsonSchema), their result and exception types, and `Schemas/`, the embedded official CycloneDX and
+      SPDX JSON schemas with a README that records their sources
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
 - **fuzz/** - fuzz testing of the readers of untrusted input (test code, built but not run by the normal build; see
   `fuzz/README.md`)
   - **DemaConsulting.SbomMark.Fuzz/** - the harness: the fuzz targets (`Targets/`, also compiled into the core library
-    tests, which replay the corpora), the seed generator (`Seeds/`) and the entry point
+    tests, which replay the corpora; `ToolTargets/`, the `schema` target of the tool, compiled into and replayed by the
+    tool tests), the seed generator (`Seeds/`) and the entry point
   - **corpus/** - the committed seed corpora, one folder per target, including the `regression-*.seed` inputs of every
     finding
   - **dict/** - the libFuzzer dictionaries, one per target

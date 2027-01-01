@@ -53,9 +53,11 @@
     <AdditionalFiles Include="..\..\BannedSymbols.txt" />
   </ItemGroup>
 
-  <!-- Project References -->
+  <!-- Project References: the core library, and the tool for the schema target (the validate command lives in the tool,
+       which exposes its internals to this harness, like the core library does) -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\DemaConsulting.SbomMark\DemaConsulting.SbomMark.csproj" />
+    <ProjectReference Include="..\..\src\DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj" />
   </ItemGroup>
 
 </Project>

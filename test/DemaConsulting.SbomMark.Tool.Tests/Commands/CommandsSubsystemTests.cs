@@ -18,6 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.SbomMark.Tests.Corpus;
+using DemaConsulting.SbomMark.Tool.Commands;
+
 namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
 
 /// <summary>
@@ -909,5 +912,144 @@ public class CommandsSubsystemTests
         var components = SbomDocument.Load(Path.Join(output, "MyApp.1.2.3.spdx.json")).Components;
         Assert.Contains(components, c => c.Name == "Vendored RTOS");
         Assert.Contains(components, c => c.Name == "Example ARM Compiler" && c.Version == "9.60.2");
+    }
+
+    /// <summary>
+    ///     Test that validate accepts the SBOMs that generate writes (CycloneDX 1.6 and SPDX 2.3, exit 0), rejects a
+    ///     corrupted copy with the code of a schema violation (exit 1), and separates a wrong call (exit 2) from an invalid
+    ///     document, while check still exits 1 for its errors (decision D81).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo()
+    {
+        // Arrange: the fixture package, both SBOMs generated, and a corrupted copy of the CycloneDX SBOM
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+        Assert.Equal(0, InProcessTool.Run(out _, out _, fixture.GenerateArguments(output)));
+        var cyclonedx = Path.Join(output, GenerationFixture.BaseName + ".cdx.json");
+        var spdx = Path.Join(output, GenerationFixture.BaseName + ".spdx.json");
+        var corrupted = folder.Combine("corrupted.cdx.json");
+        File.WriteAllText(corrupted, File.ReadAllText(cyclonedx).Replace("\"type\": \"library\"", "\"type\": \"gadget\"", StringComparison.Ordinal));
+
+        // Act: validate the generated files, the corrupted copy, a call without a file and a missing file, and a wrong check
+        var valid = InProcessTool.Run(out var validOutput, out var validError, "validate", cyclonedx, spdx);
+        var invalid = InProcessTool.Run(out var invalidOutput, out _, "validate", corrupted);
+        var usage = InProcessTool.Run(out _, out var usageError, "validate");
+        var missing = InProcessTool.Run(out _, out _, "validate", folder.Combine("missing.json"));
+        var check = InProcessTool.Run(out _, out _, "check");
+
+        // Assert: 0 for the generated files (CycloneDX 1.6 and SPDX 2.3), 1 for the corrupted copy, 2 for the wrong calls
+        Assert.Equal(0, valid);
+        Assert.Equal(string.Empty, validError);
+        Assert.Contains(": valid (CycloneDX 1.6)", validOutput, StringComparison.Ordinal);
+        Assert.Contains(": valid (SPDX 2.3)", validOutput, StringComparison.Ordinal);
+        Assert.Equal(1, invalid);
+        Assert.Contains("error SBM8001:", invalidOutput, StringComparison.Ordinal);
+        Assert.Equal(2, usage);
+        Assert.Contains("validate requires at least one SBOM file", usageError, StringComparison.Ordinal);
+        Assert.Equal(2, missing);
+        Assert.Equal(1, check);
+    }
+
+    /// <summary>
+    ///     Test that only the command word decides the exit code of a usage error: validate exits 2 for every kind of usage
+    ///     error (an unknown option, a missing value, an unknown profile, a response file with the command), while every
+    ///     other command and a line without a command exit 1.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_UsageErrors_OnlyValidateExitsTwo()
+    {
+        // Arrange: a response file that holds the validate command alone
+        using var folder = new TestFolder();
+        var response = folder.Combine("args.rsp");
+        File.WriteAllText(response, "validate\n");
+
+        // Act
+        var validateCases = new[]
+        {
+            CheckCommandTests.Run("validate", "--unknown"),
+            CheckCommandTests.Run("validate", "a.json", "--profile"),
+            CheckCommandTests.Run("validate", "a.json", "--profile", "nope"),
+            CheckCommandTests.Run("--silent", "validate"),
+            CheckCommandTests.Run("@" + response),
+        };
+        var otherCases = new[]
+        {
+            CheckCommandTests.Run("check"),
+            CheckCommandTests.Run("verify"),
+            CheckCommandTests.Run("report"),
+            CheckCommandTests.Run("extract"),
+            CheckCommandTests.Run("generate"),
+            CheckCommandTests.Run("--unknown"),
+            CheckCommandTests.Run("@missing-response.rsp"),
+            CheckCommandTests.Run("--results", "validation.trx"),
+        };
+
+        // Assert: 2 for validate, 1 for everything else
+        Assert.All(validateCases, result => Assert.Equal(2, result.ExitCode));
+        Assert.All(otherCases, result => Assert.Equal(1, result.ExitCode));
+    }
+
+    /// <summary>
+    ///     Test that the official JSON schemas are applied in one place only: the SchemaValidator unit is the only code
+    ///     of the tool that references NJsonSchema and the libraries it brings (an architecture rule of the NJsonSchema
+    ///     design, decision D81), so no other type uses one of their types in a signature, a field, a base type or a
+    ///     call in its compiled code, while the validator does.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_NJsonSchema_ReferencedOnlyBySchemaValidator()
+    {
+        // Arrange: every type of the tool assembly, with the validator (and its nested and compiler-generated types)
+        // set apart
+        var validator = typeof(SchemaValidator).FullName!;
+        bool IsValidator(Type type)
+        {
+            var name = type.FullName ?? string.Empty;
+            return name == validator || name.StartsWith(validator + "+", StringComparison.Ordinal);
+        }
+
+        string[] assemblies = ["NJsonSchema", "NJsonSchema.Annotations", "Newtonsoft.Json", "Namotion.Reflection"];
+
+        // Act: find the types that use one of the assemblies
+        var users = typeof(SchemaValidator).Assembly.GetTypes()
+            .Where(type => assemblies.Any(assembly => AssemblyUsage.Uses(type, assembly)))
+            .ToList();
+
+        // Assert: the validator does, and nothing else does
+        Assert.Contains(users, IsValidator);
+        Assert.Empty(users.Where(t => !IsValidator(t)).Select(t => t.FullName));
+    }
+
+    /// <summary>
+    ///     Test that the documents that the core library saves validate against the official schemas through the
+    ///     subsystem: a document that the library writes in each format is valid, and a tampered copy is not.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_SchemaValidation_SavedDocuments_ValidAndTamperedInvalid()
+    {
+        // Arrange: a foreign document that the core library loads and saves in both formats
+        var document = SbomDocument.Load(SbomValidatorTests.Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json"));
+
+        // Act and assert: the saved CycloneDX 1.6 and SPDX 2.3 documents are valid; a tampered copy of each is not
+        foreach (var (format, version, original, tampered) in new[]
+                 {
+                     (SbomFormat.CycloneDx, "1.6", "\"type\": \"library\"", "\"type\": \"gadget\""),
+                     (SbomFormat.Spdx, "2.3", "\"dataLicense\": \"CC0-1.0\"", "\"dataLicense\": 5"),
+                 })
+        {
+            using var buffer = new MemoryStream();
+            document.Save(buffer, format);
+            var text = System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+            Assert.Contains(original, text, StringComparison.Ordinal);
+
+            var valid = SbomValidator.Validate(new MemoryStream(buffer.ToArray()));
+            var invalid = SbomValidator.Validate(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text.Replace(original, tampered, StringComparison.Ordinal))));
+
+            Assert.True(valid.IsValid, string.Join("; ", valid.Findings.Select(f => f.Message)));
+            Assert.Equal((format, version), (valid.Format, valid.FormatVersion));
+            Assert.False(invalid.IsValid);
+            Assert.All(invalid.Findings, f => Assert.Equal("SBM8001", f.Code));
+        }
     }
 }

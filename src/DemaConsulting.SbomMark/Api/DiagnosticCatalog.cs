@@ -293,6 +293,12 @@ internal static class DiagnosticCatalog
             ["SBM6004"] = (SbomSeverity.Error, "The SBOM lists files that the package does not contain"),
             ["SBM6005"] = (SbomSeverity.Error, "The embedded CycloneDX and SPDX SBOMs disagree"),
 
+            // Schema validation (8xxx)
+            ["SBM8001"] = (SbomSeverity.Error, "The document violates its JSON schema"),
+            ["SBM8002"] = (SbomSeverity.Error, "The document is too large or cannot be read for validation"),
+            ["SBM8003"] = (SbomSeverity.Error, "No JSON schema is embedded for the format or version"),
+            ["SBM8004"] = (SbomSeverity.Error, "An embedded JSON schema resource is missing"),
+
             // Internal (9xxx)
             ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),
         };

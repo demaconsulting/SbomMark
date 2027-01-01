@@ -27,7 +27,8 @@ sections:
           reference the package (the outer build of a multi-targeting project is where pack runs), and those in
           buildTransitive/ reach the projects that reference them. The task assembly outside lib/ is not compiled
           against by the consumer, and netstandard2.0 loads in both the .NET Framework MSBuild of Visual Studio and
-          the .NET SDK MSBuild. The tool, with the core library and its dependencies, is bundled and run out of
+          the .NET SDK MSBuild. The tool, with the core library and its dependencies other than the JSON Schema
+          engine of its validate command (which only the tool package carries), is bundled and run out of
           process, so none of those assemblies is loaded into MSBuild.
         children:
           - SbomMark-OTS-Polyfill-Compile

@@ -4,27 +4,31 @@
 
 ### Overview
 
-The `Commands` subsystem holds the SBOM commands of the tool: `generate`, `check`, `report`, `verify` and `extract`
-(`decorate`, `merge` and `diff` are later). Each command parses its options from the `Context`, calls the public API
-of SbomMarkCore, writes its results and reports the diagnostics that the API returns. A command contains no SBOM logic
-of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
+The `Commands` subsystem holds the SBOM commands of the tool: `generate`, `check`, `report`, `validate`, `verify` and
+`extract` (`decorate`, `merge` and `diff` are later). Each command parses its options from the `Context`, calls the
+public API of SbomMarkCore, writes its results and reports the diagnostics that the API returns. A command contains no
+SBOM logic of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
 subsystem is implemented from PR 5 to PR 9 (see the roadmap); all five commands exist: `generate` (for a `.nupkg`, with
-embedding, for a folder, or for an MSI), `report`, `check`, `verify` and `extract`.
+embedding, for a folder, or for an MSI), `report`, `check`, `validate`, `verify` and `extract`.
 
-The subsystem contains five units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5, the
-embedding and the report files, PR 6, and the `--folder` input, PR 9), `ReportCommand` (`report`, PR 5),
-`CheckCommand` (`check`, PR 8; see *CheckCommand Design*), `VerifyCommand` (`verify`, PR 9; see *VerifyCommand Design*)
-and `ExtractCommand` (`extract`, PR 9; see *ExtractCommand Design*), which have their own design files. Generation from
-a restored project (`--project`) is later: the MSBuild extension covers projects at pack time.
+The subsystem contains eight units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5, the
+embedding and the report files, PR 6, and the `--folder` input, PR 9), `ReportCommand` (`report`, PR 5), `CheckCommand`
+(`check`, PR 8; see *CheckCommand Design*), `ValidateCommand` (`validate`, issue #95; see *ValidateCommand Design*),
+`VerifyCommand` (`verify`, PR 9; see *VerifyCommand Design*), `ExtractCommand` (`extract`, PR 9; see *ExtractCommand
+Design*) and the two units behind `validate`, `SbomValidator` and `SchemaValidator` (issue #95, decision D81; see
+*SbomValidator Design* and *SchemaValidator Design*), which have their own design files. `SchemaValidator` and the
+official JSON schemas that the tool embeds are the only code and data of the tool that belong to the schema engine
+NJsonSchema: the core library and the MSBuild extension neither contain nor depend on them. Generation from a restored
+project (`--project`) is later: the MSBuild extension covers projects at pack time.
 
 ### Interfaces
 
 **Global options** (from the template): `-v|--version`, `-?|-h|--help`, `help [topic]`, `--silent`, `--log`,
 `--validate`, `--results` (with the alias `--result`), `--depth`, and `@rsp` response files, plus
-`--msbuild-diagnostics`. Exit codes follow decision D18: 0 pass, 1 error or failed gate, 2 unknown help topic.
-The command is the first argument after any global option; a command option is valid only for its command.
-Response files are expanded by `Context.Create`: one argument per line, `#` comments, nested files, `@@` for a
-literal `@`.
+`--msbuild-diagnostics`. Exit codes follow decision D18: 0 pass, 1 error or failed gate, 2 unknown help topic; the
+`validate` command also returns 2 for a usage error (decision D81). The command is the first argument after any global
+option; a command option is valid only for its command. Response files are expanded by `Context.Create`: one argument
+per line, `#` comments, nested files, `@@` for a literal `@`.
 
 **Diagnostics**: a diagnostic is printed as `{severity} {code}: {message}` (the location in parentheses after the
 message), and with `--msbuild-diagnostics` as the MSBuild canonical line `SbomMark : {severity} {code}: {message}`,
@@ -102,6 +106,23 @@ holds only the Markdown. A command prints no banner.
   section, and `--purl` adds a Purl column. `--group license` or `--group supplier` writes one table per group and
   leaves the License or Supplier column out of the tables (decision D66). The notices ignore these options and always
   cover every redistributed component, without versions.
+
+**validate**: validates SBOM files against the official JSON schemas (issue #95, decision D81).
+
+- *Synopsis*: `sbommark validate <file>... [--profile <name>]...`. `validate` is the command; `--validate` is the global
+  self-test of the tool.
+- *Input*: one or more CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3 JSON files (not packages). The format and version come
+  from the content, and the schemas are embedded, so no network is used. Another version is invalid with SBM1004, which
+  names the versions that are validated.
+- *Output*: one line per file on standard output, `{file}: valid ({format} {version})` or `{file}: invalid (...)` with
+  one indented line per finding (SBM8001 for each schema violation with its location, kind and line, at most 100 for a
+  file, then the number of the others; SBM1002 to SBM1004 and SBM8002 for content that cannot be validated).
+- *Profiles*: `--profile` repeats, and one value may hold several names separated by `;` or `,`. A valid document is
+  also checked with `SbomDocument.Check`, and a finding of warning severity or higher makes it invalid, except the
+  upstream data-quality warning SBM7308 (decision D69); a document that does not conform to its schema is not checked.
+  An unknown name is a usage error.
+- *Exit codes*: 0 when every file is valid, 1 when a file is invalid, 2 for a usage error (no file, an unknown option or
+  profile name, a file that does not exist or cannot be read). See *ValidateCommand*.
 
 **verify**: compares the payload of a package with its embedded SBOM.
 

@@ -789,3 +789,33 @@ sections:
           - SbomMarkTool-Commands-InputSbomAndToolchain
         tests:
           - SbomMarkTool_Generate_InputSbomAndToolchain_WritesMergedSboms
+
+      - id: SbomMarkTool-System-ValidateCommand
+        title: >-
+          The tool shall validate CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 JSON files against the official JSON schemas
+          of their formats, without a network, when the validate command is given, and report each violation, and it
+          shall check a valid file against the conformance profiles that --profile names.
+        tags: [system]
+        justification: |
+          A release pipeline needs to know that the SBOMs it produced conform to the published schemas before it sends
+          them to a recipient, and a consumer needs the same for the SBOMs it receives. The command is not the flag
+          --validate, which runs the self-tests of the tool (decision D81, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-Validate
+          - SbomMarkTool-Commands-SchemaValidation
+        tests:
+          - SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo
+
+      - id: SbomMarkTool-System-ValidateExitCodes
+        title: >-
+          The tool shall exit with 0 when the validate command finds every file valid, with 1 when a file is invalid,
+          and with 2 for a usage error (no file, an unknown option or profile, a file that does not exist or cannot be
+          read), while every other command keeps exit code 1 for its errors.
+        tags: [system]
+        justification: |
+          A pipeline must be able to tell a document that does not conform from a wrong call, and the exit codes of the
+          existing commands must not change (decision D81, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-ValidateExitCodes
+        tests:
+          - SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo

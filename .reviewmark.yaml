@@ -1312,6 +1312,51 @@ reviews:
       - "test/**/Commands/CheckCommandTests.cs"
       - "test/**/Commands/CheckFixtures.cs"
 
+  - id: SbomMarkTool-Commands-ValidateCommand
+    title: Review that SbomMarkTool Commands ValidateCommand Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/validate-command.yaml"
+      - "docs/design/sbom-mark-tool/commands/validate-command.md"
+      - "docs/verification/sbom-mark-tool/commands/validate-command.md"
+      - "src/**/Commands/ValidateCommand.cs"
+      - "test/**/Commands/ValidateCommandTests.cs"
+
+  - id: SbomMarkTool-Commands-SbomValidator
+    title: Review that SbomMarkTool Commands SbomValidator Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/sbom-validator.yaml"
+      - "docs/design/sbom-mark-tool/commands/sbom-validator.md"
+      - "docs/verification/sbom-mark-tool/commands/sbom-validator.md"
+      - "src/**/Commands/SbomValidator.cs"
+      - "src/**/Commands/SbomValidationResult.cs"
+      - "test/**/Commands/SbomValidatorTests.cs"
+
+  - id: SbomMarkTool-Commands-SchemaValidator
+    title: Review that SbomMarkTool Commands SchemaValidator Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/schema-validator.yaml"
+      - "docs/design/sbom-mark-tool/commands/schema-validator.md"
+      - "docs/verification/sbom-mark-tool/commands/schema-validator.md"
+      - "src/**/Commands/SchemaValidator.cs"
+      - "src/**/Commands/SchemaValidationException.cs"
+      - "src/DemaConsulting.SbomMark.Tool/Commands/Schemas/README.md"
+      - "test/**/Commands/SchemaValidatorTests.cs"
+
   - id: SbomMarkTool-Commands-VerifyCommand
     title: Review that SbomMarkTool Commands VerifyCommand Implementation is Correct
     context:
@@ -1442,9 +1487,10 @@ reviews:
   - id: OTS-NJsonSchema
     title: Review that NJsonSchema Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/tools/njsonschema.yaml"
-      - "docs/design/ots/tools/njsonschema.md"
-      - "docs/verification/ots/tools/njsonschema.md"
+      - "docs/reqstream/ots/njsonschema.yaml"
+      - "docs/design/ots/njsonschema.md"
+      - "docs/verification/ots/njsonschema.md"
+      - "test/OtsSoftwareTests/NJsonSchemaTests.cs"
 
   # OTS-ApiMark Review (one per OTS item)
   - id: OTS-ApiMark
@@ -1598,5 +1644,6 @@ reviews:
     paths:
       - "fuzz/**/*.cs"
       - "test/DemaConsulting.SbomMark.Tests/Fuzz/FuzzCorpusReplayTests.cs"
+      - "test/DemaConsulting.SbomMark.Tool.Tests/Fuzz/SchemaFuzzReplayTests.cs"
       - "docs/design/ots/tools/sharpfuzz.md"
       - "docs/verification/ots/tools/sharpfuzz.md"

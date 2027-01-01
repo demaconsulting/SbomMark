@@ -52,6 +52,9 @@ SbomMark provides:
   (`SbomMarkUpstreamConformance`) and labels the components that only that SBOM lists
 - 🧮 **Conformance Summary and JSON Report**: `generate` prints one summary line per profile, writes a JSON report and
   fails the run only on request
+- 🔬 **Schema Validation**: `sbommark validate` checks CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 files against the
+  official schemas, offline, with its own exit code for usage errors; the schema engine ships in the tool package only,
+  and the core library depends on FileScope and SharpYaml alone
 - 📊 **Report and Notices**: Writes the dependency report and third-party notices
 - 💡 **Built-in Help**: Help cards with examples, search and JSON output for AI agents
 - 📖 **API Reference Included**: The core library package ships a Markdown API reference
@@ -178,9 +181,9 @@ The [User Guide][link-guide] covers everything else:
 
 ## Self-Validation
 
-Run the built-in validation tests, and optionally save the results as TRX (`.trx`) or JUnit (`.xml`). Seventeen tests
-check `--version` and `--help` and the package workflow, including the failure paths (generate, verify, extract, check
-and report on a fixture package), so a passing run is evidence that the installed tool works for that workflow:
+Run the built-in validation tests, and optionally save the results as TRX (`.trx`) or JUnit (`.xml`). Eighteen tests
+check `--version` and `--help` and the package workflow, including the failure paths (generate, verify, extract, check,
+validate and report on a fixture package), so a passing run is evidence that the installed tool works for that workflow:
 
 ```bash
 sbommark --validate

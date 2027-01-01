@@ -3,7 +3,7 @@
 #
 # PURPOSE:
 # - Define requirements for the SbomMarkTool Commands subsystem
-# - The Commands subsystem holds the SBOM commands: generate, report, check, verify and extract
+# - The Commands subsystem holds the SBOM commands: generate, report, check, validate, verify and extract
 # - Subsystem requirements describe the externally visible behavior of each command
 # - Each requirement states one observable behavior; the unit requirements hold the detail
 
@@ -489,3 +489,63 @@ sections:
               - SbomMarkTool-GenerateCommand-SharedToolchain
             tests:
               - CommandsSubsystem_Generate_InputSbomAndSharedToolchain_WritesMergedSboms
+
+          - id: SbomMarkTool-Commands-Validate
+            title: >-
+              The Commands subsystem shall let the validate command validate CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 JSON
+              files against the official JSON schemas of their formats, report each violation of a file that does not
+              conform, report a file that is not a supported SBOM with the code of the reason, and check a valid file
+              against the profiles that --profile names.
+            justification: |
+              A release pipeline needs to know that the SBOMs it produced conform to the published schemas, and the
+              command gives it the engine of the library without a network (decision D81, see the Design Decisions
+              document).
+            children:
+              - SbomMarkTool-ValidateCommand-Validate
+              - SbomMarkTool-ValidateCommand-Violations
+              - SbomMarkTool-ValidateCommand-Unsupported
+              - SbomMarkTool-ValidateCommand-Files
+              - SbomMarkTool-ValidateCommand-Profiles
+              - SbomMarkTool-ValidateCommand-Output
+            tests:
+              - CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo
+
+          - id: SbomMarkTool-Commands-ValidateExitCodes
+            title: >-
+              The Commands subsystem shall let the validate command exit with 0 when every file is valid, with 1 when a
+              file is invalid, and with 2 for a usage error, found before any file is validated, while every other command
+              exits with 1 for its errors.
+            justification: |
+              A pipeline must tell a document that does not conform from a wrong call or a file that cannot be read, and
+              the existing commands keep the tool-wide exit code (decision D81, see the Design Decisions document).
+            children:
+              - SbomMarkTool-ValidateCommand-UsageErrors
+              - SbomMarkTool-Context-Commands
+              - SbomMarkTool-Program-ValidateExitCode
+            tests:
+              - CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo
+              - CommandsSubsystem_UsageErrors_OnlyValidateExitsTwo
+
+          - id: SbomMarkTool-Commands-SchemaValidation
+            title: >-
+              The Commands subsystem shall validate a document against the embedded official JSON schema of its format
+              and version, in process and offline, for the validate command, with the schema engine referenced by one
+              unit only, and the documents that the core library saves shall validate.
+            justification: |
+              The schemas that SbomMark ships are the ones it is tested against: what the library writes validates, and
+              the architecture rule that keeps the OTS schema engine behind one unit means that a change of the engine
+              touches one place. The schemas and the engine belong to the tool, so the core library and the MSBuild
+              extension do not depend on them (decision D81, see the Design Decisions document).
+            children:
+              - SbomMarkTool-SbomValidator-Validate
+              - SbomMarkTool-SbomValidator-Violations
+              - SbomMarkTool-SbomValidator-Unsupported
+              - SbomMarkTool-SbomValidator-Limits
+              - SbomMarkTool-SbomValidator-Guards
+              - SbomMarkTool-SchemaValidator-EmbeddedSchemas
+              - SbomMarkTool-SchemaValidator-Violations
+              - SbomMarkTool-SchemaValidator-Offline
+              - SbomMarkTool-SchemaValidator-Limits
+            tests:
+              - CommandsSubsystem_SchemaValidation_SavedDocuments_ValidAndTamperedInvalid
+              - CommandsSubsystem_NJsonSchema_ReferencedOnlyBySchemaValidator

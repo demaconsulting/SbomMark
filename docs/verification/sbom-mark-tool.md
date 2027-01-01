@@ -35,6 +35,9 @@ combinations. Temporary files and directories are created and cleaned up within 
   topic.
 - Every command example in the help cards gives the exit code and output that its card states.
 - The `check` command exits with 1 on the findings of a deficient SBOM and with 0 on a conformant one.
+- The `validate` command exits with 0 for the SBOMs that the tool generates, with 1 for a corrupted copy and for an SBOM
+  of an unsupported version, and with 2 for a call without a file, a missing file and an unknown profile, while the
+  self-test flag `--validate` still exits with 0 (decision D81).
 - The `extract` command writes the SPDX file under the namespace base of the embedded SPDX document, or under the base
   of `--namespace-base`, and fails with SBM3011 and exit code 1 for an invalid base.
 - The `generate` command exits with 0 with conformance findings and prints one summary line for each profile by default,
@@ -297,6 +300,13 @@ that denies it; the tool prints `error SBM7301:` and exits with 1. This scenario
 **SbomMarkTool_Check_FailOn_ThresholdSetsExitCode**: A deficient SBOM whose findings are warnings is checked with
 `--fail-on warning`, which exits with 1, and with `--fail-on error`, which exits with 0. This scenario is tested by
 `SbomMarkTool_Check_FailOn_ThresholdSetsExitCode`.
+
+**SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo**: The built tool generates the SBOMs of
+the fixture package and the process is run for `validate` on both (exit code 0, `valid (CycloneDX 1.6)` and
+`valid (SPDX 2.3)`), on a copy with a component of an unknown type (exit code 1, `error SBM8001:` and the location), on
+a CycloneDX 1.3 file (exit code 1, `error SBM1004:`), without a file (exit code 2), on a file that does not exist (exit
+code 2) and with an unknown profile (exit code 2), and `--validate` (the self-test flag) is run (exit code 0). This
+scenario is tested by `SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo`.
 
 **SbomMarkTool_Verify_Untouched_ExitsZero**: `verify` is run with the built tool on a package that embeds its SBOMs and
 was not changed; the tool exits with 0 and prints that the package matches its embedded SBOM. This scenario is tested by

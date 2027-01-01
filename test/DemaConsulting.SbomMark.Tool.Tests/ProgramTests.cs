@@ -662,5 +662,55 @@ public class ProgramTests
             Console.SetOut(originalOut);
         }
     }
-}
 
+    /// <summary>
+    ///     Test that the validate command is dispatched, without the banner, and that a missing file is a usage error.
+    /// </summary>
+    [Fact]
+    public void Program_Run_ValidateCommand_IsDispatchedWithoutBanner()
+    {
+        // Arrange: capture the console
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            using var context = Context.Create(["validate"]);
+
+            // Act and assert: the command ran and refused the call without a file, and printed no banner
+            var exception = Assert.Throws<ArgumentException>(() => Program.Run(context));
+            Assert.Contains("validate requires at least one SBOM file", exception.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Copyright", $"{outWriter}");
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that the exit code of an expected failure is 2 for the validate command and 1 for every other command and
+    ///     for arguments without a command, and that self-validation keeps 1.
+    /// </summary>
+    /// <param name="expected">The expected exit code.</param>
+    /// <param name="arguments">The arguments of the failed run.</param>
+    [Theory]
+    [InlineData(2, "validate")]
+    [InlineData(2, "validate", "missing.json")]
+    [InlineData(2, "--silent", "validate", "--profile")]
+    [InlineData(1, "check")]
+    [InlineData(1, "generate", "--nupkg")]
+    [InlineData(1, "--validate", "--unknown")]
+    [InlineData(1, "--results", "x.trx")]
+    [InlineData(1, "transmogrify")]
+    [InlineData(1)]
+    public void Program_ExitCodeOfExpectedError_Arguments_TwoOnlyForValidate(int expected, params string[] arguments)
+    {
+        // Act and assert: the exit code follows the command word
+        Assert.Equal(expected, Program.ExitCodeOfExpectedError(arguments));
+    }
+}

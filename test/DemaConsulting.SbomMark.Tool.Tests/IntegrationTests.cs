@@ -563,6 +563,13 @@ public class IntegrationTests
         // user does not author copies them from the test project into invocation.WorkingDirectory here first.
         var report = HelpExampleRunner.Run(catalog, invocation =>
         {
+            // The examples of the validate card read two small SBOMs that the reader of the card would write themselves
+            File.WriteAllText(
+                Path.Join(invocation.WorkingDirectory, "good.cdx.json"),
+                "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,\"components\":[{\"type\":\"library\",\"name\":\"x\"}]}");
+            File.WriteAllText(
+                Path.Join(invocation.WorkingDirectory, "bad.cdx.json"),
+                "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,\"components\":[{\"type\":\"gadget\",\"name\":\"x\"}]}");
             var exitCode = Runner.RunInDirectory(
                 out var output,
                 invocation.WorkingDirectory,
@@ -1178,13 +1185,13 @@ public class IntegrationTests
                  {
                      "GenerateSingleFormats", "VerifyDetectsModifiedFile", "VerifyDetectsRemovedFile", "ExtractRoundTrip",
                      "NoEmbeddedSbom", "CheckFailsOnFinding", "CheckPassesCleanDocument", "CheckRejectsBadInput",
-                     "CheckAndReportBothFormats", "UsageErrors"
+                     "CheckAndReportBothFormats", "UsageErrors", "ValidateCommand"
                  })
         {
             Assert.Contains($"SbomMarkTool_{name} - Passed", output);
         }
 
-        Assert.Contains("Total Tests: 17", output);
+        Assert.Contains("Total Tests: 18", output);
     }
 
     /// <summary>
@@ -1507,5 +1514,48 @@ public class IntegrationTests
         // Assert: warnings fail the first run and pass the second
         Assert.Equal(1, onWarning);
         Assert.Equal(0, onError);
+    }
+
+    /// <summary>
+    ///     Test that the built tool validates the SBOMs that it generates (exit code 0, CycloneDX 1.6 and SPDX 2.3), rejects a
+    ///     corrupted copy (exit code 1, with the code and the location of the violation), an SBOM of an unsupported version
+    ///     (exit code 1), and a call without a file, a missing file and an unknown profile (exit code 2), with the real exit
+    ///     codes of the process, and that the self-test flag still exits 0 (decision D81).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo()
+    {
+        // Arrange: the SBOMs of the fixture package, a corrupted copy and a CycloneDX 1.3 file
+        using var folder = new TestFolder();
+        var (cyclonedx, _) = GenerateFixtureSbom(folder);
+        var spdx = Path.Join(Path.GetDirectoryName(cyclonedx)!, GenerationFixture.BaseName + ".spdx.json");
+        var corrupted = folder.Combine("corrupted.cdx.json");
+        File.WriteAllText(corrupted, File.ReadAllText(cyclonedx).Replace("\"type\": \"library\"", "\"type\": \"gadget\"", StringComparison.Ordinal));
+        var old = folder.Combine("old.cdx.json");
+        File.WriteAllText(old, "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.3\",\"version\":1}");
+
+        // Act: run the built tool for each case
+        var valid = Runner.Run(out var validOutput, "dotnet", _dllPath, "validate", cyclonedx, spdx);
+        var invalid = Runner.Run(out var invalidOutput, "dotnet", _dllPath, "validate", corrupted);
+        var unsupported = Runner.Run(out var unsupportedOutput, "dotnet", _dllPath, "validate", old);
+        var noFile = Runner.Run(out var noFileOutput, "dotnet", _dllPath, "validate");
+        var missing = Runner.Run(out _, "dotnet", _dllPath, "validate", folder.Combine("missing.json"));
+        var profile = Runner.Run(out _, "dotnet", _dllPath, "validate", cyclonedx, "--profile", "no-such-profile");
+        var selfTest = Runner.Run(out _, "dotnet", _dllPath, "--validate", "--silent");
+
+        // Assert: the documented exit codes, and the output that explains each
+        Assert.True(valid == 0, validOutput);
+        Assert.Contains(": valid (CycloneDX 1.6)", validOutput);
+        Assert.Contains(": valid (SPDX 2.3)", validOutput);
+        Assert.Equal(1, invalid);
+        Assert.Contains("error SBM8001:", invalidOutput);
+        Assert.Contains("#/components[", invalidOutput);
+        Assert.Equal(1, unsupported);
+        Assert.Contains("error SBM1004:", unsupportedOutput);
+        Assert.Equal(2, noFile);
+        Assert.Contains("validate requires at least one SBOM file", noFileOutput);
+        Assert.Equal(2, missing);
+        Assert.Equal(2, profile);
+        Assert.Equal(0, selfTest);
     }
 }

@@ -157,7 +157,14 @@
        project reference above, so it is published without a build of its own (NoBuild), which keeps this step from
        writing the build outputs that other builds read. The folder is unique to this build (decision D62), so no other
        build of the checkout can empty it or fill it while NuGet gathers the files, and it is deleted after the pack
-       (_RemoveToolPublish). The symbols stay out of the package: they go to the symbol package (PackSymbols). -->
+       (_RemoveToolPublish). The symbols stay out of the package: they go to the symbol package (PackSymbols).
+
+       The package bundles the tool for generation only: it never runs the validate command, whose JSON Schema engine
+       (NJsonSchema with Newtonsoft.Json, Namotion.Reflection and NJsonSchema.Annotations, decision D81) is a dependency
+       of the tool package alone, so the extension neither contains nor depends on it. Those four assemblies are left
+       out, and so is the dependency manifest of the tool (*.deps.json), which would list them and make the host refuse
+       the start: without a manifest the host resolves the assemblies of the folder, which is all the bundled tool needs.
+       The restore data that is the SBOM evidence of the bundle is the same, so the SBOM lists what the folder holds. -->
   <Target Name="PackSbomMarkTool">
     <PropertyGroup>
       <_SbomMarkToolPublishDir>$(MSBuildProjectDirectory)\obj\tool-publish\$([System.Guid]::NewGuid())\</_SbomMarkToolPublishDir>
@@ -166,7 +173,8 @@
              Targets="Publish"
              Properties="Configuration=$(Configuration);TargetFramework=net10.0;PublishDir=$(_SbomMarkToolPublishDir);SelfContained=false;RuntimeIdentifier=;NoBuild=true" />
     <ItemGroup>
-      <_SbomMarkToolFile Include="$(_SbomMarkToolPublishDir)**\*" Exclude="$(_SbomMarkToolPublishDir)**\*.pdb" />
+      <_SbomMarkToolFile Include="$(_SbomMarkToolPublishDir)**\*"
+                         Exclude="$(_SbomMarkToolPublishDir)**\*.pdb;$(_SbomMarkToolPublishDir)**\*.deps.json;$(_SbomMarkToolPublishDir)**\NJsonSchema.dll;$(_SbomMarkToolPublishDir)**\NJsonSchema.Annotations.dll;$(_SbomMarkToolPublishDir)**\Newtonsoft.Json.dll;$(_SbomMarkToolPublishDir)**\Namotion.Reflection.dll" />
       <TfmSpecificPackageFile Include="@(_SbomMarkToolFile)" PackagePath="tools/net10.0/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
   </Target>

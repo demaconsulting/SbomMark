@@ -107,7 +107,10 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
 ## Test Scenarios
 
 **SbomMarkMsbuild_Package_Layout**: FileAssert opens the packed package and checks its entries and its manifest against
-the first acceptance criterion. This scenario is tested by the FileAssert test `SbomMarkMsbuild_Package_Layout` in
+the first acceptance criterion, including the absence of the JSON Schema engine: no `NJsonSchema*.dll`,
+`Namotion.Reflection.dll`, `Newtonsoft.Json.dll` and no `*.deps.json` under `tools/` (decision D81), so that the bundled
+tool stays free of the engine that only the tool package carries. This scenario is tested by the FileAssert test
+`SbomMarkMsbuild_Package_Layout` in
 `.fileassert.yaml`. **SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout** reads the same entries from the
 package that the tests use. This scenario is tested by `SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout`.
 

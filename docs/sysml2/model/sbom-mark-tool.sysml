@@ -31,5 +31,6 @@ package SbomMarkTool {
         part utilities : UtilitiesSubsystem;
         part helpCards : HelpCards;
         part testResults : TestResults;
+        part nJsonSchema : NJsonSchema;
     }
 }

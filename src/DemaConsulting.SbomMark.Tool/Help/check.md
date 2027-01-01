@@ -10,6 +10,7 @@ tags:
   - reference
 order: 4
 see-also:
+  - validate
   - command-line
 examples:
   - name: no-input

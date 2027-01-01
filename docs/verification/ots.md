@@ -10,8 +10,9 @@ Each OTS item is verified according to its category:
 - **Runtime OTS items** ship in the packages and are verified by integration tests, one test file per item in the fixed
   project `test/OtsSoftwareTests/`: Polyfill (the library of the MSBuild task, which runs on .NET Framework in Visual
   Studio) runs on `net481` (Windows only), `net10.0` and `net11.0`; SharpYaml and FileScope (`net10.0` and `net11.0`
-  only, the frameworks of the core library), HelpCards and TestResults run on `net10.0` and `net11.0`. The tests of the
-  units that use the items in the core library and the tool give further evidence
+  only, the frameworks of the core library), HelpCards, NJsonSchema and TestResults (the libraries of the tool) run on
+  `net10.0` and `net11.0`. The tests of the units that use the items in the core library and the tool give further
+  evidence
 - **OTS tools** never ship and are verified by the evidence they produce in CI: their own
   self-validation results (where the tool supports `--validate`), FileAssert assertions on the
   documents or logs they produce, or, for a test framework such as xUnit, the test run itself
@@ -23,6 +24,8 @@ Internal OTS design is out of scope; only integration and usage evidence is docu
 - Polyfill (*polyfill.md*) — source-only language support for the `netstandard2.0` MSBuild task assembly
 - SharpYaml (*sharpyaml.md*) — YAML parser of the YamlLoader unit, which reads the decoration and license policy files
 - FileScope (*filescope.md*) — confined file access for untrusted package paths on `net10.0` and `net11.0`
+- NJsonSchema (*njsonschema.md*) — JSON Schema engine of the `SchemaValidator` unit of the tool (SbomMarkTool), which
+  validates SBOMs against the embedded official schemas without network access, on `net10.0` and `net11.0`
 - HelpCards (*help-cards.md*) — built-in help library
 - TestResults (*test-results.md*) — test-results serialization library
 
@@ -36,8 +39,6 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 - FileAssert (*fileassert.md*) — document assertion tool
 - LibFuzzer (*libfuzzer.md*) — fuzzing driver (`libfuzzer-dotnet`) of the scheduled fuzz campaign
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
-- NJsonSchema (*njsonschema.md*) — JSON Schema engine that validates the written CycloneDX and SPDX documents in process
-  against the vendored official schemas (test only)
 - PrintMark (*printmark.md*) — Markdown-to-PDF document compiler
 - PythonJsonSchema (*python-jsonschema.md*) — the Python `jsonschema` package, which applies the official CycloneDX 1.6
   schema

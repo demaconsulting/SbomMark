@@ -78,6 +78,9 @@ namespace DemaConsulting.SbomMark;
 ///         SBM72xx BSI TR-03183-2, SBM73xx license policy. SBM7305 (invalid license policy file) and SBM7306
 ///         (unknown profile name) are thrown; SBM7307 is information. Each message names the number of affected components and examples; the
 ///         BSI findings carry the clause in <see cref="Clause"/>.</description></item>
+///         <item><description>8xxx, the findings of the <c>validate</c> command of the tool, which the library never
+///         returns: SBM8001 (a schema violation), SBM8002 (too large or not readable for validation), SBM8003 (no
+///         schema for the version) and SBM8004 (an embedded schema is missing).</description></item>
 ///         <item><description>9xxx: SBM9001, an internal error, thrown.</description></item>
 ///     </list>
 ///     <para>
@@ -574,6 +577,24 @@ public sealed class SbomDiagnostic
     ///         <c>generate</c> command and the MSBuild property <c>SbomMarkConformanceFailOn</c> ask for it with
     ///         <c>--conformance-fail-on</c>: a finding at or above the severity fails the run after the report file is
     ///         written. The message gives the number of findings. The library does not return it.</description></item>
+    ///     </list>
+    ///     <para>
+    ///         8xxx, schema validation by the <c>validate</c> command of the tool (the command embeds the official JSON
+    ///         schemas and applies them with NJsonSchema; the library neither embeds them nor depends on NJsonSchema,
+    ///         and never returns these codes):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM8001</c> (error, written by the tool): the document violates the official JSON
+    ///         schema of its format and version. One error per violation (at most 100 are listed, and the command
+    ///         counts the rest). The message gives the location in the document, for example
+    ///         <c>#/components[0].type</c>, the kind of violation and the line. Fix the producer of the
+    ///         document.</description></item>
+    ///         <item><description><c>SBM8002</c> (error, written by the tool): the document is larger than 16 MiB, or the
+    ///         schema engine cannot parse it (for example it is nested too deeply).</description></item>
+    ///         <item><description><c>SBM8003</c> (error, written by the tool): no schema is embedded for the format or
+    ///         version. It is a guard: every version that SbomMark reads has one.</description></item>
+    ///         <item><description><c>SBM8004</c> (error, written by the tool): an embedded schema resource is missing,
+    ///         which means the package is damaged; please report it.</description></item>
     ///     </list>
     ///     <para>
     ///         9xxx:

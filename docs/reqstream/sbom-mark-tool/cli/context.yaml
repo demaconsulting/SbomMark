@@ -110,9 +110,10 @@ sections:
 
               - id: SbomMarkTool-Context-Commands
                 title: >-
-                  The Context class shall recognize the generate, report, check, verify and extract commands and expose
+                  The Context class shall recognize the generate, report, check, validate, verify and extract commands and expose
                   the command, its positional arguments and its options, accepting each option only for the command that
-                  defines it and rejecting an unknown command.
+                  defines it and rejecting an unknown command, and shall find the command that arguments name without
+                  a context and without failing, so that the exit code of a usage error can follow the command.
                 justification: |
                   The commands have options of their own, such as --build-dependencies, which takes a value for one
                   command and none for the other, so the parser must know the command before it reads an option.
@@ -122,6 +123,9 @@ sections:
                   - Context_Create_ReportCommand_ParsesInputAndFlags
                   - Context_Create_VerifyCommand_ParsesInputAndSbomOption
                   - Context_Create_ExtractCommand_ParsesInputAndOptions
+                  - Context_Create_ValidateCommand_ParsesFilesAndProfiles
+                  - Context_TryFindCommand_Arguments_ReturnsCommandOrNull
+                  - Context_TryFindCommand_ResponseFile_FollowsTheFile
                   - Context_Create_UnknownCommand_ThrowsArgumentException
                   - Context_Create_CommandOptionOutsideItsCommand_ThrowsArgumentException
                   - Context_Create_CommandOptionWithoutValue_ThrowsArgumentException

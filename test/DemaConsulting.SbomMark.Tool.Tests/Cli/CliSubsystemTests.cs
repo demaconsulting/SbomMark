@@ -465,4 +465,72 @@ public class CliSubsystemTests
         Assert.Equal(0, exitCode);
         Assert.Contains("# Command-line options", output.ToString());
     }
+
+    /// <summary>
+    ///     Test that the help topic <c>validate</c> is the card of the validate command, and that the self-validation card
+    ///     keeps its own id and no longer claims the word as an alias (<c>--validate</c> is the self-test, <c>validate</c>
+    ///     the command).
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HelpCommand_ValidateTopic_IsTheCommandCardAndSelfValidationKeepsItsOwn()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+        using var selfOutput = new StringWriter();
+        using var selfError = new StringWriter();
+        var selfCommand = HelpCommand.Create(selfOutput, selfError);
+
+        // Act: ask for both topics
+        var validate = command.TryRun(["help", "validate"], out var validateExit);
+        var self = selfCommand.TryRun(["help", "self-validation"], out var selfExit);
+
+        // Assert: each topic prints its own card
+        Assert.True(validate);
+        Assert.Equal(0, validateExit);
+        Assert.Contains("# Validate SBOM files against the schemas", output.ToString(), StringComparison.Ordinal);
+        Assert.True(self);
+        Assert.Equal(0, selfExit);
+        Assert.Contains("# Self-validation", selfOutput.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that <c>validate --help</c> prints the card of the command through the context, with exit code 0, and that
+    ///     the usage text of the tool lists the command.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ValidateCommand_HelpFlag_PrintsTheCardAndUsageListsTheCommand()
+    {
+        // Arrange: capture the console
+        var originalOut = Console.Out;
+        try
+        {
+            using var writer = new StringWriter();
+            Console.SetOut(writer);
+
+            // Act: ask for the help of the command, and for the usage of the tool
+            using (var context = Context.Create(["validate", "--help"]))
+            {
+                Program.Run(context);
+                Assert.Equal(0, context.ExitCode);
+            }
+
+            var card = writer.ToString();
+            writer.GetStringBuilder().Clear();
+            using (var context = Context.Create(["--help"]))
+            {
+                Program.Run(context);
+            }
+
+            // Assert: the card of the command, and a usage line and a command line for it
+            Assert.Contains("Validate SBOM files against the schemas", card, StringComparison.Ordinal);
+            Assert.Contains("sbommark validate <file>... [--profile <name>]...", writer.ToString(), StringComparison.Ordinal);
+            Assert.Contains("validate                   Validate SBOM files", writer.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
 }

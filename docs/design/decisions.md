@@ -320,6 +320,16 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   and failing, and the MSBuild extension keeps one warning for each finding by passing `--verbose` unless
   `SbomMarkConformanceVerbose` is `false`. The library result groups the findings by profile, additively (refines D22,
   D69).
+- **D81** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #95): the tool has a `validate`
+  command, `sbommark validate <file>... [--profile <name>]...`, that validates CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3
+  JSON files against the official JSON schemas, which are embedded in the tool, so that no network is used at run
+  time. The logic is in the tool (the internal units `SbomValidator` and `SchemaValidator` of the Commands subsystem;
+  SBM8001 to SBM8004, codes of the core catalog that only the tool writes), and NJsonSchema 11.6.2 (MIT) is promoted
+  from a test-only tool to a runtime OTS item of the tool. The core library and the MSBuild package stay free of the
+  schema engine and of its dependencies (owner correction). `validate` exits with 0 (valid), 1 (invalid) and 2 (usage
+  error, including a missing file); every other command keeps exit code 1 for its errors. `validate` is the command
+  word and `--validate` stays the self-test flag; the help card of the self-test no longer claims the alias `validate`
+  (refines D24, D29, D73).
 
 ## Decisions
 
@@ -3952,6 +3962,122 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   line for each profile.
 - **Not changed**: the SBOMs, the conformance rules, the codes of the findings, the exit code of a default run, `check`
   and its options.
+
+### D81. The validate command: the official schemas, embedded, with a three-valued exit code
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #95). It adds a command, the codes
+  SBM8001 to SBM8004 to the catalog, the embedded official schemas, one runtime dependency closure of the tool
+  and one fuzz target; it adds no public API, and the behavior of every existing command is unchanged. The first version
+  of this decision put the
+  validator in the core library; the owner ruled that the core library and the MSBuild package must stay free of the
+  dependency tree of the schema engine, and the decision was corrected accordingly.
+- **Context**: SbomMark writes CycloneDX 1.6 and SPDX 2.3 and reads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, and its
+  own tests already prove that what it writes is valid against the official schemas with an independent engine
+  (NJsonSchema, a test-only tool). A release pipeline and a consumer of an SBOM had no way to ask the same question of a
+  file: `check` evaluates conformance profiles, not the schema, and a file that the readers accept can still violate the
+  schema. The issue asks for a command that is offline, says which versions it validates, and tells a document that does
+  not conform from a wrong call. The schema engine brings Newtonsoft.Json, Namotion.Reflection and
+  NJsonSchema.Annotations with it, and the consumers of the library, which read and write SBOMs, do not need them.
+- **Decision**:
+  1. **The command.** `sbommark validate <file>... [--profile <name>]...` validates each file (JSON, not a `.nupkg`).
+     The format and version come from the content (decision D24). It prints one line per file on the standard output and
+     one indented line for each finding: SBM8001 for a schema violation with the location (`#/components[0].type`), the
+     kind and the line, at most 100 for a file and then the number of the others; SBM1002 to SBM1004 when the content is
+     not a supported SBOM (SBM1004 names the versions that are validated); SBM8002 when the file is larger than 16 MiB
+     (the limit of every SBOM that SbomMark reads, decision D73), the engine cannot parse it or it cannot convert a
+     number (an integer beyond 64 bits). `--profile` (the
+     profiles of `check`, repeated or separated by `;` or `,`) also checks a valid document with `SbomDocument.Check`; a
+     finding of warning severity or higher makes it invalid, except the upstream warning SBM7308 (decision D69); a
+     document that does not conform to its schema is not checked, and the output says so. The options and the policy of
+     `check` are not repeated: a gate with a fail-on threshold or a license policy is `check`.
+  2. **Exit codes.** 0 when every file is valid (and clean for every profile), 1 when at least one file is invalid
+     (not JSON, not an SBOM, an unsupported version, a schema violation, a profile finding), 2 for a usage error: no
+     file, an unknown option, an unknown or blank profile name, a file that does not exist or cannot be read. The
+     usage errors are found before any file is validated, so a usage error prints no result. `Program.Main` maps every
+     expected failure to 2 when the command word of the arguments (`Context.TryFindCommand`, which follows global
+     options and response files and never fails) is `validate`, and to 1 for every other command, the self-test flag and
+     arguments that name no command. **The choice rests on the command word and never on a path or an option value.**
+     This is the one exception to the tool-wide exit code 1 of decision D18; `help` keeps 2 for an unknown topic.
+  3. **`validate` and `--validate`.** `--validate` is the global self-test flag and stays so. The command word and the
+     flag are kept apart in the help (the card `validate`, a sentence in `command-line`, `self-validation` and the
+     source card), the user guide and the tests. The help card `self-validation` had the alias `validate`; it is now
+     `self-test`, because `sbommark help validate` must show the command. This changes what `sbommark help validate`
+     prints.
+  4. **Where the logic lives.** In the tool, in the Commands subsystem, and not in the core library (the owner's
+     correction): the internal classes `SbomValidator` and `SchemaValidator`, with `SbomValidationResult` (`Format`,
+     `FormatVersion`, `IsValid`, `Findings`, `ViolationCount`) and the exception `SchemaValidationException`, none of
+     them public API. `Findings` are `ValidationFinding` records (code, message, location) of errors only, because the
+     public API cannot construct a `SbomDiagnostic`. A document that does not conform is a result and never an
+     exception; a missing file is a `FileNotFoundException` (a usage error of the command), and SBM8004 and SBM9001 are
+     thrown as `SchemaValidationException`. The tool uses only the public API of the core library (the core has no
+     `InternalsVisibleTo` for the tool), so it repeats the few detection rules of the internal `FormatDetector` locally
+     (SBM1002 not JSON, SBM1003 not an SBOM, SBM1004 unsupported version, the last with the validated versions named);
+     `--profile` still uses the public `SbomDocument.Load` and `Check`. The unit `SchemaValidator` is the only code of
+     the tool that references the schema engine (the architecture test
+     `CommandsSubsystem_NJsonSchema_ReferencedOnlyBySchemaValidator`), and a core test
+     (`FormatsSubsystem_NJsonSchema_NotReferencedByTheCoreLibrary`) proves that the core assembly references none of
+     NJsonSchema, NJsonSchema.Annotations, Newtonsoft.Json and Namotion.Reflection. The codes SBM8001 to SBM8004 stay in
+     the diagnostic catalog of the core library, like SBM7311: a code that the tool writes and the library never
+     returns. The fuzz target `schema` applies the validator to arbitrary bytes: its source is in the harness under
+     `ToolTargets/`, the harness sees the internals of the tool through `InternalsVisibleTo`, and the tool tests compile
+     and replay it (the core tests replay the other 16 targets). The replay found an integer beyond 64 bits that made
+     the schema engine throw an `InvalidCastException`, reported as SBM9001; it is now SBM8002.
+  5. **The schemas.** The official files are embedded, byte-identical, in the tool assembly under
+     `Commands/Schemas/`: CycloneDX 1.4, 1.5, 1.6 and 1.7 with `jsf-0.82`, `spdx` and (for 1.7) `cryptography-defs`, and
+     SPDX 2.2 (tag `v2.2.2`) and 2.3 (tag `v2.3`). The README of the folder records the source, the commit or tag, the
+     SHA-256 and the license of each file, and a test compares the SHA-256 of each embedded file. They are the files
+     that the schema tests and `build.ps1 -Validators` already used (moved with their history; the core test project
+     links the same files as fixtures, not duplicated). CycloneDX 1.3 and older and SPDX 3 are not embedded: SbomMark
+     neither reads nor writes them. The schemas are Apache-2.0 (CycloneDX) and CC-BY-3.0 (SPDX), and
+     `THIRD-PARTY-NOTICES.md` says so.
+  6. **No network.** A schema that is loaded from text has no folder, so NJsonSchema resolves its relative references
+     against the current folder; the resolver of `SchemaValidator` overrides `ResolveFileReferenceAsync` to serve the
+     file from the embedded resources by its file name (the references come from the embedded schemas only) and
+     `ResolveUrlReferenceAsync` to refuse every URL. A test proves both. The schemas are parsed once per process on
+     first use (about half a second for CycloneDX) and shared across threads.
+  7. **The OTS item.** NJsonSchema 11.6.2 is promoted to a runtime OTS item of the tool system (`SbomMarkTool`) with a
+     plain version (no range). It was evaluated against the alternatives: JsonSchema.Net 9.7.3 is under the Open Source
+     Maintenance Fee EULA, which decision D29 forbids and the license allow-list of `lint.ps1` rejects;
+     Corvus.Json.Validator 5.8.20 (Apache-2.0) generates and compiles C# at run time with Roslyn and a far larger
+     dependency closure; Python `jsonschema` cannot ship in a .NET tool and stays the build-time cross-check.
+     NJsonSchema and its dependencies (NJsonSchema.Annotations, Namotion.Reflection and Newtonsoft.Json) are MIT. Its
+     requirement IDs stay `SbomMark-OTS-NJsonSchema-*`; its requirements, design and verification move from the OTS
+     tools to the runtime OTS items, with requirements for the validation, the reference handling and the limits, and
+     integration tests in `test/OtsSoftwareTests`. The core tests keep a test-only reference to NJsonSchema, as before
+     this decision, for the independent proof that what the writers write is valid; it is a dependency of no package.
+  8. **The packages.** The nuspec of `DemaConsulting.SbomMark` lists only DemaConsulting.FileScope and SharpYaml. The
+     tool package `DemaConsulting.SbomMark.Tool` bundles NJsonSchema.dll, NJsonSchema.Annotations.dll,
+     Namotion.Reflection.dll and Newtonsoft.Json.dll under `tools/net10.0/any` and `tools/net11.0/any`. The MSBuild
+     package bundles the published tool under `tools/net10.0/` because its task runs the tool out of process (decision
+     D9); its pack target leaves out those four assemblies and the `*.deps.json` of the tool, which lists them and
+     would make the .NET host refuse to start (without a manifest the host resolves the assemblies of the folder). The
+     bundled tool of the MSBuild package therefore cannot run `validate` (it fails with SBM9001 that names the missing
+     assembly) and runs `generate`, `check`, `report`, `verify` and `extract` as before; the SBOM of the package lists
+     the NJsonSchema family only as excluded (development-scope) evidence of the restore data of the tool, not as
+     shipped.
+- **Alternatives considered**: the validator in the core library (decided first and rejected by the owner: it gives the
+  library package the engine, its three dependencies and 0.9 MB of schemas, which every consumer of the library and of
+  the MSBuild package would carry although only the command needs them; its advantages were a thin command, the reach
+  of the existing fuzz harness and library callers, and the harness now reaches the tool through
+  `InternalsVisibleTo`); a public API for validation in the tool (rejected: the tool is not a library); keeping the
+  `*.deps.json` and the four assemblies in the MSBuild bundle (rejected: it ships the engine in the extension for a
+  command that the task never runs); exit code 1 for a usage error as for every other command
+  (rejected: the issue asks a pipeline to tell a document that does not conform from a wrong call); validating `.nupkg`
+  files (out of scope, a follow-up: the embedded SBOMs of a package are `verify` and `check`); policy and `--fail-on`
+  options for `validate` (rejected: that is `check`); reporting only the first violation (rejected: the list is the
+  point, capped at 100 for a log); fetching the schemas at run time (rejected: the tools run in pipelines without
+  network, and a schema that changes under a document is not a validation).
+- **Consequences**: The core library package and the MSBuild package gain no dependency and no schema; the tool package
+  gains four MIT assemblies (about 1.0 MB, 0.4 MB compressed) and 0.9 MB of schemas inside the tool assembly; the
+  notices, the SBOM and the license lint cover them. The detection rules exist twice (in the core and in the tool), and
+  the tests of the tool keep them equal to the documented behavior. NJsonSchema parses with Newtonsoft.Json and the
+  readers with System.Text.Json, which differ in corner cases (comments, repeated names, very large numbers), so a
+  document that the schema accepts can still be refused by a reader; `validate --profile` reports that with the code of
+  the load. The first validation of a process takes about half a second. A script that called `sbommark help validate`
+  for the self-test now reads the command card. A build that wants `validate` in a pipeline uses the tool package, not
+  the MSBuild package.
+- **Not changed**: the SBOMs, the readers and writers, the public API of the core library, the conformance rules,
+  `check` and its options, the exit codes of every other command, the self-test flag.
 
 ## Review Disposition
 

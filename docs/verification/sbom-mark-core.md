@@ -35,12 +35,15 @@ Model and Formats subsystems; nothing is mocked. Their inputs are:
   `Fixtures/Golden/Corpus` the bytes and the load and save diagnostics of every corpus document in both formats. The
   corpus golden files were generated with the CycloneDX library implementation of the formats, before SbomMark's own
   format types replaced it (decision D29), so they prove that the output did not change.
-- **The official schemas** (`Fixtures/Schemas`): vendored, byte-identical copies of the official CycloneDX 1.6 and SPDX
-  2.3 JSON schemas, with their sources, versions, SHA-256 values and licenses in the README of the folder.
+- **The official schemas** (`Fixtures/Schemas`): the byte-identical copies of the official CycloneDX 1.4 to 1.7 and SPDX
+  2.2 and 2.3 JSON schemas that the tool embeds for its `validate` command (the `Commands/Schemas` folder of the tool
+  project), linked into the test project, with their sources, versions, SHA-256 values and licenses in the README of
+  that folder. The library tests use the CycloneDX 1.6 and SPDX 2.3 files.
 
 In-process, every written CycloneDX document is validated against the official CycloneDX 1.6 schema, and every written
 SPDX document against the official SPDX 2.3 schema and the semantic rules that the official SPDX validator checks; the
-schemas are applied by NJsonSchema, a JSON Schema engine independent of the writers, offline from the vendored files,
+schemas are applied by NJsonSchema, a JSON Schema engine independent of the writers, offline from the linked files
+(a dependency of the test project only: the library does not use it, decision D81),
 and each schema test also checks that a negative control is rejected. Independent validators then check the same
 documents: with the opt-in `build.ps1 -Validators`
 switch, the system tests export the corpus (every corpus model and every re-saved foreign fixture, in both formats, for

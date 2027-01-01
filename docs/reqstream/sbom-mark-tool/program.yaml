@@ -40,7 +40,7 @@ sections:
               - Program_Main_ResultsWithoutValidate_ReportsUsageErrorAndWritesNothing
           - id: SbomMarkTool-Program-Commands
             title: >-
-              The Program class shall run the generate, report, check, verify or extract command that the
+              The Program class shall run the generate, report, check, validate, verify or extract command that the
               context names, without printing the banner, so that standard output can hold a generated document.
             justification: |
               The commands are the purpose of the tool, and a banner in front of a Markdown report written to
@@ -50,6 +50,7 @@ sections:
               - Program_Run_CheckCommand_IsDispatchedWithoutBanner
               - Program_Run_VerifyCommand_IsDispatchedWithoutBanner
               - Program_Run_ExtractCommand_IsDispatchedWithoutBanner
+              - Program_Run_ValidateCommand_IsDispatchedWithoutBanner
 
           - id: SbomMarkTool-Program-Validate
             title: The Program class shall support --validate flag to invoke the self-validation framework.
@@ -85,6 +86,19 @@ sections:
               programmatically via the process exit code.
             tests:
               - Program_Main_WithInvalidArgs_ReturnsNonZeroExitCode
+
+          - id: SbomMarkTool-Program-ValidateExitCode
+            title: >-
+              The Program class shall return exit code 2 for an expected failure of the validate command, a usage error,
+              and exit code 1 for an expected failure of every other command, of self-validation and of arguments that
+              name no command, choosing the code from the command word alone.
+            justification: |
+              The validate command tells a document that does not conform (exit code 1, a result) from a wrong call or a
+              file that cannot be read (exit code 2), so that a pipeline can react to each; every other command keeps
+              the tool-wide exit code 1 (decision D81, see the Design Decisions document). A path or an option value
+              never decides the code.
+            tests:
+              - Program_ExitCodeOfExpectedError_Arguments_TwoOnlyForValidate
 
           - id: SbomMarkTool-Program-ExpectedErrors
             title: >-

@@ -1238,6 +1238,66 @@ public class ContextTests
         Assert.StartsWith("error SBM1001:", Context.FormatDiagnostic(error), StringComparison.Ordinal);
         Assert.EndsWith(")", Context.FormatDiagnostic(error), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that the validate command takes its files as positional arguments and <c>--profile</c> as a repeatable
+    ///     value option, and that the options of the other commands are not accepted.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ValidateCommand_ParsesFilesAndProfiles()
+    {
+        // Act: parse a validate command with two files and two profile values
+        using var context = Context.Create(["validate", "a.cdx.json", "--profile", "ntia-2021", "b.spdx.json", "--profile", "cisa-2025;bsi-tr-03183-2"]);
+
+        // Assert: the command, the files in order and the profile values in order
+        Assert.Equal("validate", context.Command);
+        Assert.Equal(["a.cdx.json", "b.spdx.json"], context.Arguments);
+        Assert.Equal(["ntia-2021", "cisa-2025;bsi-tr-03183-2"], context.GetOptions("--profile"));
+        Assert.Equal(0, context.ExitCode);
+        Assert.Throws<ArgumentException>(() => Context.Create(["validate", "a.json", "--policy", "p.yaml"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["validate", "a.json", "--profile"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--profile", "ntia-2021"]));
+    }
+
+    /// <summary>
+    ///     Test that the command of arguments is found without a context and without failing: the command word decides,
+    ///     global options and response files are followed, and invalid arguments name no command.
+    /// </summary>
+    /// <param name="expected">The expected command, or null.</param>
+    /// <param name="arguments">The arguments.</param>
+    [Theory]
+    [InlineData("validate", "validate")]
+    [InlineData("validate", "validate", "--unknown")]
+    [InlineData("validate", "--silent", "validate", "a.json")]
+    [InlineData("validate", "--log", "run.log", "validate")]
+    [InlineData("check", "check", "validate")]
+    [InlineData(null, "--unknown", "validate")]
+    [InlineData(null, "transmogrify", "validate")]
+    [InlineData(null, "--validate")]
+    [InlineData(null, "@missing-response-file.rsp")]
+    public void Context_TryFindCommand_Arguments_ReturnsCommandOrNull(string? expected, params string[] arguments)
+    {
+        // Act and assert: the command word, or null when the arguments name none or are invalid
+        Assert.Equal(expected, Context.TryFindCommand(arguments));
+    }
+
+    /// <summary>
+    ///     Test that the command inside a response file is found.
+    /// </summary>
+    [Fact]
+    public void Context_TryFindCommand_ResponseFile_FollowsTheFile()
+    {
+        // Arrange: a response file with the validate command
+        var file = Path.Join(Path.GetTempPath(), $"context_test_{Guid.NewGuid()}.rsp");
+        File.WriteAllText(file, "--silent\nvalidate\na.json\n");
+        try
+        {
+            // Act and assert: the command is found in the file
+            Assert.Equal("validate", Context.TryFindCommand(["@" + file]));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }
-
-

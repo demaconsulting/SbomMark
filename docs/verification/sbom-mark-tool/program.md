@@ -23,7 +23,9 @@ N/A - standard test environment.
 - `Program.Version` returns a non-empty, non-null string.
 - `Program.Main` answers the `help` command before the options are parsed, and the usage
   information ends with the pointer to the help command.
-- The check, verify and extract commands are dispatched without the banner.
+- The check, validate, verify and extract commands are dispatched without the banner.
+- An expected failure of the `validate` command exits with 2, and one of every other command, of self-validation and of
+  arguments that name no command exits with 1 (decision D81).
 
 ### Test Scenarios
 
@@ -138,3 +140,12 @@ missing-sbom.json`, `verify missing-package.nupkg` and `extract missing-package.
 and reported an `error SBM` diagnostic, the exit code is 1 and no banner was written. These scenarios are tested by
 `Program_Run_CheckCommand_IsDispatchedWithoutBanner`, `Program_Run_VerifyCommand_IsDispatchedWithoutBanner` and
 `Program_Run_ExtractCommand_IsDispatchedWithoutBanner`.
+
+**Program_Run_ValidateCommand_IsDispatchedWithoutBanner**: `Program.Run` is called with a context from `validate` alone;
+the command ran and refused the call without a file, and no banner was written. This scenario is tested by
+`Program_Run_ValidateCommand_IsDispatchedWithoutBanner`.
+
+**Program_ExitCodeOfExpectedError_Arguments_TwoOnlyForValidate**: the exit code of an expected failure is 2 for
+`validate` (without a file, with a missing file, behind `--silent`) and 1 for `check`, `generate`, self-validation with
+an unknown option, a results file without `--validate`, an unknown command and no arguments (decision D81). This
+scenario is tested by `Program_ExitCodeOfExpectedError_Arguments_TwoOnlyForValidate`.
