@@ -1152,8 +1152,9 @@ sbommark generate --nupkg pack/Contoso.Platform.arm/Contoso.Platform.arm.$VERSIO
 in a later file sees what an earlier file added, and a relationship refers to a component of another file by `purl:`.
 `--variable-file` reads a flat JSON object of names to strings (`{"arm": "9.60.2"}`) or a VersionMark capture (the
 members of its `Versions` object); a name has letters, digits, `.`, `_` and `-`. Several files merge, a later one
-winning, and `--variable name=value` wins over every file (`--variable name=` passes the empty string). A file that is
-not valid is `SBM4010`, and a variable that a
+winning, and `--variable name=value` wins over every file (`--variable name=` passes the empty string). A UTF-8 byte
+order mark at the start of a file is skipped, so the capture of VersionMark 2.1.1, which starts with one, works as it
+is. A file that is not valid is `SBM4010`, and a variable that a
 decoration uses and nothing defines is `SBM4004`. In the MSBuild extension `SbomMarkDecorationFile` and
 `SbomMarkVariableFile` take a list separated by semicolons. An entry of the `SbomMarkDecorationVariables` property with
 an empty value is skipped, so a build can pass `channel=$(Channel)` and the default of the decoration file applies while

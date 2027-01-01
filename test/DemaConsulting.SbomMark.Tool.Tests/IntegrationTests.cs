@@ -824,6 +824,43 @@ public class IntegrationTests
         Assert.Contains("pkg:github/contoso/vendored-rtos@11.2.0", cyclonedx, StringComparison.Ordinal);
         Assert.Contains("\"9.60.2\"", cyclonedx, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that --variable-file accepts a VersionMark capture that starts with a UTF-8 byte order mark, as
+    ///     VersionMark 2.1.1 writes it, and the versions of the capture reach the SBOMs (issue 96).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_VariableFileWithByteOrderMark_VersionsReachTheSboms()
+    {
+        // Arrange: the capture of the usual fixture, rewritten with the mark in front of the JSON
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var (sbom, toolchain, capture) = GenerateCommandInputSbomTests.WriteFiles(folder);
+        File.WriteAllBytes(capture, [0xEF, 0xBB, 0xBF, .. File.ReadAllBytes(capture)]);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            _dllPath,
+            "generate",
+            "--folder", publish,
+            "--subject-name", "MyApp",
+            "--subject-version", "1.2.3",
+            "--supplier", "Contoso Ltd.",
+            "--input-sbom", sbom,
+            "--decoration", toolchain,
+            "--variable-file", capture,
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert: no SBM4010, and the version of the capture is in the SBOM
+        Assert.True(exitCode == 0, text);
+        Assert.DoesNotContain("SBM4010", text, StringComparison.Ordinal);
+        Assert.Contains("\"9.60.2\"", File.ReadAllText(Path.Join(output, "MyApp.1.2.3.cdx.json")), StringComparison.Ordinal);
+    }
+
     /// <summary>
     ///     Test that the report command writes Markdown with its title at the heading depth that --depth gives.
     /// </summary>

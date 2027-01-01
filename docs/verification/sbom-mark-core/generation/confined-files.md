@@ -31,6 +31,7 @@ test needs the platform to allow the link.
   followed. On every target framework a link that leads outside is not read, listed or entered.
 - A path is inside a boundary by physical identity, and two spellings of one folder are one folder.
 - A stream above a size limit is refused after one byte more than the limit.
+- A UTF-8 byte order mark at the start of a text input is skipped once by the decoder that the readers share.
 - A root that FileScope refuses only for its file system classification is read with reduced guarantees and reported
   once as SBM3018, and a link, an escape or a hard link is still refused there.
 
@@ -67,6 +68,12 @@ after one byte more than the limit, a stream at the limit is read, a nuspec abov
 license text above 4 MiB is null. These scenarios are tested by
 `BoundedReader_ReadBytes_LimitIsEnforcedOnDeliveredBytes`, `NuspecInfo_Parse_AboveLimit_Refused` and
 `PayloadReader_ReadText_AboveLimit_Null`.
+
+**Byte order mark (issue 96)**: The decoder of the UTF-8 text inputs skips one byte order mark at the start of a
+content, leaves a second mark, a partial mark and a mark inside the content as they are, and decodes an empty content
+and a content that holds only the mark to an empty text. These scenarios are tested by
+`Utf8Text_Decode_LeadingByteOrderMark_SkippedOnce` and `Utf8Text_ByteOrderMarkLength_MarkedPartialAndEmpty` (class
+`Utf8TextTests`).
 
 **Identity (decision D46)**: A folder below a boundary, the boundary itself and a missing folder below it are contained
 and a sibling with the same name prefix is not; a folder that is a link out of the boundary, and a folder below such a

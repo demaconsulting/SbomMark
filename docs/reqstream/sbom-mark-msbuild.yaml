@@ -816,6 +816,7 @@ sections:
           - SbomMarkMsbuild-SbomMarkTask-WriteSettings
         tests:
           - SbomMarkMsbuild_Pack_SeveralDecorationFilesAndVariableFile_Combined
+          - SbomMarkMsbuild_Pack_VariableFileWithByteOrderMark_VersionReachesTheSbom
 
       - id: SbomMarkMsbuild-System-InputSbom
         title: >-

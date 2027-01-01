@@ -41,7 +41,9 @@ one `SbomException`.
 - *Returns*: the variables by name, in ordinal order.
 - *Postconditions*: A flat object of names to strings is read as it is; an object with a member `Versions` whose value
   is an object (the capture that `versionmark --capture` writes, `{"JobId": "...", "Versions": {...}}`) contributes the
-  members of `Versions`, and every other member (the `JobId`) is ignored. Every name has letters, digits, `.`, `_` and
+  members of `Versions`, and every other member (the `JobId`) is ignored. A UTF-8 byte order mark at the start of the
+  file, which VersionMark 2.1.1 writes, is skipped before the text is parsed (`Utf8Text.Decode`; one mark only, so a
+  file with nothing after it, or with a second mark, is invalid JSON). Every name has letters, digits, `.`, `_` and
   `-` and every value is a string; anything else, a repeated name, a file that is missing or larger than 1 MiB and
   invalid JSON are SBM4010 with the file and the reason. Nothing is resolved from the network and no value is
   interpreted.
@@ -119,6 +121,7 @@ invalid values (SBM4009) at their positions, so the application of a checked dec
 - **PackageUrl**, **LicenseValue** and **ContentHashes** (Model subsystem) — canonical purls, license expression
   parsing and hash validation.
 - **DiagnosticCatalog** (Api subsystem) — creates the diagnostics with their fixed severity.
+- **Utf8Text** (Generation subsystem) — the decoder of the bytes of a variable file, which skips a byte order mark.
 
 #### Callers
 

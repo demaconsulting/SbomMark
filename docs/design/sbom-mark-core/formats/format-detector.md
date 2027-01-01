@@ -33,7 +33,8 @@ readers.
 
 The algorithm is:
 
-1. Skip a leading UTF-8 byte order mark (`EF BB BF`) and decode the rest as UTF-8; invalid byte sequences are
+1. Skip a leading UTF-8 byte order mark (`EF BB BF`) and decode the rest as UTF-8 (`Utf8Text.Decode` of the Generation
+   subsystem, shared with the other readers of text inputs); invalid byte sequences are
    replaced, not rejected, so that the JSON parser decides.
 2. Parse the text with `System.Text.Json.JsonDocument` (trailing commas and comments are not allowed). A parse failure,
    including empty content, is SBM1002 with the parser message.
@@ -77,6 +78,7 @@ subsystem before detection.
 - **Api** — `DiagnosticCatalog` and `SbomException` for the error diagnostics (see *Api Design*).
 - **Formats** — `FormatRegistry.FindReader`, which decides whether a detected version is supported (see *FormatRegistry
   Design*).
+- **Generation** — `Utf8Text`, the decoding that skips a byte order mark (see *ConfinedFiles Design*).
 - **.NET BCL** — `System.Text.Json.JsonDocument` and `System.Text.UTF8Encoding`.
 
 #### Callers

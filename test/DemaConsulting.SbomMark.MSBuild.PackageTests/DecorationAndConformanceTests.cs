@@ -397,6 +397,31 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
+    ///     Proves that <c>SbomMarkVariableFile</c> accepts a VersionMark capture that starts with a UTF-8 byte order mark,
+    ///     as VersionMark 2.1.1 writes it (issue 96): the pack succeeds and the version of the capture is in the SBOM.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_VariableFileWithByteOrderMark_VersionReachesTheSbom()
+    {
+        // Arrange: the decoration declares Pandoc with a default version, and the capture with the mark names another
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(workspace.PathOf("pandoc.decoration.yaml"), Decoration);
+        File.WriteAllBytes(
+            workspace.PathOf("versions.json"),
+            [0xEF, 0xBB, 0xBF, .. "{\n  \"JobId\": \"build\",\n  \"Versions\": {\n    \"pandoc-version\": \"3.9\"\n  }\n}\n"u8.ToArray()]);
+
+        // Act
+        var result = workspace.Pack(
+            "SampleLib.csproj",
+            "-p:SbomMarkDecorationFile=pandoc.decoration.yaml",
+            "-p:SbomMarkVariableFile=versions.json").Succeeded();
+
+        // Assert: no SBM4010, and the version is the one of the capture
+        Assert.DoesNotContain("SBM4010", result.Output, StringComparison.Ordinal);
+        Assert.Equal("3.9", PandocVersion(workspace));
+    }
+
+    /// <summary>
     ///     Writes the <c>SbomMarkConclude</c> items of a workspace into a <c>Directory.Build.props</c>, which the outer
     ///     build of a multi-targeted project sees as well.
     /// </summary>

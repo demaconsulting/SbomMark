@@ -789,6 +789,7 @@ sections:
           - SbomMarkTool-Commands-InputSbomAndToolchain
         tests:
           - SbomMarkTool_Generate_InputSbomAndToolchain_WritesMergedSboms
+          - SbomMarkTool_Generate_VariableFileWithByteOrderMark_VersionsReachTheSboms
 
       - id: SbomMarkTool-System-ValidateCommand
         title: >-
