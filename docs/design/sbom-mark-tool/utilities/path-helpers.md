@@ -6,14 +6,15 @@
 
 `PathHelpers` is a static utility class for file paths. Its responsibility is to prepare paths
 safely: it combines two path segments while verifying that the result does not escape the base
-directory, protecting callers from string-level path-traversal attacks, and it creates the
-missing folder of an output file before the file is written.
+directory, protecting callers from string-level path-traversal attacks, it creates the
+missing folder of an output file before the file is written, and it decides by the identity of
+the folders whether a file is written into a folder.
 
 #### Data Model
 
 `PathHelpers` holds no instance state. The class is `internal static` with no fields or
 properties. `SafePathCombine` performs no file-system I/O; `CreateParentDirectory` creates
-folders on the file system.
+folders on the file system; `IsFileInFolder` creates and deletes a marker file.
 
 #### Key Methods
 
@@ -58,6 +59,27 @@ is none (a root path); (3) call `Directory.CreateDirectory`, which creates every
 and leaves an existing folder unchanged. Every output path the tool writes passes through this
 method, so a missing output folder is handled in one place.
 
+**IsFileInFolder**: Decides by the identity of the folders whether writing a file puts it into a folder (decision D79).
+
+- *Parameters*: `string folder` — the folder that must hold the file, which exists; `string file` — the path of the
+  file, the folder joined with a file name.
+- *Returns*: `bool` — true when the folder that holds the file is the folder, where a link at the file's place counts by
+  its final target; false when the file is elsewhere or a link cannot be resolved.
+- *Preconditions*: Both paths are non-null and valid; `folder` exists and may be written.
+- *Postconditions*: No file is left in the folder; no path text was compared.
+
+Steps: (1) find the folder that holds the file as the file system reads it: the parent
+(`Path.GetDirectoryName`) of the full path of the file after the trailing separator is removed (so that a name that
+Windows reads as the folder itself, such as `...`, has the parent of the folder as its holder), and, when a file
+exists at that place and is a link (`FileInfo.LinkTarget`), the parent of its final target
+(`ResolveLinkTarget(true)`); a link that cannot be resolved (a cycle, a link that cannot be read) gives false;
+(2) create a marker file with a new unique name in `folder` (`FileMode.CreateNew`, `FileOptions.DeleteOnClose`);
+(3) the folder holds the file when the marker name exists in the holder, and the marker is deleted when the stream
+closes. This is the identity of the folders as the file system has it, so a link, a junction, a short name or a case
+variant of the folder is the folder, and any other folder is not. The core library's `PathIdentity` (decision D46) is
+internal and the tool uses only the public API, so the tool asks the file system instead of comparing resolved path
+text. A hard link to a file elsewhere is not a link to a folder and is not detected.
+
 #### Error Handling
 
 `SafePathCombine` throws `ArgumentNullException` for null inputs. It throws `ArgumentException`
@@ -73,6 +95,10 @@ for an empty or blank path, and propagates
 `PathTooLongException`), and `UnauthorizedAccessException` from the BCL. It does not report errors
 itself; callers turn these exceptions into an `Error:` message and exit code 1.
 
+`IsFileInFolder` returns false, and throws nothing, for a link that cannot be resolved; it propagates
+`IOException` and `UnauthorizedAccessException` when the marker file cannot be created in the folder (the write
+itself would fail too).
+
 #### Dependencies
 
 - **.NET BCL** — `Path`, `Directory`, `ArgumentNullException`, and related types are the only
@@ -84,3 +110,5 @@ itself; callers turn these exceptions into an `Error:` message and exit code 1.
   Its log and temporary directory paths join fixed, known-relative names with `Path.Join`, so
   they do not need `SafePathCombine`.
 - **Context** — calls `PathHelpers.CreateParentDirectory` before opening the log file.
+- **GenerateCommand** (through `OutputName.CheckInside`) — calls `PathHelpers.IsFileInFolder` for each file that
+  `--output-name` names.

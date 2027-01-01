@@ -123,7 +123,7 @@ internal static class GenerateCommand
 
         var documents = ParseDocumentOptions(context);
         var assets = ParseAssetsOptions(context);
-
+        var outputName = ParseOutputName(context, formats, assets, embed);
         // An MSI is described through its administrative image, which lives until the documents are written
         using var image = PrepareInstaller(context, ref folder, msi, out var evidence);
         var options = new SbomGenerationOptions
@@ -187,6 +187,10 @@ internal static class GenerateCommand
             context.WriteDiagnostic(diagnostic);
         }
 
+        // The file names are decided before anything is embedded or written, so that a name that does not expand to a
+        // file name leaves the package and the output folder as they were
+        var files = PlanFiles(options, nupkg ?? msi, result.Document, formats, outputFolder, outputName);
+
         // Embed into the package first, so that no sidecar describes a package that was not changed
         if (embed && !Embed(context, nupkg!, result.Document, formats, documents.Notices))
         {
@@ -197,18 +201,8 @@ internal static class GenerateCommand
         WriteDocuments(context, result.Document, documents);
 
         // Write one file per format, named after the package file or the subject of the folder
-        if (outputFolder == null)
+        foreach (var (format, path) in files)
         {
-            return;
-        }
-
-        var baseName = nupkg ?? msi;
-        baseName = baseName != null
-            ? Path.GetFileNameWithoutExtension(baseName)
-            : FileNameOf(options.SubjectName!.Trim() + "." + options.SubjectVersion!.Trim());
-        foreach (var format in formats)
-        {
-            var path = Path.Join(outputFolder, baseName + (format == SbomFormat.CycloneDx ? ".cdx.json" : ".spdx.json"));
             PathHelpers.CreateParentDirectory(path);
             foreach (var diagnostic in result.Document.Save(path, format))
             {
@@ -218,6 +212,123 @@ internal static class GenerateCommand
             context.WriteLine($"Wrote {path}");
         }
     }
+
+    /// <summary>
+    ///     Decides the path of the file of each format, before anything is embedded or written.
+    /// </summary>
+    /// <param name="options">The generation options.</param>
+    /// <param name="inputFile">The package or the MSI that is described, or null for a folder.</param>
+    /// <param name="document">The generated document.</param>
+    /// <param name="formats">The formats to write.</param>
+    /// <param name="outputFolder">The output folder, or null when no file is written.</param>
+    /// <param name="outputName">The pattern of <c>--output-name</c>, or null for the default names.</param>
+    /// <returns>The format and path of each file; empty when no file is written.</returns>
+    /// <remarks>
+    ///     The default name is the package file name without its extension, or the subject name and version of a folder
+    ///     or an MSI with each character that a file name cannot hold replaced by <c>_</c>, followed by the extension of
+    ///     the format. The pattern expands the name and the version of the subject (the options for a folder or an MSI,
+    ///     the document for a package), the runtime identifier of the first <c>--assets</c> value that has one and the
+    ///     extension. The path is the name joined to the output folder; the name is a file name by the structural check of
+    ///     <see cref="OutputName"/>, and the file is inside the folder by the identity check of
+    ///     <see cref="OutputName.CheckInside"/> (a pattern creates the folder for it).
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the pattern expands to something that is not a file name, or a file would be written outside the
+    ///     output folder.
+    /// </exception>
+    private static List<(SbomFormat Format, string Path)> PlanFiles(
+        SbomGenerationOptions options,
+        string? inputFile,
+        SbomDocument document,
+        SbomFormat[] formats,
+        string? outputFolder,
+        OutputName? outputName)
+    {
+        if (outputFolder == null)
+        {
+            return [];
+        }
+
+        var name = options.SubjectName?.Trim();
+        var version = options.SubjectVersion?.Trim();
+        if (options.PackagePath != null)
+        {
+            name = document.Subject?.Name;
+            version = document.Subject?.Version;
+        }
+
+        var baseName = inputFile != null
+            ? Path.GetFileNameWithoutExtension(inputFile)
+            : FileNameOf(name + "." + version);
+        List<(SbomFormat Format, string Path)> files =
+        [
+            .. formats.Select(format => (format, Path.Join(
+                outputFolder,
+                outputName != null
+                    ? outputName.Expand(name ?? string.Empty, version, RuntimeOf(options.Assets), format)
+                    : baseName + "." + OutputName.Extension(format))))
+        ];
+
+        // The folder is created now (it is created before the first write anyway), so that every file is checked against
+        // it before anything is embedded or written
+        if (outputName != null && files.Count > 0)
+        {
+            Directory.CreateDirectory(outputFolder);
+            CheckInsideFolder(outputFolder, files);
+        }
+
+        return files;
+    }
+
+    /// <summary>
+    ///     Checks by the identity of the folders that each planned file is written into the output folder.
+    /// </summary>
+    /// <param name="outputFolder">The output folder, which must exist.</param>
+    /// <param name="files">The planned files.</param>
+    /// <exception cref="ArgumentException">Thrown when a file would be written outside the folder.</exception>
+    private static void CheckInsideFolder(string outputFolder, List<(SbomFormat Format, string Path)> files)
+    {
+        foreach (var (_, path) in files)
+        {
+            OutputName.CheckInside(outputFolder, path);
+        }
+    }
+
+    /// <summary>
+    ///     Reads <c>--output-name</c> and checks it before any work is done.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <param name="formats">The formats to write.</param>
+    /// <param name="assets">The bindings of the <c>--assets</c> values, which may name the runtime identifier.</param>
+    /// <param name="embed">Whether <c>--embed</c> is given.</param>
+    /// <returns>The pattern, or null when the option is not given.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the pattern is invalid, names one file for several formats, uses <c>{rid}</c> without a runtime
+    ///     identifier, or no file is written because <c>--embed</c> is given without <c>--output</c>.
+    /// </exception>
+    private static OutputName? ParseOutputName(Context context, SbomFormat[] formats, IReadOnlyList<SbomAssetsBinding> assets, bool embed)
+    {
+        var value = context.GetOption("--output-name");
+        if (value == null)
+        {
+            return null;
+        }
+
+        if (embed && context.GetOption("--output") == null)
+        {
+            throw new ArgumentException("--output-name requires --output when --embed is given, because no file is written without it");
+        }
+
+        return OutputName.Parse(value, formats.Length, RuntimeOf(assets));
+    }
+
+    /// <summary>
+    ///     Finds the runtime identifier of the run: that of the first <c>--assets</c> value that has one.
+    /// </summary>
+    /// <param name="assets">The bindings of the <c>--assets</c> values.</param>
+    /// <returns>The runtime identifier, or null when no value has one.</returns>
+    private static string? RuntimeOf(IReadOnlyList<SbomAssetsBinding> assets) =>
+        assets.Select(binding => binding.RuntimeIdentifier).FirstOrDefault(rid => !string.IsNullOrWhiteSpace(rid));
 
     /// <summary>
     ///     Checks the options that choose and describe the input: a package, or a folder or an MSI with a subject.

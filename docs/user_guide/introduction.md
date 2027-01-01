@@ -159,6 +159,8 @@ error, and so is either option without `--assets`. Assets files that need differ
 which also has the `bundled` part. Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
+- `--output-name <pattern>` names the files that `--output` receives, for a script that wants its own names (see
+  *File Names of the SBOMs* below)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package;
   without `--kind` the package is an application when its nuspec declares the package type `DotnetTool`, else a library
 - `--subject-license`, `--subject-purl` and `--subject-url` describe the subject of a folder or an installer, which
@@ -224,6 +226,44 @@ which also has the `bundled` part. Further options:
 - `--report-file <file>` and `--notices-file <file>` write the dependency report and the notices, with
   `--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`,
   `--report-purl`, `--depth` (the report) and `--notices-depth`
+
+### File Names of the SBOMs
+
+By default the files are named after the package (`My.Lib.1.0.0.cdx.json`, `My.Lib.1.0.0.spdx.json`), or after the
+subject of a folder or an installer (`MyApp.1.2.3.cdx.json`). `--output-name <pattern>` chooses the names, so that a
+release script needs no step that renames the files. The pattern is literal text and these fields:
+
+| Field | Value |
+| :---------- | :----------------------------------------------------------------------------------------------------- |
+| `{subject}` | The name of the subject: the package id, or `--subject-name` |
+| `{version}` | The version of the subject |
+| `{rid}` | The runtime identifier: `--runtime`, else the `rid=` of the first `--assets` value that has one |
+| `{format}` | The format and the extension: `cdx.json` for CycloneDX, `spdx.json` for SPDX |
+
+```bash
+sbommark generate --nupkg artifacts/My.Tool.1.0.0.nupkg --assets obj/project.assets.json \
+  --framework net10.0 --runtime win-x64 --output sbom --output-name "{subject}-{version}-{rid}.{format}"
+```
+
+writes `sbom/My.Tool-1.0.0-win-x64.cdx.json` and `sbom/My.Tool-1.0.0-win-x64.spdx.json`. Use `{format}` when both
+formats are written, which is the default: a name without it names one file, so it needs `--format cyclonedx` or
+`--format spdx`, and `--output-name bom.json` with both formats is an error that says so. `{rid}` without a runtime
+identifier is an error, not an empty text. The field names are not case sensitive, and another `{...}`, a `{` without
+a `}` and a `}` without a `{` are errors that list the fields. With `--embed` the option needs `--output`, because it
+names only the files that are written.
+
+The name must be a file name inside the `--output` folder (the option names the folder). It is checked by its
+structure, before anything is written, and rejected when it is empty or blank, rooted, has a `/` or `\` (on every
+platform), is exactly `.` or `..`, or has a character that a file name cannot hold. A name with dots in it, such as
+`a..b.json`, is a file name. The values of the fields are made into file names first, with `_` for those characters, so
+a package id `a/b` gives `a_b` and an id `../x` gives `.._x`; a name that is exactly `..` after the expansion is
+rejected. Whether the file lands inside the `--output` folder is decided by the identity of the folders on the file
+system, never by comparing path text: the folder that holds the file, and the folder of the target of a link that is
+already at the file's place, must be the `--output` folder itself (the folder may itself be a link). A link in the
+output folder that leads out of it is refused with an error and the file that it leads to is not written; the check
+creates and deletes a small marker file in the `--output` folder to find out. The report and the notices files are
+named with `--report-file` and `--notices-file`, and `extract` keeps naming its files after the package. The MSBuild
+property `SbomMarkOutputName` does the same for the sidecar files (see *Properties*).
 
 ## Dependency Report and Notices
 
@@ -1371,6 +1411,14 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   `sbommark extract` keeps the namespace base in the SPDX sidecar
 - `SbomMarkSidecarDirectory` (default: none; for a project that is not SDK-style see *Visual C++ and Other Non-SDK
   Projects*): write byte copies of the embedded SBOMs to this folder
+- `SbomMarkOutputName` (default: none, so the files are named after the package): the pattern of the file names in
+  `SbomMarkSidecarDirectory`, for example `{subject}-{version}-{rid}.{format}`, with the fields and the rules of
+  `sbommark generate --output-name` (see *File Names of the SBOMs*); `{rid}` is the `RuntimeIdentifier` of the project.
+  The tool chooses the names, so the incremental build does not list the sidecar files as outputs of the pack: a change
+  of the pattern regenerates the files, but a sidecar file that you delete is written again only when another input of
+  the pack changed. The
+  property does nothing without a sidecar folder. A name that is not a file name (a path, or with `..`) fails the pack
+  with the message of the tool
 - `SbomMarkEmbedNotices` (default: `false`): also embed `_manifest/notices/THIRD-PARTY-NOTICES.md`
 - `SbomMarkReportFile`, `SbomMarkNoticesFile` (default: none): write the dependency report and the notices to these
   files
@@ -1769,6 +1817,10 @@ builds, written after the MSI is bound from its administrative image (see *SBOMs
   files that the installer is built to install and cannot list themselves; the SBOMs next to the MSI are the authority
 - `SbomMarkMsiSubjectKind` (default: `application`); the other `SbomMark*` properties of the package hook (formats,
   supplier, timestamp, decoration, conformance) apply too
+- `SbomMarkOutputName` (default: none, so the SBOMs are named after the installer): the file name pattern of the
+  sidecar SBOMs next to the MSI and of the payload SBOMs (see *File Names of the SBOMs*); `{subject}` and `{version}`
+  are `SbomMarkMsiName` and `SbomMarkMsiVersion`, and `{rid}` is `SbomMarkMsiAssetsRuntimeIdentifier`. With a pattern
+  the files are not predicted as outputs: a stamp file in the intermediate folder stands in for them
 - `SbomMarkMsiAssetsFile` (default: none): the `project.assets.json` of the project that the payload was published from,
   relative to the WiX project, for example `..\App\obj\project.assets.json`. Its restore graph adds the licenses,
   suppliers, scopes and dependencies of the packages to the SBOMs of the installer (see *The Restore Graph of a Folder
@@ -1824,6 +1876,10 @@ the files that the build wrote are the subject, attributed by the name of the pr
   describe, because the next build would hash them. A single-project solution often has one folder for `OutDir` and
   `IntDir`; the default then moves to `obj\sbommark\{Configuration}\{Platform}\` of the project, and a folder that you
   name inside the output folder is the error `SBM5014`. An installer project harvests the SBOMs from this folder
+- `SbomMarkOutputName` (default: none): the file name pattern of the SBOMs in the sidecar folder, as for the pack hook
+  (`{subject}` is `SbomMarkSubjectName`, `{version}` is `SbomMarkSubjectVersion`; a C++ project has no runtime
+  identifier, so `{rid}` is an error there). With a pattern the files are not predicted as outputs, and the hook runs
+  when an input or the settings changed
 - `SbomMarkRecordBuildTools` (default: `false`): records the MSBuild version and the toolset of the build (the
   `VCToolsVersion`, else the `PlatformToolset`, of a C++ project) as build-time components of the subject, from the
   properties of the build, without typing a version. A property that the build does not define records nothing

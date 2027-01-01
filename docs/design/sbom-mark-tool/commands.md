@@ -46,7 +46,8 @@ holds only the Markdown. A command prints no banner.
   `--input-sbom <file>[;role=<role>][;scope=<scope>]`
   (repeatable), `--conclude-license "id=<id>[&version=<v or range>][&declared=<spdx>]&license=<spdx>&reason=<text>"`
   (repeatable, percent-encoded
-  values, decisions D54 and D55), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`,
+  values, decisions D54 and D55), `--format cyclonedx|spdx|all`, `--output <dir>`, `--output-name <pattern>` (decision
+  D79), `--embed`, `--timestamp`,
   `--deterministic-timestamp`,
   `--namespace-base`, `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
@@ -70,7 +71,10 @@ holds only the Markdown. A command prints no banner.
 - *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json` (for a folder,
   `{subject name}.{subject version}.cdx.json` and `.spdx.json`); the default `--output` is the
   current folder, and with `--embed` there are no sidecar files unless `--output` is given (they are byte copies of the
-  embedded SBOMs, written after the embedding succeeded). See *GenerateCommand*.
+  embedded SBOMs, written after the embedding succeeded). `--output-name <pattern>` (decision D79) replaces the file
+  names with literal text and the fields `{subject}`, `{version}`, `{rid}` and `{format}`; the name must be a file name
+  (not empty, not rooted, no `/`, `\` or `..`, no invalid character), and a literal name for two formats is an error.
+  See *GenerateCommand*.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 

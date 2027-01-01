@@ -249,6 +249,12 @@ package with `--assets "<file>;tfm=net10.0"` and with `--assets <file> --framewo
 byte-identical files, and the call that gives `--framework` beside `;tfm=` exits with 1 and prints `use one form`. This
 scenario is tested by `SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedFormAndMixtureFails`.
 
+**SbomMarkTool_Generate_OutputName_WritesNamedFilesAndRejectsPath**: The tool process is run on the fixture package with
+`--output-name "{subject}-{version}.{format}"`; it exits with 0 and writes `Fixture.Lib-1.0.0.cdx.json` and
+`Fixture.Lib-1.0.0.spdx.json`, which load as their formats, and not the files with the default names. With a name that
+has a path separator (`a\{subject}.{format}`) it exits with 1, prints `has a path separator` and creates no output
+folder. This scenario is tested by `SbomMarkTool_Generate_OutputName_WritesNamedFilesAndRejectsPath`.
+
 **SbomMarkTool_Generate_Detector_StandardWorksUnknownFails**: The tool process is run with `--detector project-assets`,
 which writes the SBOM with the detector provenance, and with `--detector vendor-list`, which exits with 1 and prints
 SBM3024. This scenario is tested by `SbomMarkTool_Generate_Detector_StandardWorksUnknownFails`.

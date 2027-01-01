@@ -125,4 +125,55 @@ internal static class PathHelpers
         // Create every missing folder on the path (no effect when the folder exists)
         Directory.CreateDirectory(directory);
     }
+
+    /// <summary>
+    ///     Decides by the identity of the folders whether writing a file puts it into a folder.
+    /// </summary>
+    /// <param name="folder">The folder that must hold the file. It must exist.</param>
+    /// <param name="file">The path of the file: the folder joined with a file name.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the folder that holds the file is the folder, where a link at the file's place
+    ///     counts by its final target; <see langword="false"/> when the file is elsewhere, or a link cannot be resolved.
+    /// </returns>
+    /// <remarks>
+    ///     No path text is compared. The folder that holds the file is found by the file system (the parent of the file
+    ///     as the system reads the name, and of the final target of a link at that place, with every link on the way
+    ///     followed), and it is the folder when a marker file that is created in the folder is there. The marker is a
+    ///     new file with a unique name that exists only while the check runs (it is deleted when the stream closes), so
+    ///     the result is the identity of the folders as the file system has it: a link, a junction, an 8.3 short name or
+    ///     a case variant of the folder is the folder, and another folder never is. A hard link to a file elsewhere is
+    ///     not a link to a folder and is not detected. Not thread-safe against a concurrent change of the folder.
+    /// </remarks>
+    /// <exception cref="IOException">Thrown when the marker file cannot be created in the folder.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the caller may not create the marker file.</exception>
+    internal static bool IsFileInFolder(string folder, string file)
+    {
+        // A name that ends in dots or spaces is read by Windows as the folder itself (for example "..." is the folder),
+        // so the trailing separator is removed to find the parent of the name, not the folder of the name
+        var holder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(file)));
+        try
+        {
+            // A link at the place of the file sends the write to its final target (a file that is not there is no link)
+            var info = new FileInfo(file);
+            if (info.LinkTarget != null && info.ResolveLinkTarget(true) is { } target)
+            {
+                holder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(target.FullName));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // A cycle of links, or a link that cannot be read, leads nowhere that can be shown to be the folder
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(holder))
+        {
+            return false;
+        }
+
+        var marker = ".sbommark-" + Guid.NewGuid().ToString("N") + ".tmp";
+        using var stream = new FileStream(
+            Path.Join(folder, marker), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        return File.Exists(Path.Join(holder, marker));
+    }
 }

@@ -547,6 +547,20 @@ sections:
           - SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat
           - SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms
 
+      - id: SbomMarkMsbuild-System-OutputName
+        title: >-
+          SbomMarkMsbuild shall let the SbomMarkOutputName property choose the file names of the SBOM files in the
+          SbomMarkSidecarDirectory folder, and fail the build for a name that is not a file name.
+        tags: [system]
+        justification: |
+          A release pipeline needs the sidecar files under its own names, such as the subject, the version and the
+          runtime identifier, without a step that renames them (decision D79). The tool computes and checks the names,
+          so the build fails with the message of the tool for a name with a path or with `..`.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-OutputName
+        tests:
+          - SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles
+
       - id: SbomMarkMsbuild-System-Decoration
         title: >-
           SbomMarkMsbuild shall apply the decoration file that the SbomMarkDecorationFile property names, with the

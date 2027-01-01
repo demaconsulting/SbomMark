@@ -156,6 +156,19 @@ sections:
             tests:
               - CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails
 
+          - id: SbomMarkTool-Commands-GenerateOutputName
+            title: >-
+              The Commands subsystem shall let the generate command name the SBOM files with the --output-name pattern,
+              and fail with an error and write nothing for a name that is not a file name or names one file for two
+              formats.
+            justification: |
+              Build scripts choose the names of the SBOM files in one call (decision D79).
+            children:
+              - SbomMarkTool-GenerateCommand-OutputName
+              - SbomMarkTool-GenerateCommand-OutputNameRejected
+            tests:
+              - CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames
+
           - id: SbomMarkTool-Commands-GenerateMsi
             title: >-
               The Commands subsystem shall write the SBOMs of the MSI that the generate command names, and label the

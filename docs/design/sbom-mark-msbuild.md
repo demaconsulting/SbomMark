@@ -107,7 +107,11 @@ The evidence of an installer SBOM (decision D30) is the point of the hook:
 
 - **Sidecars next to the MSI** are written after the MSI is bound, from its administrative image (`msiexec /a`), so
   their hashes are those of the bytes that the installer installs. They are named after the MSI, `{msi}.cdx.json` and
-  `{msi}.spdx.json`, and are rewritten when the MSI, the settings or the tool change.
+  `{msi}.spdx.json`, and are rewritten when the MSI, the settings or the tool change. With `SbomMarkOutputName`
+  (decision D79) the tool names them (and the payload SBOMs) by the pattern; the files are then not predicted as
+  outputs, and a stamp file of each of the two targets in the work folder (`payload.stamp` and `installer.stamp`,
+  never in the folder that the installer harvests) is the output instead, because a target whose outputs are empty is
+  skipped by MSBuild.
 - **Runtime packs and every other dependency** come from the `*.deps.json` files that the installer installs, as in a
   publish folder: a self-contained application records its `runtimepack` library, which becomes a component with the
   files that it contributes. With `SbomMarkMsiAssetsFile` (PR 15, decision D45) the restore graph of the published
@@ -182,13 +186,15 @@ Build (Microsoft.Cpp.targets: ... Link)
   and input SBOM files (named in the inputs whether or not they exist, so that creating or deleting one regenerates),
   the settings file and the task and tool assemblies; the outputs are the stamp, the two sidecars under the file name
   that the tool gives them (`SbomMarkWriteSettings` returns it as `SidecarBaseName`, made like the tool makes it) and
-  the report and notices files when they are named. Facts that select what is described without being a file that is
-  compared by time stamp (the payload folder, the sorted relative paths of its files, the packages folder, the
-  `packages.config` paths, the subject, the output folders) are written into the settings file as `# selection:`
-  comment lines, which the task rewrites only when the content changes: a deleted file, another folder or an older
-  `packages.config` therefore changes the settings and regenerates the SBOMs. Each configuration has its own `OutDir`,
-  so several configurations work without further settings. The content of the packages folder is not an input; a
-  changed package set shows in `packages.config`.
+  the report and notices files when they are named. With `SbomMarkOutputName` the tool computes the names, so the two
+  sidecars are not predicted (re-implementing the pattern in MSBuild would duplicate the tool and drift from it;
+  decision D79) and the stamp, the report and the notices files stay the outputs. Facts that select what is described
+  without being a file that is compared by time stamp (the payload folder, the sorted relative paths of its files, the
+  packages folder, the `packages.config` paths, the subject, the output folders) are written into the settings file as
+  `# selection:` comment lines, which the task rewrites only when the content changes: a deleted file, another folder or
+  an older `packages.config` therefore changes the settings and regenerates the SBOMs. Each configuration has its own
+  `OutDir`, so several configurations work without further settings. The content of the packages folder is not an input;
+  a changed package set shows in `packages.config`.
 - **Recording the build tools** (`SbomMarkRecordBuildTools`, default `false`): writes a decoration with the MSBuild
   version (`MSBuildVersion`) and the toolset (`VCToolsVersion`, else `PlatformToolset`) as build-scope components of
   the subject, using only the properties that the build defines. The file is rewritten only when its content changes.
@@ -355,6 +361,9 @@ dependency of the consumer's package (decision D62).
   `_manifest/notices/THIRD-PARTY-NOTICES.md` (decision D25).
 - `SbomMarkConcludeFromDeclared`: `false` (decision D23).
 - `SbomMarkSidecarDirectory`: none; byte copies of the embedded SBOMs without the package hash (decision D19).
+- `SbomMarkOutputName` (decision D79): none; the pattern of the file names of the sidecar files, passed to the tool as
+  `--output-name` (`SbomMarkWriteSettings.OutputName`). The targets pass it only when there is a sidecar folder (the
+  tool writes no file otherwise). The same property applies to the installer and project output hooks.
 - `@(SbomMarkAssetsFile)`: extra assets files; each must carry `TargetFramework` metadata, and optionally
   `RuntimeIdentifier` (decision D20) and `Bundled="true"` for the restore data of a project whose output the package
   bundles (decision D47). The `project.assets.json` of the project is bound to `$(TargetFrameworks)` or
@@ -446,7 +455,8 @@ The project output properties (PR 14d, see *Project Output Hook*):
 - `SbomMarkPayloadDirectory`: `OutDir`; the folder that is described. `SbomMarkSubjectName`: `TargetName`, then
   `ProjectName`. `SbomMarkSubjectVersion`: `Version`; none is SBM5013. `SbomMarkSubjectKind`: from `ConfigurationType`.
 - `SbomMarkSidecarDirectory`: `$(IntDir)sbommark\` for this hook (none for the pack hook); inside the payload is
-  SBM5014. `SbomMarkReportFile` and `SbomMarkNoticesFile` work as for the pack hook.
+  SBM5014. `SbomMarkReportFile` and `SbomMarkNoticesFile` work as for the pack hook. `SbomMarkOutputName` (decision D79)
+  names the SBOM files; with it the files are not predicted as outputs of the incremental build (the stamp remains).
 - `SbomMarkRecordBuildTools`: `false`; records the MSBuild version and the toolset as build-time components.
 
 The installer properties (PR 10, see *WiX Installer Hook*):

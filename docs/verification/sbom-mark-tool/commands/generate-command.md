@@ -198,6 +198,88 @@ test of the same name.
 an empty element, a blank `--framework` and a blank `--runtime` each throw an `ArgumentException` that names the option.
 This scenario is tested by the test of the same name.
 
+**GenerateCommand_Run_OutputNameFields_WritesNamedFilesWithDefaultBytes**: Defined in
+`GenerateCommandOutputNameTests.cs`. The fixture package is generated with the default names and with
+`--output-name "{subject}-{version}.{format}"`; the second folder holds exactly `Fixture.Lib-1.0.0.cdx.json` and
+`Fixture.Lib-1.0.0.spdx.json`, byte-identical to the default files, and the log has a `Wrote` line with the path. This
+scenario is tested by the test of the same name (decision D79).
+
+**GenerateCommand_Run_OutputNameRuntimeField_UsesRuntimeOptionOrRidPart**: The wrapper folder with an assets file that
+has the runtime target `net10.0/win-x64` is generated with `--runtime win-x64` and with a `rid=win-x64` part, and the
+patterns `{Subject}_{VERSION}_{rid}.{format}` (the field names are not case sensitive) and `{rid}.{format}` with
+`--format spdx`. The files are `DotnetToolWrapper_1.0.0_win-x64.cdx.json` and `.spdx.json`, and `win-x64.spdx.json`.
+This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameLiteral_WritesThatFileForOneFormat**: `--format cyclonedx --output-name bom.json` and
+`--format SPDX --output-name release.spdx` each write that one file, which loads as the format that was asked for. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameLiteralWithBothFormats_ThrowsBeforeAnyWork**: `--output-name bom.json` with the default
+format `all` throws an `ArgumentException` that says
+`--output-name without {format} names one file; give --format cyclonedx or --format spdx, or put {format} in the name`,
+although the package does not exist, and the output folder is not created. This scenario is tested by the test of the
+same name.
+
+**GenerateCommand_Run_OutputNameInvalidPattern_ThrowsArgumentException**: Each pattern throws an `ArgumentException`
+that starts with `--output-name '{pattern}'` and names the problem, and the output folder is not created: an empty and a
+blank name (`is empty`), an unknown field (`{size}`), a `{` without a `}`, a `}` without a `{`, `../x.json`,
+`sub/{subject}.json`, `sub\{subject}.json`, `{subject}\x.json` and `a/../b.json` (`has a path separator`, for both
+separators on every platform), `..` and `.` (`is not a file name`) and `/x.json` (`is a rooted path`). This scenario is
+tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameWithDotsInName_WritesOneFileOfTheFolder**: `a..b.json`, `..a.json`,
+`{subject}..{format}` and `.hidden` are file names: each is written as one file of the output folder, the only entry.
+This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameReadAsAnotherPlace_RejectedByIdentity**: On Windows the name `...` is read by the file
+system as the output folder itself; the identity check rejects it (`would be written outside the output folder`) and
+the output folder stays empty (skipped elsewhere, where `...` is an ordinary name). This scenario is tested by the test
+of the same name.
+
+**GenerateCommand_Run_OutputNameOverLink_RefusedOutsideFollowedInside**: With a symbolic link `out.json` in the output
+folder that leads to a file in another folder, `--output-name out.json` throws an `ArgumentException`
+(`would be written outside the output folder`) and the file that it leads to keeps its content; with a link `in.json`
+that leads to a file of the output folder itself, `--output-name in.json` writes through it. The test is skipped where
+the platform or its privileges do not allow a symbolic link, and fails in continuous integration. This scenario is
+tested by the test of the same name.
+
+**GenerateCommand_Run_OutputFolderIsLink_WritesIntoTheLinkedFolder**: An `--output` folder that is a symbolic link to
+another folder is the folder: `a..b.json` is written into the folder that the link leads to (skipped like the test
+above). This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameDrivePath_ThrowsArgumentException**: `C:\x.json` is rejected on every platform: it is
+rooted on Windows and has a separator everywhere. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameRuntimeFieldWithoutRuntime_ThrowsArgumentException**: `{rid}` with an assets file that
+names no runtime identifier throws `--output-name uses {rid} but no runtime identifier is known; give --runtime`. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameWithEmbedAndNoOutput_ThrowsArgumentException**: `--output-name` with `--embed` and no
+`--output` throws an `ArgumentException` that says that `--output` is required, because no file is written. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameHostileSubject_SanitizedInsideOutputFolderOrRejected**: A folder with the subject name
+`..` and the pattern `{subject}` with `--format cyclonedx` throws an `ArgumentException` that names the expansion
+(`gives the file name '..', which is not a file name`) and the output folder is not created. The subject `a/b\c` gives
+`a_b_c.cdx.json` and `a_b_c.spdx.json`, and the subject `../../evil` gives `.._.._evil.cdx.json` and
+`.._.._evil.spdx.json` (a sanitized value with dots inside a larger name is fine): the only entries of their output
+folders. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameWithEmbedAndOutput_WritesNamedSidecars**: `--embed --output <folder> --output-name
+"sbom-{version}.{format}"` embeds the SBOMs and writes `sbom-1.0.0.cdx.json` and `sbom-1.0.0.spdx.json` into the folder.
+This scenario is tested by the test of the same name.
+
+**GenerateCommand_OutputName_Expand_ValuesMadeIntoFileNames**: The pattern `{SUBJECT}@{Version}#{rid}.{Format}` expands
+to `My_Lib_Core@1.0.0+build_#linux_x64.cdx.json` for the subject `My/Lib\Core`, the version `1.0.0+build<NUL>` and the
+runtime `linux/x64` (each separator and NUL replaced by `_`, the blanks at the ends trimmed), and to
+`My.Lib@1.0.0#linux-x64.spdx.json` for SPDX; the extensions are `cdx.json` and `spdx.json`. This scenario is tested by
+the test of the same name.
+
+**GenerateCommand_OutputName_Parse_NulCharacterAndMissingVersion_Rejected**: A NUL character in the pattern is rejected
+like any other character that a file name cannot hold (`contains the control character U+0000`), and `{version}` for a
+subject without a version throws `--output-name uses {version} but the subject has no version`. This scenario is tested
+by the test of the same name.
+
 **GenerateCommand_Run_FolderSubjectOptions_WritesCompleteSubject**: Defined in `GenerateCommandFolderTests.cs`. The
 folder of a tool wrapper (the wrapper assembly, a bundled `pandoc.exe` and its runtime configuration, with no deps file;
 invented names) is generated with `--subject-license MIT`,

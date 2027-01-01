@@ -119,6 +119,45 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate names the files with --output-name (the fields and a literal name), and that a name that is
+    ///     not a file name or a literal name for two formats fails with an error and writes nothing (decision D79).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var named = folder.Combine("named");
+        var literal = folder.Combine("literal");
+        var path = folder.Combine("path");
+        var both = folder.Combine("both");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, "--assets", fixture.AssetsArgument];
+
+        // Act: a pattern, a literal name for one format, a path, and a literal name for two formats
+        var namedExit = InProcessTool.Run(out _, out var namedError, [.. common, "--output", named, "--output-name", "{subject}_{version}.{format}"]);
+        var literalExit = InProcessTool.Run(out _, out var literalError, [.. common, "--output", literal, "--format", "spdx", "--output-name", "bom.spdx.json"]);
+        var pathExit = InProcessTool.Run(out _, out var pathError, [.. common, "--output", path, "--output-name", "../{subject}.{format}"]);
+        var bothExit = InProcessTool.Run(out _, out var bothError, [.. common, "--output", both, "--output-name", "bom.json"]);
+
+        // Assert: the files carry the names, and the rejected calls exit 1 with a message and write nothing
+        Assert.Equal(0, namedExit);
+        Assert.Equal(string.Empty, namedError);
+        Assert.Equal(
+            ["Fixture.Lib_1.0.0.cdx.json", "Fixture.Lib_1.0.0.spdx.json"],
+            Directory.GetFiles(named).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(0, literalExit);
+        Assert.Equal(string.Empty, literalError);
+        Assert.Equal(["bom.spdx.json"], Directory.GetFiles(literal).Select(Path.GetFileName));
+        Assert.Equal(1, pathExit);
+        Assert.Contains("has a path separator", pathError, StringComparison.Ordinal);
+        Assert.Equal(1, bothExit);
+        Assert.Contains("--output-name without {format} names one file", bothError, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(path));
+        Assert.False(Directory.Exists(both));
+    }
+
+    /// <summary>
     ///     Test that generate without --assets describes a package that was packed by hand: the SBOMs are written with
     ///     the dependency of the nuspec and its provenance, and the restore graph is not an error.
     /// </summary>

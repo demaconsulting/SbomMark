@@ -79,7 +79,8 @@ built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>][;bundled]`. Repeat the option f
 
 **Output.** `--output <folder>` (default: the current folder) receives
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
-`spdx`, or `all` (default) chooses which are written. The same inputs and time stamp give identical files.
+`spdx`, or `all` (default) chooses which are written. `--output-name <pattern>` names the files (topic `folder`).
+The same inputs and time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files ([[#embed]]), and `--embed-notices`
 adds the third-party notices. A signed package is refused: embed before you sign. `--report-file` and `--notices-file`
@@ -89,7 +90,7 @@ write the dependency report and the notices, with the `--report-*` options
 
 **Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
-`<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed; the components come from its `*.deps.json` files,
+`<name>.<version>.cdx.json` and `.spdx.json`. The components come from its `*.deps.json` files,
 which record no license or supplier (the topic `folder` sets the subject). `--assets <file>` adds the restore graph of
 its project (`SBM3043`).
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder.
@@ -128,7 +129,7 @@ Components that do not ship are skipped (`SBM7307`; `--conformance-include-exclu
 
 **Identity.** `--timestamp` sets the creation time; `--deterministic-timestamp` takes NuGet's `DeterministicTimestamp`
 when `--timestamp` is not given. `--namespace-base <uri>` sets the SPDX namespace base, `--random-identity` uses random
-identifiers.
+ids.
 
-**Diagnostics.** Every finding has a code and a severity, one line each; an error exits 1. `--msbuild-diagnostics`
+**Diagnostics.** Every finding has a code and a severity; an error exits 1. `--msbuild-diagnostics`
 prints `SbomMark : <severity> <code>: <message>`.

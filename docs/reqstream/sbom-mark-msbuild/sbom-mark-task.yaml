@@ -151,6 +151,17 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
 
+          - id: SbomMarkMsbuild-SbomMarkTask-OutputName
+            title: >-
+              The SbomMarkWriteSettings class shall write the name pattern of its OutputName property as the tool
+              option --output-name, and nothing when the property is empty.
+            justification: |
+              The tool names and checks the SBOM files, so the task only passes the pattern on as written; an empty
+              property leaves the names of the tool (decision D79).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption
+              - SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions
+
           - id: SbomMarkMsbuild-SbomMarkTask-EmptyVariables
             title: >-
               The SbomMarkWriteSettings class shall leave out an entry of the decoration variables property whose value

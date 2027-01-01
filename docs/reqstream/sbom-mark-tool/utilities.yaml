@@ -23,6 +23,7 @@ sections:
               guarantee that all consumers of the Utilities subsystem can rely upon.
             children:
               - SbomMarkTool-PathHelpers-SafeCombine
+              - SbomMarkTool-PathHelpers-FileInFolder
             tests:
               - UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly
               - UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories

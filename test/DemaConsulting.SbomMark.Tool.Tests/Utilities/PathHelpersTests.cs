@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.SbomMark.Tool.Tests.Commands;
 using DemaConsulting.SbomMark.Tool.Utilities;
 
 namespace DemaConsulting.SbomMark.Tool.Tests;
@@ -349,6 +350,67 @@ public class PathHelpersTests
         // Arrange & Act & Assert: an empty or blank path names no file and is rejected
         Assert.Throws<ArgumentException>(() => PathHelpers.CreateParentDirectory(""));
         Assert.Throws<ArgumentException>(() => PathHelpers.CreateParentDirectory("   "));
+    }
+
+    /// <summary>
+    ///     Test that IsFileInFolder says yes for a file of the folder and no for a file of another folder, including a
+    ///     name that climbs out of the folder, and that it leaves no marker file in the folder.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_IsFileInFolder_FileOfFolderOrElsewhere_DecidedByIdentity()
+    {
+        // Arrange: a folder and a sibling folder
+        using var folder = new TestFolder();
+        var inside = folder.Combine("inside");
+        var sibling = folder.Combine("sibling");
+        Directory.CreateDirectory(inside);
+        Directory.CreateDirectory(sibling);
+
+        // Act
+        var ofFolder = PathHelpers.IsFileInFolder(inside, Path.Join(inside, "a..b.json"));
+        var ofSibling = PathHelpers.IsFileInFolder(inside, Path.Join(sibling, "a.json"));
+        var climbing = PathHelpers.IsFileInFolder(inside, Path.Join(inside, "..", "a.json"));
+        var ofFolderItself = PathHelpers.IsFileInFolder(inside, Path.Join(inside, "."));
+
+        // Assert: only the file of the folder is in it, and the folder holds no marker
+        Assert.True(ofFolder);
+        Assert.False(ofSibling);
+        Assert.False(climbing);
+        Assert.False(ofFolderItself);
+        Assert.Empty(Directory.GetFileSystemEntries(inside));
+    }
+
+    /// <summary>
+    ///     Test that IsFileInFolder follows the links: a link to a folder is that folder, a link to a file of the folder
+    ///     is in it, and a link to a file of another folder is not.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_IsFileInFolder_Links_FollowedToTheirTargets()
+    {
+        // Arrange: a folder with a file, a link to that file, a link to a file outside, and a link to the folder
+        using var folder = new TestFolder();
+        var inside = folder.Combine("inside");
+        var outside = folder.Combine("outside");
+        Directory.CreateDirectory(inside);
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Join(inside, "real.json"), "x");
+        File.WriteAllText(Path.Join(outside, "other.json"), "x");
+        GenerateCommandOutputNameTests.RequireSymbolicLink(Path.Join(inside, "in.json"), Path.Join(inside, "real.json"));
+        GenerateCommandOutputNameTests.RequireSymbolicLink(Path.Join(inside, "out.json"), Path.Join(outside, "other.json"));
+        var alias = folder.Combine("alias");
+        GenerateCommandOutputNameTests.RequireSymbolicLink(alias, inside, true);
+
+        // Act
+        var toInside = PathHelpers.IsFileInFolder(inside, Path.Join(inside, "in.json"));
+        var toOutside = PathHelpers.IsFileInFolder(inside, Path.Join(inside, "out.json"));
+        var aliasOfFolder = PathHelpers.IsFileInFolder(inside, Path.Join(alias, "new.json"));
+        var folderOfAlias = PathHelpers.IsFileInFolder(alias, Path.Join(inside, "in.json"));
+
+        // Assert
+        Assert.True(toInside);
+        Assert.False(toOutside);
+        Assert.True(aliasOfFolder);
+        Assert.True(folderOfAlias);
     }
 }
 

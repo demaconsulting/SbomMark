@@ -533,6 +533,7 @@ public class SbomMarkWriteSettingsTests
         var task = new SbomMarkWriteSettings
         {
             Formats = "SPDX;CycloneDX",
+            OutputName = "{subject}-{version}-{rid}.{format}",
             Supplier = "Organization: Sample Corp",
             Author = "Author Org",
             AuthorUrl = "https://example.org/author",
@@ -569,6 +570,7 @@ public class SbomMarkWriteSettingsTests
         Assert.Equal(
             [
                 "--format", "all",
+                "--output-name", "{subject}-{version}-{rid}.{format}",
                 "--supplier", "Sample Corp",
                 "--author", "Author Org",
                 "--author-url", "https://example.org/author",
@@ -599,6 +601,23 @@ public class SbomMarkWriteSettingsTests
                 "--report-purl"
             ],
             arguments);
+    }
+
+    /// <summary>
+    ///     Proves that the name pattern of the sidecar files maps to <c>--output-name</c> as written (the fields stay for
+    ///     the tool to fill, the value is trimmed), and that an empty or blank value gives no option, so that the tool's
+    ///     names apply (decision D79).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption()
+    {
+        // Assert: a pattern with every field, a literal name, and nothing
+        Assert.Equal(
+            ["--output-name", "{subject}-{version}-{rid}.{format}"],
+            new SbomMarkWriteSettings { OutputName = " {subject}-{version}-{rid}.{format} " }.BuildArguments());
+        Assert.Equal(["--output-name", "bom.json"], new SbomMarkWriteSettings { OutputName = "bom.json" }.BuildArguments());
+        Assert.Empty(new SbomMarkWriteSettings { OutputName = string.Empty }.BuildArguments());
+        Assert.Empty(new SbomMarkWriteSettings { OutputName = "  " }.BuildArguments());
     }
 
     /// <summary>

@@ -429,6 +429,14 @@ This scenario is tested by `SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNa
 byte-identical to the embedded ones. This scenario is tested by
 `SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms`.
 
+**SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles**: A pack with `SbomMarkSidecarDirectory` and
+`SbomMarkOutputName={subject}_{version}.{format}` writes `SampleLib_1.0.0.cdx.json` and `SampleLib_1.0.0.spdx.json`; a
+second pack with `bom-{version}.{format}` changes the settings file, regenerates the SBOMs although the sidecar files
+are not listed as outputs, and adds `bom-1.0.0.cdx.json` and `bom-1.0.0.spdx.json`, which are byte-identical to the
+embedded SBOMs; a third pack with `sub/{subject}.{format}` fails with the message of the tool (`has a path separator`)
+and, as any failed pack does, deletes the package. This scenario is tested by
+`SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles` (decision D79).
+
 **SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent**: The decoration file, given relative to the project
 with the variable property, adds the Pandoc component with the version of the variable. This scenario is tested by
 `SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent`.

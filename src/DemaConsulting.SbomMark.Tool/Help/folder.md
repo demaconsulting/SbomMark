@@ -38,6 +38,22 @@ examples:
     content: '{{tool}} generate --folder missing --subject-name MyApp --subject-version 1.2.3 --framework net10.0'
     exit: 1
     expect: '--framework requires --assets'
+  - name: output-name
+    kind: snippet
+    language: shell
+    save-as: generate-folder-output-name.sh
+    description: Name the files after the subject, the version and the runtime identifier, for a release script.
+    content: |
+      {{tool}} generate --folder publish --subject-name MyApp --subject-version 1.2.3 \
+        --assets obj/project.assets.json --runtime win-x64 \
+        --output-name "{subject}-{version}-{rid}.{format}" --output sbom
+  - name: output-name-path
+    kind: command
+    language: shell
+    description: Give a path instead of a file name, which is an error. Exits 1.
+    content: '{{tool}} generate --folder missing --subject-name MyApp --subject-version 1.2.3 --output-name "a/{subject}.{format}"'
+    exit: 1
+    expect: 'has a path separator'
 ---
 `{{tool}} generate --folder <dir>` describes a folder of files instead of a package, such as the output of
 `dotnet publish`, or the unpacked zip of a product with no nuspec. `--subject-name` and `--subject-version` name the
@@ -59,5 +75,14 @@ repeat `--assets` once for each framework; the SBOM lists the packages of every 
 `tfm=` are `SBM3002`. `--framework net8.0,net10.0` and `--runtime <rid>` are the same information as separate options
 ([[#framework-runtime]]): they apply to every `--assets` value and replace `tfm=` and `rid=` (use one form; both
 together are an error, and so is either option without `--assets`).
+
+**File names.** `--output-name <pattern>` names the SBOM files instead of `<name>.<version>.<extension>`
+([[#output-name]]). The fields are `{subject}`, `{version}`, `{rid}` (from `--runtime`, or the `rid=` of an `--assets`
+value; without one it is an error) and `{format}` (`cdx.json` or `spdx.json`). Other text is kept, so a name without
+fields is a literal one. Two formats need `{format}` in the name; with `--format cyclonedx` or `spdx` a literal name
+works. Values that hold a path separator get `_`. The name must be a file name: empty, rooted, with `/` or `\`, exactly
+`.` or `..`, or with a character that a file name cannot hold, is an error ([[#output-name-path]]); `a..b.json` is fine.
+A file that would land outside `--output` (a link that leads out) is refused too. It applies to `--output`, also
+for a package or an installer.
 
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder. See the topic `generate` for the rest.

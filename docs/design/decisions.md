@@ -305,6 +305,13 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   `<file>;tfm=..;rid=..;bundled` keeps working unchanged, giving both forms together is an argument error, and either
   option without `--assets` is an argument error. The command line only changes: the library, the MSBuild extension
   and the SBOMs are unchanged (refines D45).
+- **D79** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #92): `generate` takes
+  `--output-name <pattern>` for the file names of the SBOMs it writes, with the fields `{subject}`, `{version}`, `{rid}`
+  and `{format}` (`cdx.json` or `spdx.json`); a literal name works, with two formats it needs `{format}`. The name must
+  be a file name, checked by its structure: not empty, not rooted, no `/` or `\`, not exactly `.` or `..`, no character
+  that a file name cannot hold (`a..b.json` is fine); that the file lands inside the output folder is decided by the
+  identity of the folders on the file system, a link that leads out is refused, and no path text is compared. The
+  MSBuild property `SbomMarkOutputName` passes it for the sidecar files (refines D19).
 
 ## Decisions
 
@@ -3825,6 +3832,55 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   existing command line is unchanged.
 - **Not changed**: the library, the MSBuild extension, the SBOMs, and the error SBM3002 for several targets without a
   framework.
+
+### D79. The file names of the SBOMs that generate writes are a pattern
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #92). It adds one option of
+  `generate` and one MSBuild property, and no diagnostic code, public API or output change.
+- **Context**: `generate` names the files after the package file (`My.Lib.1.0.0.cdx.json`) or the subject of a folder
+  (`MyApp.1.2.3.cdx.json`). A release script that wants `myapp-1.2.3-win-x64.cdx.json` generated into a temporary folder
+  and renamed the files, and the MSBuild extension, which writes its sidecar files through the tool, had no way to
+  choose the names.
+- **Decision**:
+  1. **Option.** `--output-name <pattern>` names the files that `generate` writes into the `--output` folder. The
+     pattern is literal text and the fields `{subject}` and `{version}` (the name and version of the subject: for a
+     package those of the document, for a folder or an MSI the subject options), `{rid}` (`--runtime`, else the `rid=`
+     of the first `--assets` value that has one) and `{format}` (`cdx.json` or `spdx.json`). The field names are not
+     case sensitive. An unknown field, a `{` without a `}` and a `}` without a `{` are errors that list the fields.
+     There is no escape: a brace has no other use in a file name here. The option does not rename the report and the
+     notices files (`--report-file` and `--notices-file` name them) and does not apply to `extract`.
+  2. **Literal names.** A pattern without fields is the file name as given. Because two formats are written by
+     default, a name without `{format}` for two formats is an error before any work: give `--format` or put `{format}`
+     in the name. `{rid}` without a known runtime identifier is an error (never an empty text that would leave `..` or
+     a trailing dot), and so is `--output-name` with `--embed` and no `--output`, because no file is written.
+  3. **The name is a file name, checked by its structure.** The pattern is checked before any work, with each field
+     standing for a harmless text, and the expansion is checked again before anything is embedded or written, because
+     the subject comes from the input. A name is rejected when it is empty or blank, rooted, contains `/` or `\` (on
+     every platform, so a script that works on Windows works on Linux), contains `..` anywhere (so `a..b.json` is
+     rejected too: the rule is the simple one that the owner asked for instead of a rule about where `..` means a
+     directory), contains a character that a file name cannot hold (the invalid characters of the platform and NUL), or
+     is the name `.`. The values of the fields get `_` for those characters first, so a subject `a/b` gives `a_b`, and a
+     subject `../../x` gives `.._.._x`, which is then rejected for its `..`. The written path is the name joined to the
+     output folder; **no check compares the text of the output folder or of the written path**, the check is of the name
+     alone, and a name that passes is one file inside the output folder.
+  4. **MSBuild.** The property `SbomMarkOutputName` (empty by default, so the tool's names apply) is written to the
+     settings file as `--output-name` and applies to the sidecar files of the package, installer and native-output
+     hooks, and to the payload SBOMs of the installer. It has no meaning without a sidecar folder and is not passed then
+     (the tool writes no file). The tool computes the names, so the MSBuild targets no longer predict the sidecar files
+     as outputs of the incremental build when the property is set; the existing outputs remain (the stamp, the report
+     and the notices), and the two installer targets, which had none, get a stamp file of their own in the work folder
+     (an empty list of outputs would make MSBuild skip the target). A change of the pattern changes the settings file
+     and regenerates the files; a deleted sidecar file is written again by the next pack, which rewrites the package,
+     the input of the target.
+- **Alternatives considered**: a fixed set of templates (rejected: the fields are the whole need); escaping a brace
+  (rejected: no use); accepting `a..b.json` (rejected by the owner's rule); computing the names in MSBuild as well
+  (rejected: it would duplicate the logic and drift from the tool); silently ignoring the option with `--embed` and
+  no `--output` (rejected: an option that does not apply must not be ignored silently).
+- **Consequences**: A script writes `--output-name "{subject}-{version}-{rid}.{format}"` and needs no rename step. The
+  default names are unchanged, so every existing command line and project is unchanged. A value that only differs in
+  a separator is not distinguished from one with `_` (two subjects `a/b` and `a_b` name one file), as for the default
+  names of a folder.
+- **Not changed**: the library, the SBOMs, the report and notices names, and the names inside an embedded package.
 
 ## Review Disposition
 

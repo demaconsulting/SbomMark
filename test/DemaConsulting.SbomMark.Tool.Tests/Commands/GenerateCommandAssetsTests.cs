@@ -275,7 +275,7 @@ public class GenerateCommandAssetsTests
     ///     <c>net10.0</c> target and <c>Fixture.Rid</c>, which only the runtime target has.
     /// </summary>
     /// <param name="assets">The path of the assets file.</param>
-    private static void AddRuntimeTarget(string assets)
+    internal static void AddRuntimeTarget(string assets)
     {
         var root = JsonNode.Parse(File.ReadAllText(assets))!;
         var runtimeTarget = root["targets"]!["net10.0"]!.DeepClone();

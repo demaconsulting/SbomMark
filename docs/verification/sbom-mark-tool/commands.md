@@ -27,6 +27,9 @@ collection.
 - An unknown command is an error with exit code 1.
 - `generate` takes `--framework` and `--runtime` as the separate form of the `tfm=` and `rid=` parts of `--assets`,
   writes the same SBOMs, and rejects both forms together and either option without `--assets` with an error.
+- `generate` names the SBOM files with `--output-name` (literal text and the fields `{subject}`, `{version}`, `{rid}`
+  and `{format}`), and rejects with an error, before anything is written, a name that is not one file name or that names
+  one file for two formats.
 - A detector selection that cannot apply to a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
@@ -159,6 +162,14 @@ and write byte-identical files. With `--framework net10.0` beside `;tfm=net10.0`
 that says `use one form` and writes no folder, and `--runtime win-x64` without `--assets` exits with 1 with
 `--runtime requires --assets <file>` and writes no folder. This scenario is tested by
 `CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails`.
+
+**CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames**: `generate` is run on the fixture package
+with `--output-name "{subject}_{version}.{format}"`, which writes `Fixture.Lib_1.0.0.cdx.json` and
+`Fixture.Lib_1.0.0.spdx.json` and nothing else; with `--format spdx --output-name bom.spdx.json`, which writes only that
+file; with `../{subject}.{format}`, which exits with 1 and prints `has a path separator`; and with `bom.json` and both
+formats, which exits with 1 and prints `--output-name without {format} names one file`. The two rejected calls create no
+output folder. This scenario is tested by `CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames`
+(decision D79).
 
 **CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails**: `generate --detector project-assets`
 writes SBOMs whose dependencies record `sbommark:detector`, and `--detector vendor-list` exits with 1, prints SBM3024

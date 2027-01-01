@@ -59,6 +59,13 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? Formats { get; set; }
 
     /// <summary>
+    ///     Gets or sets the pattern of the file names of the SBOMs that the tool writes to the sidecar folder, with the
+    ///     fields <c>{subject}</c>, <c>{version}</c>, <c>{rid}</c> and <c>{format}</c>; empty for the names that the tool
+    ///     chooses. The tool checks the pattern.
+    /// </summary>
+    public string? OutputName { get; set; }
+
+    /// <summary>
     ///     Gets or sets the supplier of the subject, with or without an <c>Organization:</c> prefix.
     /// </summary>
     public string? Supplier { get; set; }
@@ -487,6 +494,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     {
         var arguments = new List<ToolSetting>();
         Add(arguments, "--format", FormatArgument());
+        Add(arguments, "--output-name", OutputName);
         Add(arguments, "--supplier", StripSupplierPrefix(Supplier));
         Add(arguments, "--author", Author);
         Add(arguments, "--author-url", AuthorUrl);

@@ -148,6 +148,11 @@ not read as literal arguments, and a malformed literal line is ignored. This sce
 fixed order, with the formats as `all` and the supplier without its prefix. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions`.
 
+**SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption**: The name pattern `OutputName` maps to
+`--output-name` with its fields as written and its blanks trimmed, a literal name maps as it is, and an empty or blank
+value gives no option (decision D79). The all-settings scenario above also has it, right after `--format`. This scenario
+is tested by `SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption`.
+
 **SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag**: The trust option of the package folders
 maps to `--trust-assets-package-folders`; the package folders and the assembly name of the all-settings scenario map to
 `--package-folder` (each folder once) and `--assembly-name`. This scenario is tested by

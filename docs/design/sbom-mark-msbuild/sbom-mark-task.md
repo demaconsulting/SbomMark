@@ -12,7 +12,8 @@ The `SbomMarkTask` unit is the pair of MSBuild tasks that generate and embed the
 **SbomMarkWriteSettings** derives from `Microsoft.Build.Utilities.Task`. Its inputs are strings, one per SbomMark
 property, so that an empty property needs no special case:
 
-- `SettingsFile` (required) and the settings `Formats`, `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`,
+- `SettingsFile` (required) and the settings `Formats`, `OutputName` (decision D79; in all three calls of the targets),
+  `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`,
   `ManufacturerUrl`, `SubjectKind`, `Timestamp`, `DeterministicTimestamp`, `NamespaceBase`, `RandomIdentity`,
   `IncludeBuildDependencies`, `ExcludePackages` (the `SbomMarkExcludePackage` items: one `--exclude-package` per
   distinct id, in ordinal order) and `ExcludeImplicitPackages` (`--exclude-implicit-packages`, written only when it is
@@ -60,7 +61,9 @@ as a comment) or holds a line break (which ends an argument) is not written as a
 file. The file is written, with its folder, only when it does not exist or its content differs, so its time stamp stays
 an input of the incremental build. A file that cannot be written is the error SBM5005. `Formats` maps to `--format`
 (`all` for both formats, the single format, or the text as written when it is not a known format, which the tool then
-reports); a supplier loses its `Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes
+reports); `OutputName` (the property `SbomMarkOutputName`) becomes `--output-name` with its trimmed text, and nothing
+when it is blank, so that the tool's own names apply; the task does not parse the pattern, the tool checks it (decision
+D79); a supplier loses its `Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes
 `--build-dependencies exclude`; each distinct id of `ExcludePackages` (letter case ignored, blank ids dropped) becomes
 `--exclude-package`, sorted in ordinal order so that the order of the items does not change the settings, and
 `ExcludeImplicitPackages=true` becomes `--exclude-implicit-packages` (decision D75); `Detectors` (the property

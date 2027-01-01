@@ -623,6 +623,27 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --output-name is a value option of generate only: it takes the next argument exactly as given
+    ///     (braces included), and is unsupported for the other commands, including extract (decision D79).
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateOutputName_ParsesValueOptionOfGenerateOnly()
+    {
+        // Act
+        using var context = Context.Create(["generate", "--nupkg", "a.nupkg", "--output-name", "{subject}-{version}.{format}", "--output", "out"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--output-name"]));
+        var extract = Assert.Throws<ArgumentException>(() => Context.Create(["extract", "a.nupkg", "--output", "out", "--output-name", "x.json"]));
+
+        // Assert
+        Assert.Equal("{subject}-{version}.{format}", context.GetOption("--output-name"));
+        Assert.Equal("out", context.GetOption("--output"));
+        Assert.Null(absent.GetOption("--output-name"));
+        Assert.Equal("--output-name requires a value", atEnd.Message);
+        Assert.Equal("Unsupported argument '--output-name'", extract.Message);
+    }
+
+    /// <summary>
     ///     Test that --exclude-package is a value option that repeats in order and --exclude-implicit-packages is a flag
     ///     that takes no value, so the package list that follows it is not swallowed (decision D75).
     /// </summary>

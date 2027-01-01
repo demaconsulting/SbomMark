@@ -646,6 +646,33 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the built tool names the SBOM files with --output-name: a CI name with the version and the format,
+    ///     and a path in the name exits 1 with a message.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_OutputName_WritesNamedFilesAndRejectsPath()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("named");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, "--assets", fixture.AssetsArgument];
+
+        // Act: a name with fields, and a name with a path
+        var namedExit = Runner.Run(out var namedText, "dotnet", [_dllPath, .. common, "--output", output, "--output-name", "{subject}-{version}.{format}"]);
+        var pathExit = Runner.Run(out var pathText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("path"), "--output-name", "a\\{subject}.{format}"]);
+
+        // Assert: the files have the names and load as their formats, and the path is refused
+        Assert.True(namedExit == 0, namedText);
+        Assert.Equal(SbomFormat.CycloneDx, SbomDocument.Load(Path.Join(output, "Fixture.Lib-1.0.0.cdx.json")).Format);
+        Assert.Equal(SbomFormat.Spdx, SbomDocument.Load(Path.Join(output, "Fixture.Lib-1.0.0.spdx.json")).Format);
+        Assert.False(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        Assert.Equal(1, pathExit);
+        Assert.Contains("has a path separator", pathText, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(folder.Combine("path")));
+    }
+
+    /// <summary>
     ///     Test that the generate command takes --detector: the standard detector writes the SBOM with the provenance of
     ///     its dependencies, and a detector that the tool does not have fails with SBM3024.
     /// </summary>

@@ -34,6 +34,16 @@ that escapes the base directory.
   empty, blank, or invalid path; propagates `IOException` and `UnauthorizedAccessException` when a
   folder cannot be created. Callers report these as errors.
 
+**PathHelpers.IsFileInFolder**: Decides by the identity of the folders whether a file is written into a folder.
+
+- *Type*: In-process .NET static method.
+- *Role*: Provider.
+- *Contract*: Accepts `string folder` (which exists) and `string file`. Returns true when the folder that holds the
+  file, or that holds the final target of a link at the file's place, is the folder by file-system identity. Creates
+  and deletes a marker file in `folder`; compares no path text.
+- *Constraints*: Returns false for a link that cannot be resolved; propagates `IOException` and
+  `UnauthorizedAccessException` when the marker file cannot be created.
+
 ### Design
 
 The `Utilities` subsystem contains only the `PathHelpers` unit. It has no dependencies on other

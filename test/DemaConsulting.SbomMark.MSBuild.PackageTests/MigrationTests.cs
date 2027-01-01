@@ -288,4 +288,36 @@ public class MigrationTests
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Join(sidecars, "SampleLib.1.0.0.cdx.json")));
         Assert.Equal("CycloneDX", json.RootElement.GetProperty("bomFormat").GetString());
     }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkOutputName</c> names the sidecar files (the tool fills the fields), that the sidecars are
+    ///     still byte copies of the embedded SBOMs, that a changed pattern regenerates the SBOMs under the new names
+    ///     although the sidecar files are not predicted as outputs, and that a name that is a path fails the build with the
+    ///     message of the tool (decision D79).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var sidecars = workspace.PathOf("sidecars");
+
+        // Act: a pattern with fields, then another pattern
+        workspace.Pack("SampleLib.csproj", $"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName={subject}_{version}.{format}").Succeeded();
+        var first = Directory.GetFiles(sidecars).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
+        workspace.Pack("SampleLib.csproj", $"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName=bom-{version}.{format}").Succeeded();
+        var both = Directory.GetFiles(sidecars).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
+
+        // Assert: each pattern names the files of its pack, and they are byte copies of the embedded SBOMs
+        Assert.Equal(["SampleLib_1.0.0.cdx.json", "SampleLib_1.0.0.spdx.json"], first);
+        Assert.Equal(["SampleLib_1.0.0.cdx.json", "SampleLib_1.0.0.spdx.json", "bom-1.0.0.cdx.json", "bom-1.0.0.spdx.json"], both);
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        Assert.Equal(PackageTestHarness.EntryBytes(package, SbomJson.CycloneDxEntry), File.ReadAllBytes(Path.Join(sidecars, "bom-1.0.0.cdx.json")));
+        Assert.Equal(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry), File.ReadAllBytes(Path.Join(sidecars, "bom-1.0.0.spdx.json")));
+
+        // Act and assert: a name with a path fails the pack with the message of the tool (and deletes the package)
+        var refused = workspace.Pack("SampleLib.csproj", $"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName=sub/{subject}.{format}");
+        Assert.NotEqual(0, refused.ExitCode);
+        Assert.Contains("has a path separator", refused.Output, StringComparison.Ordinal);
+    }
 }
