@@ -68,19 +68,18 @@ examples:
     expect: 'SbomMark : error SBM'
 ---
 `{{tool}} generate` writes the SBOMs of a package that was already
-built, from the package itself, the `project.assets.json` of its
-project, and the local NuGet package folders.
+built, from the package itself, its `project.assets.json`, and the local NuGet package folders.
 [[#nupkg]] shows the common call.
 
 **Inputs.** `--nupkg <file>` names the package. Each `--assets` value
 binds a `project.assets.json` to the target frameworks the package is
-built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>][;bundled]`. Repeat the option for
-more files. Quote the value, because `;` ends a shell command.
+built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>][;bundled]`. Repeat the option for more files and quote the value
+(`;` ends a shell command). `--framework <tfm>[,<tfm>]` and `--runtime <rid>` replace the `tfm=` and `rid=` parts (topic
+`folder`); use one form.
 
 **Output.** `--output <folder>` (default: the current folder) receives
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
-`spdx`, or `all` (default) chooses which are written.
-The same inputs and the same time stamp give identical files.
+`spdx`, or `all` (default) chooses which are written. The same inputs and time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files ([[#embed]]), and `--embed-notices`
 adds the third-party notices. A signed package is refused: embed before you sign. `--report-file` and `--notices-file`
@@ -92,7 +91,7 @@ write the dependency report and the notices, with the `--report-*` options
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
 `<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed; the components come from its `*.deps.json` files,
 which record no license or supplier (the topic `folder` sets the subject). `--assets <file>` adds the restore graph of
-the project that the folder was published from (a single-file publish needs it for its dependencies, `SBM3043`).
+its project (`SBM3043`).
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder.
 
 **Installers.** `--msi <file>` describes a Windows Installer package (topic `msi`).
@@ -132,4 +131,4 @@ when `--timestamp` is not given. `--namespace-base <uri>` sets the SPDX namespac
 identifiers.
 
 **Diagnostics.** Every finding has a code and a severity, one line each; an error exits 1. `--msbuild-diagnostics`
-prints `SbomMark : <severity> <code>: <message>` for MSBuild.
+prints `SbomMark : <severity> <code>: <message>`.

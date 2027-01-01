@@ -1266,6 +1266,7 @@ reviews:
       - "src/**/Commands/GenerateCommand.cs"
       - "src/**/Commands/MsiImage.cs"
       - "test/**/Commands/GenerateCommandTests.cs"
+      - "test/**/Commands/GenerateCommandAssetsTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"

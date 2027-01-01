@@ -142,6 +142,20 @@ sections:
             tests:
               - CommandsSubsystem_Generate_Folder_WritesBothFormats
 
+          - id: SbomMarkTool-Commands-GenerateAssetsOptions
+            title: >-
+              The Commands subsystem shall let the generate command take the target frameworks and the runtime
+              identifier of the assets files as the separate options `--framework` and `--runtime`, write the same SBOMs
+              as the combined `--assets` value, and reject a call that gives both forms.
+            justification: |
+              Build scripts name the framework and the runtime once instead of quoting a value for each assets file
+              (decision D78).
+            children:
+              - SbomMarkTool-GenerateCommand-AssetsFrameworkRuntime
+              - SbomMarkTool-GenerateCommand-AssetsFormsExclusive
+            tests:
+              - CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails
+
           - id: SbomMarkTool-Commands-GenerateMsi
             title: >-
               The Commands subsystem shall write the SBOMs of the MSI that the generate command names, and label the

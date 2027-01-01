@@ -598,6 +598,31 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --framework (repeatable) and --runtime are value options of generate only: they take the next
+    ///     argument, repeat in order, and are unsupported for the other commands (decision D78).
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateFrameworkAndRuntime_ParsesValueOptionsOfGenerateOnly()
+    {
+        // Act
+        using var context = Context.Create(
+            ["generate", "--nupkg", "a.nupkg", "--assets", "x.json", "--framework", "net8.0", "--runtime", "win-x64", "--framework", "net10.0,net9.0"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--runtime"]));
+        var beforeOption = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--framework", "--format", "spdx"]));
+        var report = Assert.Throws<ArgumentException>(() => Context.Create(["report", "sbom.cdx.json", "--framework", "net10.0"]));
+
+        // Assert
+        Assert.Equal(["net8.0", "net10.0,net9.0"], context.GetOptions("--framework"));
+        Assert.Equal("win-x64", context.GetOption("--runtime"));
+        Assert.Empty(absent.GetOptions("--framework"));
+        Assert.Null(absent.GetOption("--runtime"));
+        Assert.Equal("--runtime requires a value", atEnd.Message);
+        Assert.Equal("--framework requires a value", beforeOption.Message);
+        Assert.Equal("Unsupported argument '--framework'", report.Message);
+    }
+
+    /// <summary>
     ///     Test that --exclude-package is a value option that repeats in order and --exclude-implicit-packages is a flag
     ///     that takes no value, so the package list that follows it is not swallowed (decision D75).
     /// </summary>

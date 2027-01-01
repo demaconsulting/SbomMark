@@ -58,6 +58,11 @@ internal static class GenerateCommand
     private static readonly string[] ConclusionKeys = ["id", "version", "declared", "license", "reason"];
 
     /// <summary>
+    ///     The characters that separate the target frameworks of a <c>--framework</c> value.
+    /// </summary>
+    private static readonly char[] FrameworkSeparators = [',', ';'];
+
+    /// <summary>
     ///     The keys of a <c>--project-license</c> value.
     /// </summary>
     private static readonly string[] ProjectLicenseKeys = ["name", "alias", "license", "file"];
@@ -117,6 +122,7 @@ internal static class GenerateCommand
         }
 
         var documents = ParseDocumentOptions(context);
+        var assets = ParseAssetsOptions(context);
 
         // An MSI is described through its administrative image, which lives until the documents are written
         using var image = PrepareInstaller(context, ref folder, msi, out var evidence);
@@ -138,7 +144,7 @@ internal static class GenerateCommand
             AuthorUrl = context.GetOption("--author-url"),
             AuthorEmail = context.GetOption("--author-email"),
             ManufacturerUrl = context.GetOption("--manufacturer-url"),
-            Assets = [.. context.GetOptions("--assets").Select(ParseAssets)],
+            Assets = assets,
             PublishedProjects = context.GetOptions("--published-project"),
             Detectors = context.GetOptions("--detector"),
             PackageFolders = context.GetOptions("--package-folder"),
@@ -771,6 +777,120 @@ internal static class GenerateCommand
             "exclude" => false,
             _ => throw new ArgumentException($"--build-dependencies must be include or exclude, not '{value}'")
         };
+
+    /// <summary>
+    ///     Reads the <c>--assets</c> values together with <c>--framework</c> and <c>--runtime</c>.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <returns>The bindings, one for each <c>--assets</c> value; empty when the option is not given.</returns>
+    /// <remarks>
+    ///     <c>--framework</c> and <c>--runtime</c> apply to every <c>--assets</c> value. The separate options and the
+    ///     <c>tfm=</c> and <c>rid=</c> parts of a value are two forms of the same information, so giving both is an
+    ///     error rather than a silent choice of one.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when a value is invalid, <c>--framework</c> or <c>--runtime</c> is given without <c>--assets</c> or
+    ///     together with a <c>tfm=</c> or <c>rid=</c> part, or <c>--runtime</c> is given more than once.
+    /// </exception>
+    private static List<SbomAssetsBinding> ParseAssetsOptions(Context context)
+    {
+        var specs = context.GetOptions("--assets");
+        var frameworkValues = context.GetOptions("--framework");
+        var runtimeValues = context.GetOptions("--runtime");
+        var separate = frameworkValues.Count > 0 ? "--framework" : null;
+        separate ??= runtimeValues.Count > 0 ? "--runtime" : null;
+
+        if (runtimeValues.Count > 1)
+        {
+            throw new ArgumentException("--runtime can be given only once");
+        }
+
+        if (separate == null)
+        {
+            return [.. specs.Select(ParseAssets)];
+        }
+
+        if (specs.Count == 0)
+        {
+            throw new ArgumentException($"{separate} requires --assets <file>");
+        }
+
+        // The separate options are read first, so that an empty value is reported as such
+        var frameworks = ParseFrameworks(frameworkValues);
+        var runtime = ParseRuntime(runtimeValues);
+        var bindings = new List<SbomAssetsBinding>();
+        foreach (var spec in specs)
+        {
+            var binding = ParseAssets(spec);
+            if (HasBindingPart(spec))
+            {
+                throw new ArgumentException(
+                    "--framework and --runtime cannot be combined with the tfm= and rid= parts of --assets; use one form");
+            }
+
+            bindings.Add(new SbomAssetsBinding
+            {
+                Path = binding.Path,
+                TargetFrameworks = frameworks,
+                RuntimeIdentifier = runtime,
+                Bundled = binding.Bundled
+            });
+        }
+
+        return bindings;
+    }
+
+    /// <summary>
+    ///     Parses the values of <c>--framework</c>: target framework monikers separated by <c>,</c> or <c>;</c>.
+    /// </summary>
+    /// <param name="values">The values, one for each use of the option.</param>
+    /// <returns>The target frameworks in the order given; empty when the option is not given.</returns>
+    /// <exception cref="ArgumentException">Thrown when a value or an element of a list is empty.</exception>
+    private static List<string> ParseFrameworks(IReadOnlyList<string> values)
+    {
+        var frameworks = new List<string>();
+        foreach (var value in values)
+        {
+            foreach (var framework in value.Split(FrameworkSeparators, StringSplitOptions.TrimEntries))
+            {
+                if (framework.Length == 0)
+                {
+                    throw new ArgumentException($"--framework requires target framework monikers, not '{value}'");
+                }
+
+                frameworks.Add(framework);
+            }
+        }
+
+        return frameworks;
+    }
+
+    /// <summary>
+    ///     Parses the value of <c>--runtime</c>.
+    /// </summary>
+    /// <param name="values">The values, one for each use of the option.</param>
+    /// <returns>The runtime identifier, or null when the option is not given.</returns>
+    /// <exception cref="ArgumentException">Thrown when the value is empty.</exception>
+    private static string? ParseRuntime(IReadOnlyList<string> values)
+    {
+        if (values.Count == 0)
+        {
+            return null;
+        }
+
+        var runtime = values[0].Trim();
+        return runtime.Length > 0 ? runtime : throw new ArgumentException("--runtime requires a runtime identifier");
+    }
+
+    /// <summary>
+    ///     Determines whether an <c>--assets</c> value has a <c>tfm=</c> or <c>rid=</c> part, even an empty one.
+    /// </summary>
+    /// <param name="spec">The value.</param>
+    /// <returns><see langword="true"/> when a part names a framework or a runtime identifier.</returns>
+    private static bool HasBindingPart(string spec) =>
+        spec.Split(';').Skip(1).Select(part => part.Trim()).Any(part =>
+            part.StartsWith("tfm=", StringComparison.OrdinalIgnoreCase) ||
+            part.StartsWith("rid=", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     ///     Parses an <c>--assets</c> value: <c>path[;tfm=a[,b]][;rid=r][;bundled]</c>.

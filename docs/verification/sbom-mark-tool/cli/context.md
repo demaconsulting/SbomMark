@@ -262,6 +262,12 @@ around `--exclude-implicit-packages` keeps both values in order and sees the fla
 there are no values and no flag, and `--exclude-package` without a value is an argument error (decision D75). This
 scenario is tested by the test of the same name.
 
+**Context_Create_GenerateFrameworkAndRuntime_ParsesValueOptionsOfGenerateOnly**: `generate` with two `--framework`
+values around `--runtime win-x64` keeps the frameworks in order and the runtime; without them there are no values;
+`--runtime` at the end of the line and `--framework` before another option are argument errors that say `requires a
+value`; and `report` with `--framework` is `Unsupported argument '--framework'` (decision D78). This scenario is tested
+by the test of the same name.
+
 **Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption**: `generate` with two `--conclude-license` values
 around `--format spdx` keeps both values exactly as given (they hold `&` and `=` as separators and `%3B`-style escapes)
 in the order of the options and keeps the other option; `check` rejects the option, and the option without a value is an

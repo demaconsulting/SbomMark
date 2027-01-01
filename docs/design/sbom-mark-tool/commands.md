@@ -35,7 +35,8 @@ holds only the Markdown. A command prints no banner.
 **generate**: writes the SBOMs for a `.nupkg` or a folder.
 
 - *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> --subject-name <name> --subject-version <version>)`,
-  with the options `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`, `--author`,
+  with the options `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable) or `--assets <file>` with `--framework <tfm>`
+  (repeatable) and `--runtime <rid>` (decision D78), `--kind`, `--supplier`, `--author`,
   `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable), `--detector <name>`
   (repeatable), `--package-folder <dir>` (repeatable), `--packages-config <file>` (repeatable), `--packages-dir <dir>`,
   `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--subject-license <spdx>`,

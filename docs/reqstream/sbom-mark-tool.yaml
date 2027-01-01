@@ -309,6 +309,19 @@ sections:
           - SbomMarkTool-Commands-GenerateDetectorsUnknown
         tests:
           - SbomMarkTool_Generate_Detector_StandardWorksUnknownFails
+
+      - id: SbomMarkTool-System-GenerateAssetsOptions
+        title: >-
+          The tool shall let the generate command take the target frameworks and the runtime identifier of its assets
+          files as the separate options `--framework` and `--runtime`, and reject both forms together.
+        tags: [system]
+        justification: |
+          A continuous integration script names the framework and the runtime once and needs no quoting (decision D78).
+        children:
+          - SbomMarkTool-Commands-GenerateAssetsOptions
+        tests:
+          - SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedFormAndMixtureFails
+
       - id: SbomMarkTool-System-GenerateEmbed
         title: >-
           The tool shall embed the SBOMs of a .nupkg package into the package when the generate command is given with

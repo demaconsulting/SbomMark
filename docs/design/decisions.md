@@ -299,6 +299,12 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   SHA-512 computed when the decoration is applied, path relative to the decoration file, read only and never embedded, a
   missing file is SBM4011), and the MSBuild task skips an empty entry of the `SbomMarkDecorationVariables` property, so
   the `variables:` default of the YAML applies (items and `--variable name=` still pass an empty value).
+- **D78** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #93): `generate` takes the target
+  frameworks and the runtime identifier of the assets files as separate options, `--framework <tfm>[,<tfm>]`
+  (repeatable) and `--runtime <rid>` (once), that apply to every `--assets` value; the combined value
+  `<file>;tfm=..;rid=..;bundled` keeps working unchanged, giving both forms together is an argument error, and either
+  option without `--assets` is an argument error. The command line only changes: the library, the MSBuild extension
+  and the SBOMs are unchanged (refines D45).
 
 ## Decisions
 
@@ -3795,6 +3801,30 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   that text when it is saved again.
 - **Not changed**: the other decoration keys, the schema version, the override keys (an override has no text keys), and
   the notices code (it already looked up the text by identifier).
+
+### D78. The target frameworks and the runtime of the assets files are separate options
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #93). It adds two options of
+  `generate` and no diagnostic code, public API or output change.
+- **Context**: The `tfm=` and `rid=` parts of an `--assets` value must be quoted (`;` ends a shell command), and a call
+  that repeats `--assets` repeats them too. Continuous integration scripts want to name the framework and the runtime
+  once, in a variable.
+- **Decision**:
+  1. **Options.** `--framework <tfm>[,<tfm>]` names target frameworks; `,` and `;` separate the values of one use and
+     the option may be repeated. `--runtime <rid>` names the runtime identifier and may be given once. Both apply to
+     every `--assets` value and produce exactly the `SbomAssetsBinding` that the same `tfm=` and `rid=` parts produce.
+  2. **One form.** The combined value keeps working, with the `bundled` part, which has no separate option. Giving
+     `--framework` or `--runtime` together with a `tfm=` or `rid=` part of any `--assets` value is an argument error
+     (the strict rule, even `--framework` with `rid=`, gives one clear message instead of rules about which part wins),
+     and so is either option without `--assets`, a second `--runtime`, and an empty value or list element. The checks
+     run before any work, with the other option checks of `generate`. No check compares path text.
+  3. **Scope.** The MSBuild extension has a framework for each assets file and stays on the combined form.
+- **Alternatives considered**: let the separate options fill only the parts that a value leaves out (rejected: two
+  sources for one fact); one option value with both (rejected: that is the combined form).
+- **Consequences**: A script writes `--assets obj/project.assets.json --framework net10.0 --runtime win-x64`. Every
+  existing command line is unchanged.
+- **Not changed**: the library, the MSBuild extension, the SBOMs, and the error SBM3002 for several targets without a
+  framework.
 
 ## Review Disposition
 

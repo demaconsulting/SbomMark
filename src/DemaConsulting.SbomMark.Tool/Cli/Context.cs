@@ -339,7 +339,7 @@ internal sealed class Context : IDisposable
                 ["generate"] = (
                     new HashSet<string>(StringComparer.Ordinal)
                     {
-                        "--nupkg", "--assets", "--kind", "--supplier", "--author", "--author-url", "--author-email",
+                        "--nupkg", "--assets", "--framework", "--runtime", "--kind", "--supplier", "--author", "--author-url", "--author-email",
                         "--manufacturer-url", "--published-project", "--detector", "--package-folder", "--assembly-name", "--format", "--output", "--timestamp",
                         "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",

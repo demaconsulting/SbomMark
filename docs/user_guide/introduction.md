@@ -145,7 +145,18 @@ for; repeat it for more files, and quote the value because `;` ends a shell comm
 of a project whose output the package ships (a tool published into `tools/`): that project becomes a component of the
 package, with its packages and projects beneath it, and the files that it ships belong to them. The files are named
 after the package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A package that was packed by hand has no assets
-file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further options:
+file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Instead of the `tfm=` and `rid=` parts,
+`--framework <tfm>[,<tfm>]` (repeatable) and `--runtime <rid>` give the target frameworks and the runtime identifier to
+every `--assets` value, so that a call that repeats `--assets` names them once:
+
+```bash
+sbommark generate --nupkg artifacts/My.Tool.1.0.0.nupkg --assets obj/project.assets.json \
+  --framework net10.0 --runtime win-x64 --output sbom
+```
+
+Use one form: `--framework` or `--runtime` together with a `tfm=` or `rid=` part of any `--assets` value is an argument
+error, and so is either option without `--assets`. Assets files that need different frameworks keep the combined form,
+which also has the `bundled` part. Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package;
@@ -609,13 +620,15 @@ build-time or development dependency (`SBM3013` when `--build-dependencies exclu
 says in `sbommark:detector` that the restore graph found it.
 
 - **The target framework** is optional here. A file with one target needs no `tfm=`; a publish for a runtime identifier
-  has the targets `net10.0` and `net10.0/win-x64`, and `;rid=win-x64` chooses the second. Several targets without a
-  choice are the error `SBM3002`: name one, for example `"obj/project.assets.json;tfm=net10.0"`. The assets file is
-  restore output of one project, so a stale file gives a wrong graph; restore before you publish.
+  has the targets `net10.0` and `net10.0/win-x64`, and `;rid=win-x64` (or `--runtime win-x64`) chooses the second.
+  Several targets without a choice are the error `SBM3002`: name one, for example
+  `"obj/project.assets.json;tfm=net10.0"` or `--framework net10.0`. The assets file is restore output of one project, so
+  a stale file gives a wrong graph; restore before you publish.
 - **Several frameworks.** A project that targets several frameworks (a wrapper that is released as one zip for each) has
   one target for each in its one `project.assets.json`. Name the frameworks in one value,
-  `--assets "obj/project.assets.json;tfm=net8.0,net10.0"`, or repeat `--assets` with one framework each; the SBOM lists
-  the packages of all the named targets, once each. Name one framework to describe one zip.
+  `--assets "obj/project.assets.json;tfm=net8.0,net10.0"` (or
+  `--assets obj/project.assets.json --framework net8.0,net10.0`), or repeat `--assets` with one framework each; the SBOM
+  lists the packages of all the named targets, once each. Name one framework to describe one zip.
 - **Without a deps file** the graph is the only statement of what ships, so a package that the project references
   directly and does not mark as a development dependency is a runtime dependency, and so are its dependencies.
 - **Native projects** that restore with `PackageReference` have the target `native,Version=v0.0` (the tool treats

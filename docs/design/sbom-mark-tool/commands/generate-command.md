@@ -29,6 +29,11 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   because an option that does not apply must not be ignored silently. The options of the restore graph, `--assets`,
   `--package-folder`, `--published-project` and `--trust-assets-package-folders`, are evidence and apply to a folder and
   an installer too (decision D45); the target frameworks of `--assets` are a list in one value or one value each;
+- `--framework <tfm>[,<tfm>]` (repeatable; `,` and `;` separate the values) and `--runtime <rid>` (once) are the
+  target frameworks and the runtime identifier of every `--assets` value, the separate form of its `tfm=` and `rid=`
+  parts (decision D78): the command builds the same `SbomAssetsBinding` from either form, rejects the separate options
+  together with a `tfm=` or `rid=` part of any value, rejects either option without `--assets`, a second `--runtime`
+  and an empty value, and makes these checks before any work;
 - with `--msi <file>` (PR 10), the same subject options (`--subject-license`, `--subject-purl` and `--subject-url`
   too) are accepted and the package options are rejected, and
   `--fallback-folder <dir>` names the payload folder that stands in for the administrative image when none can be made;
@@ -136,7 +141,10 @@ byte order mark, LF line endings, folders created, one `Wrote {path}` line each)
 `SbomDocument.Save` once per format when an output folder is given. An `--assets` value is split at `;`: the first
 part is the path, `tfm=` takes a comma-separated list and `rid=` one identifier. A value without `tfm=` gets an
 empty list of target frameworks, which the generator reports as SBM3002 for a package and resolves to the only target
-of the file for a folder or an installer (decision D45).
+of the file for a folder or an installer (decision D45). `--framework` and `--runtime` replace the parts: each
+`--assets` value is parsed as before, and its binding then takes the target frameworks of all `--framework` values (in
+order) and the runtime identifier of `--runtime`; a value that has a `tfm=` or `rid=` part, even an empty one, is the
+mixture that is rejected. `bundled` has no separate option and stays a part of the value.
 
 For an MSI the command first makes the administrative image with the helper `MsiImage` (in `MsiImage.cs`): on Windows it
 runs `msiexec /a "{msi}" /qn /norestart TARGETDIR="{temporary folder}"`, which extracts the files of the product
@@ -155,12 +163,13 @@ installer gives its directories (`PFiles64/...`).
 
 #### Error Handling
 
-A bad argument throws `ArgumentException`, which `Program.Main` prints as `Error: {message}` with exit code 1:
-a missing input, an invalid `--format` or `--build-dependencies` value, an empty `--assets` path or an
-`--assets` part that is not `tfm=` or `rid=`, and an unknown `--kind` (rejected by the generator). An error of
-the generator is a `SbomException` with coded diagnostics, which the command reports (in the MSBuild canonical
-format when requested) before it returns, leaving exit code 1. A file that cannot be written throws an
-`IOException` or `UnauthorizedAccessException`, which `Program.Main` reports as an expected error.
+A bad argument throws `ArgumentException`, which `Program.Main` prints as `Error: {message}` with exit code 1: a missing
+input, an invalid `--format` or `--build-dependencies` value, an empty `--assets` path or an `--assets` part that is not
+`tfm=` or `rid=`, `--framework` or `--runtime` without `--assets` or together with a `tfm=` or `rid=` part, a second
+`--runtime` or an empty value of either, and an unknown `--kind` (rejected by the generator). An error of the generator
+is a `SbomException` with coded diagnostics, which the command reports (in the MSBuild canonical format when requested)
+before it returns, leaving exit code 1. A file that cannot be written throws an `IOException` or
+`UnauthorizedAccessException`, which `Program.Main` reports as an expected error.
 
 #### Dependencies
 

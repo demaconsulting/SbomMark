@@ -244,6 +244,11 @@ tested by `SbomMarkTool_Extract_NamespaceBaseOption_SetsBaseOrFailsWithSbm3011`.
 name and version; both SBOM files named after the subject are written, load as their formats and describe the subject.
 This scenario is tested by `SbomMarkTool_Generate_Folder_WritesBothFormats`.
 
+**SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedFormAndMixtureFails**: The tool process is run on the fixture
+package with `--assets "<file>;tfm=net10.0"` and with `--assets <file> --framework net10.0`; both exit with 0 and write
+byte-identical files, and the call that gives `--framework` beside `;tfm=` exits with 1 and prints `use one form`. This
+scenario is tested by `SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedFormAndMixtureFails`.
+
 **SbomMarkTool_Generate_Detector_StandardWorksUnknownFails**: The tool process is run with `--detector project-assets`,
 which writes the SBOM with the detector provenance, and with `--detector vendor-list`, which exits with 1 and prints
 SBM3024. This scenario is tested by `SbomMarkTool_Generate_Detector_StandardWorksUnknownFails`.

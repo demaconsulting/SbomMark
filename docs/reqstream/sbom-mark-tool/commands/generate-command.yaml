@@ -397,6 +397,33 @@ sections:
                 tests:
                   - GenerateCommand_Run_FolderAssetsSeveralFrameworks_BothTargetsRead
 
+              - id: SbomMarkTool-GenerateCommand-AssetsFrameworkRuntime
+                title: >-
+                  The GenerateCommand class shall accept the options `--framework <tfm>[,<tfm>]` (repeatable) and
+                  `--runtime <rid>` and apply them to every --assets value exactly as the parts `tfm=` and `rid=` do.
+                justification: |
+                  A build script names the target framework and the runtime identifier once, without quoting a `;`
+                  value for each assets file (decision D78, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_FrameworkOption_WritesSameFilesAsTfmPart
+                  - GenerateCommand_Run_FrameworkList_ReadsEveryTarget
+                  - GenerateCommand_Run_FrameworkRepeatedAndSeveralAssets_AppliesToEveryValue
+                  - GenerateCommand_Run_RuntimeOption_ChoosesRuntimeTargetLikeRidPart
+
+              - id: SbomMarkTool-GenerateCommand-AssetsFormsExclusive
+                title: >-
+                  The GenerateCommand class shall reject `--framework` or `--runtime` together with a `tfm=` or `rid=`
+                  part of an --assets value, without --assets, a second `--runtime`, and an empty value, each with a
+                  message that names the problem, before any work is done.
+                justification: |
+                  The two forms state the same fact, so a call that gives both must fail with a clear message instead
+                  of silently preferring one of them (decision D78).
+                tests:
+                  - GenerateCommand_Run_SeparateOptionsWithCombinedParts_ThrowsArgumentException
+                  - GenerateCommand_Run_SeparateOptionWithOneCombinedValueOfSeveral_ThrowsArgumentException
+                  - GenerateCommand_Run_SeparateOptionWithoutAssets_ThrowsArgumentException
+                  - GenerateCommand_Run_InvalidSeparateOptions_ThrowsArgumentException
+
               - id: SbomMarkTool-GenerateCommand-FolderSubject
                 title: >-
                   The GenerateCommand class shall pass `--subject-license`, `--subject-purl` and `--subject-url` of a

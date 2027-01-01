@@ -79,6 +79,46 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate takes the target framework and the runtime identifier of the assets file as separate options
+    ///     (the SBOMs equal those of the combined value), and that the two forms together and either option without
+    ///     --assets fail with an error and write nothing (decision D78).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var combined = folder.Combine("combined");
+        var separate = folder.Combine("separate");
+        var mixed = folder.Combine("mixed");
+        var without = folder.Combine("without");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp];
+
+        // Act: the combined value, the separate option, both together, and the option without an assets file
+        var combinedExit = InProcessTool.Run(out _, out _, [.. common, "--output", combined, "--assets", fixture.AssetsArgument]);
+        var separateExit = InProcessTool.Run(out _, out var separateError, [.. common, "--output", separate, "--assets", fixture.Assets, "--framework", "net10.0"]);
+        var mixedExit = InProcessTool.Run(out _, out var mixedError, [.. common, "--output", mixed, "--assets", fixture.AssetsArgument, "--framework", "net10.0"]);
+        var withoutExit = InProcessTool.Run(out _, out var withoutError, [.. common, "--output", without, "--runtime", "win-x64"]);
+
+        // Assert: the separate form writes the bytes of the combined form, and the rejected calls write nothing
+        Assert.Equal(0, combinedExit);
+        Assert.Equal(0, separateExit);
+        Assert.Equal(string.Empty, separateError);
+        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Join(combined, name)), File.ReadAllBytes(Path.Join(separate, name)));
+        }
+
+        Assert.Equal(1, mixedExit);
+        Assert.Contains("use one form", mixedError, StringComparison.Ordinal);
+        Assert.Equal(1, withoutExit);
+        Assert.Contains("--runtime requires --assets <file>", withoutError, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(mixed));
+        Assert.False(Directory.Exists(without));
+    }
+
+    /// <summary>
     ///     Test that generate without --assets describes a package that was packed by hand: the SBOMs are written with
     ///     the dependency of the nuspec and its provenance, and the restore graph is not an error.
     /// </summary>

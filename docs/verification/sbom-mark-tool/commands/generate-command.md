@@ -161,6 +161,43 @@ code 1 and no output folder. This scenario is tested by the test of the same nam
 folder, with no SBM3002; one framework gives that target only. This scenario is tested by the test of the same name
 (decision D74).
 
+**GenerateCommand_Run_FrameworkOption_WritesSameFilesAsTfmPart**: The fixture package is generated with
+`--assets "<file>;tfm=net10.0"` and with `--assets <file> --framework net10.0`; both exit with 0 and write
+byte-identical CycloneDX and SPDX files. `--assets "<file>;bundled" --framework net10.0` is accepted, so the part that
+has no separate option still works beside the option. This scenario is tested by the test of the same name (decision
+D78).
+
+**GenerateCommand_Run_FrameworkList_ReadsEveryTarget**: Defined in `GenerateCommandAssetsTests.cs`. The assets file gets
+the second target `net8.0` as in the folder scenario above, and the wrapper folder is generated with
+`--framework net8.0,net10.0`, `--framework "net8.0;net10.0"` and the same list with blanks around the values; each call
+exits with 0, has no SBM3002 and lists the packages of both targets. This scenario is tested by the test of the same
+name.
+
+**GenerateCommand_Run_FrameworkRepeatedAndSeveralAssets_AppliesToEveryValue**: The same two-target assets file is named
+in two `--assets` options without `tfm=`, with `--framework net8.0 --framework net10.0`. The call exits with 0 and has
+no SBM3002 (each value alone would be ambiguous), so the frameworks apply to every value, and the packages of both
+targets are listed. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_RuntimeOption_ChoosesRuntimeTargetLikeRidPart**: The assets file gets the runtime target
+`net10.0/win-x64` with a package that only that target has. `--framework net10.0 --runtime win-x64` writes the bytes
+that `;tfm=net10.0;rid=win-x64` writes and lists the runtime package; the call with `tfm=net10.0` alone does not list
+it. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_SeparateOptionsWithCombinedParts_ThrowsArgumentException**: `--framework` with `;tfm=`,
+`--runtime` with `;rid=`, `--framework` with `;rid=`, `--runtime` with `;tfm=` and `--framework` with an empty `;tfm=`
+part each throw an `ArgumentException` with the message
+`--framework and --runtime cannot be combined with the tfm= and rid= parts of --assets; use one form`.
+**GenerateCommand_Run_SeparateOptionWithOneCombinedValueOfSeveral_ThrowsArgumentException**: one such value among
+several is enough. These scenarios are tested by the tests of the same names.
+
+**GenerateCommand_Run_SeparateOptionWithoutAssets_ThrowsArgumentException**: `--framework` or `--runtime` without
+`--assets` throws an `ArgumentException` that says `{option} requires --assets <file>`. This scenario is tested by the
+test of the same name.
+
+**GenerateCommand_Run_InvalidSeparateOptions_ThrowsArgumentException**: a second `--runtime`, a `--framework` list with
+an empty element, a blank `--framework` and a blank `--runtime` each throw an `ArgumentException` that names the option.
+This scenario is tested by the test of the same name.
+
 **GenerateCommand_Run_FolderSubjectOptions_WritesCompleteSubject**: Defined in `GenerateCommandFolderTests.cs`. The
 folder of a tool wrapper (the wrapper assembly, a bundled `pandoc.exe` and its runtime configuration, with no deps file;
 invented names) is generated with `--subject-license MIT`,

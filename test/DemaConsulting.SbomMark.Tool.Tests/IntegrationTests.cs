@@ -615,6 +615,37 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the built tool takes --framework and --runtime for --assets: the SBOM equals that of the combined
+    ///     value, and both forms together exit 1 with a message.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedFormAndMixtureFails()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var combined = folder.Combine("combined");
+        var separate = folder.Combine("separate");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp];
+
+        // Act: the combined value, the separate option, and both together
+        var combinedExit = Runner.Run(out var combinedText, "dotnet", [_dllPath, .. common, "--output", combined, "--assets", fixture.AssetsArgument]);
+        var separateExit = Runner.Run(out var separateText, "dotnet", [_dllPath, .. common, "--output", separate, "--assets", fixture.Assets, "--framework", "net10.0"]);
+        var mixedExit = Runner.Run(out var mixedText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("mixed"), "--assets", fixture.AssetsArgument, "--framework", "net10.0"]);
+
+        // Assert: identical files for the two forms, and an error for the mixture
+        Assert.True(combinedExit == 0, combinedText);
+        Assert.True(separateExit == 0, separateText);
+        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Join(combined, name)), File.ReadAllBytes(Path.Join(separate, name)));
+        }
+
+        Assert.Equal(1, mixedExit);
+        Assert.Contains("use one form", mixedText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the generate command takes --detector: the standard detector writes the SBOM with the provenance of
     ///     its dependencies, and a detector that the tool does not have fails with SBM3024.
     /// </summary>

@@ -25,6 +25,8 @@ collection.
 - Diagnostics are written with their severity and code, in the MSBuild canonical format when requested, and an
   error diagnostic gives exit code 1.
 - An unknown command is an error with exit code 1.
+- `generate` takes `--framework` and `--runtime` as the separate form of the `tfm=` and `rid=` parts of `--assets`,
+  writes the same SBOMs, and rejects both forms together and either option without `--assets` with an error.
 - A detector selection that cannot apply to a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
@@ -150,6 +152,13 @@ holds `error SBM3011`, and no folder is written. This scenario is tested by
 subject name and version; the exit code is 0, standard error is empty, and the output folder holds
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`, which load as their formats. This scenario is tested by
 `CommandsSubsystem_Generate_Folder_WritesBothFormats`.
+
+**CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails**: `generate` is run on the
+fixture package with `--assets "<file>;tfm=net10.0"` and with `--assets <file> --framework net10.0`; both exit with 0
+and write byte-identical files. With `--framework net10.0` beside `;tfm=net10.0` the tool exits with 1, prints a message
+that says `use one form` and writes no folder, and `--runtime win-x64` without `--assets` exits with 1 with
+`--runtime requires --assets <file>` and writes no folder. This scenario is tested by
+`CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails`.
 
 **CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails**: `generate --detector project-assets`
 writes SBOMs whose dependencies record `sbommark:detector`, and `--detector vendor-list` exits with 1, prints SBM3024
