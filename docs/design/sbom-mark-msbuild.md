@@ -11,10 +11,10 @@ settings file and run the bundled `sbommark` tool **out of process** once for ea
 through its public API, so the extension and the tool share one engine.
 
 Running out of process is deliberate. Loading System.Text.Json and the other assemblies of the core library into the
-.NET Framework MSBuild of Visual Studio is the version conflict to avoid (decision D9; Microsoft ships separate
-`net472` binaries of its own SBOM task for the same reason). The task assembly therefore targets `netstandard2.0`,
-references only the MSBuild assemblies, and starts the tool with `dotnet`; the tool targets `net10.0`, so building a
-package needs a .NET 10 or later runtime.
+.NET Framework MSBuild of Visual Studio is the version conflict to avoid (decisions D47 and D52; Microsoft ships
+separate `net472` binaries of its own SBOM task for the same reason). The task assembly therefore targets
+`netstandard2.0`, references only the MSBuild assemblies, and starts the tool with `dotnet`; the tool targets `net10.0`,
+so building a package needs a .NET 10 or later runtime.
 
 ### Pack Hook
 
@@ -51,6 +51,10 @@ a multi-targeting project is handled once, in the outer build where pack runs. `
   from the package named `$(PackageId).$(PackageVersion)`, else from the first package.
 - **Incremental build**: the inputs of the target are the packages, the assets files, the settings file and the task
   and tool assemblies; the outputs are the stamp, plus the sidecar, report and notices files when they are enabled.
+  With `SbomMarkOutputName` only the tool knows the names of the sidecar files (decision D79), so the target keeps the
+  files that the tool reported (the `Wrote {path}` lines, returned by the task as `WrittenFiles`) in `written.txt` of
+  the work folder, which is an output too, and reads that list back as outputs: a deleted sidecar file makes the next
+  pack regenerate the SBOMs, and a pack with nothing changed is skipped as before.
   The settings file holds every setting, the effective `SOURCE_DATE_EPOCH` and `DeterministicTimestamp` and the tool
   version, and is rewritten only when its content changes, so a change of any of them regenerates the SBOMs and
   nothing else does. A re-pack that NuGet skips (its own inputs and outputs are unchanged) leaves the embedded package
@@ -109,9 +113,10 @@ The evidence of an installer SBOM (decision D30) is the point of the hook:
   their hashes are those of the bytes that the installer installs. They are named after the MSI, `{msi}.cdx.json` and
   `{msi}.spdx.json`, and are rewritten when the MSI, the settings or the tool change. With `SbomMarkOutputName`
   (decision D79) the tool names them (and the payload SBOMs) by the pattern; the files are then not predicted as
-  outputs, and a stamp file of each of the two targets in the work folder (`payload.stamp` and `installer.stamp`,
-  never in the folder that the installer harvests) is the output instead, because a target whose outputs are empty is
-  skipped by MSBuild.
+  outputs. A stamp file of each of the two targets in the work folder (`payload.stamp` and `installer.stamp`, never in
+  the folder that the installer harvests) is an output, because a target whose outputs are empty is skipped by MSBuild,
+  and so is the list of the files that the tool reported in the last run of the target (`payload.txt` and
+  `installer.txt`), which is read back as outputs, so that a deleted file is written again.
 - **Runtime packs and every other dependency** come from the `*.deps.json` files that the installer installs, as in a
   publish folder: a self-contained application records its `runtimepack` library, which becomes a component with the
   files that it contributes. With `SbomMarkMsiAssetsFile` (PR 15, decision D45) the restore graph of the published
@@ -188,7 +193,8 @@ Build (Microsoft.Cpp.targets: ... Link)
   that the tool gives them (`SbomMarkWriteSettings` returns it as `SidecarBaseName`, made like the tool makes it) and
   the report and notices files when they are named. With `SbomMarkOutputName` the tool computes the names, so the two
   sidecars are not predicted (re-implementing the pattern in MSBuild would duplicate the tool and drift from it;
-  decision D79) and the stamp, the report and the notices files stay the outputs. Facts that select what is described
+  decision D79); the stamp, the report and the notices files stay the outputs, and the files that the tool reported in
+  the last run (`written.txt` of the work folder) are outputs too. Facts that select what is described
   without being a file that is compared by time stamp (the payload folder, the sorted relative paths of its files, the
   packages folder, the `packages.config` paths, the subject, the output folders) are written into the settings file as
   `# selection:` comment lines, which the task rewrites only when the content changes: a deleted file, another folder or
@@ -478,7 +484,8 @@ The project output properties (PR 14d, see *Project Output Hook*):
   `ProjectName`. `SbomMarkSubjectVersion`: `Version`; none is SBM5013. `SbomMarkSubjectKind`: from `ConfigurationType`.
 - `SbomMarkSidecarDirectory`: `$(IntDir)sbommark\` for this hook (none for the pack hook); inside the payload is
   SBM5014. `SbomMarkReportFile` and `SbomMarkNoticesFile` work as for the pack hook. `SbomMarkOutputName` (decision D79)
-  names the SBOM files; with it the files are not predicted as outputs of the incremental build (the stamp remains).
+  names the SBOM files; with it the files are not predicted as outputs of the incremental build, and the files that the
+  tool reported in the last run (`written.txt`) are the outputs instead.
 - `SbomMarkRecordBuildTools`: `false`; records the MSBuild version and the toolset as build-time components.
 
 The installer properties (PR 10, see *WiX Installer Hook*):

@@ -446,14 +446,12 @@ sections:
                   (/ or \ on every platform), is exactly . or .., has a character that a file name cannot hold, has an
                   unknown, unclosed or stray field, names one file for two formats, uses {rid} without a runtime
                   identifier or comes with --embed and no --output, each with a message that names the problem, shall
-                  accept a name that merely contains dots such as a..b.json, and shall refuse a file that would be
-                  written outside the output folder, decided by the identity of the folders on the file system and not
-                  by comparing path text, including a link at the place of the file that leads out of the folder, and
-                  do so for an expansion too, before anything is embedded or written.
+                  accept a name that merely contains dots such as a..b.json, and do so for an expansion too, before
+                  anything is embedded or written.
                 justification: |
-                  The name is one file inside the output folder. The name is checked by its structure, the folder of
-                  the file by its identity and never by a comparison of path text, and a subject taken from the input
-                  cannot make the name leave the folder (decision D79).
+                  The name is one file name. It is checked by its structure only, and a subject taken from the input
+                  cannot add a separator to it. The host names the output folder and the pattern, and the tool trusts
+                  the paths that its host names (decision D79).
                 tests:
                   - GenerateCommand_Run_OutputNameInvalidPattern_ThrowsArgumentException
                   - GenerateCommand_Run_OutputNameWithDotsInName_WritesOneFileOfTheFolder
@@ -462,9 +460,6 @@ sections:
                   - GenerateCommand_Run_OutputNameRuntimeFieldWithoutRuntime_ThrowsArgumentException
                   - GenerateCommand_Run_OutputNameWithEmbedAndNoOutput_ThrowsArgumentException
                   - GenerateCommand_Run_OutputNameHostileSubject_SanitizedInsideOutputFolderOrRejected
-                  - GenerateCommand_Run_OutputNameReadAsAnotherPlace_RejectedByIdentity
-                  - GenerateCommand_Run_OutputNameOverLink_RefusedOutsideFollowedInside
-                  - GenerateCommand_Run_OutputFolderIsLink_WritesIntoTheLinkedFolder
                   - GenerateCommand_OutputName_Parse_NulCharacterAndMissingVersion_Rejected
 
               - id: SbomMarkTool-GenerateCommand-ConformanceSummary

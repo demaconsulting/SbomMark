@@ -82,7 +82,7 @@ value; without one it is an error) and `{format}` (`cdx.json` or `spdx.json`). O
 fields is a literal one. Two formats need `{format}` in the name; with `--format cyclonedx` or `spdx` a literal name
 works. Values that hold a path separator get `_`. The name must be a file name: empty, rooted, with `/` or `\`, exactly
 `.` or `..`, or with a character that a file name cannot hold, is an error ([[#output-name-path]]); `a..b.json` is fine.
-A file that would land outside `--output` (a link that leads out) is refused too. It applies to `--output`, also
+It applies to `--output`, also
 for a package or an installer.
 
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder. See the topic `generate` for the rest.

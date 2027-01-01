@@ -434,11 +434,18 @@ byte-identical to the embedded ones. This scenario is tested by
 
 **SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles**: A pack with `SbomMarkSidecarDirectory` and
 `SbomMarkOutputName={subject}_{version}.{format}` writes `SampleLib_1.0.0.cdx.json` and `SampleLib_1.0.0.spdx.json`; a
-second pack with `bom-{version}.{format}` changes the settings file, regenerates the SBOMs although the sidecar files
-are not listed as outputs, and adds `bom-1.0.0.cdx.json` and `bom-1.0.0.spdx.json`, which are byte-identical to the
+second pack with `bom-{version}.{format}` changes the settings file, regenerates the SBOMs, and adds
+`bom-1.0.0.cdx.json` and `bom-1.0.0.spdx.json`, which are byte-identical to the
 embedded SBOMs; a third pack with `sub/{subject}.{format}` fails with the message of the tool (`has a path separator`)
 and, as any failed pack does, deletes the package. This scenario is tested by
 `SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles` (decision D79).
+
+**SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt**: A pack with `SbomMarkSidecarDirectory` and
+`SbomMarkOutputName={subject}_{version}.{format}` is followed by a pack with nothing changed, which skips the target
+`SbomMarkGenerate` (the files that the tool reported are its outputs). After `SampleLib_1.0.0.cdx.json` is deleted, the
+next pack does not skip the target and writes the file again, byte-identical to the first one (the timestamp is fixed),
+next to the other sidecar. This scenario is tested by `SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt`
+(decision D79).
 
 **SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest**: A pack at normal verbosity
 has the `warning SBM72xx` lines of the findings and the summary line `Conformance bsi-tr-03183-2: `; a pack with

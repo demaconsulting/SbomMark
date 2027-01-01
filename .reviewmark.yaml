@@ -17,6 +17,7 @@ needs-review:
   - "docs/sysml2/**/*.sysml"      # SysML2 architecture model
   - "src/**/Help/**"              # Built-in help cards
   - "src/**/PublicAPI.*.txt"      # Public API declarations of the core library
+  - "src/DemaConsulting.SbomMark.Tool/Commands/sbommark-conformance-report-1.schema.json"  # Schema of the conformance report
   - "src/**/build/**"             # MSBuild props and targets packed into build/
   - "src/**/buildTransitive/**"   # MSBuild props and targets packed into buildTransitive/
   - "src/**/buildMultiTargeting/**"  # MSBuild props and targets packed into buildMultiTargeting/

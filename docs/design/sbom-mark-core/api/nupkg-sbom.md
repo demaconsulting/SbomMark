@@ -82,4 +82,4 @@ default options, and neither overload has an optional parameter (RS0026, RS0027)
 - **GenerateCommand** (tool) — `Embed` for `generate --embed`.
 - **VerifyCommand** and **ExtractCommand** (tool) — `Verify` and `Extract`.
 - **Other embedding tools** — all four operations; `ReadEmbedded` has no caller in the tool.
-- **MSBuild extension** — embeds through the tool (decision D9).
+- **MSBuild extension** — embeds through the tool (decisions D47 and D52).

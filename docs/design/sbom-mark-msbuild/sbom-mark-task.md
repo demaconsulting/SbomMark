@@ -41,8 +41,10 @@ installer that is not built yet, and its absence that it is the output of a proj
 one `--packages-config` each) and `PackagesDirectory` (`--packages-dir`), `AssetsFile`, `TargetFrameworks`,
 `RuntimeIdentifier`, `ExtraAssets` (items with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`,
 `ReportFile`, `NoticesFile` and `DotNetHostPath`, the warning controls `TreatWarningsAsErrors`,
-`WarningsNotAsErrors` and `NoWarn`, and `DeletePackageOnFailure`. Everything else reaches the tool through the settings
-file.
+`WarningsNotAsErrors` and `NoWarn`, and `DeletePackageOnFailure`. Its output `WrittenFiles` lists the file of each
+`Wrote {path}` line that the tool printed in the run (decision D79), which the targets keep as the outputs of the
+incremental build when `SbomMarkOutputName` names the sidecar files. Everything else reaches the tool through the
+settings file.
 
 ### Key Methods
 

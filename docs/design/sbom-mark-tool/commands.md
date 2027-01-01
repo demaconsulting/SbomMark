@@ -75,15 +75,14 @@ holds only the Markdown. A command prints no banner.
   repeatable `--decoration`, in PR 14c), `--project` later. Until a stage is implemented its options are rejected as
   unsupported arguments.
 - *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json` (for a folder,
-  `{subject name}.{subject version}.cdx.json` and `.spdx.json`); the default `--output` is the
-  current folder, and with `--embed` there are no sidecar files unless `--output` is given (they are byte copies of the
-  embedded SBOMs, written after the embedding succeeded). `--output-name <pattern>` (decision D79) replaces the file
-  names with literal text and the fields `{subject}`, `{version}`, `{rid}` and `{format}`; the name must be a file name
-  (not empty, not rooted, no `/`, `\` or `..`, no invalid character), and a literal name for two formats is an error.
-  The conformance findings are summarized by one line for each profile on the standard output unless `--verbose` is
-  given, the JSON report is written to `--conformance-report`, and a finding at or above `--conformance-fail-on` exits
-  with 1 and the code SBM7311; the default exit code is unchanged (an error finding still exits with 1).
-  See *GenerateCommand*.
+  `{subject name}.{subject version}.cdx.json` and `.spdx.json`); the default `--output` is the current folder, and with
+  `--embed` there are no sidecar files unless `--output` is given (they are byte copies of the embedded SBOMs, written
+  after the embedding succeeded). `--output-name <pattern>` (decision D79) replaces the file names with literal text and
+  the fields `{subject}`, `{version}`, `{rid}` and `{format}`; the name must be a file name (not empty, not rooted, no
+  `/` or `\`, not exactly `.` or `..`, no invalid character), and a literal name for two formats is an error. The
+  conformance findings are summarized by one line for each profile on the standard output unless `--verbose` is given,
+  the JSON report is written to `--conformance-report`, and a finding at or above `--conformance-fail-on` exits with 1
+  and the code SBM7311; the default exit code is unchanged (an error finding still exits with 1). See *GenerateCommand*.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 

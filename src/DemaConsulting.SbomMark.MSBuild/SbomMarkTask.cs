@@ -30,7 +30,7 @@ namespace DemaConsulting.SbomMark.MSBuild;
 /// </summary>
 /// <remarks>
 ///     The tool runs in its own process because loading System.Text.Json and its dependencies into the .NET
-///     Framework MSBuild of Visual Studio is the version conflict to avoid (decision D9). The tool prints its
+///     Framework MSBuild of Visual Studio is the version conflict to avoid (decisions D47 and D52). The tool prints its
 ///     diagnostics in the MSBuild canonical format, which this task logs as warnings and errors with their SBM codes.
 ///     Canceling the build ends the tool process; the tool's atomic embedding leaves the package intact either way
 ///     (decision D19).
@@ -56,6 +56,12 @@ public sealed class SbomMarkTask : ToolTask
     ///     How long the host may take to list its runtimes, in milliseconds.
     /// </summary>
     private const int RuntimeListTimeoutMilliseconds = 30_000;
+
+    /// <summary>
+    ///     The start of the line that the tool prints for each file that it writes.
+    /// </summary>
+    private const string WroteLinePrefix = "Wrote ";
+
 
     /// <summary>
     ///     A line of the output of <c>dotnet --list-runtimes</c> that names a <c>Microsoft.NETCore.App</c> runtime.
@@ -215,6 +221,15 @@ public sealed class SbomMarkTask : ToolTask
     ///     sets <c>SbomMarkKeepPackageOnError</c>. The default is <see langword="false"/>.
     /// </summary>
     public bool DeletePackageOnFailure { get; set; }
+
+    /// <summary>
+    ///     Gets the files that the tool reported writing in the run, one for each <c>Wrote {path}</c> line, as the tool
+    ///     prints them. With <c>SbomMarkOutputName</c> only the tool knows the names of the sidecar files (decision D79),
+    ///     so the targets keep this list as the outputs of the incremental build.
+    /// </summary>
+    [Output]
+    public ITaskItem[] WrittenFiles { get; private set; } = [];
+
     /// <summary>
     ///     Gets or sets the function that reads an environment variable; the tests replace it.
     /// </summary>
@@ -292,6 +307,7 @@ public sealed class SbomMarkTask : ToolTask
 
         // A promoted warning is an error although the tool succeeded, so it must fail the task
         OutputSeen = false;
+        WrittenFiles = [];
         var succeeded = base.Execute() && !Log.HasLoggedErrors;
 
         // MSBuild reports exit code -1 when it could not start the process (MSB6003); a process that ran has printed a
@@ -495,6 +511,11 @@ public sealed class SbomMarkTask : ToolTask
     internal void RelayToolLine(string singleLine, MessageImportance messageImportance)
     {
         OutputSeen = true;
+        if (singleLine.StartsWith(WroteLinePrefix, StringComparison.Ordinal) && singleLine.Length > WroteLinePrefix.Length)
+        {
+            WrittenFiles = [.. WrittenFiles, new TaskItem(singleLine.Substring(WroteLinePrefix.Length).TrimEnd())];
+        }
+
         if (!TryLogToolError(singleLine))
         {
             // With TreatWarningsAsErrors the warning is logged as an error

@@ -113,7 +113,7 @@
   </ItemGroup>
 
   <!-- The tool is published into the package, so it must be restored and built first. It is a project reference
-       without a reference to its output: the task never loads it, it runs it out of process (decision D9). The tool
+       without a reference to its output: the task never loads it, it runs it out of process (decisions D47 and D52). The tool
        targets net10.0 and net11.0, so the reference names the framework that the package bundles. -->
   <ItemGroup>
     <ProjectReference Include="..\DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj"

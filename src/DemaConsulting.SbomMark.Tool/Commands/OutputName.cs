@@ -34,10 +34,9 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 ///     is a structural test of the name and never a comparison of path text: it is not empty, has no path separator
 ///     (<c>/</c> or <c>\</c>, on every platform), is not exactly <c>.</c> or <c>..</c> (a name such as
 ///     <c>a..b.json</c> is a file name), has no character that a file name cannot hold and is not rooted. The expansion
-///     is checked again, because the values of the fields come from the input. That the file lands inside the output
-///     folder is then decided by the identity of the folders, not by text (<see cref="CheckInside"/>): the parent
-///     folder of the file, and of the target of a link at the file's place, must be the output folder itself.
-///     Immutable and thread-safe.
+///     is checked again, because the values of the fields come from the input. The output folder and the pattern are
+///     both named by the host, whose file access the tool trusts, so no check of where the file lands is made beyond the
+///     shape of the name. Immutable and thread-safe.
 /// </remarks>
 internal sealed class OutputName
 {
@@ -156,29 +155,6 @@ internal sealed class OutputName
 
         CheckFileName(name, Pattern, name);
         return name;
-    }
-
-    /// <summary>
-    ///     Checks that a file of the plan would be written inside the output folder, by the identity of the folders.
-    /// </summary>
-    /// <param name="folder">The output folder, which must exist.</param>
-    /// <param name="file">The path of the file: the output folder joined with the checked name.</param>
-    /// <exception cref="ArgumentException">
-    ///     Thrown when the parent folder of the file, or of the target of the link that is at the file's place, is not the
-    ///     output folder by the identity of the folders: a name that the file system reads as another place, or a link
-    ///     that leads out of the folder.
-    /// </exception>
-    /// <remarks>
-    ///     The decision is made by <see cref="PathHelpers.IsFileInFolder"/> on the file system and compares no path text.
-    /// </remarks>
-    public static void CheckInside(string folder, string file)
-    {
-        if (!PathHelpers.IsFileInFolder(folder, file))
-        {
-            throw new ArgumentException(
-                $"{OptionName} gives the file '{file}', which would be written outside the output folder '{folder}': " +
-                "it is a link that leads out of the folder or a name that the file system reads as another place");
-        }
     }
 
     /// <summary>

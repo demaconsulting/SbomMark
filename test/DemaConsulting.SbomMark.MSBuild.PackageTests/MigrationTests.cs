@@ -291,9 +291,8 @@ public class MigrationTests
 
     /// <summary>
     ///     Proves that <c>SbomMarkOutputName</c> names the sidecar files (the tool fills the fields), that the sidecars are
-    ///     still byte copies of the embedded SBOMs, that a changed pattern regenerates the SBOMs under the new names
-    ///     although the sidecar files are not predicted as outputs, and that a name that is a path fails the build with the
-    ///     message of the tool (decision D79).
+    ///     still byte copies of the embedded SBOMs, that a changed pattern regenerates the SBOMs under the new names, and
+    ///     that a name that is a path fails the build with the message of the tool (decision D79).
     /// </summary>
     [Fact]
     public void SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles()
@@ -319,5 +318,34 @@ public class MigrationTests
         var refused = workspace.Pack("SampleLib.csproj", $"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName=sub/{subject}.{format}");
         Assert.NotEqual(0, refused.ExitCode);
         Assert.Contains("has a path separator", refused.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the sidecar files that <c>SbomMarkOutputName</c> names are outputs of the incremental build although
+    ///     only the tool knows their names: a pack with nothing changed is skipped, and a sidecar file that was deleted is
+    ///     written again by the next pack (decision D79).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt()
+    {
+        // Arrange: pack once with a pattern, and pack again with nothing changed
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var sidecars = workspace.PathOf("sidecars");
+        string[] arguments = [$"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName={subject}_{version}.{format}", "-p:SbomMarkTimestamp=2026-01-02T03:04:05Z", "-v:n"];
+        workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+        var cyclonedx = Path.Join(sidecars, "SampleLib_1.0.0.cdx.json");
+        var spdx = Path.Join(sidecars, "SampleLib_1.0.0.spdx.json");
+        var unchanged = workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+        var bytes = File.ReadAllBytes(cyclonedx);
+
+        // Act: delete one sidecar file and pack again
+        File.Delete(cyclonedx);
+        var deleted = workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+
+        // Assert: the unchanged pack was skipped, and the deleted file is back, as it was, next to the other one
+        Assert.Contains("Skipping target \"SbomMarkGenerate\"", unchanged.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Skipping target \"SbomMarkGenerate\"", deleted.Output, StringComparison.Ordinal);
+        Assert.Equal(bytes, File.ReadAllBytes(cyclonedx));
+        Assert.True(File.Exists(spdx));
     }
 }

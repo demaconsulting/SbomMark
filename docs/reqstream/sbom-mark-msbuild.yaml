@@ -551,16 +551,20 @@ sections:
       - id: SbomMarkMsbuild-System-OutputName
         title: >-
           SbomMarkMsbuild shall let the SbomMarkOutputName property choose the file names of the SBOM files in the
-          SbomMarkSidecarDirectory folder, and fail the build for a name that is not a file name.
+          SbomMarkSidecarDirectory folder, write a deleted sidecar file again with the next pack, and fail the build for
+          a name that is not a file name.
         tags: [system]
         justification: |
           A release pipeline needs the sidecar files under its own names, such as the subject, the version and the
           runtime identifier, without a step that renames them (decision D79). The tool computes and checks the names,
-          so the build fails with the message of the tool for a name with a path or with `..`.
+          so the build fails with the message of the tool for a name with a path or with the name `..`, and the files
+          that the tool reported are the outputs of the incremental build, so that a deleted one is not left missing.
         children:
           - SbomMarkMsbuild-SbomMarkTask-OutputName
+          - SbomMarkMsbuild-SbomMarkTask-WrittenFiles
         tests:
           - SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles
+          - SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt
 
       - id: SbomMarkMsbuild-System-ConformanceOutput
         title: >-

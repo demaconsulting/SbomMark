@@ -308,10 +308,11 @@ The summary lists every decision, D1 to D76, in order, each with the status that
 - **D79** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #92): `generate` takes
   `--output-name <pattern>` for the file names of the SBOMs it writes, with the fields `{subject}`, `{version}`, `{rid}`
   and `{format}` (`cdx.json` or `spdx.json`); a literal name works, with two formats it needs `{format}`. The name must
-  be a file name, checked by its structure: not empty, not rooted, no `/` or `\`, not exactly `.` or `..`, no character
-  that a file name cannot hold (`a..b.json` is fine); that the file lands inside the output folder is decided by the
-  identity of the folders on the file system, a link that leads out is refused, and no path text is compared. The
-  MSBuild property `SbomMarkOutputName` passes it for the sidecar files (refines D19).
+  be a file name, checked by its shape: not empty, not rooted, no `/` or `\`, not exactly `.` or `..`, no character
+  that a file name cannot hold (`a..b.json` is fine); nothing else is checked, because the host names both the output
+  folder and the pattern, and the tool trusts the paths that its host names. The MSBuild property `SbomMarkOutputName`
+  passes it for the sidecar files and tracks the files that the tool wrote as outputs of the incremental build
+  (refines D19).
 - **D80** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #94): `generate` prints one summary
   line for each conformance profile instead of every finding; `--verbose` prints the findings,
   `--conformance-report <file>` writes the machine-readable JSON report `sbommark-conformance-report/1` (schema in the
@@ -3874,26 +3875,45 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   3. **The name is a file name, checked by its structure.** The pattern is checked before any work, with each field
      standing for a harmless text, and the expansion is checked again before anything is embedded or written, because
      the subject comes from the input. A name is rejected when it is empty or blank, rooted, contains `/` or `\` (on
-     every platform, so a script that works on Windows works on Linux), contains `..` anywhere (so `a..b.json` is
-     rejected too: the rule is the simple one that the owner asked for instead of a rule about where `..` means a
-     directory), contains a character that a file name cannot hold (the invalid characters of the platform and NUL), or
-     is the name `.`. The values of the fields get `_` for those characters first, so a subject `a/b` gives `a_b`, and a
-     subject `../../x` gives `.._.._x`, which is then rejected for its `..`. The written path is the name joined to the
-     output folder; **no check compares the text of the output folder or of the written path**, the check is of the name
-     alone, and a name that passes is one file inside the output folder.
-  4. **MSBuild.** The property `SbomMarkOutputName` (empty by default, so the tool's names apply) is written to the
+     every platform, so a script that works on Windows works on Linux), contains a character that a file name cannot
+     hold (the invalid characters of the platform and NUL), or is **exactly** `.` or `..`, the names of the folder
+     itself and of its parent. Only those two names and the separators are refused: a name that merely contains dots,
+     such as `a..b.json`, `..a` or `{subject}..{format}`, is a file name and is accepted. The values of the fields get
+     `_` for those characters first, so a subject `a/b` gives `a_b`, and a subject `../../x` gives `.._.._x`, which is
+     accepted inside a larger name; a subject `..` with the pattern `{subject}` expands to exactly `..` and is rejected.
+     The written path is the name joined to the output folder, as for the default names; **no check compares the text of
+     the output folder or of the written path, and none follows links or probes the file system**.
+  4. **Host trust.** The `--output` folder and the pattern (the MSBuild property `SbomMarkOutputName`, or the command
+     line of the script) are both named by the host that runs the tool, and the owner's file-access contract trusts the
+     paths that the host names. The name check is therefore only about the shape of the name, so that a subject that
+     comes from the input cannot add a separator to it. Whether the folder holds a link that leads elsewhere is not the
+     tool's concern for a file that the host asked for by name, so the tool neither checks that the file lands inside
+     the folder nor refuses a link at its place, and it creates no probe file. The first draft did probe the folder (a
+     marker file compared the folder that holds the file with the output folder by identity); it is removed, because it
+     guarded against a threat that the contract excludes and it was not atomic with the write. Reading untrusted package
+     data through FileScope is unchanged (D12), and the adoption of FileScope for the files that the tool writes is the
+     subject of issue #89, not of this decision.
+  5. **MSBuild.** The property `SbomMarkOutputName` (empty by default, so the tool's names apply) is written to the
      settings file as `--output-name` and applies to the sidecar files of the package, installer and native-output
      hooks, and to the payload SBOMs of the installer. It has no meaning without a sidecar folder and is not passed then
-     (the tool writes no file). The tool computes the names, so the MSBuild targets no longer predict the sidecar files
-     as outputs of the incremental build when the property is set; the existing outputs remain (the stamp, the report
-     and the notices), and the two installer targets, which had none, get a stamp file of their own in the work folder
-     (an empty list of outputs would make MSBuild skip the target). A change of the pattern changes the settings file
-     and regenerates the files; a deleted sidecar file is written again by the next pack, which rewrites the package,
-     the input of the target.
+     (the tool writes no file). The tool computes the names, and computing them in MSBuild as well would duplicate the
+     logic, so the targets do not predict the sidecar files as outputs of the incremental build when the property is
+     set. They track them instead: `SbomMarkTask` returns the files of the `Wrote {path}` lines of the tool as its
+     output `WrittenFiles`, the target writes them to a list file in its work folder (`written.txt`; `payload.txt` and
+     `installer.txt` for the two installer targets), and the prepare target reads the list back as outputs of the next
+     build. The list file is an output too. The existing outputs remain (the stamp, the report and the notices), and the
+     two installer targets, which had none, also get a stamp file of their own in the work folder (an empty list of
+     outputs would make MSBuild skip the target). A change of the pattern changes the settings file and regenerates the
+     files, and a deleted sidecar file regenerates the SBOMs with the next pack (the files of the list are missing
+     outputs, and an entry that cannot be made into a path stays missing and only makes the target run, which is the
+     safe direction).
 - **Alternatives considered**: a fixed set of templates (rejected: the fields are the whole need); escaping a brace
-  (rejected: no use); accepting `a..b.json` (rejected by the owner's rule); computing the names in MSBuild as well
-  (rejected: it would duplicate the logic and drift from the tool); silently ignoring the option with `--embed` and
-  no `--output` (rejected: an option that does not apply must not be ignored silently).
+  (rejected: no use); rejecting every name that contains `..` (rejected: `a..b.json` is a file name, and only the
+  exact names `.` and `..` mean a folder); checking by the identity of the folders that the file lands inside the output
+  folder (rejected by the owner: the host names the folder and the pattern, see item 4); disabling the incremental skip
+  when a pattern is set (rejected: it would embed into the package again on every build); computing the names in
+  MSBuild as well (rejected: it would duplicate the logic and drift from the tool); silently ignoring the option with
+  `--embed` and no `--output` (rejected: an option that does not apply must not be ignored silently).
 - **Consequences**: A script writes `--output-name "{subject}-{version}-{rid}.{format}"` and needs no rename step. The
   default names are unchanged, so every existing command line and project is unchanged. A value that only differs in
   a separator is not distinguished from one with `_` (two subjects `a/b` and `a_b` name one file), as for the default

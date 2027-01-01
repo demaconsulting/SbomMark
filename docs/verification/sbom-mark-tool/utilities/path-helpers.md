@@ -27,8 +27,6 @@ N/A - standard test environment.
   `ArgumentNullException` for a null path, and throws `ArgumentException` for an empty or blank path.
 - A relative path with double-dot segments that stay inside the base folder is accepted; only a path that
   resolves outside the base is rejected.
-- `IsFileInFolder` says yes for a file of the folder and no for a file elsewhere, decided on the file system by a
-  marker file and never by path text, follows a link at the place of the file, and leaves no file behind.
 
 #### Test Scenarios
 
@@ -122,12 +120,3 @@ scenario is tested by `PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumen
 **PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_Accepted**: `sub/../file.txt` combined with a base
 folder resolves to the base folder joined with `file.txt`. This scenario is tested by
 `PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_Accepted`.
-
-**PathHelpers_IsFileInFolder_FileOfFolderOrElsewhere_DecidedByIdentity**: A file of the folder (`a..b.json`) is in it;
-a file of a sibling folder, a name that climbs out with `..` and the folder itself (`.`) are not; the folder holds no
-marker file afterwards. This scenario is tested by the test of the same name.
-
-**PathHelpers_IsFileInFolder_Links_FollowedToTheirTargets**: A symbolic link to a file of the folder is in it, a link
-to a file of another folder is not, a file below a link to the folder is in the folder, and the folder may itself be
-the link. The test is skipped where the platform or its privileges do not allow a symbolic link. This scenario is
-tested by the test of the same name.

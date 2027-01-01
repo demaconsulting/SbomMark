@@ -186,17 +186,10 @@ made into a file name first (`_` for each separator of either platform and each 
 `Path.GetInvalidFileNameChars()` and NUL). The structural check of a name, applied to the pattern and to its expansions,
 is in this order: empty or blank; rooted (`Path.IsPathRooted`); `/` or `\`; a character that a file name cannot hold;
 exactly `.` or `..` (a name with dots in it, such as `a..b.json`, is a file name). The structural check looks at the
-name only. That the file lands inside the output folder is not decided by text: after the expansion `PlanFiles` creates
-the output folder (it is created before the first write anyway) and `OutputName.CheckInside` asks
-`PathHelpers.IsFileInFolder` for each file, which finds the folder that holds the file as the file system reads it (the
-parent of the full path of the file, after the trailing separator that Windows puts for a name of dots is removed, or
-the parent of the final target of a link at that place, `FileInfo.ResolveLinkTarget(true)`) and decides by **identity**:
-it creates a uniquely named marker file in the output folder (`FileOptions.DeleteOnClose`) and the folder is the holder
-when that name exists in the holder, so a link, a junction, a short name or a case variant of the folder is the folder
-and any other folder is not. A link that cannot be resolved (a cycle) is refused. No text of a path is compared
-(`PathIdentity` of the core library is internal and the tool uses only the public API, decision D46 is followed by the
-same principle). The error is an `ArgumentException`, exit code 1, and nothing is written. The path that is written is
-`Path.Join(outputFolder, name)`. The default names are not checked and not changed.
+name only. No other check is made (no link check and no check of where the file lands): the host names both the output
+folder and the pattern, and the tool trusts the paths that its host names (decision D79). The error of a name that fails
+the structural check is an `ArgumentException`, exit code 1, and nothing is written. The path that is written is
+`Path.Join(outputFolder, name)`, as it is for the default names, which are not checked and not changed.
 
 For an MSI the command first makes the administrative image with the helper `MsiImage` (in `MsiImage.cs`): on Windows it
 runs `msiexec /a "{msi}" /qn /norestart TARGETDIR="{temporary folder}"`, which extracts the files of the product

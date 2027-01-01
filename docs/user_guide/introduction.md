@@ -261,11 +261,8 @@ structure, before anything is written, and rejected when it is empty or blank, r
 platform), is exactly `.` or `..`, or has a character that a file name cannot hold. A name with dots in it, such as
 `a..b.json`, is a file name. The values of the fields are made into file names first, with `_` for those characters, so
 a package id `a/b` gives `a_b` and an id `../x` gives `.._x`; a name that is exactly `..` after the expansion is
-rejected. Whether the file lands inside the `--output` folder is decided by the identity of the folders on the file
-system, never by comparing path text: the folder that holds the file, and the folder of the target of a link that is
-already at the file's place, must be the `--output` folder itself (the folder may itself be a link). A link in the
-output folder that leads out of it is refused with an error and the file that it leads to is not written; the check
-creates and deletes a small marker file in the `--output` folder to find out. The report and the notices files are
+rejected. Nothing else about the name is checked: the host names both the `--output` folder and the name, and the tool
+trusts the paths that its host names (decision D79). The report and the notices files are
 named with `--report-file` and `--notices-file`, and `extract` keeps naming its files after the package. The MSBuild
 property `SbomMarkOutputName` does the same for the sidecar files (see *Properties*).
 
@@ -1572,11 +1569,10 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkOutputName` (default: none, so the files are named after the package): the pattern of the file names in
   `SbomMarkSidecarDirectory`, for example `{subject}-{version}-{rid}.{format}`, with the fields and the rules of
   `sbommark generate --output-name` (see *File Names of the SBOMs*); `{rid}` is the `RuntimeIdentifier` of the project.
-  The tool chooses the names, so the incremental build does not list the sidecar files as outputs of the pack: a change
-  of the pattern regenerates the files, but a sidecar file that you delete is written again only when another input of
-  the pack changed. The
-  property does nothing without a sidecar folder. A name that is not a file name (a path, or with `..`) fails the pack
-  with the message of the tool
+  The tool chooses the names, so the build keeps the list of the files that the tool wrote (`written.txt` in the
+  `obj/sbommark/` folder of the project) as the outputs of the pack: a change of the pattern regenerates the files, and
+  so does a sidecar file that you delete. The property does nothing without a sidecar folder. A name that is not a file
+  name (a path, or exactly `.` or `..`) fails the pack with the message of the tool
 - `SbomMarkEmbedNotices` (default: `false`): also embed `_manifest/notices/THIRD-PARTY-NOTICES.md`
 - `SbomMarkReportFile`, `SbomMarkNoticesFile` (default: none): write the dependency report and the notices to these
   files
@@ -1992,7 +1988,8 @@ builds, written after the MSI is bound from its administrative image (see *SBOMs
 - `SbomMarkOutputName` (default: none, so the SBOMs are named after the installer): the file name pattern of the
   sidecar SBOMs next to the MSI and of the payload SBOMs (see *File Names of the SBOMs*); `{subject}` and `{version}`
   are `SbomMarkMsiName` and `SbomMarkMsiVersion`, and `{rid}` is `SbomMarkMsiAssetsRuntimeIdentifier`. With a pattern
-  the files are not predicted as outputs: a stamp file in the intermediate folder stands in for them
+  the files are not predicted as outputs: a stamp file and the list of the files that the tool wrote, both in the
+  intermediate folder, stand in for them, so that a deleted SBOM file is written again
 - `SbomMarkMsiAssetsFile` (default: none): the `project.assets.json` of the project that the payload was published from,
   relative to the WiX project, for example `..\App\obj\project.assets.json`. Its restore graph adds the licenses,
   suppliers, scopes and dependencies of the packages to the SBOMs of the installer (see *The Restore Graph of a Folder
@@ -2050,8 +2047,9 @@ the files that the build wrote are the subject, attributed by the name of the pr
   name inside the output folder is the error `SBM5014`. An installer project harvests the SBOMs from this folder
 - `SbomMarkOutputName` (default: none): the file name pattern of the SBOMs in the sidecar folder, as for the pack hook
   (`{subject}` is `SbomMarkSubjectName`, `{version}` is `SbomMarkSubjectVersion`; a C++ project has no runtime
-  identifier, so `{rid}` is an error there). With a pattern the files are not predicted as outputs, and the hook runs
-  when an input or the settings changed
+  identifier, so `{rid}` is an error there). With a pattern the files are not predicted as outputs: the list of the
+  files that the tool wrote stands in for them, so the hook runs when an input or the settings changed, or when one of
+  those files is missing
 - `SbomMarkRecordBuildTools` (default: `false`): records the MSBuild version and the toolset of the build (the
   `VCToolsVersion`, else the `PlatformToolset`, of a C++ project) as build-time components of the subject, from the
   properties of the build, without typing a version. A property that the build does not define records nothing

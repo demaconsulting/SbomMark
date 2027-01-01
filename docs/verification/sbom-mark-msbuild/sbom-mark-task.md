@@ -153,6 +153,11 @@ fixed order, with the formats as `all` and the supplier without its prefix. This
 value gives no option (decision D79). The all-settings scenario above also has it, right after `--format`. This scenario
 is tested by `SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption`.
 
+**SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles**: Two `Wrote {path}` lines of the tool (a path with a
+space) give the two files in `WrittenFiles`, in that order; a `Wrote` line without a path and another line give nothing,
+and no error is logged (decision D79). This scenario is tested by
+`SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles`.
+
 **SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport**: `ConformanceVerbose` `TRUE`
 maps to `--verbose`, `ConformanceFailOn` to `--conformance-fail-on` and `ConformanceReportFile` to
 `--conformance-report`, trimmed, right after `--conformance`; an unset property, `ConformanceVerbose` `false` and a

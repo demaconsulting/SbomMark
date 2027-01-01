@@ -237,22 +237,6 @@ tested by the test of the same name.
 `{subject}..{format}` and `.hidden` are file names: each is written as one file of the output folder, the only entry.
 This scenario is tested by the test of the same name.
 
-**GenerateCommand_Run_OutputNameReadAsAnotherPlace_RejectedByIdentity**: On Windows the name `...` is read by the file
-system as the output folder itself; the identity check rejects it (`would be written outside the output folder`) and
-the output folder stays empty (skipped elsewhere, where `...` is an ordinary name). This scenario is tested by the test
-of the same name.
-
-**GenerateCommand_Run_OutputNameOverLink_RefusedOutsideFollowedInside**: With a symbolic link `out.json` in the output
-folder that leads to a file in another folder, `--output-name out.json` throws an `ArgumentException`
-(`would be written outside the output folder`) and the file that it leads to keeps its content; with a link `in.json`
-that leads to a file of the output folder itself, `--output-name in.json` writes through it. The test is skipped where
-the platform or its privileges do not allow a symbolic link, and fails in continuous integration. This scenario is
-tested by the test of the same name.
-
-**GenerateCommand_Run_OutputFolderIsLink_WritesIntoTheLinkedFolder**: An `--output` folder that is a symbolic link to
-another folder is the folder: `a..b.json` is written into the folder that the link leads to (skipped like the test
-above). This scenario is tested by the test of the same name.
-
 **GenerateCommand_Run_OutputNameDrivePath_ThrowsArgumentException**: `C:\x.json` is rejected on every platform: it is
 rooted on Windows and has a separator everywhere. This scenario is tested by the test of the same name.
 

@@ -362,13 +362,10 @@ internal static class GenerateCommand
     ///     the format. The pattern expands the name and the version of the subject (the options for a folder or an MSI,
     ///     the document for a package), the runtime identifier of the first <c>--assets</c> value that has one and the
     ///     extension. The path is the name joined to the output folder; the name is a file name by the structural check of
-    ///     <see cref="OutputName"/>, and the file is inside the folder by the identity check of
-    ///     <see cref="OutputName.CheckInside"/> (a pattern creates the folder for it).
+    ///     <see cref="OutputName"/>, and nothing else is checked: the host names the folder and the pattern (decision
+    ///     D79).
     /// </remarks>
-    /// <exception cref="ArgumentException">
-    ///     Thrown when the pattern expands to something that is not a file name, or a file would be written outside the
-    ///     output folder.
-    /// </exception>
+    /// <exception cref="ArgumentException">Thrown when the pattern expands to something that is not a file name.</exception>
     private static List<(SbomFormat Format, string Path)> PlanFiles(
         SbomGenerationOptions options,
         string? inputFile,
@@ -393,7 +390,7 @@ internal static class GenerateCommand
         var baseName = inputFile != null
             ? Path.GetFileNameWithoutExtension(inputFile)
             : FileNameOf(name + "." + version);
-        List<(SbomFormat Format, string Path)> files =
+        return
         [
             .. formats.Select(format => (format, Path.Join(
                 outputFolder,
@@ -401,30 +398,6 @@ internal static class GenerateCommand
                     ? outputName.Expand(name ?? string.Empty, version, RuntimeOf(options.Assets), format)
                     : baseName + "." + OutputName.Extension(format))))
         ];
-
-        // The folder is created now (it is created before the first write anyway), so that every file is checked against
-        // it before anything is embedded or written
-        if (outputName != null && files.Count > 0)
-        {
-            Directory.CreateDirectory(outputFolder);
-            CheckInsideFolder(outputFolder, files);
-        }
-
-        return files;
-    }
-
-    /// <summary>
-    ///     Checks by the identity of the folders that each planned file is written into the output folder.
-    /// </summary>
-    /// <param name="outputFolder">The output folder, which must exist.</param>
-    /// <param name="files">The planned files.</param>
-    /// <exception cref="ArgumentException">Thrown when a file would be written outside the folder.</exception>
-    private static void CheckInsideFolder(string outputFolder, List<(SbomFormat Format, string Path)> files)
-    {
-        foreach (var (_, path) in files)
-        {
-            OutputName.CheckInside(outputFolder, path);
-        }
     }
 
     /// <summary>
