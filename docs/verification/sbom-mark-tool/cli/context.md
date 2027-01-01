@@ -273,6 +273,13 @@ by the test of the same name.
 `--output-name` at the end of the line is an argument error that says `requires a value`; and `extract` with it is
 `Unsupported argument '--output-name'` (decision D79). This scenario is tested by the test of the same name.
 
+**Context_Create_GenerateConformanceOutput_ParsesOptionsOfGenerateOnly**: `generate` with `--verbose`,
+`--conformance-report r.json` and `--conformance-fail-on warning` keeps the flag and the two values; without them the
+flag is not set and the values are null; `--conformance-report` at the end of the line is an argument error that says
+`requires a value`; `check` with `--verbose` is `Unsupported argument '--verbose'`, and `report` with
+`--conformance-fail-on` is `Unsupported argument '--conformance-fail-on'` (decision D80). This scenario is tested by the
+test of the same name.
+
 **Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption**: `generate` with two `--conclude-license` values
 around `--format spdx` keeps both values exactly as given (they hold `&` and `=` as separators and `%3B`-style escapes)
 in the order of the options and keeps the other option; `check` rejects the option, and the option without a value is an

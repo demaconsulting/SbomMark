@@ -48,6 +48,12 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- Test Tool Dependencies: NJsonSchema (MIT) validates the conformance report that generate writes against its embedded
+       JSON Schema (test only, never shipped) -->
+  <ItemGroup>
+    <PackageReference Include="NJsonSchema" Version="11.6.2" />
+  </ItemGroup>
+
   <!-- Code Analysis Dependencies -->
   <ItemGroup>
     <!-- Analyzer packages use child-element form to configure both PrivateAssets and IncludeAssets:

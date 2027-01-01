@@ -50,6 +50,8 @@ SbomMark provides:
 - 📋 **Conformance and Reviewed Licenses**: Checks shipped components against NTIA, CISA and BSI; records reviewed
   licenses; reports the gaps that only the SBOM of a dependency package causes as their own warnings
   (`SbomMarkUpstreamConformance`) and labels the components that only that SBOM lists
+- 🧮 **Conformance Summary and JSON Report**: `generate` prints one summary line per profile, writes a JSON report and
+  fails the run only on request
 - 📊 **Report and Notices**: Writes the dependency report and third-party notices
 - 💡 **Built-in Help**: Help cards with examples, search and JSON output for AI agents
 - 📖 **API Reference Included**: The core library package ships a Markdown API reference

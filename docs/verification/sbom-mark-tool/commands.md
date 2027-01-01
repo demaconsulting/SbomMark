@@ -30,6 +30,9 @@ collection.
 - `generate` names the SBOM files with `--output-name` (literal text and the fields `{subject}`, `{version}`, `{rid}`
   and `{format}`), and rejects with an error, before anything is written, a name that is not one file name or that names
   one file for two formats.
+- The Commands subsystem prints one conformance summary line for each profile and the findings only with `--verbose`,
+  writes the JSON report of `--conformance-report`, and fails with SBM7311 only when `--conformance-fail-on` asks for
+  it; a default run with findings exits with 0, and an error finding exits with 1 as before (decision D80).
 - A detector selection that cannot apply to a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
@@ -170,6 +173,15 @@ file; with `../{subject}.{format}`, which exits with 1 and prints `has a path se
 formats, which exits with 1 and prints `--output-name without {format} names one file`. The two rejected calls create no
 output folder. This scenario is tested by `CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames`
 (decision D79).
+
+**CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged**: `generate` is run through
+`Program.Main` on the fixture package with `--conformance-report reports/conformance.json`, which exits with 0, prints
+`Conformance bsi-tr-03183-2: ` and no `warning SBM72` line, writes nothing to standard error and creates the report and
+its folder; with `--verbose`, which exits with 0 and prints `warning SBM72` lines; with `--conformance-fail-on warning`,
+which exits with 1 and prints `error SBM7311: Conformance failed:` on standard error; and, for a package whose embedded
+upstream SBOM lacks a supplier, with `--conformance ntia-2021 --upstream-conformance error`, which exits with 1 and
+prints `error SBM7309:`. This scenario is tested by
+`CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged` (decision D80).
 
 **CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails**: `generate --detector project-assets`
 writes SBOMs whose dependencies record `sbommark:detector`, and `--detector vendor-list` exits with 1, prints SBM3024

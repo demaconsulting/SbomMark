@@ -153,6 +153,12 @@ fixed order, with the formats as `all` and the supplier without its prefix. This
 value gives no option (decision D79). The all-settings scenario above also has it, right after `--format`. This scenario
 is tested by `SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption`.
 
+**SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport**: `ConformanceVerbose` `TRUE`
+maps to `--verbose`, `ConformanceFailOn` to `--conformance-fail-on` and `ConformanceReportFile` to
+`--conformance-report`, trimmed, right after `--conformance`; an unset property, `ConformanceVerbose` `false` and a
+blank value give no argument; and each property changes the content of the settings file (decision D80). This scenario
+is tested by `SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport`.
+
 **SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag**: The trust option of the package folders
 maps to `--trust-assets-package-folders`; the package folders and the assembly name of the all-settings scenario map to
 `--package-folder` (each folder once) and `--assembly-name`. This scenario is tested by

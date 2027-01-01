@@ -377,6 +377,18 @@ dependency of the consumer's package (decision D62).
   warning with its `SBM7xxx` code, which does not fail the build unless the project promotes the code with
   `WarningsAsErrors` or `-warnaserror` (`TreatWarningsAsErrors` does not promote conformance findings, decision D49;
   `sbommark check --fail-on` is the gate of a pipeline). An unknown profile name fails the pack with SBM7306.
+- `SbomMarkConformanceVerbose` (decision D80): `true`; passed to the tool as `--verbose`, so that the build keeps one
+  warning for each finding (without it the tool prints only a summary line for each profile). The default differs from
+  the tool's on purpose: `NoWarn`, `WarningsAsErrors` and the analyzer configuration of a project name the code of a
+  finding, and a quiet default would change those builds silently. `false` is the quiet build.
+- `SbomMarkConformanceFailOn` (decision D80): empty (the tool's `none`, and nothing is passed); `warning` or `error` is
+  passed as `--conformance-fail-on`, and a finding at or above the severity fails the pack with the error `SBM7311`
+  after the report is written (the package is then deleted like after any failed run, decision D51). The upstream
+  warnings `SBM7308` do not count.
+- `SbomMarkConformanceReportFile` (decision D80): none; the JSON conformance report. The targets resolve the path
+  against the project folder (`NormalizePath`, with no other decision on its text), pass it as `--conformance-report`,
+  and list it as an output of the pack, packages.config and installer targets, so that a deleted report regenerates the
+  SBOMs. The installer targets share one settings file, so the run for the installer writes the last report.
 - `SbomMarkConformanceIncludeExcluded` (decision D54): `false`; the component rules of the profiles skip the components
   that do not ship (the build-only packages that the SBOM records as `scope: excluded`) and one information `SBM7307`
   (a build message, not a warning) gives their count; `true` evaluates every listed component, as a strict reading of

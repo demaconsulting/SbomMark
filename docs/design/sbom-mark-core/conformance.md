@@ -13,10 +13,11 @@ requirement behind a finding.
 The subsystem is used in two places: the `check` command and `SbomDocument.Check`, which evaluate any documents the
 caller supplies, and the end of the generation pipeline, which evaluates the profiles named in the generation options
 and reports the findings as build warnings. Both use the same rules [D22]. `SbomDocument.Check` and the `check` command
-are implemented (PR 8). The generation-time call, `RuleEngine.EvaluateForGeneration`, is made by
-`SbomGenerator.Generate` after the model is complete, and its warnings are part of the diagnostics of the generation
-result, which the `generate` command prints. The MSBuild extension surfaces those diagnostics as build warnings, one per
-failed rule, and its `SbomMarkConformance` property chooses the profiles (requirement
+are implemented (PR 8). The generation-time call, `RuleEngine.EvaluateForGenerationDetailed` (which evaluates like
+`EvaluateForGeneration` and groups the findings by profile), is made by `SbomGenerator.Generate` after the model is
+complete, and its warnings are part of the diagnostics of the generation result, which the `generate` command summarizes
+for each profile (or prints with `--verbose`, decision D80). The MSBuild extension surfaces those diagnostics as build
+warnings, one per failed rule, and its `SbomMarkConformance` property chooses the profiles (requirement
 `SbomMarkMsbuild-System-ConformanceDiagnostics`).
 
 The subsystem holds these units: `RuleEngine`, the three profiles (`NtiaProfile`, `CisaProfile` and `BsiProfile`) and
@@ -41,14 +42,16 @@ code of the library that references SharpYaml (decision D71).
 
 **Generation-time conformance**: The call that the generation pipeline makes.
 
-- *Type*: In-process internal .NET call (`RuleEngine.EvaluateForGeneration`).
+- *Type*: In-process internal .NET call (`RuleEngine.EvaluateForGenerationDetailed`).
 - *Role*: Provider.
 - *Contract*: Evaluates the profiles of `SbomGenerationOptions.ConformanceProfiles` (default `bsi-tr-03183-2`; the
   MSBuild property `SbomMarkConformance` takes a `;`-separated list or `none`) over the model and returns the aggregated
-  findings, which are warnings, and the SBM7307 information. `SbomGenerationOptions.ConformanceIncludeExcluded` (MSBuild
-  property `SbomMarkConformanceIncludeExcluded`, default false) also evaluates the components that do not ship.
-  `SbomGenerationOptions.UpstreamConformance` (MSBuild property `SbomMarkUpstreamConformance`, default `warn`) decides
-  what the findings do that only the SBOM of a dependency package causes (see *Upstream findings*).
+  findings, which are warnings, and the SBM7307 information, grouped by profile (decision D80: the findings of each
+  profile, and the notes that belong to no profile, which the generation result returns as `Conformance`).
+  `SbomGenerationOptions.ConformanceIncludeExcluded` (MSBuild property `SbomMarkConformanceIncludeExcluded`, default
+  false) also evaluates the components that do not ship. `SbomGenerationOptions.UpstreamConformance` (MSBuild property
+  `SbomMarkUpstreamConformance`, default `warn`) decides what the findings do that only the SBOM of a dependency package
+  causes (see *Upstream findings*).
 - *Constraints*: See *Aggregation*.
 
 **Diagnostic codes**: Each rule reports a code from its profile's range. The Api subsystem's Diagnostic Catalog holds
@@ -61,6 +64,7 @@ the complete catalog.
 - SBM7307: information that the component rules skipped components that do not ship (see *Delivery scope*).
 - SBM7308 to SBM7310: the findings that only the SBOM of a dependency package causes, as a warning, an error, or one
   information (see *Upstream findings*).
+- SBM7311: the error of the opt-in conformance gate of `generate`, written by the tool (decision D80).
 
 ### Design
 
@@ -126,7 +130,8 @@ warning, and SBM7309 the error of the same finding. The license policy
 findings that a policy can forbid are *errors*: SBM7301 (denied license), SBM7302 (license not on the allow list) and
 SBM7303 (a license of NOASSERTION that the policy treats as an error). SBM7304 is the same finding as a warning, so the
 `noassertion` setting of the policy chooses between two codes. SBM7305 (the policy file) and SBM7306 (the profile name)
-are errors of the options that make the check impossible.
+are errors of the options that make the check impossible. SBM7311 is an error that no rule produces: the tool writes it
+when the opt-in gate of `generate --conformance-fail-on` fails (decision D80), so the library never returns it.
 
 #### Aggregation
 

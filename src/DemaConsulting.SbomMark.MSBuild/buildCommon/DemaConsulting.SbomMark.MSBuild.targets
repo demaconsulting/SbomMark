@@ -70,6 +70,11 @@
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
     <SbomMarkConformanceIncludeExcluded Condition="'$(SbomMarkConformanceIncludeExcluded)' == ''">false</SbomMarkConformanceIncludeExcluded>
     <SbomMarkUpstreamConformance Condition="'$(SbomMarkUpstreamConformance)' == ''">warn</SbomMarkUpstreamConformance>
+    <!-- The build keeps one warning for each conformance finding (decision D80), which NoWarn can suppress; the tool alone
+         prints only one summary line for each profile. SbomMarkConformanceVerbose=false is the quiet build. The report file
+         is resolved against the project folder and is passed as it is. -->
+    <SbomMarkConformanceVerbose Condition="'$(SbomMarkConformanceVerbose)' == ''">true</SbomMarkConformanceVerbose>
+    <_SbomMarkConformanceReportFile Condition="'$(SbomMarkConformanceReportFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkConformanceReportFile)'))</_SbomMarkConformanceReportFile>
     <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
     <SbomMarkProjectAssets Condition="'$(SbomMarkProjectAssets)' == ''">true</SbomMarkProjectAssets>
     <!-- A pack whose SbomMark task failed does not leave a package in the output folder, where a pipeline that ignores the
@@ -371,6 +376,9 @@
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            UpstreamConformance="$(SbomMarkUpstreamConformance)"
+                           ConformanceVerbose="$(SbomMarkConformanceVerbose)"
+                           ConformanceFailOn="$(SbomMarkConformanceFailOn)"
+                           ConformanceReportFile="$(_SbomMarkConformanceReportFile)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
                            VariableFile="$(_SbomMarkVariableFile)"
                            DecorationVariables="$(_SbomMarkDecorationVariables)"
@@ -411,6 +419,7 @@
       <_SbomMarkOutput Include="@(_SbomMarkPackage->'$(_SbomMarkSidecarDirectory)%(Filename).spdx.json')"
                        Condition="'$(_SbomMarkSidecarDirectory)' != '' and '$(_SbomMarkOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
       <_SbomMarkOutput Include="$(SbomMarkReportFile)" Condition="'$(SbomMarkReportFile)' != ''" />
+      <_SbomMarkOutput Include="$(_SbomMarkConformanceReportFile)" Condition="'$(_SbomMarkConformanceReportFile)' != ''" />
       <_SbomMarkOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />
     </ItemGroup>
   </Target>
@@ -588,6 +597,9 @@
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            UpstreamConformance="$(SbomMarkUpstreamConformance)"
+                           ConformanceVerbose="$(SbomMarkConformanceVerbose)"
+                           ConformanceFailOn="$(SbomMarkConformanceFailOn)"
+                           ConformanceReportFile="$(_SbomMarkConformanceReportFile)"
                            PackageFolders="$(SbomMarkMsiPackageFolders);$(NuGetPackageFolders);$(NuGetPackageRoot)"
                            TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
@@ -621,6 +633,8 @@
       <_SbomMarkMsiOutput Include="@(_SbomMarkMsi->'%(RootDir)%(Directory)%(Filename).spdx.json')"
                           Condition="'$(_SbomMarkMsiOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
       <_SbomMarkMsiOutput Include="$(_SbomMarkMsiInstallerStamp)" Condition="'$(_SbomMarkMsiOutputName)' != ''" />
+      <!-- The report of the installer run (the payload run of SbomMarkMsiInstallSboms writes the same file first) -->
+      <_SbomMarkMsiOutput Include="$(_SbomMarkConformanceReportFile)" Condition="'$(_SbomMarkConformanceReportFile)' != ''" />
     </ItemGroup>
   </Target>
 
@@ -824,6 +838,9 @@
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            UpstreamConformance="$(SbomMarkUpstreamConformance)"
+                           ConformanceVerbose="$(SbomMarkConformanceVerbose)"
+                           ConformanceFailOn="$(SbomMarkConformanceFailOn)"
+                           ConformanceReportFile="$(_SbomMarkConformanceReportFile)"
                            DecorationFile="$(_SbomMarkPcDecorationFile)"
                            VariableFile="$(_SbomMarkPcVariableFile)"
                            DecorationVariables="$(SbomMarkDecorationVariables)"
@@ -855,6 +872,7 @@
       <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcBaseName).spdx.json"
                          Condition="'$(_SbomMarkPcOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
       <_SbomMarkPcOutput Include="$(SbomMarkReportFile)" Condition="'$(SbomMarkReportFile)' != ''" />
+      <_SbomMarkPcOutput Include="$(_SbomMarkConformanceReportFile)" Condition="'$(_SbomMarkConformanceReportFile)' != ''" />
       <_SbomMarkPcOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />
     </ItemGroup>
   </Target>

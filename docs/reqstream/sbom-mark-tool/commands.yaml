@@ -169,6 +169,21 @@ sections:
             tests:
               - CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames
 
+          - id: SbomMarkTool-Commands-GenerateConformanceOutput
+            title: >-
+              The Commands subsystem shall let the generate command print one conformance summary line for each profile
+              and the findings only with --verbose, write the JSON report of --conformance-report, and fail with the
+              error SBM7311 only when --conformance-fail-on asks for it, with the exit code of a default run unchanged.
+            justification: |
+              A pipeline reads one line or a report instead of every finding, and opts in to a gate; an error finding
+              still fails the run as it did (decision D80).
+            children:
+              - SbomMarkTool-GenerateCommand-ConformanceSummary
+              - SbomMarkTool-GenerateCommand-ConformanceReport
+              - SbomMarkTool-GenerateCommand-ConformanceGate
+            tests:
+              - CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged
+
           - id: SbomMarkTool-Commands-GenerateMsi
             title: >-
               The Commands subsystem shall write the SBOMs of the MSI that the generate command names, and label the

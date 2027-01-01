@@ -91,6 +91,19 @@ sections:
               - SbomGenerator_Generate_SupplierDecorationOnUpstreamComponent_ResolvesTheFinding
               - SbomDocument_Check_UpstreamConformanceModes_ClassifyFromLoadedDocumentProperties
 
+          - id: SbomMarkCore-Conformance-ByProfile
+            title: >-
+              The Conformance subsystem shall keep the findings of each evaluated profile apart, in the order of the
+              profiles, attribute a finding about upstream-only components to the profile of the rule that failed,
+              keep the findings that belong to no profile (SBM7307 and SBM7310) as notes, and return the same
+              diagnostics in the same order as the flat evaluation.
+            justification: |
+              A caller that reports one line for each profile cannot derive the profile of a finding from its code,
+              because the upstream findings carry SBM7308 to SBM7310 whatever the rule (decision D80, see the Design
+              Decisions document).
+            children:
+              - SbomMarkCore-RuleEngine-ByProfile
+
           - id: SbomMarkCore-Conformance-EmbeddedContent
             title: >-
               The Conformance subsystem shall not ask content that was assembled into a file of another component and

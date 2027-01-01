@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using DemaConsulting.SbomMark.Tool.Cli;
@@ -124,6 +125,8 @@ internal static class GenerateCommand
         var documents = ParseDocumentOptions(context);
         var assets = ParseAssetsOptions(context);
         var outputName = ParseOutputName(context, formats, assets, embed);
+        var conformanceOutput = ParseConformanceOutput(context);
+
         // An MSI is described through its administrative image, which lives until the documents are written
         using var image = PrepareInstaller(context, ref folder, msi, out var evidence);
         var options = new SbomGenerationOptions
@@ -182,10 +185,15 @@ internal static class GenerateCommand
             return;
         }
 
-        foreach (var diagnostic in result.Diagnostics)
+        // The conformance warnings and information are summarized unless --verbose asks for each one; an error is always
+        // written, so that the exit code and the errors that a user sees do not depend on the option (decision D80)
+        var quieted = QuietedConformance(result, conformanceOutput);
+        foreach (var diagnostic in result.Diagnostics.Where(d => !quieted.Contains(d)))
         {
             context.WriteDiagnostic(diagnostic);
         }
+
+        WriteConformance(context, result, options, conformanceOutput);
 
         // The file names are decided before anything is embedded or written, so that a name that does not expand to a
         // file name leaves the package and the output folder as they were
@@ -210,6 +218,131 @@ internal static class GenerateCommand
             }
 
             context.WriteLine($"Wrote {path}");
+        }
+    }
+
+    /// <summary>
+    ///     The options of <c>generate</c> that control the conformance output.
+    /// </summary>
+    /// <param name="Verbose">Whether each conformance finding is written (<c>--verbose</c>).</param>
+    /// <param name="ReportFile">The file of <c>--conformance-report</c>, or null.</param>
+    /// <param name="FailOn">The severity of <c>--conformance-fail-on</c>.</param>
+    private sealed record ConformanceOutput(bool Verbose, string? ReportFile, ConformanceFailOn FailOn);
+
+    /// <summary>
+    ///     Reads <c>--verbose</c>, <c>--conformance-report</c> and <c>--conformance-fail-on</c> and checks them before any
+    ///     work is done.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <returns>The options.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the report file is blank, the gate is not <c>none</c>, <c>warning</c> or <c>error</c>, or a report or
+    ///     a gate is asked for while <c>--conformance none</c> evaluates no profile (the report would be an empty file
+    ///     and the gate could never fail, so the request is a mistake).
+    /// </exception>
+    private static ConformanceOutput ParseConformanceOutput(Context context)
+    {
+        var reportFile = context.GetOption("--conformance-report");
+        if (reportFile != null && string.IsNullOrWhiteSpace(reportFile))
+        {
+            throw new ArgumentException("--conformance-report requires a file name");
+        }
+
+        var failOn = context.GetOption("--conformance-fail-on")?.ToLowerInvariant() switch
+        {
+            null or "none" => ConformanceFailOn.None,
+            "warning" => ConformanceFailOn.Warning,
+            "error" => ConformanceFailOn.Error,
+            var other => throw new ArgumentException($"--conformance-fail-on must be none, warning or error, not '{other}'")
+        };
+
+        // With --conformance none nothing is evaluated: a report would list no profile and a gate could never fail
+        if (ParseConformance(context.GetOption("--conformance")).Length == 0)
+        {
+            if (reportFile != null)
+            {
+                throw new ArgumentException("--conformance-report requires a conformance profile, but --conformance none evaluates none");
+            }
+
+            if (failOn != ConformanceFailOn.None)
+            {
+                throw new ArgumentException("--conformance-fail-on requires a conformance profile, but --conformance none evaluates none");
+            }
+        }
+
+        return new ConformanceOutput(context.HasFlag("--verbose"), reportFile, failOn);
+    }
+
+    /// <summary>
+    ///     Finds the conformance diagnostics that the summary line replaces: the warnings and the information of every
+    ///     profile and the notes, unless <c>--verbose</c> is given. Errors are never quieted.
+    /// </summary>
+    /// <param name="result">The result of the generation.</param>
+    /// <param name="output">The conformance output options.</param>
+    /// <returns>The diagnostics (compared by reference) that are not written one by one.</returns>
+    private static HashSet<SbomDiagnostic> QuietedConformance(SbomGenerationResult result, ConformanceOutput output) =>
+        output.Verbose
+            ? []
+            : new HashSet<SbomDiagnostic>(
+                result.Conformance.Profiles.SelectMany(profile => profile.Findings)
+                    .Concat(result.Conformance.Notes)
+                    .Where(d => d.Severity != SbomSeverity.Error),
+                ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    ///     Writes the conformance summary line of each profile, the JSON report when it is asked for, and the error of the
+    ///     gate when it fails.
+    /// </summary>
+    /// <param name="context">The context that receives the output.</param>
+    /// <param name="result">The result of the generation.</param>
+    /// <param name="options">The generation options.</param>
+    /// <param name="output">The conformance output options.</param>
+    /// <remarks>
+    ///     The report is written before the gate decides, so that a failed gate leaves the report that explains it. The gate
+    ///     does not stop the command: the SBOMs are still written, as they are for any other error finding, and the exit code
+    ///     is 1. The path of the report is used as it is: no decision depends on its text.
+    /// </remarks>
+    /// <exception cref="IOException">Thrown when the report file cannot be written.</exception>
+    private static void WriteConformance(
+        Context context,
+        SbomGenerationResult result,
+        SbomGenerationOptions options,
+        ConformanceOutput output)
+    {
+        var hint = " Use --verbose or --conformance-report <file> for the findings.";
+        if (output.ReportFile != null)
+        {
+            hint = " See the report or use --verbose for the findings.";
+        }
+
+        if (output.Verbose)
+        {
+            hint = string.Empty;
+        }
+        foreach (var profile in result.Conformance.Profiles)
+        {
+            context.WriteLine(ConformanceReport.Line(profile, hint));
+        }
+
+        if (output.ReportFile != null)
+        {
+            PathHelpers.CreateParentDirectory(output.ReportFile);
+            File.WriteAllBytes(
+                output.ReportFile,
+                ConformanceReport.Build(result, options.ConformanceIncludeExcluded, options.UpstreamConformance, output.FailOn));
+            context.WriteLine($"Wrote {output.ReportFile}");
+        }
+
+        var failing = ConformanceReport.Failing(result.Conformance, output.FailOn);
+        if (failing > 0)
+        {
+            context.WriteCodedError(
+                "SBM7311",
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Conformance failed: {0} finding(s) at or above {1}.",
+                    failing,
+                    ConformanceReport.Name(output.FailOn)));
         }
     }
 

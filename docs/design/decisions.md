@@ -312,6 +312,14 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   that a file name cannot hold (`a..b.json` is fine); that the file lands inside the output folder is decided by the
   identity of the folders on the file system, a link that leads out is refused, and no path text is compared. The
   MSBuild property `SbomMarkOutputName` passes it for the sidecar files (refines D19).
+- **D80** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #94): `generate` prints one summary
+  line for each conformance profile instead of every finding; `--verbose` prints the findings,
+  `--conformance-report <file>` writes the machine-readable JSON report `sbommark-conformance-report/1` (schema in the
+  user guide and embedded in the tool), and `--conformance-fail-on none|warning|error` (default `none`) is the opt-in
+  gate that fails the run with `SBM7311`. The default exit code does not change, error findings (`SBM7309`) stay printed
+  and failing, and the MSBuild extension keeps one warning for each finding by passing `--verbose` unless
+  `SbomMarkConformanceVerbose` is `false`. The library result groups the findings by profile, additively (refines D22,
+  D69).
 
 ## Decisions
 
@@ -3881,6 +3889,69 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   a separator is not distinguished from one with `_` (two subjects `a/b` and `a_b` name one file), as for the default
   names of a folder.
 - **Not changed**: the library, the SBOMs, the report and notices names, and the names inside an embedded package.
+
+### D80. Conformance reporting: a summary line, a JSON report and an opt-in gate
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #94). It adds three options of
+  `generate`, three MSBuild properties, the diagnostic code SBM7311 and additive public API, and changes what `generate`
+  prints by default; the exit code of a run does not change.
+- **Context**: `generate` printed one warning for every failed rule of every profile (about six lines for the default
+  profile, many more with three), which buries the lines of the run that matter, and it offered a pipeline no way to
+  read the result except to parse those lines or to run `check` in a second step. Findings never changed the exit code
+  (only the error finding SBM7309 does, through `WriteDiagnostic`).
+- **Decision**:
+  1. **Quiet by default.** For each evaluated profile `generate` writes one line to the standard output:
+     `Conformance <profile>: N finding(s): E error(s), W warning(s).` (or `No findings.`), with a hint where the
+     findings are. The counts follow `check` (decision D69): warnings and errors only, information not counted, and the
+     upstream data-quality warnings (SBM7308) named apart in the line
+     (`M upstream data-quality warning(s) (SBM7308) do not count.`), never counted as a warning or toward a gate. The
+     warnings and the information of the conformance evaluation (SBM7001 to SBM7310, SBM7307, SBM7308, SBM7310) are not
+     printed one by one unless `--verbose` is given. **Errors stay loud**: an error finding (SBM7309,
+     `--upstream-conformance error`) is written as before, through `WriteDiagnostic`, and exits 1. Every other
+     diagnostic of a run (SBM1xxx to SBM5xxx) is printed as before.
+  2. **The default exit code does not change.** `--conformance-fail-on none` is the default, and then the exit code is
+     that of earlier versions: 0 with warnings, 1 with an error finding. `warning` fails the run when any profile has a
+     warning or an error finding and `error` only on an error finding, the upstream warnings not counted, with
+     `error SBM7311: Conformance failed: N finding(s) at or above <severity>.` SBM7311 is written by the tool (it is in
+     the catalog, documented in the remarks of `SbomDiagnostic`, and not returned by the library). The gate does not
+     stop the command: the report and the SBOMs are written, as they are for any other error finding, and the exit code
+     is 1. `--conformance none` evaluates nothing, so a report or a gate with it is an argument error (a report would
+     list no profile and a gate could never fail), which the tool reports before any work.
+  3. **The report.** `--conformance-report <file>` writes `sbommark-conformance-report/1`, a JSON object with the tool,
+     the subject, the options of the run, the findings of every profile with a `pass` or `fail` result, the notes that
+     belong to no profile (SBM7307, SBM7310) and the totals. It has no time stamp, its members are in a fixed order and
+     it is written with `Utf8JsonWriter` (UTF-8 without a byte order mark, two-space indentation, LF), so the same
+     inputs give the same bytes. `summary.failed` is the result of the opt-in gate only; an error finding that fails the
+     run by default does not set it. The JSON Schema (draft-07, `additionalProperties: false`) is embedded in the tool
+     as a resource and documented in the user guide, and the tests validate generated reports against it. A change that
+     is not compatible is the schema `/2`. The report is written before the gate decides. **The path of the report is
+     used as it is**: the folder is created and the file written, and no decision depends on comparing its text.
+  4. **Library.** `SbomGenerationResult.Conformance` (an `SbomConformanceSummary` with an `SbomProfileResult` for each
+     profile, and the notes) groups the same `SbomDiagnostic` objects that `Diagnostics` holds, which is unchanged in
+     content and order. The profile of a finding cannot be derived from its code, because the upstream findings carry
+     SBM7308 to SBM7310 whatever the rule, so `RuleEngine.EvaluateDetailed` attributes them through the rule that
+     produced them and `Evaluate` returns the flat list that it always did.
+  5. **MSBuild.** The properties `SbomMarkConformanceVerbose`, `SbomMarkConformanceFailOn` and
+     `SbomMarkConformanceReportFile` pass `--verbose`, `--conformance-fail-on` and `--conformance-report`. **The
+     extension keeps its warnings by default**: `SbomMarkConformanceVerbose` is `true` unless the project sets it,
+     because a build user names a code in `NoWarn`, `WarningsAsErrors` or an analyzer configuration, which works on the
+     warning of each finding, and a build that lost them would change silently. The report file is resolved against the
+     project folder and is an output of the incremental build; an installer writes its report in the run for the
+     installer, after that of its payload.
+- **Alternatives considered**: a quiet default for the extension too (rejected: it would remove the warnings that
+  `NoWarn` and `WarningsAsErrors` address; one default flips it); making `--conformance-fail-on warning` the default
+  (rejected: a change of the exit code of every existing build, which the owner excluded); a line per finding with
+  `--verbose` and no summary (rejected: the counts are the point of a quiet default); a report of the findings that
+  `check` writes (rejected: `check` has the Markdown report for people, and the tool's JSON report needs the run's
+  context, such as the upstream setting); printing SBM7307 in the quiet default (rejected: it is information that the
+  report and `--verbose` carry).
+- **Consequences**: A CI step reads one line, or the JSON report, and opts in to a gate. A build log of the tool has
+  fewer lines, and a script that grepped the tool's output for `warning SBM72` adds `--verbose`. The summary line
+  contains the word `error(s)`, as the summary of `check` does, so a script that searches for `error` in the whole
+  output must search for the line start `error SBM` instead. The MSBuild build is unchanged apart from one added message
+  line for each profile.
+- **Not changed**: the SBOMs, the conformance rules, the codes of the findings, the exit code of a default run, `check`
+  and its options.
 
 ## Review Disposition
 

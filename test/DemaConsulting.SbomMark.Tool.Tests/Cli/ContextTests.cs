@@ -644,6 +644,33 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --verbose is a flag and --conformance-report and --conformance-fail-on are value options of generate
+    ///     only, so that they are unsupported for the other commands, including check, which prints every finding anyway
+    ///     (decision D80).
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateConformanceOutput_ParsesOptionsOfGenerateOnly()
+    {
+        // Act
+        using var context = Context.Create(["generate", "--nupkg", "a.nupkg", "--verbose", "--conformance-report", "r.json", "--conformance-fail-on", "warning"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--conformance-report"]));
+        var check = Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--verbose"]));
+        var report = Assert.Throws<ArgumentException>(() => Context.Create(["report", "a.json", "--conformance-fail-on", "error"]));
+
+        // Assert
+        Assert.True(context.HasFlag("--verbose"));
+        Assert.Equal("r.json", context.GetOption("--conformance-report"));
+        Assert.Equal("warning", context.GetOption("--conformance-fail-on"));
+        Assert.False(absent.HasFlag("--verbose"));
+        Assert.Null(absent.GetOption("--conformance-report"));
+        Assert.Null(absent.GetOption("--conformance-fail-on"));
+        Assert.Equal("--conformance-report requires a value", atEnd.Message);
+        Assert.Equal("Unsupported argument '--verbose'", check.Message);
+        Assert.Equal("Unsupported argument '--conformance-fail-on'", report.Message);
+    }
+
+    /// <summary>
     ///     Test that --exclude-package is a value option that repeats in order and --exclude-implicit-packages is a flag
     ///     that takes no value, so the package list that follows it is not swallowed (decision D75).
     /// </summary>

@@ -168,6 +168,21 @@ public sealed class SbomGenerationResult                                        
 {
     public SbomDocument Document { get; }
     public IReadOnlyList<SbomDiagnostic> Diagnostics { get; }
+    public SbomConformanceSummary Conformance { get; }                              // D80: the conformance diagnostics by profile
+}
+
+public sealed class SbomConformanceSummary                                          // D80
+{
+    public IReadOnlyList<SbomProfileResult> Profiles { get; }
+    public IReadOnlyList<SbomDiagnostic> Notes { get; }                             // SBM7307, SBM7310
+}
+
+public sealed class SbomProfileResult                                               // D80
+{
+    public string Profile { get; }
+    public IReadOnlyList<SbomDiagnostic> Findings { get; }
+    public int Errors { get; }
+    public int Warnings { get; }
 }
 
 public static class SbomGenerator                                                   // PR 5

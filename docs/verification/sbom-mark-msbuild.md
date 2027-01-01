@@ -437,6 +437,23 @@ embedded SBOMs; a third pack with `sub/{subject}.{format}` fails with the messag
 and, as any failed pack does, deletes the package. This scenario is tested by
 `SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles` (decision D79).
 
+**SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest**: A pack at normal verbosity
+has the `warning SBM72xx` lines of the findings and the summary line `Conformance bsi-tr-03183-2: `; a pack with
+`SbomMarkConformanceVerbose=false` has the summary line with its counts and no `warning SBM7xxx` line, and both succeed.
+This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest`
+(decision D80).
+
+**SbomMarkMsbuild_Pack_ConformanceReportFileProperty_WritesReportAndRegeneratesWhenMissing**: A pack with
+`SbomMarkConformanceReportFile=reports/conformance.json` writes the report in the folder of the project, which names
+`sbommark-conformance-report/1` and the profile `bsi-tr-03183-2`; after the file is deleted, a pack with unchanged
+inputs writes it again with the same content, because the file is an output of the target. This scenario is tested by
+`SbomMarkMsbuild_Pack_ConformanceReportFileProperty_WritesReportAndRegeneratesWhenMissing`.
+
+**SbomMarkMsbuild_Pack_ConformanceFailOnProperty_FailsOnlyWhenAsked**: A pack with no gate and one with
+`SbomMarkConformanceFailOn=error` succeed with the warnings of the sample; a pack with
+`SbomMarkConformanceFailOn=warning` fails with `error SBM7311` after it wrote the report, which says `"failed": true`.
+This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceFailOnProperty_FailsOnlyWhenAsked`.
+
 **SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent**: The decoration file, given relative to the project
 with the variable property, adds the Pandoc component with the version of the variable. This scenario is tested by
 `SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent`.

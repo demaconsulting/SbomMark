@@ -71,6 +71,18 @@ sections:
             tests:
               - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
 
+          - id: SbomMarkCore-Api-ConformanceByProfile
+            title: >-
+              The Api subsystem shall group the conformance findings of a generation by profile in the result
+              (`SbomGenerationResult.Conformance`), without changing its diagnostics.
+            justification: |
+              The tool and other callers report the conformance of each profile apart from the flat list of
+              diagnostics (decision D80, see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomGenerator-ConformanceByProfile
+            tests:
+              - ApiSubsystem_Generate_ConformanceSummary_GroupsDiagnosticsByProfile
+
           - id: SbomMarkCore-Api-PackageFacade
             title: >-
               The Api subsystem shall let a caller embed the SBOMs of a document into a NuGet package.

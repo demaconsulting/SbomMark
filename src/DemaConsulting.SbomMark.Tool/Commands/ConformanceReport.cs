@@ -1,0 +1,301 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
+namespace DemaConsulting.SbomMark.Tool.Commands;
+
+/// <summary>
+///     The severity at which the conformance gate of <c>generate --conformance-fail-on</c> fails the run.
+/// </summary>
+internal enum ConformanceFailOn
+{
+    /// <summary>
+    ///     The gate is off (the default): the findings never fail the run by themselves.
+    /// </summary>
+    None,
+
+    /// <summary>
+    ///     A finding of warning or error severity fails the run.
+    /// </summary>
+    Warning,
+
+    /// <summary>
+    ///     A finding of error severity fails the run.
+    /// </summary>
+    Error,
+}
+
+/// <summary>
+///     The conformance output of <c>generate</c>: the summary line of each profile, the opt-in gate, and the JSON report
+///     <c>sbommark-conformance-report/1</c> (decision D80).
+/// </summary>
+/// <remarks>
+///     <para>
+///         The counts follow the <c>check</c> command (decision D69): only warnings and errors are findings that count,
+///         information is not counted, and the upstream data-quality warning SBM7308 is named apart and counts neither
+///         in a summary nor in the gate.
+///     </para>
+///     <para>
+///         The report is deterministic: no time stamp, the members in a fixed order, the arrays in the order of the
+///         library, two-space indentation, LF line ends and UTF-8 without a byte order mark. It is written with
+///         <see cref="Utf8JsonWriter"/>, so no reflection is involved. Its JSON Schema is the embedded resource
+///         <c>sbommark-conformance-report-1.schema.json</c>.
+///     </para>
+///     Stateless and thread-safe.
+/// </remarks>
+internal static class ConformanceReport
+{
+    /// <summary>
+    ///     The value of the <c>schema</c> member of the report.
+    /// </summary>
+    internal const string Schema = "sbommark-conformance-report/1";
+
+    /// <summary>
+    ///     The code of the upstream data-quality warning, which no summary or gate counts (decision D69).
+    /// </summary>
+    internal const string UpstreamWarningCode = "SBM7308";
+
+    /// <summary>
+    ///     Counts the findings of a profile the way the summary and the gate do.
+    /// </summary>
+    /// <param name="profile">The result of the profile.</param>
+    /// <returns>The errors, the warnings without the upstream warnings, and the upstream warnings.</returns>
+    internal static (int Errors, int Warnings, int UpstreamWarnings) Count(SbomProfileResult profile)
+    {
+        var upstream = profile.Findings.Count(f => f.Code == UpstreamWarningCode && f.Severity == SbomSeverity.Warning);
+        return (profile.Errors, profile.Warnings - upstream, upstream);
+    }
+
+    /// <summary>
+    ///     Counts the findings that fail the gate.
+    /// </summary>
+    /// <param name="summary">The conformance findings of the run.</param>
+    /// <param name="failOn">The severity of the gate.</param>
+    /// <returns>The number of findings at or above the severity, the upstream warnings excluded; 0 when the gate is off.</returns>
+    internal static int Failing(SbomConformanceSummary summary, ConformanceFailOn failOn)
+    {
+        if (failOn == ConformanceFailOn.None)
+        {
+            return 0;
+        }
+
+        return summary.Profiles.Sum(profile =>
+        {
+            var (errors, warnings, _) = Count(profile);
+            return errors + (failOn == ConformanceFailOn.Warning ? warnings : 0);
+        });
+    }
+
+    /// <summary>
+    ///     Builds the summary line of one profile.
+    /// </summary>
+    /// <param name="profile">The result of the profile.</param>
+    /// <param name="hint">The sentence that says where the findings are, or empty; it is added only when there are findings.</param>
+    /// <returns>The line, for example <c>Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6 warning(s).</c>.</returns>
+    internal static string Line(SbomProfileResult profile, string hint)
+    {
+        var (errors, warnings, upstream) = Count(profile);
+        var text = new StringBuilder("Conformance ").Append(profile.Profile).Append(": ");
+        if (errors + warnings == 0)
+        {
+            text.Append("No findings.");
+        }
+        else
+        {
+            text.Append(string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} finding(s): {1} error(s), {2} warning(s).",
+                errors + warnings,
+                errors,
+                warnings));
+        }
+
+        if (upstream > 0)
+        {
+            text.Append(string.Format(
+                CultureInfo.InvariantCulture,
+                " {0} upstream data-quality warning(s) ({1}) do not count.",
+                upstream,
+                UpstreamWarningCode));
+        }
+
+        if (errors + warnings + upstream > 0)
+        {
+            text.Append(hint);
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///     Gets the text of a gate value as the user types it.
+    /// </summary>
+    /// <param name="failOn">The gate.</param>
+    /// <returns><c>none</c>, <c>warning</c> or <c>error</c>.</returns>
+    internal static string Name(ConformanceFailOn failOn) => failOn switch
+    {
+        ConformanceFailOn.Warning => "warning",
+        ConformanceFailOn.Error => "error",
+        _ => "none",
+    };
+
+    /// <summary>
+    ///     Builds the JSON report of a run.
+    /// </summary>
+    /// <param name="result">The result of the generation.</param>
+    /// <param name="includeExcluded">Whether the components that do not ship were evaluated.</param>
+    /// <param name="upstream">What the findings do that only an upstream SBOM causes.</param>
+    /// <param name="failOn">The severity of the gate.</param>
+    /// <returns>The report as UTF-8 bytes without a byte order mark, ending with a line feed.</returns>
+    internal static byte[] Build(
+        SbomGenerationResult result,
+        bool includeExcluded,
+        SbomUpstreamConformance upstream,
+        ConformanceFailOn failOn)
+    {
+        var summary = result.Conformance;
+        using var stream = new MemoryStream();
+        using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions
+        {
+            Indented = true,
+            IndentSize = 2,
+            NewLine = "\n",
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        }))
+        {
+            json.WriteStartObject();
+            json.WriteString("schema", Schema);
+            json.WriteStartObject("tool");
+            json.WriteString("name", "SbomMark");
+            json.WriteString("version", Program.Version);
+            json.WriteEndObject();
+            WriteSubject(json, result.Document.Subject);
+            json.WriteStartObject("options");
+            json.WriteBoolean("includeExcluded", includeExcluded);
+            json.WriteString("upstreamConformance", upstream.ToString().ToLowerInvariant());
+            json.WriteString("failOn", Name(failOn));
+            json.WriteEndObject();
+
+            json.WriteStartArray("profiles");
+            foreach (var profile in summary.Profiles)
+            {
+                WriteProfile(json, profile);
+            }
+
+            json.WriteEndArray();
+            json.WriteStartArray("notes");
+            foreach (var note in summary.Notes)
+            {
+                WriteFinding(json, note);
+            }
+
+            json.WriteEndArray();
+            WriteSummary(json, summary, failOn);
+            json.WriteEndObject();
+        }
+
+        stream.WriteByte((byte)'\n');
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    ///     Writes the <c>subject</c> member: the name and version of the subject, or null when the document has none.
+    /// </summary>
+    /// <param name="json">The writer.</param>
+    /// <param name="subject">The subject, or null.</param>
+    private static void WriteSubject(Utf8JsonWriter json, ComponentInfo? subject)
+    {
+        if (subject == null)
+        {
+            json.WriteNull("subject");
+            return;
+        }
+
+        json.WriteStartObject("subject");
+        json.WriteString("name", subject.Name);
+        json.WriteString("version", subject.Version);
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    ///     Writes one entry of the <c>profiles</c> array.
+    /// </summary>
+    /// <param name="json">The writer.</param>
+    /// <param name="profile">The result of the profile.</param>
+    private static void WriteProfile(Utf8JsonWriter json, SbomProfileResult profile)
+    {
+        var (errors, warnings, upstream) = Count(profile);
+        json.WriteStartObject();
+        json.WriteString("name", profile.Profile);
+        json.WriteString("result", errors + warnings == 0 ? "pass" : "fail");
+        json.WriteNumber("errors", errors);
+        json.WriteNumber("warnings", warnings);
+        json.WriteNumber("upstreamWarnings", upstream);
+        json.WriteStartArray("findings");
+        foreach (var finding in profile.Findings)
+        {
+            WriteFinding(json, finding);
+        }
+
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    ///     Writes one finding: the code, the severity, the message and the clause (null when it has none).
+    /// </summary>
+    /// <param name="json">The writer.</param>
+    /// <param name="finding">The diagnostic.</param>
+    private static void WriteFinding(Utf8JsonWriter json, SbomDiagnostic finding)
+    {
+        json.WriteStartObject();
+        json.WriteString("code", finding.Code);
+        json.WriteString("severity", finding.Severity switch
+        {
+            SbomSeverity.Error => "error",
+            SbomSeverity.Warning => "warning",
+            _ => "info",
+        });
+        json.WriteString("message", finding.Message);
+        json.WriteString("clause", finding.Clause);
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    ///     Writes the <c>summary</c> member: the totals over all profiles and whether the gate failed.
+    /// </summary>
+    /// <param name="json">The writer.</param>
+    /// <param name="summary">The conformance findings of the run.</param>
+    /// <param name="failOn">The severity of the gate.</param>
+    private static void WriteSummary(Utf8JsonWriter json, SbomConformanceSummary summary, ConformanceFailOn failOn)
+    {
+        var counts = summary.Profiles.Select(Count).ToList();
+        json.WriteStartObject("summary");
+        json.WriteNumber("errors", counts.Sum(c => c.Errors));
+        json.WriteNumber("warnings", counts.Sum(c => c.Warnings));
+        json.WriteNumber("upstreamWarnings", counts.Sum(c => c.UpstreamWarnings));
+        json.WriteBoolean("failed", Failing(summary, failOn) > 0);
+        json.WriteEndObject();
+    }
+}

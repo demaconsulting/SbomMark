@@ -2,7 +2,9 @@
 
 NJsonSchema is a JSON Schema library for .NET (MIT license). SbomMark uses it in the core library tests to validate
 the CycloneDX and SPDX documents that it writes against the official JSON schemas of both formats. It is an OTS tool:
-a test-only package reference of `test/DemaConsulting.SbomMark.Tests` that never ships.
+a test-only package reference of `test/DemaConsulting.SbomMark.Tests` that never ships. The tool tests
+(`test/DemaConsulting.SbomMark.Tool.Tests`) also reference it, to validate the JSON conformance report of `generate`
+against its own embedded schema (decision D80); the same version is pinned in both project files.
 
 ### Purpose
 

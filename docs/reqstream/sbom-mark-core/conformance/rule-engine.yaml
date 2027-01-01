@@ -100,3 +100,20 @@ sections:
                   - RuleEngine_Evaluate_DocumentLevelRules_NotAffectedByUpstream
                   - RuleEngine_Evaluate_UpstreamNotShipped_SkippedByScopeAsBefore
                   - RuleEngine_Evaluate_DefaultMode_IsWarn
+
+              - id: SbomMarkCore-RuleEngine-ByProfile
+                title: >-
+                  The RuleEngine class shall, in its detailed evaluation, return the findings of each normalized profile
+                  in the order of the names (an empty list for a profile that passes), attribute a finding about
+                  upstream-only components (SBM7308 and SBM7309) to the profile of the rule that failed, return SBM7307
+                  and SBM7310 as notes that belong to no profile, return every diagnostic in the order of the flat
+                  evaluation, and evaluate nothing for an empty list of profiles.
+                justification: |
+                  The tool reports one summary line and one report entry for each profile, and the profile of a finding
+                  cannot be derived from its code; the flat evaluation keeps its content and order for every caller
+                  (decision D80, see the Design Decisions document).
+                tests:
+                  - RuleEngine_EvaluateDetailed_SeveralProfiles_FindingsAttributedToTheirProfile
+                  - RuleEngine_EvaluateDetailed_SkippedComponents_NoteBelongsToNoProfile
+                  - RuleEngine_EvaluateDetailed_NoProfile_IsEmptyAndUnknownProfileThrows
+                  - RuleEngine_EvaluateDetailed_UpstreamFindings_AttributedToProfileOrNote

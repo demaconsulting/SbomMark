@@ -37,6 +37,9 @@ combinations. Temporary files and directories are created and cleaned up within 
 - The `check` command exits with 1 on the findings of a deficient SBOM and with 0 on a conformant one.
 - The `extract` command writes the SPDX file under the namespace base of the embedded SPDX document, or under the base
   of `--namespace-base`, and fails with SBM3011 and exit code 1 for an invalid base.
+- The `generate` command exits with 0 with conformance findings and prints one summary line for each profile by default,
+  writes a JSON report that matches the published schema, and exits with 1 and SBM7311 only when
+  `--conformance-fail-on` asks for it (decision D80).
 
 ## Test Scenarios
 
@@ -254,6 +257,12 @@ scenario is tested by `SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedF
 `Fixture.Lib-1.0.0.spdx.json`, which load as their formats, and not the files with the default names. With a name that
 has a path separator (`a\{subject}.{format}`) it exits with 1, prints `has a path separator` and creates no output
 folder. This scenario is tested by `SbomMarkTool_Generate_OutputName_WritesNamedFilesAndRejectsPath`.
+
+**SbomMarkTool_Generate_ConformanceReportAndGate_WritesValidReportAndFailsOnRequest**: The tool process is run on the
+fixture package with `--conformance-report`; it exits with 0, prints a line that starts with
+`Conformance bsi-tr-03183-2: ` and no `warning SBM72` line, and writes a report that the embedded JSON Schema accepts.
+With `--conformance-fail-on warning` it exits with 1 and prints `error SBM7311: Conformance failed:`. This scenario is
+tested by `SbomMarkTool_Generate_ConformanceReportAndGate_WritesValidReportAndFailsOnRequest` (decision D80).
 
 **SbomMarkTool_Generate_Detector_StandardWorksUnknownFails**: The tool process is run with `--detector project-assets`,
 which writes the SBOM with the detector provenance, and with `--detector vendor-list`, which exits with 1 and prints

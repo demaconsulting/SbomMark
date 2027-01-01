@@ -139,9 +139,17 @@ supplies, and carries the conclusion with the provenance of a decoration and the
 **SbomInstallerEvidence**: `public enum` — `None` (0), `InstalledBytes` (1), `PayloadFolder` (2) and `FallbackFolder`
 (3); see `InstallerEvidence` above. Its members are tracked in `PublicAPI.Unshipped.txt`.
 
-**SbomGenerationResult**: `public sealed class` with an internal constructor — `Document` (the generated `SbomDocument`)
-and `Diagnostics` (the warnings and information, ordered by code). Errors are thrown, not returned. The diagnostics
-include one conformance warning per failed rule of the profiles.
+**SbomGenerationResult**: `public sealed class` with an internal constructor — `Document` (the generated
+`SbomDocument`), `Diagnostics` (the warnings and information, ordered by code) and `Conformance` (decision D80). Errors
+are thrown, not returned. The diagnostics include one conformance warning per failed rule of the profiles. `Conformance`
+is an `SbomConformanceSummary` (never null): `Profiles` (one `SbomProfileResult` for each profile, in the order of
+`ConformanceProfiles`, with `Profile`, `Findings` ordered by code, and the counts `Errors` and `Warnings` of the
+findings, the upstream warnings SBM7308 included in `Warnings`) and `Notes` (SBM7307 and SBM7310, which belong to no
+profile); both are empty when `ConformanceProfiles` is empty. The findings are the same `SbomDiagnostic` objects that
+`Diagnostics` holds, so that the content and the order of `Diagnostics` are those of earlier versions and a caller can
+write one line for each profile without deriving the profile from a code (the upstream findings carry SBM7308 to SBM7310
+whatever the rule). The two types are immutable and have internal constructors; their members are tracked in
+`PublicAPI.Unshipped.txt`.
 
 **SbomReportOptions**: `public sealed class` — `Depth` (1 to 6, default 1), `Title`, `GroupBy` (`SbomReportGrouping`:
 none, license or supplier; a grouped table leaves out the grouped-by column, decision D66), `ThirdPartyOnly`,
@@ -193,11 +201,12 @@ bundled first-party projects (decision D67), on the final graph with `EmbeddedSb
 after the plugins and the decorations, so that a decoration that adds an edge or states the completeness is respected),
 reports the components that remain `upstream-asserted` in SBM3050 from that same final model with
 `EmbeddedSbomMerger.ReportUpstreamAsserted` (decision D69), wraps the model in an `SbomDocument` with no load
-diagnostics, and evaluates `ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with
+diagnostics, and evaluates `ConformanceProfiles` on the document with `RuleEngine.EvaluateForGenerationDetailed` (with
 `ConformanceIncludeExcluded`, decision D54: by default the components that do not ship are skipped and one SBM7307
 information reports them, and with `UpstreamConformance`, decision D69: the findings that only an upstream SBOM causes
 are SBM7308 warnings by default, SBM7309 errors or one SBM7310 information); the decoration warnings and the conformance
-warnings are added to the diagnostics.
+warnings are added to the diagnostics, and the conformance findings are grouped by profile into
+`SbomGenerationResult.Conformance` (decision D80).
 
 #### Error Handling
 

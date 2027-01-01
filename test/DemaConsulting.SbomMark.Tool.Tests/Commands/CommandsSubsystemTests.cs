@@ -119,6 +119,44 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate through the Commands subsystem summarizes the conformance by default (one line, exit 0 with
+    ///     findings), prints the findings with --verbose, writes the JSON report, and fails with SBM7311 only when
+    ///     --conformance-fail-on asks for it, while an error finding keeps failing the run (decision D80).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged()
+    {
+        // Arrange: the fixture package, and one with an upstream error finding
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var upstream = GenerationFixture.Create(folder.Combine("upstream")).WithUpstreamSbom();
+        var report = folder.Combine("reports/conformance.json");
+
+        // Act
+        var quiet = InProcessTool.Run(out var quietOutput, out var quietError, fixture.GenerateArguments(folder.Combine("quiet"), "--conformance-report", report));
+        var verbose = InProcessTool.Run(out var verboseOutput, out _, fixture.GenerateArguments(folder.Combine("verbose"), "--verbose"));
+        var gate = InProcessTool.Run(out _, out var gateError, fixture.GenerateArguments(folder.Combine("gate"), "--conformance-fail-on", "warning"));
+        var error = InProcessTool.Run(
+            out _, out var errorError,
+            upstream.GenerateArguments(folder.Combine("error"), "--conformance", "ntia-2021", "--upstream-conformance", "error"));
+
+        // Assert: the default exit code is 0 with findings, and the findings are in the report and not in the output
+        Assert.Equal(0, quiet);
+        Assert.Equal(string.Empty, quietError);
+        Assert.DoesNotContain("warning SBM72", quietOutput, StringComparison.Ordinal);
+        Assert.Contains("Conformance bsi-tr-03183-2: ", quietOutput, StringComparison.Ordinal);
+        Assert.True(File.Exists(report));
+        Assert.Equal(0, verbose);
+        Assert.Contains("warning SBM72", verboseOutput, StringComparison.Ordinal);
+
+        // Assert: the gate and an error finding fail, with their codes
+        Assert.Equal(1, gate);
+        Assert.Contains("error SBM7311: Conformance failed:", gateError, StringComparison.Ordinal);
+        Assert.Equal(1, error);
+        Assert.Contains("error SBM7309:", errorError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that generate names the files with --output-name (the fields and a literal name), and that a name that is
     ///     not a file name or a literal name for two formats fails with an error and writes nothing (decision D79).
     /// </summary>
@@ -181,7 +219,7 @@ public class CommandsSubsystemTests
 
         // Assert: both formats list the dependency, and no error is printed
         Assert.Equal(0, exitCode);
-        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?m)^error ", stdout + stderr);
         Assert.Contains("Fixture.Dep", SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")).Components.Select(c => c.Name));
         Assert.Contains("Fixture.Dep", SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")).Components.Select(c => c.Name));
     }
@@ -212,7 +250,7 @@ public class CommandsSubsystemTests
 
         // Assert
         Assert.Equal(0, exitCode);
-        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?m)^error ", stdout + stderr);
         Assert.Contains("Contoso.Platform.arm", SbomDocument.Load(Path.Join(output, "contoso.firmware.1.0.0.cdx.json")).Components.Select(c => c.Name));
         Assert.Contains("Contoso.Platform.headers", SbomDocument.Load(Path.Join(output, "contoso.firmware.1.0.0.spdx.json")).Components.Select(c => c.Name));
     }
@@ -355,8 +393,8 @@ public class CommandsSubsystemTests
         var fixture = GenerationFixture.Create(folder.Path).WithBuildOnlyAnalyzer();
 
         // Act: generate with the default, and with the strict flag
-        var byDefault = InProcessTool.Run(out var defaultOutput, out _, fixture.GenerateArguments(folder.Combine("out")));
-        var strict = InProcessTool.Run(out var strictOutput, out _, fixture.GenerateArguments(folder.Combine("out-strict"), "--conformance-include-excluded"));
+        var byDefault = InProcessTool.Run(out var defaultOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--verbose"));
+        var strict = InProcessTool.Run(out var strictOutput, out _, fixture.GenerateArguments(folder.Combine("out-strict"), "--verbose", "--conformance-include-excluded"));
 
         // Assert: skipped by default with the information, named by a warning when strict; the SBOM lists it both times
         Assert.Equal(0, byDefault);
@@ -425,8 +463,8 @@ public class CommandsSubsystemTests
         const string changed = "id=Fixture.Dep&declared=Apache-2.0&license=Apache-2.0&reason=Reviewed%20the%20license%20file.";
 
         // Act
-        var plain = InProcessTool.Run(out var plainOutput, out _, fixture.GenerateArguments(folder.Combine("plain")));
-        var concluded = InProcessTool.Run(out var concludedOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--conclude-license", conclusion));
+        var plain = InProcessTool.Run(out var plainOutput, out _, fixture.GenerateArguments(folder.Combine("plain"), "--verbose"));
+        var concluded = InProcessTool.Run(out var concludedOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--verbose", "--conclude-license", conclusion));
         var stale = InProcessTool.Run(out var staleOutput, out _, fixture.GenerateArguments(folder.Combine("stale"), "--conclude-license", changed));
         var invalid = InProcessTool.Run(out var invalidOutput, out var invalidErrors, fixture.GenerateArguments(folder.Combine("bad"), "--conclude-license", "id=Fixture.Dep&license=Apache-2.0"));
 
@@ -529,8 +567,8 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
-    ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
-    ///     that --conformance none prints none.
+    ///     Test that generate --verbose prints the aggregated BSI conformance findings as warnings, one line per failed
+    ///     rule, and that --conformance none prints none.
     /// </summary>
     [Fact]
     public void CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule()
@@ -540,8 +578,8 @@ public class CommandsSubsystemTests
         var fixture = GenerationFixture.Create(folder.Path);
 
         // Act: generate with the default profile, and with none
-        var exitCode = InProcessTool.Run(out var stdout, out _, fixture.GenerateArguments(folder.Combine("out")));
-        InProcessTool.Run(out var quiet, out _, fixture.GenerateArguments(folder.Combine("out-none"), "--conformance", "none"));
+        var exitCode = InProcessTool.Run(out var stdout, out _, fixture.GenerateArguments(folder.Combine("out"), "--verbose"));
+        InProcessTool.Run(out var quiet, out _, fixture.GenerateArguments(folder.Combine("out-none"), "--conformance", "none", "--verbose"));
 
         // Assert: warnings with the SBM72xx codes and their clauses, each code once, and none with the option
         Assert.Equal(0, exitCode);
@@ -867,7 +905,7 @@ public class CommandsSubsystemTests
 
         // Assert
         Assert.Equal(0, exitCode);
-        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?m)^error ", stdout + stderr);
         var components = SbomDocument.Load(Path.Join(output, "MyApp.1.2.3.spdx.json")).Components;
         Assert.Contains(components, c => c.Name == "Vendored RTOS");
         Assert.Contains(components, c => c.Name == "Example ARM Compiler" && c.Version == "9.60.2");

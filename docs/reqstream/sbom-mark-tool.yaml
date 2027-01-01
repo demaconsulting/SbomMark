@@ -335,6 +335,21 @@ sections:
         tests:
           - SbomMarkTool_Generate_OutputName_WritesNamedFilesAndRejectsPath
 
+      - id: SbomMarkTool-System-GenerateConformanceOutput
+        title: >-
+          The tool shall let the generate command summarize the conformance of the SBOMs it writes with one line for
+          each profile, print the findings only on request, write a machine-readable report that matches a published
+          JSON Schema, and fail the run on findings only when asked, leaving the exit code of a default run as it was.
+        tags: [system]
+        justification: |
+          A build that evaluates three profiles printed a line for every failed rule and could not gate on the result
+          except by parsing those lines. The summary, the report and the opt-in gate serve a pipeline, while the exit
+          code of every existing command line is unchanged (decision D80, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-GenerateConformanceOutput
+        tests:
+          - SbomMarkTool_Generate_ConformanceReportAndGate_WritesValidReportAndFailsOnRequest
+
       - id: SbomMarkTool-System-GenerateEmbed
         title: >-
           The tool shall embed the SBOMs of a .nupkg package into the package when the generate command is given with

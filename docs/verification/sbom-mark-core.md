@@ -94,6 +94,8 @@ and checks its target frameworks, its dependencies, its third-party notices, its
   not on Polyfill or System.Text.Json), and holds
   `THIRD-PARTY-NOTICES.md`, its readme and an SPDX SBOM under `_manifest/`.
 - Generation evaluates the BSI profile on the generated SBOM and reports each failed rule once, as a warning.
+- The generation result groups the conformance findings by profile, as the same diagnostics, without changing them
+  (decision D80).
 - A decoration file nested beyond 64 levels (even 100,000 levels) is SBM4001 at its position and a license policy file
   whose aliases expand beyond 100,000 nodes is SBM7305 with the limit and a line and column; the test process survives.
 - Checking an SBOM against the BSI profile reports an SPDX 2.3 document by format only (SBM7210), the NTIA profile
@@ -277,6 +279,12 @@ dependency is generated with the default profile; the diagnostics hold exactly o
 **SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown**: The same package is generated with no profile (no
 SBM7xxx diagnostic), with `ntia-2021` (no SBM72xx diagnostic) and with an unknown profile (SBM7306). This scenario is
 tested by `SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown`.
+
+**SbomMarkCore_Generate_ConformanceSummary_ListsFindingsOfTheDefaultProfile**: The package with a declared third-party
+dependency is generated with the default profile and with no profile. The first result has one profile,
+`bsi-tr-03183-2`, whose findings hold the SBM7207 warning of the diagnostics (the same object), with no error and as
+many warnings as findings; the second has a summary that is not null, without profiles and without notes (decision
+D80). This scenario is tested by `SbomMarkCore_Generate_ConformanceSummary_ListsFindingsOfTheDefaultProfile`.
 
 **SbomMarkCore_Check_BsiOnSpdx23_FormatFinding**: The SPDX 2.3 fixture `spdx-annotated-23.spdx.json` is loaded and
 checked against the BSI profile; the only finding is SBM7210, naming SPDX 2.3 and citing clause 4 of the guideline. This

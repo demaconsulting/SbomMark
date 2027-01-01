@@ -86,6 +86,75 @@ public class RuleEngineTests
     }
 
     /// <summary>
+    ///     Proves that the detailed evaluation attributes each finding to the profile of its rule, lists every profile in
+    ///     the order given (a profile that passes has an empty list), and flattens to the diagnostics that the plain
+    ///     evaluation returns, in the same order.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_EvaluateDetailed_SeveralProfiles_FindingsAttributedToTheirProfile()
+    {
+        // Arrange: a model that fails one BSI, one NTIA and one CISA rule, and a profile order that is not alphabetical
+        var model = ConformanceFixtures.ConformantModel();
+        model.Timestamp = null;
+        model.Creation.Tools.Clear();
+        string[] profiles = ["BSI-TR-03183-2", "cisa-2025", "ntia-2021", "bsi-tr-03183-2"];
+
+        // Act
+        var detailed = RuleEngine.EvaluateDetailed(model, profiles, int.MaxValue);
+        var flat = RuleEngine.Evaluate(model, profiles, int.MaxValue);
+
+        // Assert: each profile has its own finding, the notes are empty, and the flat list is the plain result
+        Assert.Equal(["bsi-tr-03183-2", "cisa-2025", "ntia-2021"], detailed.Profiles.Select(p => p.Profile));
+        Assert.Equal(["SBM7202"], detailed.Profiles[0].Findings.Select(f => f.Code));
+        Assert.Equal(["SBM7103"], detailed.Profiles[1].Findings.Select(f => f.Code));
+        Assert.Equal(["SBM7007"], detailed.Profiles[2].Findings.Select(f => f.Code));
+        Assert.Empty(detailed.Notes);
+        Assert.Equal(flat.Select(f => (f.Code, f.Message)), detailed.All.Select(f => (f.Code, f.Message)));
+        Assert.Same(detailed.All[0], detailed.Profiles[2].Findings[0]);
+    }
+
+    /// <summary>
+    ///     Proves that a profile without findings is listed with an empty list, and that SBM7307, which belongs to no single
+    ///     profile, is a note and in no profile.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_EvaluateDetailed_SkippedComponents_NoteBelongsToNoProfile()
+    {
+        // Arrange: build-only components and a document that otherwise conforms
+        var model = ConformanceFixtures.ConformantModel();
+        AddDefectiveScoped(model, "Analyzer.01", DependencyScope.Build);
+
+        // Act
+        var detailed = RuleEngine.EvaluateForGenerationDetailed(model, RuleEngine.ProfileNames);
+
+        // Assert
+        Assert.Equal(RuleEngine.ProfileNames, detailed.Profiles.Select(p => p.Profile));
+        Assert.All(detailed.Profiles, p => Assert.Empty(p.Findings));
+        Assert.Equal("SBM7307", Assert.Single(detailed.Notes).Code);
+        Assert.Equal("SBM7307", Assert.Single(detailed.All).Code);
+    }
+
+    /// <summary>
+    ///     Proves that no profile gives an empty evaluation and that an unknown profile is still SBM7306.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_EvaluateDetailed_NoProfile_IsEmptyAndUnknownProfileThrows()
+    {
+        // Arrange
+        var model = ConformanceFixtures.ConformantModel();
+
+        // Act
+        var none = RuleEngine.EvaluateDetailed(model, [], int.MaxValue);
+        var unknown = Assert.Throws<SbomException>(() => RuleEngine.EvaluateDetailed(model, ["pci-dss"], int.MaxValue));
+
+        // Assert
+        Assert.Empty(none.Profiles);
+        Assert.Empty(none.Notes);
+        Assert.Empty(none.All);
+        Assert.Equal("SBM7306", Assert.Single(unknown.Diagnostics).Code);
+    }
+
+    /// <summary>
     ///     Proves that an unknown or empty profile name is rejected with SBM7306, and that no profile gives no finding.
     /// </summary>
     [Fact]

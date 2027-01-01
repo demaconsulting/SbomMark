@@ -38,6 +38,9 @@ N/A - standard test environment of the core test project.
   default, SBM7309 errors or one SBM7310 information by the setting, at generation and in a check of a saved and loaded
   document, with the rule and the source SBOM in the message; a gap in any other component keeps its rule code in every
   mode, and a gap that a decoration fills is resolved (decision D69).
+- The detailed evaluation keeps the findings of each profile apart, attributes the upstream findings to the profile of
+  the rule that failed, and keeps SBM7307 and SBM7310 as notes that belong to no profile (decision D80; the scenarios
+  are those of *RuleEngine Verification*).
 
 ### Test Scenarios
 

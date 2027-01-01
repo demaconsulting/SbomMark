@@ -265,6 +265,8 @@ internal static class DiagnosticCatalog
                 "Components that only the SBOM of a dependency package describes fail a conformance rule, which the upstream conformance setting forbids"),
             ["SBM7310"] = (SbomSeverity.Info,
                 "Upstream data-quality findings were not reported because the upstream conformance setting is ignore"),
+            ["SBM7311"] = (SbomSeverity.Error,
+                "The conformance gate failed: findings at or above the severity of the conformance fail-on setting"),
 
             // MSBuild and packaging (5xxx)
             ["SBM5001"] = (SbomSeverity.Error, "The pack produced no .nupkg package"),

@@ -110,6 +110,38 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that the result groups the conformance findings by profile (decision D80): the default profile has its
+    ///     findings in <see cref="SbomGenerationResult.Conformance"/>, the same warnings stay in the diagnostics, and a
+    ///     run without profiles has an empty, never null, summary.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ConformanceSummary_ListsFindingsOfTheDefaultProfile()
+    {
+        // Arrange / Act: the package with a third-party dependency, under the default profile and under none
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+        var none = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            ConformanceProfiles = [],
+        });
+
+        // Assert: one profile with the SBM7207 finding of the diagnostics, counted as a warning
+        var profile = Assert.Single(result.Conformance.Profiles);
+        Assert.Equal("bsi-tr-03183-2", profile.Profile);
+        Assert.Contains(profile.Findings, d => d.Code == "SBM7207" && result.Diagnostics.Contains(d));
+        Assert.Equal(0, profile.Errors);
+        Assert.Equal(profile.Findings.Count, profile.Warnings);
+        Assert.NotNull(none.Conformance);
+        Assert.Empty(none.Conformance.Profiles);
+        Assert.Empty(none.Conformance.Notes);
+    }
+
+    /// <summary>
     ///     Proves that the identity comes from the nuspec in the package, not from a project version.
     /// </summary>
     [Fact]

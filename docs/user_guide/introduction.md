@@ -208,11 +208,15 @@ which also has the `bundled` part. Further options:
 - `--input-sbom <file>[;role=<role>][;scope=<scope>]` (repeatable) merges an SBOM that another tool wrote, such as the
   manifest of vendored code (see *Vendored Code, Toolchains and Variables*)
 - `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
-  SBOM; each failed rule is printed as one warning with the number of affected components (see
-  *Checking an SBOM*). The component rules skip the components that do not ship, and one information `SBM7307` counts
-  them; `--conformance-include-excluded` evaluates them as well. `--upstream-conformance warn|error|ignore` (default
-  `warn`) sets what the findings do that only the SBOM of a dependency package causes: `SBM7308` warnings, `SBM7309`
-  errors that fail the run, or one `SBM7310` information (see *Upstream Findings*)
+  SBOM. The tool prints one summary line for each profile (`Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6
+  warning(s).`); `--verbose` prints each finding, and `--conformance-report <file>` writes them as JSON (see
+  *Conformance Output of generate*). The component rules skip the components that do not ship, and one information
+  `SBM7307` counts them; `--conformance-include-excluded` evaluates them as well. `--upstream-conformance
+  warn|error|ignore` (default `warn`) sets what the findings do that only the SBOM of a dependency package causes:
+  `SBM7308` warnings, `SBM7309` errors that fail the run, or one `SBM7310` information (see *Upstream Findings*)
+- `--verbose` prints every conformance finding as `check` does; `--conformance-report <file>` writes the JSON report of
+  the conformance findings and creates its folder; `--conformance-fail-on none|warning|error` (default `none`) fails the
+  run with `SBM7311` when a finding reaches that severity (see *Conformance Output of generate*)
 - `--expected-name <id>` and `--expected-version <version>` cross-check the identity of the package. The identity
   always comes from the nuspec inside the package, so these options never set it: a value that differs from the nuspec
   is the warning `SBM5003` (the nuspec wins), which a build that passes the id and version it expects, as the MSBuild
@@ -264,6 +268,97 @@ output folder that leads out of it is refused with an error and the file that it
 creates and deletes a small marker file in the `--output` folder to find out. The report and the notices files are
 named with `--report-file` and `--notices-file`, and `extract` keeps naming its files after the package. The MSBuild
 property `SbomMarkOutputName` does the same for the sidecar files (see *Properties*).
+
+### Conformance Output of generate
+
+`generate` evaluates the profiles of `--conformance` (see *Profiles*) on the SBOM that it writes. Since a build can have
+many findings that nobody reads, the output is short by default:
+
+```text
+Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6 warning(s). Use --verbose or --conformance-report <file> for the findings.
+```
+
+There is one such line for each profile, in the order of `--conformance`. A profile without a finding says
+`No findings.`. As in `check`, the counts are warnings and errors only: the information `SBM7307` is not counted, and
+the upstream data-quality warnings (`SBM7308`, decision D69) are named apart in the line and count as neither warnings
+nor failures. The findings themselves are not printed, with two exceptions: an error finding (`SBM7309`, from
+`--upstream-conformance error`) is always printed and exits 1, as it did before, and every other diagnostic of the run
+(`SBM1xxx` to `SBM5xxx`) is printed as before.
+
+- `--verbose` prints every finding, `warning SBM7205: ...`, in front of the summary lines, as earlier versions did.
+- `--conformance-report <file>` writes the JSON report below and creates the folder of the file; the path is used as it
+  is.
+- `--conformance-fail-on none|warning|error` is the opt-in gate. `none` (default) leaves the exit code alone; `warning`
+  exits 1 when a profile has a warning or an error finding; `error` only on an error finding.
+
+**The exit code does not change unless you ask.** A run with findings exits 0, with or without `--verbose`, and an
+error finding exits 1, as before. With `--conformance-fail-on warning` or `error` the tool prints
+`error SBM7311: Conformance failed: N finding(s) at or above warning.`, exits 1 and still writes the report and the
+SBOMs (the report is written before the gate decides, so that a failed build leaves the file that explains it). The
+upstream warnings `SBM7308` never count toward the gate. `--conformance none` evaluates nothing, so it rejects
+`--conformance-report` and `--conformance-fail-on` (other than `none`) with an error instead of writing an empty report
+or a gate that cannot fail.
+
+```bash
+sbommark generate --nupkg artifacts/My.Lib.1.0.0.nupkg --assets obj/project.assets.json --output sbom \
+  --conformance bsi-tr-03183-2 --conformance-report sbom/conformance.json --conformance-fail-on error
+```
+
+The MSBuild extension keeps its per-finding warnings: it passes `--verbose` unless `SbomMarkConformanceVerbose` is
+`false`, because `NoWarn` and `WarningsAsErrors` work on the warning of each finding (see *Properties*). The properties
+`SbomMarkConformanceReportFile` and `SbomMarkConformanceFailOn` pass the other two options.
+
+#### The Conformance Report
+
+The report is a JSON object with the schema name `sbommark-conformance-report/1`. It has no time stamp, so the same
+inputs give the same bytes: UTF-8 without a byte order mark, two-space indentation, LF line ends, a final line feed,
+the members in the order of this list and the arrays in the order of the library (profiles in the order of
+`--conformance`, findings by code). A change that is not compatible would be the schema `/2`.
+
+- `schema` (string): always `sbommark-conformance-report/1`.
+- `tool` (object): `name` (`SbomMark`) and `version` of the tool that wrote the report.
+- `subject` (object or null): `name` and `version` (a string or null) of the subject of the SBOM; null when it has none.
+- `options` (object): `includeExcluded` (boolean), `upstreamConformance` (`warn`, `error` or `ignore`) and `failOn`
+  (`none`, `warning` or `error`) of the run.
+- `profiles` (array): one object for each evaluated profile, below.
+- `notes` (array): the findings that belong to no single profile, `SBM7307` and `SBM7310` (information).
+- `summary` (object): `errors`, `warnings` and `upstreamWarnings`, the totals over all profiles, and `failed`, whether
+  the opt-in gate of `--conformance-fail-on` failed the run.
+
+A profile object has `name`, `result` (`pass` when the profile has no error and no counted warning, else `fail`),
+`errors`, `warnings` (without the upstream warnings), `upstreamWarnings` and `findings`. A finding, and a note, has
+`code` (`SBM7205`), `severity` (`error`, `warning` or `info`), `message` and `clause` (the clause of the specification
+as a string, or null). `summary.failed` describes the opt-in gate only: an error finding that fails the run by
+default (`SBM7309`) does not set it, because the default gate is `none`.
+
+```json
+{
+  "schema": "sbommark-conformance-report/1",
+  "tool": { "name": "SbomMark", "version": "0.4.0" },
+  "subject": { "name": "Contoso.Widgets", "version": "1.2.0" },
+  "options": { "includeExcluded": false, "upstreamConformance": "warn", "failOn": "none" },
+  "profiles": [
+    {
+      "name": "bsi-tr-03183-2",
+      "result": "fail",
+      "errors": 0,
+      "warnings": 1,
+      "upstreamWarnings": 0,
+      "findings": [
+        { "code": "SBM7205", "severity": "warning", "message": "2 affected (Contoso.Widgets.Native, Contoso.Widgets.Data)", "clause": "BSI TR-03183-2 v2.1.0, 5.2.2" }
+      ]
+    }
+  ],
+  "notes": [],
+  "summary": { "errors": 0, "warnings": 1, "upstreamWarnings": 0, "failed": false }
+}
+```
+
+The JSON Schema (draft-07, `additionalProperties: false` for every object) is the file
+`src/DemaConsulting.SbomMark.Tool/Commands/sbommark-conformance-report-1.schema.json` of the repository; the tool embeds
+it as the resource `DemaConsulting.SbomMark.Tool.Commands.sbommark-conformance-report-1.schema.json`, and the tests
+validate every report that they generate against it. A consumer validates a report with any draft-07 validator, for
+example to fail a pipeline on a malformed file before it reads the counts.
 
 ## Dependency Report and Notices
 
@@ -1212,7 +1307,9 @@ sbommark check MyLibrary.1.0.0.nupkg --profile bsi-tr-03183-2 --profile ntia-202
 | `--upstream-conformance <mode>` | `warn` (default), `error` or `ignore` (see *Upstream Findings*) |
 
 With only `--policy`, no profile is checked. The tool prints one line per finding, as `severity CODE: message [clause]`,
-then a summary, and exits with 0 when no finding reaches the severity of `--fail-on`, and with 1 otherwise. It also
+then a summary, and exits with 0 when no finding reaches the severity of `--fail-on`, and with 1 otherwise. (`generate`
+prints only the summary of each profile by default, and takes `--verbose`, `--conformance-report` and
+`--conformance-fail-on`; see *Conformance Output of generate*.) It also
 exits with 1, with the reason, when the input cannot be loaded, a profile name is unknown (SBM7306) or the policy file
 is invalid (SBM7305). The information `SBM7307` is listed but is not a finding: the summary counts warnings and errors
 only, and "No findings." means that there is none of them. The upstream data-quality warning `SBM7308` is printed but
@@ -1432,6 +1529,18 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkConformanceIncludeExcluded` (default: `false`): `true` also evaluates the components that do not ship (build
   and development dependencies); by default the component rules skip them and one information `SBM7307` counts them
   (see *Scope of Delivery*)
+- `SbomMarkConformanceVerbose` (default: `true`): `true` passes `--verbose`, so the build logs one warning with its
+  `SBM7xxx` code for each finding, which `NoWarn` and `WarningsAsErrors` can name; `false` logs the summary line of each
+  profile only (decision D80). The default differs from that of the tool, whose output is quiet without `--verbose`,
+  because a build that names a code in `NoWarn` needs the warning of each finding
+- `SbomMarkConformanceReportFile` (default: none): the file that receives the JSON conformance report (see *The
+  Conformance Report*). A relative path is relative to the project folder; its folder is created. The file is an output
+  of the incremental build: deleting it regenerates the SBOMs. With an installer (`SbomMarkMsiInstallSboms`) the run for
+  the installer writes the last report
+- `SbomMarkConformanceFailOn` (default: empty, which is `none`): `warning` or `error` fails the pack with `SBM7311` when
+  a finding reaches that severity, after the report is written; `SbomMarkConformance=none` rejects it.
+  `TreatWarningsAsErrors` does not promote conformance findings, so this is the gate of the build itself
+  (`sbommark check --fail-on` gates a package that is already built)
 - `SbomMarkUpstreamConformance` (default: `warn`): what the findings do that only the SBOM of a dependency package
   causes (the components that no other detector produced): `warn` reports one `SBM7308` warning for each failed rule,
   which does not fail the pack (`TreatWarningsAsErrors` does not promote it) or `sbommark check`; `error` reports
@@ -1468,8 +1577,10 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   *Reviewed License Conclusions*); `Include` is the package id, the metadata are `Version` (a version or a NuGet version
   range; a bare version means exactly that version), `Declared`, `License` and `Reason`
 
-Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
-build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror`; the property
+Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components (the
+default `SbomMarkConformanceVerbose=true`; `false` keeps the summary line of each profile only); the
+build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror` or sets
+`SbomMarkConformanceFailOn`; the property
 `TreatWarningsAsErrors` does not promote conformance findings, and `sbommark check --fail-on` is the gate of a pipeline
 (see the chapter *Migrating to SbomMark*). A profile name that is not known fails the pack
 (SBM7306). The decoration files, the variable files and the input SBOMs are inputs of the incremental build, so changing
@@ -2936,7 +3047,9 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
 
 - **SBM7001 to SBM7310**: conformance and license policy findings, returned by `SbomDocument.Check` (see below). The
   information `SBM7307` says that the component rules skipped components that do not ship, and `SBM7308` to `SBM7310`
-  are the findings that only an upstream SBOM causes.
+  are the findings that only an upstream SBOM causes. `SbomGenerationResult.Conformance` groups the conformance
+  diagnostics of a generation by profile (`SbomConformanceSummary`, `SbomProfileResult`); `SBM7311` is written by the
+  tool when its opt-in conformance gate fails and is not returned by the library.
 - **SBM1001 to SBM1004** (errors, thrown by `Load`): the file was not found, the input is not valid JSON, the input is
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102, SBM1104 and SBM1107** (warnings, in `LoadDiagnostics`): dangling references were dropped,
@@ -3496,6 +3609,10 @@ as `SBM7308` (see *Upstream Findings*) instead of its own code.
   fails `check`, `generate` and the pack. Remedy: as for `SBM7308`.
 - **SBM7310** (info): with `ignore` the upstream findings are not reported, and this information gives their number and
   the codes of the rules, so nothing is dropped without a trace. Remedy: none.
+- **SBM7311** (error, written by the tool): the conformance gate failed: `generate --conformance-fail-on warning|error`
+  (the MSBuild property `SbomMarkConformanceFailOn`) found that many findings at or above the severity, the upstream
+  warnings `SBM7308` not counted. The report file is written first and the SBOMs are written too. Remedy: fix the
+  findings (see the report or `--verbose`), or leave the gate at `none`.
 
 ## Internal (SBM9xxx)
 

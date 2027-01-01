@@ -162,6 +162,17 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption
               - SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions
 
+          - id: SbomMarkMsbuild-SbomMarkTask-ConformanceOutput
+            title: >-
+              The SbomMarkWriteSettings class shall write its ConformanceVerbose property as the tool flag --verbose
+              when it is true, its ConformanceFailOn and ConformanceReportFile properties as --conformance-fail-on and
+              --conformance-report as written, and nothing for an unset or blank property.
+            justification: |
+              The tool checks the values and uses the path of the report as it is, so the task only passes them on; the
+              targets default the verbose property to true so that the build keeps its warnings (decision D80).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport
+
           - id: SbomMarkMsbuild-SbomMarkTask-EmptyVariables
             title: >-
               The SbomMarkWriteSettings class shall leave out an entry of the decoration variables property whose value

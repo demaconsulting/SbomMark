@@ -212,6 +212,8 @@ create them):
 - **SBM7309** (error): The same finding, which the upstream conformance setting makes an error.
 - **SBM7310** (info): Upstream data-quality findings were not reported because the upstream conformance setting is
   ignore.
+- **SBM7311** (error): The conformance gate failed: findings at or above the severity of the conformance fail-on setting
+  (written by the tool and the MSBuild extension, not returned by the library).
 - **SBM9001** (error): An internal error occurred.
 
 The codes are in ordinal order and have no gaps except SBM5008, which was never assigned. SBM2002 is reserved. The

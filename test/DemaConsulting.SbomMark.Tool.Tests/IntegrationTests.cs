@@ -646,6 +646,35 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the built tool prints one conformance summary line and exits 0 with findings by default, writes the
+    ///     JSON report that its embedded schema accepts, and exits 1 with SBM7311 when --conformance-fail-on asks for it.
+    /// </summary>
+    [Fact]
+    public async Task SbomMarkTool_Generate_ConformanceReportAndGate_WritesValidReportAndFailsOnRequest()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var report = folder.Combine("conformance.json");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, "--assets", fixture.AssetsArgument];
+
+        // Act: the default exit code with a report, then the gate
+        var defaultExit = Runner.Run(out var defaultText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("a"), "--conformance-report", report]);
+        var gateExit = Runner.Run(out var gateText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("b"), "--conformance-fail-on", "warning"]);
+
+        // Assert: exit 0 with one summary line and no finding lines, and a report that matches the schema
+        Assert.True(defaultExit == 0, defaultText);
+        Assert.Contains("Conformance bsi-tr-03183-2: ", defaultText, StringComparison.Ordinal);
+        Assert.DoesNotContain("warning SBM72", defaultText, StringComparison.Ordinal);
+        var schema = await NJsonSchema.JsonSchema.FromJsonAsync(Commands.GenerateCommandConformanceTests.ReadEmbeddedSchema(), TestContext.Current.CancellationToken);
+        Assert.Empty(schema.Validate(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken)));
+
+        // Assert: the gate fails the run
+        Assert.Equal(1, gateExit);
+        Assert.Contains("error SBM7311: Conformance failed:", gateText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the built tool names the SBOM files with --output-name: a CI name with the version and the format,
     ///     and a path in the name exits 1 with a message.
     /// </summary>

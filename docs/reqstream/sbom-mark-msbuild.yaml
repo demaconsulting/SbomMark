@@ -561,6 +561,23 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles
 
+      - id: SbomMarkMsbuild-System-ConformanceOutput
+        title: >-
+          SbomMarkMsbuild shall keep one build warning for each conformance finding by default, and let the
+          SbomMarkConformanceVerbose, SbomMarkConformanceReportFile and SbomMarkConformanceFailOn properties choose the
+          quiet output, the JSON report file and an opt-in failure with the code SBM7311.
+        tags: [system]
+        justification: |
+          Build users name the code of a finding in NoWarn and WarningsAsErrors, so the build keeps the warnings that the
+          tool no longer prints by default; the report and the gate are opt-in and leave the result of a default pack
+          unchanged (decision D80, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ConformanceOutput
+        tests:
+          - SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest
+          - SbomMarkMsbuild_Pack_ConformanceReportFileProperty_WritesReportAndRegeneratesWhenMissing
+          - SbomMarkMsbuild_Pack_ConformanceFailOnProperty_FailsOnlyWhenAsked
+
       - id: SbomMarkMsbuild-System-Decoration
         title: >-
           SbomMarkMsbuild shall apply the decoration file that the SbomMarkDecorationFile property names, with the

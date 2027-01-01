@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/demaconsulting/SbomMark/schemas/sbommark-conformance-report-1.schema.json",
+  "title": "SbomMark conformance report, schema version 1",
+  "description": "The machine-readable conformance report that 'sbommark generate --conformance-report <file>' writes: one entry for each evaluated profile with its findings, the notes that belong to no profile, and the totals. The report has no time stamp, so the same inputs give the same bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "tool", "subject", "options", "profiles", "notes", "summary"],
+  "properties": {
+    "schema": { "enum": ["sbommark-conformance-report/1"] },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "enum": ["SbomMark"] },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "subject": {
+      "description": "The subject of the SBOM, or null when the document has none.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["includeExcluded", "upstreamConformance", "failOn"],
+      "properties": {
+        "includeExcluded": { "type": "boolean" },
+        "upstreamConformance": { "enum": ["warn", "error", "ignore"] },
+        "failOn": { "enum": ["none", "warning", "error"] }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/profile" }
+    },
+    "notes": {
+      "description": "The information that belongs to no single profile (SBM7307, SBM7310).",
+      "type": "array",
+      "items": { "$ref": "#/definitions/finding" }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["errors", "warnings", "upstreamWarnings", "failed"],
+      "properties": {
+        "errors": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 },
+        "upstreamWarnings": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "boolean" }
+      }
+    }
+  },
+  "definitions": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "result", "errors", "warnings", "upstreamWarnings", "findings"],
+      "properties": {
+        "name": { "enum": ["ntia-2021", "cisa-2025", "bsi-tr-03183-2"] },
+        "result": { "enum": ["pass", "fail"] },
+        "errors": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 },
+        "upstreamWarnings": { "type": "integer", "minimum": 0 },
+        "findings": { "type": "array", "items": { "$ref": "#/definitions/finding" } }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "message", "clause"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^SBM[0-9]{4}$" },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "message": { "type": "string" },
+        "clause": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

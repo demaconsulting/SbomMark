@@ -207,6 +207,33 @@ public class UpstreamConformanceTests
     }
 
     /// <summary>
+    ///     Proves that the detailed evaluation attributes SBM7308 and SBM7309 to the profile of the rule that failed, and
+    ///     that SBM7310 (the findings were not reported) is a note that belongs to no profile.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_EvaluateDetailed_UpstreamFindings_AttributedToProfileOrNote()
+    {
+        // Arrange: an upstream component without a supplier, which only the NTIA profile requires
+        var model = ConformanceFixtures.ConformantModel();
+        AddUpstream(model, "Up.One");
+        string[] profiles = [ConformanceFixtures.Cisa, ConformanceFixtures.Ntia];
+
+        // Act
+        var warn = RuleEngine.EvaluateDetailed(model, profiles, int.MaxValue, false, SbomUpstreamConformance.Warn);
+        var error = RuleEngine.EvaluateDetailed(model, profiles, int.MaxValue, false, SbomUpstreamConformance.Error);
+        var ignore = RuleEngine.EvaluateDetailed(model, profiles, int.MaxValue, false, SbomUpstreamConformance.Ignore);
+
+        // Assert: the finding is the NTIA profile's in both modes that report it, and the note belongs to no profile
+        Assert.Empty(warn.Profiles[0].Findings);
+        Assert.Equal(["SBM7308"], warn.Profiles[1].Findings.Select(f => f.Code));
+        Assert.Empty(warn.Notes);
+        Assert.Equal(["SBM7309"], error.Profiles[1].Findings.Select(f => f.Code));
+        Assert.All(ignore.Profiles, p => Assert.Empty(p.Findings));
+        Assert.Equal(["SBM7310"], ignore.Notes.Select(f => f.Code));
+        Assert.Equal(["SBM7310"], ignore.All.Select(f => f.Code));
+    }
+
+    /// <summary>
     ///     Proves that the rules about the document as a whole are not affected by the upstream setting.
     /// </summary>
     [Fact]

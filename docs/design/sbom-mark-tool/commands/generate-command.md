@@ -70,7 +70,9 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `SbomGenerationOptions.UpstreamConformance`, decision D69: the failed rules of components that only an upstream SBOM
   describes are SBM7308 warnings, SBM7309 errors, which exit with 1, or one SBM7310 information;
   `CheckCommand.ParseUpstreamConformance` parses the value, shared with `check`, and another value is an
-  `ArgumentException`);
+  `ArgumentException`), and the conformance output options (decision D80): the flag `--verbose` (each conformance
+  finding is printed), `--conformance-report <file>` (the JSON report) and `--conformance-fail-on none|warning|error`
+  (default `none`; the opt-in gate, SBM7311). They are read with the other options, before any work;
 - `--decoration <file>`, `--variable-file <json>` and `--variable <name>=<value>` (all repeatable; decisions D37 and
   D43). The variables are those of the `--variable-file` files in order (`SbomDecoration.LoadVariables`, a later file
   wins), over which every `--variable` wins; each `--decoration` file is loaded with
@@ -151,6 +153,25 @@ of the file for a folder or an installer (decision D45). `--framework` and `--ru
 order) and the runtime identifier of `--runtime`; a value that has a `tfm=` or `rid=` part, even an empty one, is the
 mixture that is rejected. `bundled` has no separate option and stays a part of the value.
 
+**The conformance output** (decision D80). `ParseConformanceOutput` reads `--verbose`, `--conformance-report` and
+`--conformance-fail-on` before any work and rejects a blank report file, a gate value that is not `none`, `warning` or
+`error` (letter case is not significant), and a report or a gate other than `none` together with `--conformance none`,
+because nothing would be evaluated. After `SbomGenerator.Generate` the command writes every diagnostic of the result as
+before, except the conformance diagnostics that are warnings or information (the findings of the profiles and the notes
+of `SbomGenerationResult.Conformance`, compared by reference) when `--verbose` is not given: an error finding is never
+quieted, so the exit code, which `Context.WriteDiagnostic` sets for an error, is that of earlier versions. Then
+`WriteConformance` writes the summary line of each profile through `ConformanceReport.Line`, writes the JSON report
+when `--conformance-report` is given, and writes SBM7311 with `Context.WriteCodedError` when `ConformanceReport.Failing`
+is not 0. `ConformanceReport` counts as `check` does: the errors, the warnings without SBM7308, and the SBM7308
+warnings apart; the gate counts the errors, and with `warning` the warnings too. `ConformanceReport.Build` writes the
+report with `Utf8JsonWriter` (no reflection; `Indented`, two spaces, LF, relaxed escaping because the file is not HTML)
+from the result, the options of the run and the tool version, and appends one line feed. The command writes the bytes
+with `File.WriteAllBytes` after `PathHelpers.CreateParentDirectory`: **the path is used as it is and no decision depends
+on its text**. The report is written before the gate is decided, and the gate does not stop the command (the SBOMs are
+still written, as they are for any error diagnostic). The JSON Schema of the report,
+`Commands/sbommark-conformance-report-1.schema.json`, is an embedded resource of the tool; the tests validate the
+generated reports against it.
+
 **The output file names.** `ParseOutputName` reads `--output-name` with the other options, before any work: it gives the
 pattern to `OutputName.Parse` with the number of formats and the runtime identifier of the run (`--runtime`, else the
 `rid=` of the first `--assets` value that has one, which is the same binding for both forms), and it rejects the option
@@ -199,19 +220,25 @@ input, an invalid `--format` or `--build-dependencies` value, an empty `--assets
 `tfm=` or `rid=`, `--framework` or `--runtime` without `--assets` or together with a `tfm=` or `rid=` part, a second
 `--runtime` or an empty value of either, an `--output-name` that is not one file name or has an unknown, unclosed or
 stray field, a name without `{format}` for two formats, `{rid}` without a runtime identifier, and `--output-name` with
-`--embed` and no `--output`, and an unknown `--kind` (rejected by the generator). An error of the generator is a
-`SbomException` with coded diagnostics, which the command reports (in the MSBuild canonical format when requested)
-before it returns, leaving exit code 1. A file that cannot be written throws an `IOException` or
-`UnauthorizedAccessException`, which `Program.Main` reports as an expected error.
+`--embed` and no `--output`, and an unknown `--kind` (rejected by the generator), a `--conformance-report` with a blank
+file or with `--conformance none`, and a `--conformance-fail-on` value that is not `none`, `warning` or `error` or that
+is not `none` with `--conformance none`. The conformance gate is not an argument error: it is the coded error SBM7311,
+written by `Context.WriteCodedError` (exit code 1). An error of the generator is a `SbomException` with coded
+diagnostics, which the command reports (in the MSBuild canonical format when requested) before it returns, leaving exit
+code 1. A file that cannot be written throws an `IOException` or `UnauthorizedAccessException`, which `Program.Main`
+reports as an expected error.
 
 #### Dependencies
 
-- **Context** — the options, `WriteLine`, `WriteDiagnostic` and `WriteFailure`.
-- **SbomMarkCore** — `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`, `SbomDocument` and
-  `SbomFormat`, all through the public API.
-- **PathHelpers** — `CreateParentDirectory` creates the output folder.
+- **Context** — the options, `WriteLine`, `WriteDiagnostic`, `WriteCodedError` and `WriteFailure`.
+- **SbomMarkCore** — `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`, `SbomDocument`, `SbomFormat` and the
+  conformance result (`SbomGenerationResult.Conformance`, `SbomConformanceSummary`, `SbomProfileResult`), all through
+  the public API.
+- **PathHelpers** — `CreateParentDirectory` creates the output folder and the folder of the report.
 - **MsiImage** — the administrative image of an MSI (`msiexec /a`), for `--msi`.
 - **OutputName** — the pattern of `--output-name`: its parsing, expansion and the structural check of the name.
+- **ConformanceReport** — the summary line, the gate count and the JSON report of the conformance output (in
+  `ConformanceReport.cs`, with the `ConformanceFailOn` enumeration).
 
 #### Callers
 

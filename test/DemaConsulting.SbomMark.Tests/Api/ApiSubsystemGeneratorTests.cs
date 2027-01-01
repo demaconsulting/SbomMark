@@ -60,6 +60,54 @@ public class ApiSubsystemGeneratorTests
     }
 
     /// <summary>
+    ///     Proves that the generation result groups the conformance diagnostics by profile without changing
+    ///     <see cref="SbomGenerationResult.Diagnostics"/>: every profile is listed in the order given, its counts match its
+    ///     findings, every conformance diagnostic of the run belongs to a profile or to the notes, and no profile gives an
+    ///     empty summary that is never null.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Generate_ConformanceSummary_GroupsDiagnosticsByProfile()
+    {
+        // Arrange: the fixture package, evaluated against two profiles, and the same run with no profile
+        using var fixture = new PackageFixture();
+        var (package, assets) = GenerationScenarios.DeclaredDependencies(fixture);
+        var assetBindings = new[] { new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] } };
+        SbomGenerationOptions Options(params string[] profiles) => new()
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = assetBindings,
+            Timestamp = GenerationScenarios.Timestamp,
+            ConformanceProfiles = profiles,
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(Options("bsi-tr-03183-2", "ntia-2021"));
+        var none = SbomGenerator.Generate(Options());
+
+        // Assert: the profiles in the order given, with counts that match their findings
+        Assert.Equal(["bsi-tr-03183-2", "ntia-2021"], result.Conformance.Profiles.Select(p => p.Profile));
+        Assert.All(result.Conformance.Profiles, profile =>
+        {
+            Assert.Equal(profile.Findings.Count(f => f.Severity == SbomSeverity.Error), profile.Errors);
+            Assert.Equal(profile.Findings.Count(f => f.Severity == SbomSeverity.Warning), profile.Warnings);
+        });
+        Assert.NotEmpty(result.Conformance.Profiles[0].Findings);
+
+        // Assert: the same diagnostic objects stay in Diagnostics, and each SBM7xxx one is in a profile or the notes
+        var grouped = result.Conformance.Profiles.SelectMany(p => p.Findings).Concat(result.Conformance.Notes).ToList();
+        Assert.All(grouped, diagnostic => Assert.Contains(diagnostic, result.Diagnostics));
+        Assert.Equal(
+            result.Diagnostics.Where(d => d.Code.StartsWith("SBM7", StringComparison.Ordinal)).Select(d => d.Code).Order(StringComparer.Ordinal),
+            grouped.Select(d => d.Code).Order(StringComparer.Ordinal));
+
+        // Assert: without profiles the summary is empty and the diagnostics hold no conformance finding
+        Assert.Empty(none.Conformance.Profiles);
+        Assert.Empty(none.Conformance.Notes);
+        Assert.DoesNotContain(none.Diagnostics, d => d.Code.StartsWith("SBM7", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that the generation options and the embed options keep a read-only snapshot of every list that the
     ///     caller gave, so that a later change of the caller's list has no effect, and that a null list is rejected.
     /// </summary>

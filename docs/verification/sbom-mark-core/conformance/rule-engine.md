@@ -27,6 +27,9 @@ N/A - standard test environment.
   needs it), or that nothing reaches, and the subject, are never skipped; the traversal ends on cycles.
 - One SBM7307 information gives the count and at most five names of the skipped components, and there is none when
   nothing was skipped, when the strict option is set, or when the only rule of an SPDX document is the BSI format rule.
+- The detailed evaluation lists every profile in the order of the names, attributes each finding to the profile of its
+  rule (the upstream findings SBM7308 and SBM7309 too), keeps SBM7307 and SBM7310 as notes that belong to no profile,
+  and returns every diagnostic in the order of the flat evaluation (decision D80).
 
 #### Test Scenarios
 
@@ -133,3 +136,21 @@ These scenarios are tested by the tests of the same names.
 finding in any mode; a document without a timestamp gives SBM7007 next to the upstream finding in every mode; an
 upstream component that only a build relationship reaches is skipped by the scope of delivery (SBM7307) and evaluated,
 as SBM7308, with the strict option. These scenarios are tested by the tests of the same names.
+
+**RuleEngine_EvaluateDetailed_SeveralProfiles_FindingsAttributedToTheirProfile**: A model that fails SBM7007, SBM7103
+and SBM7202 is evaluated in detail with the profiles `BSI-TR-03183-2`, `cisa-2025`, `ntia-2021` and a repeated
+`bsi-tr-03183-2`; the profiles are `bsi-tr-03183-2`, `cisa-2025` and `ntia-2021`, with SBM7202, SBM7103 and SBM7007 in
+their own lists, there is no note, and the flat list has the codes and messages of `Evaluate`, in the same order, with
+the same objects as the lists of the profiles. This scenario is tested by the test of the same name (decision D80).
+
+**RuleEngine_EvaluateDetailed_SkippedComponents_NoteBelongsToNoProfile**: A conformant model with a build-only component
+is evaluated for generation with every profile; each of the three profiles is listed with no finding, and SBM7307 is the
+only note and the only diagnostic. This scenario is tested by the test of the same name.
+
+**RuleEngine_EvaluateDetailed_NoProfile_IsEmptyAndUnknownProfileThrows**: An empty list of profiles gives no profile, no
+note and no diagnostic, and an unknown profile throws SBM7306. This scenario is tested by the test of the same name.
+
+**RuleEngine_EvaluateDetailed_UpstreamFindings_AttributedToProfileOrNote**: An upstream component without a supplier is
+evaluated with the profiles `cisa-2025` and `ntia-2021`: with `Warn` the SBM7308 finding is in the list of the NTIA
+profile and the CISA profile has none, with `Error` it is SBM7309 in the same list, and with `Ignore` both lists are
+empty and SBM7310 is the only note and the only diagnostic. This scenario is tested by the test of the same name.

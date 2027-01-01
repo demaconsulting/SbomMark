@@ -50,7 +50,9 @@ holds only the Markdown. A command prints no banner.
   D79), `--embed`, `--timestamp`,
   `--deterministic-timestamp`,
   `--namespace-base`, `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
-  `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
+  `--conclude-from-declared`, `--conformance <profiles>|none`, `--verbose`, `--conformance-report <file>` and
+  `--conformance-fail-on none|warning|error` (decision D80: a summary line for each profile, the findings with
+  `--verbose`, the JSON report, and the opt-in gate SBM7311), `--embed-notices`, `--report-file <md>` and
   `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
   of `report` below also apply, as `--report-*` options) and `--msbuild-diagnostics`.
 - *Project licenses* (decision D68): `--project-license` (repeatable) states the license of a project of the same build
@@ -74,6 +76,9 @@ holds only the Markdown. A command prints no banner.
   embedded SBOMs, written after the embedding succeeded). `--output-name <pattern>` (decision D79) replaces the file
   names with literal text and the fields `{subject}`, `{version}`, `{rid}` and `{format}`; the name must be a file name
   (not empty, not rooted, no `/`, `\` or `..`, no invalid character), and a literal name for two formats is an error.
+  The conformance findings are summarized by one line for each profile on the standard output unless `--verbose` is
+  given, the JSON report is written to `--conformance-report`, and a finding at or above `--conformance-fail-on` exits
+  with 1 and the code SBM7311; the default exit code is unchanged (an error finding still exits with 1).
   See *GenerateCommand*.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.

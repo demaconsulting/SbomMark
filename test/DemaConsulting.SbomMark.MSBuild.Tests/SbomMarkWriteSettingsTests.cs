@@ -109,6 +109,49 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the conformance output properties (decision D80) map to <c>--verbose</c> (only when <c>true</c>),
+    ///     <c>--conformance-fail-on</c> and <c>--conformance-report</c> (as written, trimmed, and only when not blank),
+    ///     that nothing is passed when they are not set, and that each changes the settings content.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport()
+    {
+        // Arrange: all three set, none set, and values that map to nothing
+        var all = new SbomMarkWriteSettings
+        {
+            Conformance = "ntia-2021",
+            ConformanceVerbose = "TRUE",
+            ConformanceFailOn = " warning ",
+            ConformanceReportFile = @" C:\reports\conformance.json ",
+        };
+        var none = new SbomMarkWriteSettings { Conformance = "ntia-2021" };
+        var quiet = new SbomMarkWriteSettings { Conformance = "ntia-2021", ConformanceVerbose = "false", ConformanceFailOn = " ", ConformanceReportFile = "" };
+
+        // Act
+        var content = all.BuildContent(null);
+        all.ConformanceFailOn = "error";
+        var failOnChanged = all.BuildContent(null);
+        all.ConformanceReportFile = "other.json";
+        var reportChanged = all.BuildContent(null);
+        all.ConformanceVerbose = "false";
+        var verboseChanged = all.BuildContent(null);
+
+        // Assert: the options follow the upstream conformance option, in a fixed order; unset or blank values pass nothing
+        Assert.Equal(
+            ["--conformance", "ntia-2021", "--verbose", "--conformance-fail-on", "warning", "--conformance-report", @"C:\reports\conformance.json"],
+            new SbomMarkWriteSettings
+            {
+                Conformance = "ntia-2021",
+                ConformanceVerbose = "TRUE",
+                ConformanceFailOn = " warning ",
+                ConformanceReportFile = @" C:\reports\conformance.json ",
+            }.BuildArguments());
+        Assert.Equal(["--conformance", "ntia-2021"], none.BuildArguments());
+        Assert.Equal(["--conformance", "ntia-2021"], quiet.BuildArguments());
+        Assert.Equal(4, new[] { content, failOnChanged, reportChanged, verboseChanged }.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>
     ///     Proves that the <c>SbomMarkExcludePackage</c> items map to <c>--exclude-package</c>, once for each distinct id
     ///     in a fixed order that does not depend on the order of the items, that the implicit-package property maps to its
     ///     flag only when it is true, that nothing set gives no argument, and that a changed list changes the settings

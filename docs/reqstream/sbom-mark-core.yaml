@@ -712,6 +712,22 @@ sections:
           - SbomMarkCore_Generate_ThirdPartyWithoutConcluded_WarnsSbm7207Once
           - SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown
 
+      - id: SbomMarkCore-System-ConformanceByProfile
+        title: >-
+          The library shall return the conformance findings of a generation grouped by profile, so that a caller can
+          report the result of each profile without parsing diagnostics, while the diagnostics of the run stay as they
+          were.
+        tags: [system]
+        justification: |
+          The tool prints one summary line and writes one report entry for each profile, and the profile of a finding
+          cannot be derived from its code (decision D80, see the Design Decisions document). The grouping is additive:
+          the diagnostics, their content and their order are unchanged.
+        children:
+          - SbomMarkCore-Conformance-ByProfile
+          - SbomMarkCore-Api-ConformanceByProfile
+        tests:
+          - SbomMarkCore_Generate_ConformanceSummary_ListsFindingsOfTheDefaultProfile
+
       - id: SbomMarkCore-System-EmbeddedData
         title: >-
           The library shall let a decoration model data that a package compiles into its files (the data kind,

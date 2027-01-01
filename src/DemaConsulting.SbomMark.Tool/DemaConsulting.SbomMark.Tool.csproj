@@ -85,6 +85,11 @@
     <InternalsVisibleTo Include="DemaConsulting.SbomMark.Tool.Tests" />
   </ItemGroup>
 
+  <!-- The JSON Schema of the conformance report that the conformance-report option of generate writes (schema version 1) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Commands\sbommark-conformance-report-1.schema.json" LogicalName="DemaConsulting.SbomMark.Tool.Commands.sbommark-conformance-report-1.schema.json" />
+  </ItemGroup>
+
   <!-- The tool uses only the public API of the core library, so it compiles its own copy of the Markdown escaping
        helper (a self-contained file) instead of reaching into the core's internals -->
   <ItemGroup>

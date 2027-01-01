@@ -570,6 +570,10 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM7310</c> (info): with <see cref="SbomUpstreamConformance.Ignore"/> the upstream
     ///         findings are not reported, and this one information gives their number and the codes of the rules.
     ///         </description></item>
+    ///         <item><description><c>SBM7311</c> (error, written by the tool): the conformance gate failed. The tool's
+    ///         <c>generate</c> command and the MSBuild property <c>SbomMarkConformanceFailOn</c> ask for it with
+    ///         <c>--conformance-fail-on</c>: a finding at or above the severity fails the run after the report file is
+    ///         written. The message gives the number of findings. The library does not return it.</description></item>
     ///     </list>
     ///     <para>
     ///         9xxx:
