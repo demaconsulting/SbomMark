@@ -90,6 +90,12 @@ Any other exception of the engine (for example the refusal of a URL, or the asse
 tool in the MSBuild extension does not have) is a defect and is turned into SBM9001 by `SbomValidator`. `Validate`
 throws `ArgumentNullException` for a null argument.
 
+**IsEngineAvailable**: whether the schema engine can be loaded by this copy of the tool. It is probed once per process
+with `Assembly.Load` of the simple name `NJsonSchema`, in a method that names no type of the engine, and is false only
+when that load throws `FileNotFoundException` (the bundled tool of the MSBuild package leaves the four assemblies out,
+decision D81). The self-test uses it to skip the test of the `validate` command in such a copy. It never looks at a
+path.
+
 #### Dependencies
 
 - **SbomMarkCore public API** — `SbomFormat`.

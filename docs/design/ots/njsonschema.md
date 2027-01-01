@@ -101,4 +101,6 @@ Dependabot proposes updates in the `nuget-dependencies` group.
   that a URL reference is refused and that the directory part of a file reference is ignored.
 - Newtonsoft.Json is the version that NJsonSchema requires (13.0.3 or later); SbomMark does not reference it directly.
 - A copy of the tool without the four assemblies (the bundled tool of the MSBuild package) does not load the engine:
-  `validate` fails with SBM9001 naming the missing assembly, and the other commands never touch it.
+  `validate` fails with SBM9001 naming the missing assembly, the other commands never touch it, and the self-test of
+  that copy skips the test of the `validate` command (`SchemaValidator.IsEngineAvailable` is false, the result is
+  recorded as not executed and the self-test still exits with 0).

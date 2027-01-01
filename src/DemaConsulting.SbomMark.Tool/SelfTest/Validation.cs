@@ -23,6 +23,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using DemaConsulting.SbomMark.Tool.Cli;
+using DemaConsulting.SbomMark.Tool.Commands;
 using DemaConsulting.SbomMark.Tool.Utilities;
 using DemaConsulting.TestResults.IO;
 
@@ -107,15 +108,20 @@ internal static class Validation
         RunCheckRejectsBadInputTest(context, testResults);
         RunBothFormatsTest(context, testResults);
         RunUsageErrorsTest(context, testResults);
-        RunValidateCommandTest(context, testResults);
+        RunValidateCommandTest(context, testResults, SchemaValidator.IsEngineAvailable);
         var totalTests = testResults.Results.Count;
         var passedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Passed);
         var failedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Failed);
+        var skippedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.NotExecuted);
 
         // Print summary
         context.WriteLine("");
         context.WriteLine($"Total Tests: {totalTests}");
         context.WriteLine($"Passed: {passedTests}");
+        if (skippedTests > 0)
+        {
+            context.WriteLine($"Skipped: {skippedTests}");
+        }
         if (failedTests > 0)
         {
             context.WriteError($"Failed: {failedTests}");
@@ -743,58 +749,84 @@ internal static class Validation
     /// <summary>
     ///     Runs a test that the validate command accepts the generated SBOMs of both formats (exit code 0), rejects a
     ///     corrupted copy with the code of a schema violation (exit code 1), and refuses a call without a file and a file
-    ///     that does not exist as usage errors (exit code 2).
+    ///     that does not exist as usage errors (exit code 2). The test is skipped, and recorded as not executed rather
+    ///     than failed, when this copy of the tool has no schema engine (the tool that the MSBuild package bundles leaves
+    ///     it out, decision D81), because <c>validate</c> cannot run there.
     /// </summary>
     /// <param name="context">The context for output.</param>
     /// <param name="testResults">The test results collection.</param>
-    private static void RunValidateCommandTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
-        RunCheck(context, testResults, "SbomMarkTool_ValidateCommand", directory =>
+    /// <param name="engineAvailable">Whether this copy of the tool has the schema engine.</param>
+    internal static void RunValidateCommandTest(
+        Context context,
+        DemaConsulting.TestResults.TestResults testResults,
+        bool engineAvailable)
+    {
+        const string testName = "SbomMarkTool_ValidateCommand";
+        if (!engineAvailable)
         {
-            var fixture = CreateFixture(directory);
-            var output = Path.Join(directory, "out");
-            if (RunProgram(GenerateArguments(fixture, output)) != 0)
-            {
-                return "Generation failed";
-            }
+            var skipped = CreateTestResult(testName);
+            skipped.Outcome = DemaConsulting.TestResults.TestOutcome.NotExecuted;
+            skipped.ErrorMessage = "Skipped: this copy of the tool has no schema engine (NJsonSchema), so validate cannot run";
+            context.WriteLine($"- {testName} - Skipped: this copy of the tool has no schema engine, so validate cannot run");
+            FinalizeTestResult(skipped, DateTime.UtcNow, testResults);
+            return;
+        }
 
-            // Both generated documents conform to the official schema of their format
-            foreach (var name in FixtureDocumentNames)
-            {
-                var accepted = ExpectSuccess(directory, $"The validation of {name}", "validate", Path.Join(output, name));
-                if (accepted != null)
-                {
-                    return accepted;
-                }
-            }
+        RunCheck(context, testResults, testName, ValidateCommandCheck);
+    }
 
-            // A copy with a component of an unknown type does not, and is reported with the code of a schema violation
-            var document = Path.Join(output, FixtureCycloneDxName);
-            const string valid = "\"type\": \"library\"";
-            var text = File.ReadAllText(document);
-            if (!text.Contains(valid, StringComparison.Ordinal))
-            {
-                return "The generated CycloneDX SBOM has no library component to corrupt";
-            }
+    /// <summary>
+    ///     The check of <c>SbomMarkTool_ValidateCommand</c>.
+    /// </summary>
+    /// <param name="directory">The temporary folder.</param>
+    /// <returns>Null when the test passes; otherwise the reason it failed.</returns>
+    private static string? ValidateCommandCheck(string directory)
+    {
+        var fixture = CreateFixture(directory);
+        var output = Path.Join(directory, "out");
+        if (RunProgram(GenerateArguments(fixture, output)) != 0)
+        {
+            return "Generation failed";
+        }
 
-            var corrupted = Path.Join(directory, "corrupted.cdx.json");
-            File.WriteAllText(corrupted, text.Replace(valid, "\"type\": \"gadget\"", StringComparison.Ordinal));
-            var rejected = ExpectCodedFailure(directory, "The validation of a corrupted SBOM", "SBM8001", "validate", corrupted);
-            if (rejected != null)
+        // Both generated documents conform to the official schema of their format
+        foreach (var name in FixtureDocumentNames)
+        {
+            var accepted = ExpectSuccess(directory, $"The validation of {name}", "validate", Path.Join(output, name));
+            if (accepted != null)
             {
-                return rejected;
+                return accepted;
             }
+        }
 
-            // A call without a file and a file that does not exist are usage errors, which exit with 2 and not with 1
-            var missing = Path.Join(directory, "missing.cdx.json");
-            if (!IsUsageError(["validate"]) || !IsUsageError(["validate", missing]))
-            {
-                return "A validate command without a file, or with a missing file, was not refused as a usage error";
-            }
+        // A copy with a component of an unknown type does not, and is reported with the code of a schema violation
+        var document = Path.Join(output, FixtureCycloneDxName);
+        const string valid = "\"type\": \"library\"";
+        var text = File.ReadAllText(document);
+        if (!text.Contains(valid, StringComparison.Ordinal))
+        {
+            return "The generated CycloneDX SBOM has no library component to corrupt";
+        }
 
-            return Program.ExitCodeOfExpectedError(["validate", missing]) == 2 && Program.ExitCodeOfExpectedError(["check", missing]) == 1
-                ? null
-                : "The usage error of validate does not exit with 2, or another command does not exit with 1";
-        });
+        var corrupted = Path.Join(directory, "corrupted.cdx.json");
+        File.WriteAllText(corrupted, text.Replace(valid, "\"type\": \"gadget\"", StringComparison.Ordinal));
+        var rejected = ExpectCodedFailure(directory, "The validation of a corrupted SBOM", "SBM8001", "validate", corrupted);
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        // A call without a file and a file that does not exist are usage errors, which exit with 2 and not with 1
+        var missing = Path.Join(directory, "missing.cdx.json");
+        if (!IsUsageError(["validate"]) || !IsUsageError(["validate", missing]))
+        {
+            return "A validate command without a file, or with a missing file, was not refused as a usage error";
+        }
+
+        return Program.ExitCodeOfExpectedError(["validate", missing]) == 2 && Program.ExitCodeOfExpectedError(["check", missing]) == 1
+            ? null
+            : "The usage error of validate does not exit with 2, or another command does not exit with 1";
+    }
 
     /// <summary>
     ///     Runs a command and checks that it exits with 0.

@@ -43,7 +43,9 @@ one `--packages-config` each) and `PackagesDirectory` (`--packages-dir`), `Asset
 `ReportFile`, `NoticesFile` and `DotNetHostPath`, the warning controls `TreatWarningsAsErrors`,
 `WarningsNotAsErrors` and `NoWarn`, and `DeletePackageOnFailure`. Its output `WrittenFiles` lists the file of each
 `Wrote {path}` line that the tool printed in the run (decision D79), which the targets keep as the outputs of the
-incremental build when `SbomMarkOutputName` names the sidecar files. Everything else reaches the tool through the
+incremental build when `SbomMarkOutputName` names the sidecar files. The path is the text after the fixed `Wrote `
+prefix, exactly as printed: only the line terminator is removed, so a literal output name that ends in white space is
+tracked under the path that was written. Everything else reaches the tool through the
 settings file.
 
 ### Key Methods

@@ -158,6 +158,11 @@ space) give the two files in `WrittenFiles`, in that order; a `Wrote` line witho
 and no error is logged (decision D79). This scenario is tested by
 `SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles`.
 
+**SbomMarkTask_RelayToolLine_WroteLineWithTrailingWhiteSpace_KeepsThePathText**: A `Wrote {path}` line whose path ends
+in a space, and the same line with a CR LF terminator, both give that path exactly, trailing space included and
+terminator removed. This scenario is tested by
+`SbomMarkTask_RelayToolLine_WroteLineWithTrailingWhiteSpace_KeepsThePathText`.
+
 **SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport**: `ConformanceVerbose` `TRUE`
 maps to `--verbose`, `ConformanceFailOn` to `--conformance-fail-on` and `ConformanceReportFile` to
 `--conformance-report`, trimmed, right after `--conformance`; an unset property, `ConformanceVerbose` `false` and a

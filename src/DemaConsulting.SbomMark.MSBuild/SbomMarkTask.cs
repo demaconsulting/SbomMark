@@ -511,9 +511,15 @@ public sealed class SbomMarkTask : ToolTask
     internal void RelayToolLine(string singleLine, MessageImportance messageImportance)
     {
         OutputSeen = true;
-        if (singleLine.StartsWith(WroteLinePrefix, StringComparison.Ordinal) && singleLine.Length > WroteLinePrefix.Length)
+        if (singleLine.StartsWith(WroteLinePrefix, StringComparison.Ordinal))
         {
-            WrittenFiles = [.. WrittenFiles, new TaskItem(singleLine.Substring(WroteLinePrefix.Length).TrimEnd())];
+            // The path is everything after the fixed prefix: only the line terminator is removed, because a literal output
+            // name can end in white space, and a trimmed path would name a file other than the one that was written
+            var written = singleLine.Substring(WroteLinePrefix.Length).TrimEnd('\r', '\n');
+            if (written.Length > 0)
+            {
+                WrittenFiles = [.. WrittenFiles, new TaskItem(written)];
+            }
         }
 
         if (!TryLogToolError(singleLine))

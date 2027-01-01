@@ -90,13 +90,7 @@ internal static class SbomValidator
             throw new FileNotFoundException($"SBOM file '{path}' was not found", path);
         }
 
-        byte[]? content;
-        using (var stream = File.OpenRead(path))
-        {
-            content = ReadBounded(stream);
-        }
-
-        return Validate(content, path);
+        return ValidateContent(ReadFile(path), path);
     }
 
     /// <summary>
@@ -112,7 +106,23 @@ internal static class SbomValidator
     public static SbomValidationResult Validate(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        return Validate(ReadBounded(stream), null);
+        return ValidateContent(ReadBounded(stream), null);
+    }
+
+    /// <summary>
+    ///     Reads an SBOM file, at most 16 MiB, so that a caller can read every input once, before any result is reported,
+    ///     and validate (and load) from the same bytes.
+    /// </summary>
+    /// <param name="path">The path of the file.</param>
+    /// <returns>The content, or null when the file holds more than the limit (it is then SBM8002 in <see cref="ValidateContent"/>).</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be read (<see cref="FileNotFoundException"/> when it is gone).</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the file may not be read.</exception>
+    public static byte[]? ReadFile(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        using var stream = File.OpenRead(path);
+        return ReadBounded(stream);
     }
 
     /// <summary>
@@ -148,7 +158,7 @@ internal static class SbomValidator
     /// <param name="location">The file path for the findings, or null for a stream.</param>
     /// <returns>The result.</returns>
     /// <exception cref="SchemaValidationException">Thrown with SBM8004 or SBM9001.</exception>
-    private static SbomValidationResult Validate(byte[]? content, string? location)
+    public static SbomValidationResult ValidateContent(byte[]? content, string? location)
     {
         if (content == null)
         {

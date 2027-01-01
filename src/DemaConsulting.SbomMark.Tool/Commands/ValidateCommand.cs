@@ -45,7 +45,9 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 ///     <para>
 ///         The exit codes are decision D81: 0 when every file is valid (and clean for every profile), 1 when at least one
 ///         is invalid, and 2 for a usage error: no file, an unknown option or profile name, a file that does not exist or
-///         cannot be read. <see cref="Program"/> maps every expected error of this command to 2; the other commands keep
+///         cannot be read. Every file is read once, bounded at 16 MiB, before any result is printed, so that a file that
+///         cannot be read is found first; the validation and the profile check use those bytes.
+///         <see cref="Program"/> maps every expected error of this command to 2; the other commands keep
 ///         exit code 1. Stateless and thread-safe.
 ///     </para>
 /// </remarks>
@@ -103,7 +105,13 @@ internal static class ValidateCommand
             throw new ArgumentException($"SBOM file '{missing}' was not found");
         }
 
-        var invalid = files.Count(file => !ValidateFile(context, file, profiles));
+        // Read every file once, bounded, before any result is printed: a file that cannot be read is a usage error (an
+        // IOException or UnauthorizedAccessException that Program maps to exit code 2) and is never found halfway through
+        // the output. The validation and the profile check then work on these bytes, so a file that grows or changes
+        // afterwards cannot be read again without the limit. A file of more than 16 MiB is null here, and is SBM8002.
+        var contents = files.Select(SbomValidator.ReadFile).ToList();
+
+        var invalid = files.Where((file, index) => !ValidateFile(context, file, contents[index], profiles)).Count();
         if (invalid > 0)
         {
             context.WriteError(string.Format(
@@ -119,16 +127,15 @@ internal static class ValidateCommand
     /// </summary>
     /// <param name="context">The context that receives the output.</param>
     /// <param name="file">The file.</param>
+    /// <param name="content">The content that the preflight read, or null when the file is larger than the limit.</param>
     /// <param name="profiles">The profiles to check a schema-valid document against; empty for none.</param>
     /// <returns>True when the document is valid and clean for every profile.</returns>
-    /// <exception cref="FileNotFoundException">Thrown when the file disappeared after the check for it.</exception>
-    private static bool ValidateFile(Context context, string file, IReadOnlyList<string> profiles)
+    private static bool ValidateFile(Context context, string file, byte[]? content, IReadOnlyList<string> profiles)
     {
         SbomValidationResult result;
         try
         {
-            // A file that was deleted after the existence check is the same usage error as one that was never there
-            result = SbomValidator.Validate(file);
+            result = SbomValidator.ValidateContent(content, file);
         }
         catch (SchemaValidationException ex)
         {
@@ -147,7 +154,7 @@ internal static class ValidateCommand
 
         return profiles.Count == 0
             ? WriteValid(context, file, kind)
-            : CheckProfiles(context, file, kind, profiles);
+            : CheckProfiles(context, file, content!, kind, profiles);
     }
 
     /// <summary>
@@ -221,15 +228,18 @@ internal static class ValidateCommand
     /// </summary>
     /// <param name="context">The context that receives the output.</param>
     /// <param name="file">The file.</param>
+    /// <param name="content">The content of the file that the schema validation used (never null for a valid document).</param>
     /// <param name="kind">The format and version, for example <c>CycloneDX 1.6</c>.</param>
     /// <param name="profiles">The profiles.</param>
     /// <returns>True when no finding of warning severity or higher remains (the upstream warnings do not count).</returns>
-    private static bool CheckProfiles(Context context, string file, string kind, IReadOnlyList<string> profiles)
+    private static bool CheckProfiles(Context context, string file, byte[] content, string kind, IReadOnlyList<string> profiles)
     {
         IReadOnlyList<SbomDiagnostic> findings;
         try
         {
-            findings = SbomDocument.Load(file).Check(new SbomCheckOptions { Profiles = profiles });
+            // Load from the bytes that the schema pass validated, not from the file, which is not read again
+            using var stream = new MemoryStream(content, false);
+            findings = SbomDocument.Load(stream).Check(new SbomCheckOptions { Profiles = profiles });
         }
         catch (SbomException ex)
         {

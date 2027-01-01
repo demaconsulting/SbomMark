@@ -569,7 +569,9 @@ small fixture package in a temporary folder, so they need no network access and 
   command line leaves no file behind.
 - **`SbomMarkTool_ValidateCommand`** - `validate` accepts the generated CycloneDX and SPDX SBOMs (exit code 0), rejects
   a copy with a component of an unknown type with `SBM8001` (exit code 1), and a call without a file and a missing file
-  are usage errors that exit with 2, while another command exits with 1.
+  are usage errors that exit with 2, while another command exits with 1. The test is skipped, and reported as skipped
+  (`Skipped: 1` in the summary), by a copy of the tool that has no schema engine, such as the tool that the MSBuild
+  package bundles.
 
 The failure tests check the exit code and the code of the error that the run logged, so a command that fails for
 another reason does not pass.
@@ -1485,14 +1487,17 @@ sbommark validate sbom/*.cdx.json --profile bsi-tr-03183-2
 The exit code is 0 when every file is valid and clean for every profile, and 1 when at least one file is invalid (not
 JSON, not an SBOM, an unsupported version, a schema violation or a profile finding). It is 2 for a usage error: no file,
 an unknown option, an unknown or blank profile name, or a file that does not exist or cannot be read; nothing is
-validated then.
+validated then, because every file is read once (at most 16 MiB, the same limit as for every SBOM; a larger file is an
+invalid document, `SBM8002`, not a usage error) before the first result is printed.
 
 Every other command exits with 1 for its errors; only `validate` keeps a document that does not conform (1) apart from a
 wrong call (2). The validation is a command of the tool only: the core library has no validator (its package depends on
 DemaConsulting.FileScope and SharpYaml alone), and the tool package carries the schema engine (NJsonSchema with
 Newtonsoft.Json, Namotion.Reflection and NJsonSchema.Annotations) and the schemas. The copy of the tool that the
 `DemaConsulting.SbomMark.MSBuild` package bundles leaves the schema engine out, so it runs the other commands but not
-`validate` (it fails with `SBM9001`, which names the missing assembly): install the tool package to validate.
+`validate` (it fails with `SBM9001`, which names the missing assembly): install the tool package to validate. Its
+self-test (`--validate`) skips the test of the `validate` command there: the test is listed as skipped and not as
+failed, and the exit code stays 0.
 
 # MSBuild Extension
 

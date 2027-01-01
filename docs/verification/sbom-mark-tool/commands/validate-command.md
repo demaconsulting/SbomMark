@@ -29,8 +29,10 @@ collection. The files are created in a unique temporary folder and deleted after
 - `--profile` findings make a valid document invalid and are listed, a clean document stays valid with a line that names
   the profiles, a document that breaks its schema is not checked against profiles and the output says so, and repeated
   and separated profile names are all checked.
-- No file, a missing file, a folder, an unknown or blank profile name and an option of another command exit with 2 and
-  print no result; the profile and the files are checked before any file is validated.
+- No file, a missing file, a folder, a file that cannot be read, an unknown or blank profile name and an option of
+  another command exit with 2 and print no result; the profile and the files are checked, and every file is read once
+  (at most 16 MiB), before any file is validated. A file of more than 16 MiB stays an invalid document (SBM8002, exit
+  code 1), with or without `--profile`.
 - `--silent` hides the output and keeps the exit code, and `--log` keeps the results.
 
 #### Test Scenarios
@@ -61,6 +63,14 @@ the tests of the same names.
 **ValidateCommand_Run_Folder_ExitsTwo**, **ValidateCommand_Run_UnknownProfile_ExitsTwoBeforeReadingFiles**,
 **ValidateCommand_Run_BlankProfile_ExitsTwo** and **ValidateCommand_Run_OptionOfAnotherCommand_ExitsTwo**: The usage
 errors. These scenarios are tested by the tests of the same names.
+
+**ValidateCommand_Run_UnreadableFile_ExitsTwoBeforeAnyResult**: A valid file followed by a file that another handle
+holds open without sharing; the run exits with 2 and prints no result, not even for the valid file. This scenario is
+tested by `ValidateCommand_Run_UnreadableFile_ExitsTwoBeforeAnyResult`.
+
+**ValidateCommand_Run_FileLargerThanLimitWithProfile_IsInvalidSbm8002**: A file of 16 MiB and one byte with `--profile`
+is invalid with SBM8002 (exit code 1, not a usage error) and the profiles are not checked. This scenario is tested by
+`ValidateCommand_Run_FileLargerThanLimitWithProfile_IsInvalidSbm8002`.
 
 **ValidateCommand_Run_Silent_HidesOutputKeepsExitCode**, **ValidateCommand_Run_Log_WritesTheResults**,
 **ValidateCommand_Run_MisnamedFile_DetectedFromContent** and **ValidateCommand_Run_WrittenGoodDocument_IsValid**: The

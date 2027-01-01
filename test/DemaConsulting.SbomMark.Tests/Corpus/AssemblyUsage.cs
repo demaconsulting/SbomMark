@@ -51,9 +51,28 @@ internal static class AssemblyUsage
         }
 
         var methods = type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all));
-        return methods.Any(m => m.GetParameters().Any(p => IsFrom(p.ParameterType, assemblyName)) ||
-                                (m is MethodInfo info && IsFrom(info.ReturnType, assemblyName)) ||
-                                CallsAssembly(m, assemblyName));
+        return methods.Any(m => MethodUses(m, assemblyName));
+    }
+
+    /// <summary>
+    ///     Checks whether a method uses a type of an assembly in a parameter, its return type or its compiled code.
+    /// </summary>
+    /// <param name="method">The method or constructor.</param>
+    /// <param name="assemblyName">The simple name of the assembly.</param>
+    /// <returns>True when it does.</returns>
+    private static bool MethodUses(MethodBase method, string assemblyName)
+    {
+        if (method.GetParameters().Any(p => IsFrom(p.ParameterType, assemblyName)))
+        {
+            return true;
+        }
+
+        if (method is MethodInfo info && IsFrom(info.ReturnType, assemblyName))
+        {
+            return true;
+        }
+
+        return CallsAssembly(method, assemblyName);
     }
 
     /// <summary>
@@ -62,11 +81,65 @@ internal static class AssemblyUsage
     /// <param name="type">The type, or null.</param>
     /// <param name="assemblyName">The simple name of the assembly.</param>
     /// <returns>True when it does.</returns>
-    private static bool IsFrom(Type? type, string assemblyName) =>
-        type != null &&
-        (string.Equals(type.Assembly.GetName().Name, assemblyName, StringComparison.Ordinal) ||
-         (type.HasElementType && IsFrom(type.GetElementType(), assemblyName)) ||
-         (type.IsGenericType && type.GetGenericArguments().Any(a => IsFrom(a, assemblyName))));
+    private static bool IsFrom(Type? type, string assemblyName)
+    {
+        if (type == null)
+        {
+            return false;
+        }
+
+        if (string.Equals(type.Assembly.GetName().Name, assemblyName, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (type.HasElementType && IsFrom(type.GetElementType(), assemblyName))
+        {
+            return true;
+        }
+
+        return type.IsGenericType && type.GetGenericArguments().Any(a => IsFrom(a, assemblyName));
+    }
+
+    /// <summary>
+    ///     Checks whether a resolved member is, or is declared by, a type of an assembly.
+    /// </summary>
+    /// <param name="member">The member or type that a metadata token resolved to, or null.</param>
+    /// <param name="assemblyName">The simple name of the assembly.</param>
+    /// <returns>True when it is.</returns>
+    private static bool MemberIsFrom(MemberInfo? member, string assemblyName)
+    {
+        if (member == null)
+        {
+            return false;
+        }
+
+        if (IsFrom(member.DeclaringType, assemblyName))
+        {
+            return true;
+        }
+
+        return member is Type resolved && IsFrom(resolved, assemblyName);
+    }
+
+    /// <summary>
+    ///     Checks whether the byte at an index of IL is an opcode that takes a metadata token, directly or after the
+    ///     0xFE prefix.
+    /// </summary>
+    /// <param name="il">The IL bytes.</param>
+    /// <param name="index">The index of the candidate opcode.</param>
+    /// <param name="tokenOpcodes">The opcodes that take a token.</param>
+    /// <param name="prefixedTokenOpcodes">The opcodes that take a token after the 0xFE prefix.</param>
+    /// <returns>True when it is.</returns>
+    private static bool TakesToken(byte[] il, int index, byte[] tokenOpcodes, byte[] prefixedTokenOpcodes)
+    {
+        if (tokenOpcodes.Contains(il[index]))
+        {
+            return true;
+        }
+
+        return index > 0 && il[index - 1] == 0xFE && prefixedTokenOpcodes.Contains(il[index]);
+    }
 
     /// <summary>
     ///     Scans the IL of a method for member tokens (calls, object creation, field and type access) that resolve to a
@@ -93,8 +166,7 @@ internal static class AssemblyUsage
         var prefixedTokenOpcodes = new byte[] { 0x06, 0x07, 0x15, 0x16, 0x1C };
         for (var i = 0; i + 4 < il.Length; i++)
         {
-            var takesToken = tokenOpcodes.Contains(il[i]) || (i > 0 && il[i - 1] == 0xFE && prefixedTokenOpcodes.Contains(il[i]));
-            if (!takesToken || !tables.Contains(il[i + 4]))
+            if (!TakesToken(il, i, tokenOpcodes, prefixedTokenOpcodes) || !tables.Contains(il[i + 4]))
             {
                 continue;
             }
@@ -103,7 +175,7 @@ internal static class AssemblyUsage
             try
             {
                 var member = method.Module.ResolveMember(token, method.DeclaringType?.GetGenericArguments(), null);
-                if (member != null && (IsFrom(member.DeclaringType, assemblyName) || (member is Type resolved && IsFrom(resolved, assemblyName))))
+                if (MemberIsFrom(member, assemblyName))
                 {
                     return true;
                 }

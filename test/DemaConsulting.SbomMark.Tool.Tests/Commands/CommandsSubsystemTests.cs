@@ -1043,8 +1043,10 @@ public class CommandsSubsystemTests
             var text = System.Text.Encoding.UTF8.GetString(buffer.ToArray());
             Assert.Contains(original, text, StringComparison.Ordinal);
 
-            var valid = SbomValidator.Validate(new MemoryStream(buffer.ToArray()));
-            var invalid = SbomValidator.Validate(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text.Replace(original, tampered, StringComparison.Ordinal))));
+            using var validBytes = new MemoryStream(buffer.ToArray());
+            using var invalidBytes = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text.Replace(original, tampered, StringComparison.Ordinal)));
+            var valid = SbomValidator.Validate(validBytes);
+            var invalid = SbomValidator.Validate(invalidBytes);
 
             Assert.True(valid.IsValid, string.Join("; ", valid.Findings.Select(f => f.Message)));
             Assert.Equal((format, version), (valid.Format, valid.FormatVersion));

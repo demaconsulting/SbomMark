@@ -300,6 +300,42 @@ public class SbomValidatorTests
     }
 
     /// <summary>
+    ///     Proves that <see cref="SbomValidator.ReadFile"/> enforces the 16 MiB limit on the bytes that it reads: a file of
+    ///     exactly the limit is returned, a file of one byte more is null (SBM8002 when it is validated), and a file
+    ///     that is locked is an <see cref="IOException"/>, never a result.
+    /// </summary>
+    [Fact]
+    public void SbomValidator_ReadFile_BoundsTheBytesAndReportsReadFailures()
+    {
+        // Arrange: files of exactly the limit and one byte more, and a locked file
+        const int limit = 16 * 1024 * 1024;
+        var directory = Directory.CreateTempSubdirectory("sbommark-readfile-");
+        try
+        {
+            var atLimit = Path.Join(directory.FullName, "at-limit.json");
+            var overLimit = Path.Join(directory.FullName, "over-limit.json");
+            var locked = Path.Join(directory.FullName, "locked.json");
+            File.WriteAllBytes(atLimit, new byte[limit]);
+            File.WriteAllBytes(overLimit, new byte[limit + 1]);
+            File.WriteAllBytes(locked, Bytes("CycloneDX", "1.6"));
+
+            // Act and assert: the bound, the result of validating the null content, and the read failure
+            Assert.Equal(limit, SbomValidator.ReadFile(atLimit)!.Length);
+            Assert.Null(SbomValidator.ReadFile(overLimit));
+            var tooLarge = SbomValidator.ValidateContent(SbomValidator.ReadFile(overLimit), overLimit);
+            Assert.Equal("SBM8002", Assert.Single(tooLarge.Findings).Code);
+            using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.ThrowsAny<IOException>(() => SbomValidator.ReadFile(locked));
+            }
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    /// <summary>
     ///     Proves that a null argument is refused.
     /// </summary>
     [Fact]

@@ -172,6 +172,7 @@ sections:
               SBOMs (decision D79).
             tests:
               - SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles
+              - SbomMarkTask_RelayToolLine_WroteLineWithTrailingWhiteSpace_KeepsThePathText
 
           - id: SbomMarkMsbuild-SbomMarkTask-ConformanceOutput
             title: >-

@@ -85,6 +85,41 @@ internal static class SchemaValidator
     private static readonly ConcurrentDictionary<string, Lazy<JsonSchema>> Loaded = new(StringComparer.Ordinal);
 
     /// <summary>
+    ///     Gets a value that tells whether the schema engine (the NJsonSchema assembly) can be loaded by this copy of the
+    ///     tool.
+    /// </summary>
+    /// <remarks>
+    ///     The tool package has the engine. The copy of the tool that the MSBuild package bundles leaves it out (decision
+    ///     D81), so <c>validate</c> cannot run there and the self-test of that copy skips its test of the command. The
+    ///     probe loads the assembly by its name, so that the missing file is a <see cref="FileNotFoundException"/> here,
+    ///     in a method that names no type of the engine, and never a type-load failure inside another method. The answer
+    ///     is decided once per process and is never derived from a path.
+    /// </remarks>
+    public static bool IsEngineAvailable => EngineAvailable.Value;
+
+    /// <summary>
+    ///     The answer of <see cref="IsEngineAvailable"/>, probed once.
+    /// </summary>
+    private static readonly Lazy<bool> EngineAvailable = new(ProbeEngine);
+
+    /// <summary>
+    ///     Tries to load the schema engine assembly by its simple name.
+    /// </summary>
+    /// <returns>True when the assembly loads; false when the tool has no copy of it.</returns>
+    private static bool ProbeEngine()
+    {
+        try
+        {
+            _ = System.Reflection.Assembly.Load(new System.Reflection.AssemblyName("NJsonSchema"));
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     ///     Gets the formats and versions that have an embedded schema, as <c>CycloneDX 1.4</c>, in order.
     /// </summary>
     public static IReadOnlyList<string> Versions { get; } =

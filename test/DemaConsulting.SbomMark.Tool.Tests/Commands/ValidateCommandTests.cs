@@ -327,6 +327,51 @@ public class ValidateCommandTests
     }
 
     /// <summary>
+    ///     Proves that a file that exists but cannot be read is a usage error found before any file is validated, so that
+    ///     a valid file before it is not reported (every file is read before any result is printed).
+    /// </summary>
+    [Fact]
+    public void ValidateCommand_Run_UnreadableFile_ExitsTwoBeforeAnyResult()
+    {
+        // Arrange: a valid file, and a file that another handle holds open without sharing
+        using var fixtures = new CheckFixtures();
+        var valid = fixtures.Write("a.cdx.json", CycloneDx());
+        var locked = fixtures.Write("b.cdx.json", CycloneDx());
+        using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        // Act: validate both, the valid one first
+        var (exitCode, output, error) = CheckCommandTests.Run("validate", valid, locked);
+
+        // Assert: usage error, and not even the valid file was reported
+        Assert.Equal(2, exitCode);
+        Assert.Equal(string.Empty, output);
+        Assert.StartsWith("Error: ", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a file of more than 16 MiB stays an invalid document (SBM8002, exit code 1) and not a usage
+    ///     error, also when profiles are asked for, and that the profiles are then not checked.
+    /// </summary>
+    [Fact]
+    public void ValidateCommand_Run_FileLargerThanLimitWithProfile_IsInvalidSbm8002()
+    {
+        // Arrange: a file of 16 MiB and one byte
+        using var fixtures = new CheckFixtures();
+        var bytes = new byte[(16 * 1024 * 1024) + 1];
+        System.Array.Fill(bytes, (byte)' ');
+        var file = Path.Join(fixtures.Directory, "huge.cdx.json");
+        File.WriteAllBytes(file, bytes);
+
+        // Act: validate it with a profile
+        var (exitCode, output, _) = CheckCommandTests.Run("validate", file, "--profile", "ntia-2021");
+
+        // Assert: invalid with SBM8002, the profiles skipped
+        Assert.Equal(1, exitCode);
+        Assert.Contains("SBM8002", output, StringComparison.Ordinal);
+        Assert.Contains("The profiles were not checked", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that an unknown profile name is a usage error, found before any file is read, so that it is reported
     ///     even when the file does not exist.
     /// </summary>

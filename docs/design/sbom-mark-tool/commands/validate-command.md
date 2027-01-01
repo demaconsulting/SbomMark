@@ -30,11 +30,16 @@ The unit is a static class and holds no state. `Name` is `validate` and `UsageEx
 The method reads the files (the positional arguments) and the `--profile` values before any work: a call without a file
 is an `ArgumentException`; the profile values are split at `;` and `,` and trimmed; every name is tried on a minimal
 CycloneDX document with `SbomDocument.Check` so that an unknown or blank name is an `ArgumentException` (the library is
-the only place that knows the names, SBM7306); and every file must exist, or the first missing one is an
-`ArgumentException`. Nothing has been validated at that point, so a usage error prints no result. Then for each file:
+the only place that knows the names, SBM7306); every file must exist, or the first missing one is an
+`ArgumentException`; and then every file is read once with `SbomValidator.ReadFile` (bounded at 16 MiB, null for more)
+and the bytes are kept. A file that cannot be read (`IOException` or `UnauthorizedAccessException`, for example a file
+that is locked or that grew unreadable) propagates from this step, so it is a usage error, exit code 2. Nothing has been
+validated or printed at that point, so a usage error prints no result, and no file is read a second time: a file that
+grows afterwards cannot bypass the limit. Then for each file:
 
-1. `SbomValidator.Validate(file)`. A file that vanished after the check is a `FileNotFoundException`; a
-   `SchemaValidationException` (SBM8004, SBM9001) is written as an invalid file with `WriteCodedError`.
+1. `SbomValidator.ValidateContent(bytes, file)`; a file of more than 16 MiB (null bytes) is the invalid result with
+   SBM8002 as before, not a usage error. A `SchemaValidationException` (SBM8004, SBM9001) is written as an invalid file
+   with `WriteCodedError`.
 2. An invalid result prints `{file}: invalid ({format} {version})`, with `: {n} violation(s)` when there are schema
    violations, then one indented `error {code}: {message}` line per finding (the location of the finding in parentheses,
    when it has one), at most 100 schema violations (the validator lists at most 100), then
@@ -42,7 +47,8 @@ the only place that knows the names, SBM7306); and every file must exist, or the
    profiles were not checked, because the document does not conform to its schema. The format is left out when the
    content is not a supported SBOM.
 3. A valid result without `--profile` prints `{file}: valid ({format} {version})`.
-4. A valid result with `--profile` loads the document with `SbomDocument.Load` and calls `Check` with the profiles. No
+4. A valid result with `--profile` loads the document with `SbomDocument.Load` from the same bytes (a stream over them,
+   not the file) and calls `Check` with the profiles. No
    finding prints `{file}: valid (...), no findings for {profiles}`. A finding of warning severity or higher, except the
    upstream data-quality warning SBM7308 (decision D69, as in `check`), makes the file invalid: the line reads
    `{file}: invalid (...): {n} finding(s) for {profiles}`, followed by every finding (information included). A document

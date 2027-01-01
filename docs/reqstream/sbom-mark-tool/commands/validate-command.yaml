@@ -82,15 +82,20 @@ sections:
               - id: SbomMarkTool-ValidateCommand-UsageErrors
                 title: >-
                   The ValidateCommand class shall treat a call without a file, a file that does not exist or is not a
-                  file, an unknown or blank profile name, and an option that the command does not have as a usage error
-                  that is found before any file is validated, and shall exit with code 2.
+                  file, a file that cannot be read, an unknown or blank profile name, and an option that the command
+                  does not have as a usage error that is found before any file is validated, and shall exit with code 2.
+                  It shall read every file once, at most 16 MiB, before any result is printed, and validate and check
+                  profiles from those bytes.
                 justification: |
                   A pipeline must be able to tell a wrong call (2) from a document that is invalid (1), and a wrong call
-                  must not produce results that look like evidence (decision D81).
+                  must not produce results that look like evidence (decision D81). Reading each file once, bounded, also
+                  keeps a file that grows afterwards from being read without the limit.
                 tests:
                   - ValidateCommand_Run_NoFile_ExitsTwo
                   - ValidateCommand_Run_MissingFile_ExitsTwoBeforeAnyValidation
                   - ValidateCommand_Run_Folder_ExitsTwo
+                  - ValidateCommand_Run_UnreadableFile_ExitsTwoBeforeAnyResult
+                  - ValidateCommand_Run_FileLargerThanLimitWithProfile_IsInvalidSbm8002
                   - ValidateCommand_Run_UnknownProfile_ExitsTwoBeforeReadingFiles
                   - ValidateCommand_Run_BlankProfile_ExitsTwo
                   - ValidateCommand_Run_OptionOfAnotherCommand_ExitsTwo

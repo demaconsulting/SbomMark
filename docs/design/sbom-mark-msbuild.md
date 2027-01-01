@@ -229,14 +229,14 @@ The package is a development dependency with this layout:
   the core library and its dependencies. The JSON Schema engine of the tool's `validate` command is left out (decision
   D81): the package has none of NJsonSchema.dll, NJsonSchema.Annotations.dll, Namotion.Reflection.dll and
   Newtonsoft.Json.dll, and none of the `*.deps.json` files, because the dependency manifest of the tool lists those
-  assemblies and the .NET host refuses to start a program whose manifest names a missing assembly (without a
-  manifest the host resolves the assemblies of the folder, which is all the bundled tool needs). The
-  `PackSbomMarkTool` target
+  assemblies and the .NET host refuses to start a program whose manifest names a missing assembly (without a manifest
+  the host resolves the assemblies of the folder, which is all the bundled tool needs). The `PackSbomMarkTool` target
   filters them out of the publish folder. The task runs the tool out of process for the generation commands only, so the
   bundled tool cannot run `validate` (it fails with SBM9001, which names the missing assembly) and runs `generate`,
-  `check`, `report`, `verify` and `extract` as before; the extension stays free of the schema engine, as the core
-  library package is. The SBOM of the package lists the NJsonSchema family only as excluded (development-scope)
-  evidence of the restore data of the tool, not as shipped.
+  `check`, `report`, `verify` and `extract` as before; its self-test (`--validate`) skips the test of the `validate`
+  command and records it as not executed, because the schema engine does not load there (see *Validation Design*); the
+  extension stays free of the schema engine, as the core library package is. The SBOM of the package lists the
+  NJsonSchema family only as excluded (development-scope) evidence of the restore data of the tool, not as shipped.
 - `THIRD-PARTY-NOTICES.md`: the hand-written third-party notices, until SbomMark generates the notices of its own
   packages from their SBOMs (decisions D16 and D25; the dogfooding is a later pull request).
 

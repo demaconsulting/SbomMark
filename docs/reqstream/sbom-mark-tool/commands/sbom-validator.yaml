@@ -67,6 +67,7 @@ sections:
                 tests:
                   - SbomValidator_Validate_LargerThanLimit_Sbm8002
                   - SbomValidator_Validate_ExactlyTheLimit_IsRead
+                  - SbomValidator_ReadFile_BoundsTheBytesAndReportsReadFailures
                   - SbomValidator_Validate_TooDeeplyNested_IsInvalid
 
               - id: SbomMarkTool-SbomValidator-Guards

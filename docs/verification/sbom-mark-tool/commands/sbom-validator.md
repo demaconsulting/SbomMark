@@ -27,7 +27,8 @@ test of the size limit allocates 16 MiB.
   version, and carries the file as its location; content that is not JSON is SBM1002 and JSON that is not an SBOM is
   SBM1003; none of them throws.
 - A document of more than 16 MiB is SBM8002 and a document of exactly 16 MiB is read; a document nested too deeply is
-  invalid and never crashes.
+  invalid and never crashes; `ReadFile` returns null for more than the limit and exactly the bytes for the limit, and
+  reports a file that is locked as an `IOException`.
 - A file that does not exist, or a folder, is a `FileNotFoundException`, and a null argument throws.
 - The foreign fixtures that conform validate, and the ones that do not name the member that breaks the schema; what the
   library saves from the foreign fixtures and the golden document validates in both formats.
@@ -66,6 +67,11 @@ tested by `SbomValidator_Validate_LargerThanLimit_Sbm8002`.
 
 **SbomValidator_Validate_ExactlyTheLimit_IsRead**: A valid document padded to exactly 16 MiB is valid. This scenario is
 tested by `SbomValidator_Validate_ExactlyTheLimit_IsRead`.
+
+**SbomValidator_ReadFile_BoundsTheBytesAndReportsReadFailures**: Files of exactly 16 MiB and of one byte more are read
+with `ReadFile` (the bytes, and null, which `ValidateContent` turns into SBM8002), and a file that another handle holds
+open without sharing is an `IOException`. This scenario is tested by
+`SbomValidator_ReadFile_BoundsTheBytesAndReportsReadFailures`.
 
 **SbomValidator_Validate_TooDeeplyNested_IsInvalid**: A document with an array nested 200 levels deep is invalid with a
 code of the document. This scenario is tested by `SbomValidator_Validate_TooDeeplyNested_IsInvalid`.

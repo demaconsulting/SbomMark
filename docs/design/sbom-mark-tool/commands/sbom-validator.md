@@ -41,6 +41,13 @@ internal catalog (a test checks the messages that the unit builds).
 
 #### Key Methods
 
+**ReadFile(string path)** and **ValidateContent(byte[]? content, string? location)**: The two halves of
+`Validate(string path)`, exposed so that a caller can read every file first and validate later from the same bytes.
+`ReadFile` opens the file and reads at most 16 MiB as in step 2 below, and returns the bytes, or null when the file
+holds more than the limit; `IOException` (`FileNotFoundException` included) and `UnauthorizedAccessException`
+propagate. `ValidateContent` runs steps 3 to 5 on the bytes; null content is the invalid result with SBM8002 of step 2.
+`Validate(string)` and `Validate(Stream)` are `ReadFile` or the bounded stream read followed by `ValidateContent`.
+
 **Validate(string path)** and **Validate(Stream stream)**: Validate an SBOM file or stream.
 
 - *Parameters*: the path of the file, or a readable stream that is read from its position to its end and not closed.

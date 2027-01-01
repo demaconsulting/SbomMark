@@ -21,6 +21,8 @@ N/A - standard test environment.
   width, including when a name or value is longer than its column minimum.
 - `context.ExitCode` is 0 when all sub-tests pass.
 - The generation, determinism, and report tests run and pass.
+- The validate self-test is skipped (outcome `NotExecuted`, a `Skipped` line, exit code 0) when the copy of the tool has
+  no schema engine, and runs when it has one.
 - TRX and JUnit XML result files are created with the correct XML root elements.
 - An unsupported result file extension produces no file and an error message on the context.
 
@@ -103,3 +105,13 @@ marked as failed, and `context.ExitCode` is 0. This scenario is tested by
 `Validation.Run` is called with a context whose `ResultsFile` is a `.trx` path; the file names each of the eleven tests
 as a result (`testName="..."`), so that a requirements file can cite them. This scenario is tested by
 `Validation_Run_WithTrxResultsFile_ListsNegativeAndEdgeTestsByName`.
+
+**Validation_RunValidateCommandTest_WithoutSchemaEngine_IsSkippedNotFailed**: Defined in `ValidationNegativeTests.cs`.
+`Validation.RunValidateCommandTest` is called as a copy of the tool without the schema engine would call it (the engine
+is not available); the one result of `SbomMarkTool_ValidateCommand` has the outcome `NotExecuted`, the log has a
+`Skipped` line and no `✗` line, and the exit code of the context stays 0. This scenario is tested by
+`Validation_RunValidateCommandTest_WithoutSchemaEngine_IsSkippedNotFailed`.
+
+**SchemaValidator_IsEngineAvailable_ToolWithEngine_IsTrue**: Defined in `ValidationNegativeTests.cs`. The test host of
+the tool has NJsonSchema next to it, so `SchemaValidator.IsEngineAvailable` is true and the self-test of the tool
+package is never skipped. This scenario is tested by `SchemaValidator_IsEngineAvailable_ToolWithEngine_IsTrue`.

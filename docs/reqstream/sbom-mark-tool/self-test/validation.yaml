@@ -184,11 +184,17 @@ sections:
                   The Validation class shall run a test that the validate command accepts the SBOMs of both formats that
                   the tool generated, rejects a corrupted copy with the code of a schema violation, and refuses a call
                   without a file and a missing file as usage errors that exit with 2 while another command exits with 1.
+                  A copy of the tool without the schema engine (the tool that the MSBuild package bundles) shall skip
+                  that test and record it as not executed, never as failed, and the self-test shall still exit with 0.
                 justification: |
                   A schema gate that never fails is no gate, and its three exit codes (valid, invalid, usage error) are
-                  the contract of a pipeline step, so the qualification shows each of them (decision D81).
+                  the contract of a pipeline step, so the qualification shows each of them (decision D81). The bundled
+                  tool cannot run validate by design, so an unconditional test would fail the qualification of a build
+                  that correctly omits the engine.
                 tests:
                   - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+                  - Validation_RunValidateCommandTest_WithoutSchemaEngine_IsSkippedNotFailed
+                  - SchemaValidator_IsEngineAvailable_ToolWithEngine_IsTrue
 
               - id: SbomMarkTool-Validation-StableNames
                 title: >-
