@@ -54,7 +54,8 @@ SbomMark provides:
   fails the run only on request
 - 🧾 **Conformance Waivers**: Accepts a finding that cannot be avoided for one component, with a reason, a reviewer and
   an expiry date (`waivers:`, `--waive`, `SbomMarkWaive`); the waiver is recorded in the SBOM, counted apart and
-  reported when it is stale or expired
+  reported when it is stale or expired; `check` applies only the waivers that you give it, and shows the ones that an
+  SBOM records as not applied
 - 🔬 **Schema Validation**: `sbommark validate` checks CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 files against the
   official schemas, offline, with its own exit code for usage errors; the schema engine ships in the tool package only,
   and the core library depends on FileScope and SharpYaml alone

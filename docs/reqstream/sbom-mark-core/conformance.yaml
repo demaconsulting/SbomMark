@@ -168,24 +168,43 @@ sections:
           - id: SbomMarkCore-Conformance-Waivers
             title: >-
               The Conformance subsystem shall accept the finding of a component-level rule of the NTIA, CISA and BSI
-              profiles for one component when a waiver of that rule is recorded on the component: the component leaves
-              the finding and the counts, is listed as waived with the reason, the reviewer and the expiry date, and is
-              never counted by a gate, while the other components of the finding, the rules about the whole document and
-              the license policy are unaffected and cannot be waived.
+              profiles for one component when the caller supplied a waiver of that rule for the component: the
+              component leaves the finding and the counts, is listed as waived with the reason, the reviewer and the
+              expiry date, and is never counted by a gate, while the other components of the finding, the rules about
+              the whole document and the license policy are unaffected and cannot be waived.
             justification: |
               A packaged native tool may bundle a system library whose supplier cannot be identified; the gap is known,
               reviewed and unavoidable, and a gate on conformance must not be turned off for the whole build because of
-              it. The exception is targeted, recorded and visible (issue 101, decision D82, see the Design Decisions
-              document).
+              it. The exception is targeted, stated by the party that runs the check, and visible (issue 101, decision
+              D82, see the Design Decisions document).
             children:
               - SbomMarkCore-WaiverEngine-Validate
               - SbomMarkCore-WaiverEngine-NotWaivable
               - SbomMarkCore-WaiverEngine-Match
+              - SbomMarkCore-WaiverEngine-Supplied
               - SbomMarkCore-RuleEngine-Waivers
             tests:
               - ConformanceSubsystem_Waivers_AcceptedExpiredAndStale_ReportedFromTheCreationTime
               - WaiverConformance_CheckDetailed_OneOfFiveWaived_FindingCountsTheOtherFour
-              - WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_Ignored
+              - WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_ShownAndNotApplied
+
+          - id: SbomMarkCore-Conformance-RecordedWaivers
+            title: >-
+              The Conformance subsystem shall never apply a waiver that a loaded SBOM records: the finding it names
+              shall stay active and count for a gate, no stale or expired warning shall be made for it, and the record
+              shall be listed with its rule, component, reason, reviewer and expiry date as recorded and not applied,
+              so that a foreign or hand-edited SBOM cannot excuse its own findings.
+            justification: |
+              A waiver in an SBOM is the statement of whoever produced the SBOM, not a decision of the party that
+              checks it; honoring it would let an SBOM from outside pass a conformance gate by asserting its own
+              exception (decision D82, amended after the formal review, see the Design Decisions document).
+            children:
+              - SbomMarkCore-WaiverEngine-RecordedNotApplied
+              - SbomMarkCore-RuleEngine-RecordedWaivers
+            tests:
+              - ConformanceSubsystem_Waivers_AcceptedExpiredAndStale_ReportedFromTheCreationTime
+              - WaiverConformance_CheckDetailed_RecordedWaiver_ShownAndNotApplied
+              - WaiverRoundTrip_ForeignCycloneDx_RecordedWaiverOfItsOwnGap_DoesNotExcuseTheFinding
 
           - id: SbomMarkCore-Conformance-WaiverExpiry
             title: >-
@@ -209,10 +228,10 @@ sections:
 
           - id: SbomMarkCore-Conformance-StaleWaivers
             title: >-
-              The Conformance subsystem shall report a waiver that matches no finding as the warning SBM7312 (also for
-              a component that the delivery scope does not evaluate, and for a waiver of SBM7008 whose component states
-              that its dependencies are complete or incomplete or lists a dependency), and shall not consider a waiver
-              of a rule of a profile that is not evaluated.
+              The Conformance subsystem shall report a waiver that the caller supplied and that matches no finding as the
+              warning SBM7312 (also for a component that the delivery scope does not evaluate, and for a waiver of
+              SBM7008 whose component states that its dependencies are complete or incomplete or lists a dependency), and
+              shall not consider a waiver of a rule of a profile that is not evaluated.
             justification: |
               A waiver that matches nothing hides nothing and must be removed; one decoration must serve several
               profiles without noise (decision D82, see the Design Decisions document).

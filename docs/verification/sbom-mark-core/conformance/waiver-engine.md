@@ -5,8 +5,10 @@
 `WaiverEngine` is verified with unit tests in `WaiverEngineTests.cs` for its validation, resolution and date logic, and
 with model-level tests in `WaiverConformanceTests.cs` that run the rule engine and the waiver logic together through
 `SbomDocument.CheckDetailed` and `RuleEngine.EvaluateDetailed`. The tests build models with `ConformanceFixtures` (a
-conformant model and one defect per rule) and `CorpusModels`, record waivers as properties or through the options, and
-compare the findings, the waived findings and the diagnostics with the expected codes and messages. No mocking is
+conformant model and one defect per rule) and `CorpusModels`, give waivers through the options or the decorations of
+the caller (and record some as properties, to prove that a record is shown and never applied), and
+compare the findings, the waived findings, the recorded waivers and the diagnostics with the expected codes and
+messages. No mocking is
 applied; the unit is stateless and reads only the model and its arguments.
 
 #### Test Environment
@@ -19,13 +21,22 @@ N/A - standard test environment of the core test project.
 - The component-level rules of the three profiles are waivable; the document-level rules, the license policy findings
   SBM7301 to SBM7304, the other codes and text that is not a rule code are not, each with a message that says why.
 - An invalid option waiver (no rule, an unknown or non-waivable rule, no component, a blank reason or reviewer, a
-  date that is not a real calendar date of the form `yyyy-MM-dd`) is SBM4009 at `SbomGenerationOptions.Waivers[i]`; the
+  date that is not a real calendar date of the form `yyyy-MM-dd`) is SBM4009 at `SbomGenerationOptions.Waivers[i]` (or
+  `SbomCheckOptions.Waivers[i]`); the
   same rule for the same component twice is SBM4006; a null element is reported; every problem of the list is
   reported in one exception.
-- A component text resolves to the subject, to a package URL (qualifiers ignored), to the id of a decoration component
-  and to the one component of that name, ignoring letter case; no match is SBM4005 and a name shared by several
-  components is SBM4009 that names `purl:`; the model is unchanged when any waiver fails; recording the same waiver
-  again is accepted and a different waiver for the same rule and component is SBM4006.
+- A component text resolves to the subject, to a package URL, to the id of a decoration component and to the one
+  component of that name, ignoring letter case; a package URL is normalized like a component URL and matches the whole
+  URL, with its qualifiers and subpath, and may leave them out only when exactly one component has the base identity;
+  no match is SBM4005 and a name or base URL that several components share is SBM4009 that names the candidates and
+  the full URL or the decoration id as the remedy; the model is unchanged when any waiver fails; recording the same
+  waiver again is accepted and a different waiver for the same rule and component is SBM4006.
+- The waivers that a caller supplies (options and decorations) are resolved against a loaded model without recording
+  anything: the decoration references `subject`, `purl:` and an id (by `sbommark:decorationId`) are resolved, an id
+  that the model does not carry is SBM4005, and the same waiver from two sources is accepted once.
+- A waiver that the model records is never applied: it is listed by `Recorded` with its rule, component, reason,
+  reviewer and expiry, unless the caller supplied a waiver for the same rule and component, and it changes no finding
+  and gives no SBM7312 or SBM7313.
 - A waived component leaves the finding (the count is the active components), is listed as waived with the rule, the
   severity the finding would have had, the component, the reason, the reviewer and the expiry, and is not in the flat
   result of `Check`.
@@ -65,19 +76,56 @@ one line. This scenario is tested by `WaiverEngine_ApplyOptions_ReferenceForms_R
 
 **WaiverEngine_ApplyOptions_NotFoundOrAmbiguous_ErrorsAndModelUnchanged**: A name that no component has and a purl that
 no component has are SBM4005, a text that is not a purl is SBM4009, and the name of a package with two versions is
-SBM4009 that says `names 2 components; name one of them with purl:`; the valid waiver in the same call is not recorded.
-This scenario is tested by `WaiverEngine_ApplyOptions_NotFoundOrAmbiguous_ErrorsAndModelUnchanged`.
+SBM4009 that lists the two purls and says to use a full `purl:` reference; the valid waiver in the same call is not
+recorded. This scenario is tested by `WaiverEngine_ApplyOptions_NotFoundOrAmbiguous_ErrorsAndModelUnchanged`.
+
+**WaiverEngine_ApplyOptions_FullPurlWithQualifiers_NamesTheExactComponent**: Of components that differ only in a
+qualifier or the subpath, a full purl reference records its waiver on that component alone. This scenario is tested by
+the test of the same name.
+
+**WaiverEngine_ApplyOptions_PurlWithoutQualifiersOfSeveral_Sbm4009WithCandidates**: A purl that leaves out the
+qualifiers of two components (in any letter case) is SBM4009 that names both candidates and says to use the full
+package URL or the decoration id, and nothing is recorded. This scenario is tested by the test of the same name (a
+theory).
+
+**WaiverEngine_ApplyOptions_PurlOmittingQualifiers_AcceptedOnlyWhenUnique**: The qualifiers may be left out when one
+component has the base identity, the exact component wins when it is one of several, and a qualifier that no component
+has is SBM4005. This scenario is tested by the test of the same name.
+
+**WaiverEngine_ApplyOptions_PurlReference_NormalizedBeforeMatching**: A reference with another letter case of the type
+and the name, an unsorted qualifier order, a trailing zero of a NuGet version or a PyPI name with an underscore matches
+the component of the canonical URL. This scenario is tested by the test of the same name (a theory).
+
+**WaiverEngine_ApplyOptions_NameOfSeveralComponents_Sbm4009WithCandidates**: A name that several components share is
+SBM4009 with the candidates, whatever the letter case. This scenario is tested by the test of the same name.
 
 **WaiverEngine_ApplyOptions_SameRuleTwice_Sbm4006UnlessIdentical**: A waiver that the component already records is
 accepted again when it is identical, a different reason is SBM4006, and two waivers of one rule that name the same
 component by its name and by its purl are SBM4006. This scenario is tested by
 `WaiverEngine_ApplyOptions_SameRuleTwice_Sbm4006UnlessIdentical`.
 
+**WaiverEngine_Supplied_OptionsAndDecorations_ResolvedAndNothingRecorded**: The waivers of the options and of the
+decorations of a caller are resolved against a loaded model by the subject, a purl, a decoration id (the property
+`sbommark:decorationId`), a name, and the model is left unchanged. This scenario is tested by the test of the same name.
+
+**WaiverEngine_Supplied_DecorationReferenceNotResolvable_Errors**: A decoration id that the model does not carry and a
+purl that no component has are SBM4005 with the decoration as the location. This scenario is tested by the test of the
+same name.
+
+**WaiverEngine_Supplied_SameRuleAndComponent_IdenticalFromTwoSourcesAcceptedOtherwiseSbm4006**: The same waiver from the
+options and from a decoration is accepted once, and a different waiver for the same rule and component is SBM4006. This
+scenario is tested by the test of the same name.
+
+**WaiverEngine_Recorded_SuppliedOnesLeftOutOthersOrdered**: The waivers that a model records are listed ordered by
+component and rule, and those for which the caller supplied the same rule and component are left out. This scenario is
+tested by the test of the same name.
+
 **WaiverEngine_AsOf_CreationTime_UtcDate**: A creation time of 22:00 at UTC-5 on 30 June is 1 July as a UTC date, and a
 model without a timestamp gives no date. This scenario is tested by `WaiverEngine_AsOf_CreationTime_UtcDate`.
 
 **WaiverConformance_CheckDetailed_WaivedComponent_LeavesTheFindingAndIsListedWaived**: A component that fails SBM7001
-and records a waiver of it gives no finding for the rule, and the waived finding has the code, the severity, the
+and has a waiver of it from the caller gives no finding for the rule, and the waived finding has the code, the severity,
+the
 component, the reason, the reviewer and the expiry. This scenario is tested by the test of the same name.
 
 **WaiverConformance_CheckDetailed_OneOfFiveWaived_FindingCountsTheOtherFour**: Five components fail a rule and one is
@@ -122,9 +170,18 @@ theory over four cases).
 component that has a hash gives nothing when only the NTIA profile is evaluated, and SBM7312 when the CISA profile is
 evaluated. This scenario is tested by the test of the same name.
 
-**WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_Ignored**: A waiver for the document rule SBM7006 that
-the subject records is ignored: the finding stays, nothing is waived, and there is no SBM7312. This scenario is tested
-by the test of the same name.
+**WaiverConformance_CheckDetailed_RecordedWaiver_ShownAndNotApplied**,
+**WaiverConformance_Check_RecordedWaiver_ChangesNoFinding** and
+**WaiverConformance_CheckDetailed_CallerWaiverAndRecordedWaiver_CallerWinsAndRecordListedOtherwise**: A component that
+fails SBM7001 and records a waiver of it is listed in `RecordedWaivers` with its reason, reviewer and expiry, the
+finding stays, nothing is waived, and there is no SBM7312 or SBM7313 (also for a record that has expired or matches no
+finding); `Check` returns the same findings as for a model without the record; a waiver that the caller supplies for
+the same rule and component applies and the record is not listed, and a record for another component is still listed.
+These scenarios are tested by the tests of the same names.
+
+**WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_ShownAndNotApplied**: A waiver for the document rule
+SBM7006 that the subject records is shown and not applied: the finding stays, nothing is waived, and there is no
+SBM7312. This scenario is tested by the test of the same name.
 
 **WaiverConformance_CheckDetailed_ComponentThatDoesNotShip_StaleUnlessIncluded**: A waiver on a build-only component is
 SBM7312 that says the component is not evaluated, and with the strict option the component is evaluated and the waiver

@@ -39,7 +39,8 @@ and SpdxJsonModel) depend on it (see *Callers*). All its types are `internal`.
 - **BagJson**: `static class` — the JSON helpers of the extension bags.
 - **WaiverAnnotations** (file `WaiverAnnotations.cs`, decision D82): `static class` — the SPDX annotations of the
   conformance waivers of a component. It holds no state; the annotation type is `REVIEW`, the annotator of a waiver
-  without a reviewer is `Tool: SbomMark`, and the annotation date of a document without a creation time is
+  without a reviewer is `Tool: SbomMark`, the valid annotator prefixes are `Tool:`, `Person:` and `Organization:`, the
+  annotation date format is `yyyy-MM-ddTHH:mm:ssZ`, and the annotation date of a document without a creation time is
   `1970-01-01T00:00:00Z`.
 Every other type is stateless and thread-safe.
 
@@ -100,14 +101,19 @@ elements, which the extension bags carry and the same-family writer writes back.
 `ReadStrings` convert between JSON text and values; `Strip` removes named members from an object or from every object of
 an array and counts them; `Merge` restores the members of a bag into the extension data of a format object.
 
-**WaiverAnnotations.Extract**: Moves the waivers of a loaded SPDX package into the properties of its component.
+**WaiverAnnotations.Extract**: Moves the recorded waivers of a loaded SPDX package into the properties of its component.
 
-- *Parameters*: `SpdxJsonPackage source`, `Component component`.
-- *Postconditions*: every annotation of the package whose comment starts with `sbommark:waiver:`, whatever its
-  `annotationType`, is removed from `source.Annotations` (the list becomes null when nothing is left), and each
-  `name=value` line of its comment whose name is a waiver property is set as a property of the component. The other
-  annotations stay in the package, so the reader counts them as unmapped and keeps them in the extension bag as before.
-  The annotator and the date are not read.
+- *Parameters*: `SpdxJsonPackage source`, `Component component`, `DiagnosticList diagnostics`.
+- *Postconditions*: every annotation of the package that has the recorded form (`annotationType` `REVIEW`, an annotator
+  that starts with `Tool:`, `Person:` or `Organization:` and has a name, an `annotationDate` of the form
+  `yyyy-MM-ddTHH:mm:ssZ`, and a comment that starts with `sbommark:waiver:`) is removed from `source.Annotations` (the
+  list becomes null when nothing is left), and each `name=value` line of its comment whose name is a waiver property is
+  set as a property of the component. An annotation that has the form but records a rule that the component already
+  records with other content is a conflict: it stays in the package as a foreign annotation and the diagnostics get one
+  SBM1108 (the component name and the rule); an annotation that repeats the content exactly is dropped silently. The
+  other annotations (any other type, annotator or date, or a comment without the prefix) stay in the package, so the
+  reader counts them as unmapped and keeps them in the extension bag as before. The annotator and the date are
+  validated and not otherwise read.
 
 **WaiverAnnotations.Append**: Writes the waivers of a component as annotations of an SPDX package.
 

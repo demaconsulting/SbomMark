@@ -113,15 +113,20 @@ sections:
                   The FormatShared unit shall build one SPDX annotation of the type REVIEW for each waiver of a
                   component, with the annotator Person and the reviewer (Tool: SbomMark when none is recorded), the
                   creation time of the SBOM as the date (1970-01-01T00:00:00Z when it has none) and the name=value
-                  lines of the waiver, sorted, as the comment; and shall read the waiver lines of every annotation
-                  whose comment starts with the waiver prefix, whatever its type, annotator and date, into the
-                  properties of the component, and leave every other annotation where it was.
+                  lines of the waiver, sorted, as the comment; shall read the waiver lines of an annotation into the
+                  properties of the component only when the annotation has that form (the type REVIEW, an annotator of
+                  the kind Tool, Person or Organization with a name, a date of the SPDX form yyyy-MM-ddTHH:mm:ssZ and a
+                  comment that starts with the waiver prefix); shall keep every other annotation where it was, including
+                  an annotation of another type whose comment starts with the waiver prefix; and shall report an
+                  annotation of that form that says something else than an earlier one for the same rule as the warning
+                  SBM1108, keep the first, and keep the other as it was, while an identical repeat is silent.
                 justification: |
                   SPDX has no component property and an annotation is the element that records who reviewed a package
                   and when; the comment lines are the convention of the other SbomMark data, so that the data is the
-                  same in both formats, and the annotations of other tools must be neither taken nor lost (decision
-                  D82, see the Design Decisions document).
+                  same in both formats, and the annotations of other tools must be neither taken nor lost; a text that
+                  only looks like a record must not become one (decision D82, see the Design Decisions document).
                 tests:
                   - WaiverRoundTrip_Spdx_WaiversAreReviewAnnotationsOfThePackage
-                  - WaiverRoundTrip_Spdx_WaiverInPackageCommentOrOtherAnnotationType_Read
+                  - WaiverRoundTrip_Spdx_AnnotationNotInTheRecordedForm_NotReadAndKept
+                  - WaiverRoundTrip_Spdx_DuplicateAnnotations_ConflictReportedIdenticalAccepted
                   - WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated

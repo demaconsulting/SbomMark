@@ -1,9 +1,11 @@
 ---
 # Software Unit Requirements for the WaiverEngine Unit
 #
-# The WaiverEngine class decides which findings of a conformance profile a recorded waiver accepts: it validates and
-# resolves the waivers that the generation options give, records a waiver on its component, takes the date of the SBOM,
-# and splits the failing components of a rule into active, waived and expired ones (issue 101, decision D82).
+# The WaiverEngine class decides which findings of a conformance profile a waiver accepts: it validates and resolves the
+# waivers that a caller gives (the generation options, the decorations, and the waivers of a check), records a waiver
+# on its component, takes the date of the SBOM, splits the failing components of a rule into active, waived and expired
+# ones, and lists the waivers that an SBOM records without anyone applying them (issue 101, decision D82). A waiver that
+# an SBOM records is the statement of whoever produced the SBOM and is never applied.
 #
 # Each requirement states one observable behavior.
 
@@ -33,33 +35,60 @@ sections:
               - id: SbomMarkCore-WaiverEngine-NotWaivable
                 title: >-
                   The WaiverEngine class shall accept the component-level rules of the NTIA 2021, CISA 2025 and BSI
-                  TR-03183-2 profiles only as the rule of a waiver, shall refuse a rule that is unknown, a rule about
-                  the whole document and a license policy finding (SBM7301 to SBM7304) with a message that says which
-                  of the three it is, and shall ignore a recorded waiver of a rule that cannot be waived.
+                  TR-03183-2 profiles only as the rule of a waiver, and shall refuse a rule that is unknown, a rule
+                  about the whole document and a license policy finding (SBM7301 to SBM7304) with a message that says
+                  which of the three it is.
                 justification: |
-                  A waiver is for one component; a rule about the whole document has no component to name, the license
-                  policy has exceptions of its own, and an SBOM that an author edited must not switch off a rule that
-                  the tool does not allow to be waived (decision D82).
+                  A waiver is for one component; a rule about the whole document has no component to name, and the
+                  license policy has exceptions of its own (decision D82).
                 tests:
                   - WaiverEngine_CheckRule_RuleCode_WaivableOrExplained
                   - WaiverEngine_ValidateOptions_InvalidWaiver_Sbm4009
-                  - WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_Ignored
+                  - WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_ShownAndNotApplied
 
               - id: SbomMarkCore-WaiverEngine-Resolve
                 title: >-
                   The WaiverEngine class shall resolve the component text of a waiver of the generation options to one
-                  component of the document: the text `subject`, a package URL written `purl:` and the package URL, the
-                  id of a component that a decoration added, or the name of a component ignoring letter case when
-                  exactly one component has it, shall report a text that matches nothing as SBM4005 and a name that
-                  several components share as SBM4009 that names purl as the remedy, and shall leave the document
-                  unchanged when any waiver fails.
+                  component of the document: the text `subject`, a package URL written `purl:` and the package URL,
+                  which names the component by its full canonical package URL (the type, namespace and name with the
+                  case rules of the type, the version, the qualifiers sorted by key and the subpath), the id of a
+                  component that a decoration added, or the name of a component ignoring letter case when exactly one
+                  component has it, shall accept a package URL without qualifiers and subpath only when exactly one
+                  component has that base identity, shall report a text that matches nothing as SBM4005, and a name or
+                  a package URL that several components match as SBM4009 that names the candidates and the remedy,
+                  and shall leave the document unchanged when any waiver fails.
                 justification: |
                   The MSBuild item and the command line name a package by its id, and the id of a package that occurs in
-                  several versions must never waive them all by accident; no wildcard or list of components exists
+                  several versions, or a package URL that leaves out a qualifier that two components differ in, must
+                  never waive the wrong component or all of them by accident; no wildcard or list of components exists
                   (decision D82).
                 tests:
                   - WaiverEngine_ApplyOptions_ReferenceForms_RecordedOnTheComponent
                   - WaiverEngine_ApplyOptions_NotFoundOrAmbiguous_ErrorsAndModelUnchanged
+                  - WaiverEngine_ApplyOptions_FullPurlWithQualifiers_NamesTheExactComponent
+                  - WaiverEngine_ApplyOptions_PurlWithoutQualifiersOfSeveral_Sbm4009WithCandidates
+                  - WaiverEngine_ApplyOptions_PurlOmittingQualifiers_AcceptedOnlyWhenUnique
+                  - WaiverEngine_ApplyOptions_PurlReference_NormalizedBeforeMatching
+                  - WaiverEngine_ApplyOptions_NameOfSeveralComponents_Sbm4009WithCandidates
+
+              - id: SbomMarkCore-WaiverEngine-Supplied
+                title: >-
+                  The WaiverEngine class shall resolve the waivers that the caller of a check supplies (the waivers of
+                  the options and the waivers of decorations) against the components of a loaded document without
+                  recording anything, a decoration waiver naming the subject, a package URL or the id of a decoration
+                  component that the document records in the property sbommark:decorationId, shall use nothing of a
+                  decoration but its waivers, shall report an id that the document does not record as SBM4005, shall
+                  accept the same waiver of one rule and component from two sources once and report a different one, or
+                  the same one twice from one source, as SBM4006, and shall report every problem in one error.
+                justification: |
+                  A check can only apply the waivers that its caller states, and the decoration that generated an SBOM
+                  must be usable for it unchanged, so that the check agrees with the generation (decision D82).
+                tests:
+                  - WaiverEngine_Supplied_OptionsAndDecorations_ResolvedAndNothingRecorded
+                  - WaiverEngine_Supplied_DecorationReferenceNotResolvable_Errors
+                  - WaiverEngine_Supplied_SameRuleAndComponent_IdenticalFromTwoSourcesAcceptedOtherwiseSbm4006
+                  - DecorationSubsystem_Apply_WaiverInTheDecoration_RecordedAndAppliedOnlyWhenGivenToCheck
+                  - ApiSubsystem_Generate_ThenCheckWithTheSameDecoration_Agree
 
               - id: SbomMarkCore-WaiverEngine-Record
                 title: >-
@@ -77,13 +106,13 @@ sections:
 
               - id: SbomMarkCore-WaiverEngine-Match
                 title: >-
-                  The WaiverEngine class shall accept the finding of a rule for a component only when a waiver of that
-                  rule is recorded on that component and has not expired, so that the component leaves the finding of
-                  the rule (the count and the names of the affected components include the other components only) and
-                  is listed as waived with the rule, the severity that the finding would have had, the clause, the
-                  component, the reason, the reviewer and the expiry date, ordered by rule code and then by component
-                  name, in the findings of the components of the project and in those that only an upstream SBOM
-                  describes alike.
+                  The WaiverEngine class shall accept the finding of a rule for a component only when the caller
+                  supplied a waiver of that rule for that component and it has not expired, so that the component
+                  leaves the finding of the rule (the count and the names of the affected components include the other
+                  components only) and is listed as waived with the rule, the severity that the finding would have had,
+                  the clause, the component, the reason, the reviewer and the expiry date, ordered by rule code and then
+                  by component name, in the findings of the components of the project and in those that only an
+                  upstream SBOM describes alike.
                 justification: |
                   A waiver is targeted: it accepts one finding for one component and never a rule, a profile or the
                   other components of the same finding, and what it accepted must stay visible (decision D82).
@@ -93,6 +122,26 @@ sections:
                   - WaiverConformance_CheckDetailed_SeveralWaived_OrderedAndCheckReturnsTheActiveFindings
                   - WaiverConformance_CheckDetailed_Sbm7008Waived_LeavesTheFindingAndIsListedWaived
                   - WaiverConformance_CheckDetailed_UpstreamOnlyComponent_WaivedInTheUpstreamPass
+
+              - id: SbomMarkCore-WaiverEngine-RecordedNotApplied
+                title: >-
+                  The WaiverEngine class shall never apply a waiver that a component of a loaded document records
+                  (CycloneDX component properties, an SPDX package annotation): the finding it names shall stay
+                  active and count for a gate, the waiver shall produce neither SBM7312 nor SBM7313 whatever its date,
+                  and the engine shall list it with its rule, component, reason, reviewer and expiry date as recorded
+                  and not applied, ordered by rule code and then by component name, except for a record for which the
+                  caller supplied a waiver of the same rule for the same component.
+                justification: |
+                  A record in an SBOM is the statement of whoever produced it, so a foreign or hand-edited SBOM must
+                  not be able to excuse its own gaps and pass a gate; the reviewer still sees what the producer stated
+                  (decision D82, amended).
+                tests:
+                  - WaiverConformance_CheckDetailed_RecordedWaiver_ShownAndNotApplied
+                  - WaiverConformance_Check_RecordedWaiver_ChangesNoFinding
+                  - WaiverConformance_CheckDetailed_CallerWaiverAndRecordedWaiver_CallerWinsAndRecordListedOtherwise
+                  - WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_ShownAndNotApplied
+                  - WaiverEngine_Recorded_SuppliedOnesLeftOutOthersOrdered
+                  - WaiverRoundTrip_ForeignCycloneDx_RecordedWaiverOfItsOwnGap_DoesNotExcuseTheFinding
 
               - id: SbomMarkCore-WaiverEngine-AsOf
                 title: >-
@@ -136,11 +185,11 @@ sections:
 
               - id: SbomMarkCore-WaiverEngine-Stale
                 title: >-
-                  The WaiverEngine class shall report a waiver that neither accepts a finding nor has expired as the
-                  warning SBM7312 in the profile of its rule, including the waiver of a component that the delivery
-                  scope does not evaluate (the message says so) and the waiver of the rule SBM7008 of a component that
-                  states its dependencies as complete or incomplete, or lists a dependency, and shall not consider a
-                  waiver of a rule of a profile that the run does not evaluate.
+                  The WaiverEngine class shall report a waiver that the caller supplied and that neither accepts a
+                  finding nor has expired as the warning SBM7312 in the profile of its rule, including the waiver of a
+                  component that the delivery scope does not evaluate (the message says so) and the waiver of the rule
+                  SBM7008 of a component that states its dependencies as complete or incomplete, or lists a dependency,
+                  and shall not consider a waiver of a rule of a profile that the run does not evaluate.
                 justification: |
                   A waiver that no longer matches anything hides nothing but piles up, so it is reported until it is
                   removed, while one decoration must be able to serve several profiles without noise (decision D82).

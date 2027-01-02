@@ -107,7 +107,9 @@ The steps:
    not be blank afterwards (SBM4009). The `until` is optional and must be a real calendar date of the exact form
    `yyyy-MM-dd` (`WaiverProperties.TryParseDate`), else SBM4009; being a string, it needs no YAML date type. The same
    rule for the same reference twice in a file is SBM4006, reported at the second entry. An entry that is not a mapping,
-   or a `waivers` value that is not a list, is SBM4009.
+   or a `waivers` value that is not a list, is SBM4009. `check --decoration` reads the same file and uses only its
+   `waivers`; the component references of a waiver that name a local id of the file need the component that the file
+   adds, which the SBOM records as `sbommark:decorationId` (see *WaiverEngine Design*).
 
 The embedded JSON Schema `sbommark-decoration-1.schema.json` states the same structural rules for the JSON view of
 the file, for editors and other tools.

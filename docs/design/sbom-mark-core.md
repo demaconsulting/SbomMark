@@ -313,10 +313,10 @@ The main flow is generation; the other flows are variations that reuse the same 
 6. **Subject and creation**: the subject component, the creator organization, the tool and the generation context are
    set.
 7. **Decoration** (when given): decoration components and overrides are applied, and the waivers of the decoration and
-   of the options are recorded on the components [D82].
+   of the options are applied and recorded on the components [D82].
 8. **Canonicalize, identify, check**: the model is put in canonical order, the identity is derived, and the
-   conformance profiles run; aggregated findings return as warnings [D22], and the findings that the recorded waivers
-   accept are returned apart.
+   conformance profiles run; aggregated findings return as warnings [D22], and the findings that the waivers of the run
+   accept are returned apart. A waiver that the model records and the run did not apply is never evaluated.
 9. **Result**: the `SbomDocument` and the diagnostics return to the caller. The caller saves the document (Formats
    writes CycloneDX 1.6 and SPDX 2.3) and, when asked, embeds the files into the package (Packaging).
 

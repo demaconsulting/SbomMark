@@ -473,5 +473,10 @@ public class GenerateCommandWaiverTests
         Assert.Equal("No findings, 2 waived.", ConformanceReport.Counts(0, 0, 2));
         Assert.Equal("3 finding(s): 1 error(s), 2 warning(s).", ConformanceReport.Counts(1, 2, 0));
         Assert.Equal("3 finding(s): 1 error(s), 2 warning(s), 1 waived.", ConformanceReport.Counts(1, 2, 1));
+
+        // Assert: the recorded waivers that were not applied, each part only when it is not zero
+        Assert.Equal("No findings, 2 recorded waiver(s) not applied.", ConformanceReport.Counts(0, 0, 0, 2));
+        Assert.Equal("3 finding(s): 0 error(s), 3 warning(s), 2 recorded waiver(s) not applied.", ConformanceReport.Counts(0, 3, 0, 2));
+        Assert.Equal("3 finding(s): 0 error(s), 3 warning(s), 1 waived, 2 recorded waiver(s) not applied.", ConformanceReport.Counts(0, 3, 1, 2));
     }
 }

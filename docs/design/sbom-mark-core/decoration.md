@@ -167,7 +167,7 @@ relationships:
     scope: runtime|development|build     # depends-on only
     to: <subject|id|purl:purl>
     comment: <string>                    # SPDX relationship comment; a CycloneDX component property [D59]
-waivers:                                 # accepted conformance findings, recorded in the SBOM [D82]
+waivers:                                 # accepted conformance findings, applied and recorded in the SBOM [D82]
   - rule: <SBMnnnn>                      # a component-level rule of a conformance profile
     component: <subject|id|purl:purl>    # one component; no wildcard, no list
     reason: <string>                     # required
@@ -209,14 +209,18 @@ form `yyyy-MM-dd` (SBM4009), and the same rule for the same reference twice in a
    `repository_url` qualifier. An override `source` and an override `description` replace the source repository and
    the description of the component, whether they were detected or came from an earlier decoration [D65].
 5. Add the relationships.
-6. Record the waivers (decision D82). Each `component` reference resolves like a relationship end (`subject`, a local
-   id of the file, or `purl:` and a purl of the document) and the waiver is recorded on that component as properties
-   (see *SbomModel Design*). The waivers go last so that one can name a component that this decoration added. An
+6. Record the waivers (decision D82). Each `component` reference resolves to a component (`subject`, a local
+   id of the file, or `purl:` and the full purl of a component of the document: a reference that leaves out qualifiers
+   that several components differ in is SBM4009, see *DecorationEngine Design*) and the waiver is recorded on that
+   component as properties (see *SbomModel Design*), and is applied by the generation that calls the decoration. The
+   waivers go last so that one can name a component that this decoration added. An
    unresolved reference is SBM4005, and a waiver that the component already records for the rule in another form (from
    another decoration, or from a loaded SBOM), or two references of the file that resolve to one component, is
    SBM4006, in the checks that run first. Recording the same waiver again changes nothing. A waiver does not keep a
    left-out build-only package in the SBOM, unlike a relationship end `purl:`: a waiver that names such a package is
-   SBM4005.
+   SBM4005. `check` uses the `waivers` of a decoration file only (see *Conformance Design*): it resolves them against
+   the loaded SBOM, where a local id is found in the property `sbommark:decorationId` below, and ignores the rest of
+   the file.
 The operation is idempotent: a component that a decoration added carries the property `sbommark:decorationId` with its
 local id, so a second application replaces it in place instead of colliding with it, and relationships are added only
 when absent. Provenance of a concluded license that a decoration sets is `decoration`, and a

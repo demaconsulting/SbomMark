@@ -21,7 +21,7 @@
 namespace DemaConsulting.SbomMark;
 
 /// <summary>
-///     A conformance finding for one component that a recorded waiver accepts (issue 101): the finding is reported as
+///     A conformance finding for one component that a waiver of the caller accepts (issue 101): the finding is reported as
 ///     waived, with the reason, instead of counting as a warning or an error.
 /// </summary>
 /// <remarks>

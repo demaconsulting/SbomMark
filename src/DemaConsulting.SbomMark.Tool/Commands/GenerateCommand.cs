@@ -320,7 +320,7 @@ internal static class GenerateCommand
         {
             hint = string.Empty;
 
-            // The findings that recorded waivers accept are named like the findings, so that an accepted gap is visible
+            // The findings that the waivers of the run accept are named like the findings, so that an accepted gap is visible
             foreach (var waived in result.Conformance.Profiles.SelectMany(profile => profile.Waived))
             {
                 context.WriteLine(ConformanceReport.WaivedLine(waived));

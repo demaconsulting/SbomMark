@@ -288,4 +288,5 @@ sections:
               - SbomMarkCore-WaiverEngine-Record
             tests:
               - DecorationSubsystem_WaiverSchema_AgreesWithTheValidator
-              - DecorationSubsystem_Apply_WaiverInTheDecoration_ListedWaivedByCheckDetailed
+              - DecorationSubsystem_Apply_WaiverInTheDecoration_RecordedAndAppliedOnlyWhenGivenToCheck
+              - DecorationEngine_Apply_WaiverPurlAmbiguousOrFull_RefusedOrExact

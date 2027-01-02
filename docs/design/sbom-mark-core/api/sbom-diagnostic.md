@@ -67,6 +67,8 @@ create them):
 - **SBM1106** (info): A CycloneDX 1.7 source was written as CycloneDX 1.6.
 - **SBM1107** (warning): CycloneDX licenses were not in a valid form (objects mixed with an expression, several
   expressions, or both in one entry); a component keeps every license and a file keeps its first (D57).
+- **SBM1108** (warning): Recorded conformance waivers of one rule and component conflict; the first is read and the
+  others are kept as unmapped data (D82).
 - **SBM2001** (warning): Relationship types that the model cannot represent were dropped.
 - **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them. **Reserved, not
   raised**: the CycloneDX writer keeps the comments in the component property `sbommark:relationshipComments` and the

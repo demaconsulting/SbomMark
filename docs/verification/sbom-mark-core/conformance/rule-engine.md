@@ -30,10 +30,12 @@ N/A - standard test environment.
 - The detailed evaluation lists every profile in the order of the names, attributes each finding to the profile of its
   rule (the upstream findings SBM7308 and SBM7309 too), keeps SBM7307 and SBM7310 as notes that belong to no profile,
   and returns every diagnostic in the order of the flat evaluation (decision D80).
-- A component-level finding for a component that records a valid waiver leaves the finding (the count is the active
+- A component-level finding for a component that a waiver given to the evaluation names leaves the finding (the count
+  is the active
   components) and is listed as waived in the profile of its rule, in both passes (first-party and upstream-only); an
   expired waiver keeps the finding and gives SBM7313; a waiver of an evaluated rule that met no failing component gives
-  SBM7312; the flat evaluation holds no waived finding, and a model without a waiver gives what it gave before
+  SBM7312; a waiver that the model records is not evaluated and is listed as recorded; the flat evaluation holds no
+  waived finding, and a model without a waiver gives what it gave before
   (decision D82).
 
 #### Test Scenarios
@@ -160,8 +162,8 @@ evaluated with the profiles `cisa-2025` and `ntia-2021`: with `Warn` the SBM7308
 profile and the CISA profile has none, with `Error` it is SBM7309 in the same list, and with `Ignore` both lists are
 empty and SBM7310 is the only note and the only diagnostic. This scenario is tested by the test of the same name.
 
-**RuleEngine_EvaluateDetailed_Waivers_AttributedToTheProfileOfTheRule**: A model with waivers for rules of the NTIA and
-the CISA profile is evaluated in detail; each waived finding and each warning about a waiver (SBM7312, SBM7313) is in
+**RuleEngine_EvaluateDetailed_Waivers_AttributedToTheProfileOfTheRule**: A model is evaluated in detail with waivers for
+rules of the NTIA and the CISA profile; each waived finding and each warning about a waiver (SBM7312, SBM7313) is in
 the list of the profile of its rule, and the flat list holds no waived finding. This scenario is tested by the test of
 the same name (decision D82).
 

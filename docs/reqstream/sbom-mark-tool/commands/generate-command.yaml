@@ -540,9 +540,12 @@ sections:
                   The GenerateCommand class shall write the waived findings into the JSON report
                   `sbommark-conformance-report/1`: for each profile the count `waived` and the list `waivedFindings`
                   after `findings` (the code, severity, message, clause, component, reason, reviewedBy and until, with
-                  null for a reviewer or an expiry date that is not recorded, ordered by code and component) and the
-                  total `summary.waived`, with an empty list and a count of 0 for a run without waivers, in the same
-                  fixed order and the same bytes for the same inputs, and a report that the embedded JSON Schema accepts.
+                  null for a reviewer or an expiry date that is not recorded, ordered by code and component), the list
+                  `recordedWaivers` after `notes` (the waivers that the SBOM records and the run did not apply: the
+                  rule, component, reason, reviewedBy and until; empty for a generation) and the totals `summary.waived`
+                  and `summary.recordedWaivers`, with an empty list and a count of 0 for a run without waivers, in the
+                  same fixed order and the same bytes for the same inputs, and a report that the embedded JSON Schema
+                  accepts.
                 justification: |
                   A pipeline that reads the report must be able to tell an accepted finding from an open one without
                   parsing text, and the members are additive to the schema that no release has published yet (decisions

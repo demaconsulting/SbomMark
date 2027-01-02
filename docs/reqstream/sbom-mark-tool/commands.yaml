@@ -213,7 +213,7 @@ sections:
               - SbomMarkTool-GenerateCommand-Waive
               - SbomMarkTool-GenerateCommand-WaiveInvalid
             tests:
-              - CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack
+              - CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckNeedsTheSameWaiver
 
           - id: SbomMarkTool-Commands-GenerateMsi
             title: >-
@@ -371,17 +371,23 @@ sections:
 
           - id: SbomMarkTool-Commands-CheckWaivers
             title: >-
-              The Commands subsystem shall let the check command report the waivers that an SBOM records, in a CycloneDX
-              and an SPDX document, as waived findings that do not count for --fail-on, with a stale or an expired
-              waiver as a warning, in the output and in the Markdown report.
+              The Commands subsystem shall let the check command apply only the waivers that its caller gives it
+              (`--waive` and the waivers of `--decoration` files), in a CycloneDX and an SPDX document, as waived
+              findings that do not count for --fail-on, with a stale or an expired waiver of the caller as a warning, in
+              the output and in the Markdown report, and show the waivers that the SBOM records as recorded and not
+              applied without changing a finding or the exit code.
             justification: |
-              The check of an SBOM must give the answer of the build that wrote it and must show what was accepted
-              (issue 101, decision D82, see the Design Decisions document).
+              The check of an SBOM must give the answer of the waivers of the party that runs it, must show what was
+              accepted and what the SBOM only claims, and must be able to give the answer of the build that wrote the
+              SBOM when it is given the decoration of the build (issue 101, decision D82, see the Design Decisions
+              document).
             children:
               - SbomMarkTool-CheckCommand-Waived
               - SbomMarkTool-CheckCommand-WaivedGate
+              - SbomMarkTool-CheckCommand-RecordedNotApplied
+              - SbomMarkTool-CheckCommand-WaiverOptions
             tests:
-              - CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack
+              - CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckNeedsTheSameWaiver
 
           - id: SbomMarkTool-Commands-CheckInvalidInput
             title: >-

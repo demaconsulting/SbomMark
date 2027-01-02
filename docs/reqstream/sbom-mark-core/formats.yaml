@@ -319,13 +319,17 @@ sections:
             title: >-
               The Formats subsystem shall carry the conformance waivers of a component through both formats and read
               them back from both, and through a conversion in either direction: CycloneDX component properties, and
-              SPDX REVIEW annotations of the package, so that a check of the written SBOM gives the waived findings and
-              the findings about waivers of the model that was written, including a waiver of SBM7008 for the
-              completeness that SPDX cannot state, and so that the annotations of other tools stay.
+              SPDX REVIEW annotations of the package, so that a check of the written SBOM shows the records (which it
+              never applies) and gives, with the waivers of the run as the caller's, the waived findings and the
+              findings about waivers of the model that was written, including a waiver of SBM7008 for the completeness
+              that SPDX cannot state, so that the annotations of other tools stay, so that an SPDX annotation of
+              another type, with no valid annotator or with no valid date, and a waiver line of a package comment, is
+              not read as a waiver, and so that conflicting records of one rule and component are the warning SBM1108.
             justification: |
               A waiver that only a generation run knew would be no record: the SBOM that travels with the package must
-              say what was accepted, by whom and until when, and a later check of that file must not give another
-              answer (issue 101, decision D82, see the Design Decisions document).
+              say what was accepted, by whom and until when, but only the form that the tool itself writes may count as
+              a record, and a record must never be able to change the result of a check (issue 101, decision D82, see
+              the Design Decisions document).
             children:
               - SbomMarkCore-CycloneDxWriter-WaiverProperties
               - SbomMarkCore-CycloneDxReader-WaiverProperties

@@ -52,10 +52,12 @@ N/A - standard test environment.
 - A run without a waiver prints the summary line that it always did; a waived finding is counted as `waived`, is
   printed with `--verbose`, is listed in the JSON report under `waivedFindings` with the documented members, never
   fails `--conformance-fail-on`, while a stale and an expired waiver are warnings that do; the report is valid against
-  the embedded schema and is the same bytes on every run (decision D82).
+  the embedded schema and is the same bytes on every run, and it has the member `recordedWaivers` (always empty for a
+  generation, whose recorded waivers are all applied) (decision D82).
 - `--waive` waives by package id, by package URL, by `subject` and by the id of a decoration component, with every
-  value percent-encoded, and is recorded in both written SBOMs; an invalid or malformed value, an ambiguous name and a
-  duplicate are errors before any file is written.
+  value percent-encoded, and is recorded in both written SBOMs; an invalid or malformed value, an ambiguous name or
+  package URL and a duplicate are errors before any file is written. The parsing of `--waive`, `--decoration` and
+  the variables is the code that `check` shares (`CommandOptions`).
 
 #### Test Scenarios
 
@@ -94,8 +96,9 @@ nothing is written; a package id of two versions is waived by a package URL, and
 different reasons is SBM4006; a part that is empty, unknown or repeated is an argument error. These scenarios are tested
 by the tests of the same names.
 
-**ConformanceReport_Counts_AndWaivedLine_TextOfTheOutput**: The text of the counts and of the waived line, with and
-without a reviewer and an expiry. This scenario is tested by the test of the same name.
+**ConformanceReport_Counts_AndWaivedLine_TextOfTheOutput**: The text of the counts, with and without waived findings and
+recorded waivers that were not applied, each part only when it is not zero. This scenario is tested by the test of the
+same name.
 
 **GenerateCommand_Run_UpstreamConformance_FollowsTheSetting**: `generate` is run on the fixture package whose dependency
 `Fixture.Dep` embeds an SBOM that lists an npm package without a supplier, with the NTIA profile and with no option,

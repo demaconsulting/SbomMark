@@ -44,14 +44,16 @@ combinations. Temporary files and directories are created and cleaned up within 
   writes a JSON report that matches the published schema, and exits with 1 and SBM7311 only when
   `--conformance-fail-on` asks for it (decision D80).
 - The built tool honors a waiver of a decoration end to end: without the waiver the finding fails the
-  `--conformance-fail-on` gate, with it the run passes the gate and names the waived finding, and the check of both
-  written SBOMs gives the same result with exit code 0 (decision D82).
+  `--conformance-fail-on` gate, with it the run passes the gate and names the waived finding, and the check of the
+  written SBOMs shows the record and fails on the finding, unless it is given the same decoration, when it gives the
+  same waived result with exit code 0 (decision D82).
 
 ## Test Scenarios
 
-**SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckOfTheFilesAgrees**: The built tool generates with a
+**SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckNeedsTheDecoration**: The built tool generates with a
 decoration that has no waiver and the finding fails the gate; with the waiver the run passes the gate and the summary
-names the waived finding, and the check of both written SBOMs prints the waived line and no finding and exits with 0.
+names the waived finding; the check of both written SBOMs prints the recorded waiver as not applied, keeps the finding
+and exits with 1, and the check with `--decoration` prints the waived line and no finding and exits with 0.
 This scenario is tested by the test of the same name.
 
 **SbomMarkTool_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark.Tool` package in the CI

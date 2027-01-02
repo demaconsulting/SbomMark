@@ -121,12 +121,12 @@ sections:
               - id: SbomMarkCore-RuleEngine-Waivers
                 title: >-
                   The RuleEngine class shall, in both the evaluation of the components of the project and the one of the
-                  components that only an upstream SBOM describes, take the components that a valid recorded waiver of
-                  the rule names out of the finding (so that a rule whose every failing component is waived gives no
-                  finding, and the count and the names of the others are unchanged), return them as waived findings in
-                  the result of the profile of the rule (an empty list for a profile without waivers), never return a
-                  waived finding in the flat evaluation, and give the same findings and the same order as before for a
-                  model that records no waiver.
+                  components that only an upstream SBOM describes, take the components that a valid waiver of the rule
+                  that its caller supplied names out of the finding (so that a rule whose every failing component is
+                  waived gives no finding, and the count and the names of the others are unchanged), return them as
+                  waived findings in the result of the profile of the rule (an empty list for a profile without
+                  waivers), never return a waived finding in the flat evaluation, and give the same findings and the
+                  same order as before when the caller supplies no waiver.
                 justification: |
                   The tool prints the waived findings apart and the gate must not count them; a build that uses no
                   waiver must not change (decision D82, see the Design Decisions document).
@@ -136,12 +136,25 @@ sections:
                   - WaiverConformance_CheckDetailed_WaivedComponent_LeavesTheFindingAndIsListedWaived
                   - WaiverConformance_CheckDetailed_UpstreamOnlyComponent_WaivedInTheUpstreamPass
 
+              - id: SbomMarkCore-RuleEngine-RecordedWaivers
+                title: >-
+                  The RuleEngine class shall read no waiver from the properties of the components it evaluates: the
+                  findings, their counts and their order shall be the same whether or not a component records a waiver,
+                  and the result shall list the waivers that the model records and that its caller did not supply.
+                justification: |
+                  A waiver recorded in an SBOM is the statement of whoever produced it and must not change what a
+                  conformance check reports (decision D82, amended after the formal review).
+                tests:
+                  - WaiverConformance_Check_RecordedWaiver_ChangesNoFinding
+                  - WaiverConformance_CheckDetailed_RecordedWaiver_ShownAndNotApplied
+
               - id: SbomMarkCore-RuleEngine-WaiverFindings
                 title: >-
-                  The RuleEngine class shall report a waiver that has expired as one SBM7313 warning and keep its
-                  component in the finding, report a waiver that matches no finding of an evaluated profile as one
-                  SBM7312 warning, attribute both to the profile of the rule of the waiver in the order of the flat
-                  evaluation, leave a waiver of a rule that no evaluated profile has alone, and count both as warnings.
+                  The RuleEngine class shall report a waiver that its caller supplied and that has expired as one
+                  SBM7313 warning and keep its component in the finding, report a supplied waiver that matches no
+                  finding of an evaluated profile as one SBM7312 warning, attribute both to the profile of the rule of
+                  the waiver in the order of the flat evaluation, leave a waiver of a rule that no evaluated profile has
+                  alone, and count both as warnings.
                 justification: |
                   An expired or stale waiver is a finding about the waivers, and it must reach the gate and the summary
                   like every other warning (decision D82).

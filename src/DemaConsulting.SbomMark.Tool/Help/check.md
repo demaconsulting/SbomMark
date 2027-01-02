@@ -55,22 +55,19 @@ examples:
 | `--fail-on <severity>` | `warning` (the default) fails on any finding; `error` fails only on errors. |
 | `--include-excluded` | Also evaluate the components that do not ship (see below). |
 | `--upstream-conformance <mode>` | `warn` (the default), `error` or `ignore`: the gate of upstream findings (below). |
+| `--waive <spec>` | Apply a waiver; repeat it. See *Waivers* below. |
+| `--decoration <file>` | Apply the `waivers:` of a decoration file; repeat it. With `--variable[-file]`. |
 
 Without `--profile` and `--policy` the tool checks `bsi-tr-03183-2`. `generate` evaluates the same profiles on the SBOM
 it writes (topic `conformance-report`).
 
-**Scope of delivery.** The component rules of every profile evaluate the components that ship. Skipping requires
-positive evidence: a component is not shipped when the subject reaches it through some path, but through no runtime
-path. The runtime paths follow runtime, unscoped and contains relationships; a component that is not the subject
-does not ship when only build or development dependencies reach it (CycloneDX `scope: excluded`, or SPDX
-`BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`), or only a component that
-does not ship reaches it (a library that only a build tool needs). A component that any runtime path from the subject
-reaches ships, and so does one that no relationship, or no path from the subject, reaches. Such a component stays in the
-SBOM and is not evaluated;
-one `SBM7307` information gives the count and
-up to five names. BSI TR-03183-2 describes the scope of delivery (5.1, 8.1.11), but 5.2.2 reads "each component
-included in an SBOM", so use `--include-excluded` for an audit that wants every listed component evaluated. The
-information does not count in the summary and does not fail the run; "No findings." means no warning and no error.
+**Scope of delivery.** The component rules evaluate the components that ship. A component is skipped only with positive
+evidence: the subject reaches it, but through no runtime path (CycloneDX `scope: excluded`; SPDX `BUILD_TOOL_OF`,
+`DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`; or only components that do not ship reach
+it). A component that any runtime path reaches, or that no path reaches, ships. A skipped component stays in the SBOM,
+and one `SBM7307` information gives the count and up to five names. BSI TR-03183-2 describes the scope of delivery (5.1,
+8.1.11), but 5.2.2 reads "each component included in an SBOM", so use `--include-excluded` for an audit. The information
+does not count in the summary and does not fail the run; "No findings." means no warning and no error.
 
 **Profiles.** `ntia-2021` holds the NTIA 2021 minimum elements, with known unknowns (SBM7001 to SBM7008).
 `cisa-2025` holds the four elements that the CISA 2025 draft adds: hash, license, tool name and generation context
@@ -93,11 +90,12 @@ them `SBM7309` errors, which fail the check; `ignore` prints one `SBM7310` infor
 A finding about any other component keeps its rule code and the strict gate, and a decoration that fills the gap
 resolves the finding in every mode.
 
-**Waivers.** An SBOM can record conformance waivers (topic `waivers`). A finding for a component that records a valid
-waiver of the rule is printed on a line `waived SBM7001: ...` and counted apart
-(`3 finding(s): 0 error(s), 3 warning(s), 1 waived.` or `No findings, 1 waived.`), and the Markdown report gets a table
-"Waived findings". A waiver that matches no finding is `SBM7312`, and one that has expired is `SBM7313`; both are
-warnings, and the expired waiver's finding returns.
+**Waivers.** `check` applies only the waivers that you give it, with `--waive` and `--decoration` (topic `waivers`;
+the rest of a decoration file is ignored). A waived finding prints as `waived SBM7001: ...` and is counted apart
+(`3 finding(s): 0 error(s), 3 warning(s), 1 waived.`), and the report gets a "Waived findings" table. A stale waiver is
+`SBM7312` and an expired one `SBM7313`, both warnings. The waivers that the SBOM records itself are only shown, as
+`recorded waiver, not applied` (`..., 2 recorded waiver(s) not applied.`): they change no finding. Pass the decoration
+of the build to get its result.
 
 **Exit code.** 0 when no finding reaches the severity of `--fail-on` (the upstream warnings `SBM7308` and the waived
 findings do not count); 1

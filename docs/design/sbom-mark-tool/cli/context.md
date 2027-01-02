@@ -44,8 +44,9 @@ the arguments name none. The command is the first argument that is neither an op
 options given without a value. They hold the options of the command, which the parser accepts only for the
 command that defines them (`--build-dependencies` takes a value for `generate` and none for `report`).
 `GetOption` returns the last value of an option, `GetOptions` every value, and `HasFlag` tells whether a
-flag was given. The option `--waive` (decision D82) is one of the value options of `generate` and repeats like
-`--conclude-license`; every occurrence is kept in order.
+flag was given. The option `--waive` (decision D82) is one of the value options of `generate` and of `check`, and
+repeats like `--conclude-license`; `--decoration`, `--variable` and `--variable-file` are value options of `check` as
+well as of `generate`; every occurrence is kept in order.
 
 **ExitCode**: `int` (derived) — Returns 1 if `_hasErrors` is true; returns 0 otherwise.
 

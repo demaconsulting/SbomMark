@@ -114,21 +114,27 @@ comment, notice text and license comments are counted as `file details`.
 ##### Waiver annotations
 
 The first thing that `ReadPackage` does with a package is to call `WaiverAnnotations.Extract` (decision D82; see
-*FormatShared Design*). An annotation of the package whose `comment` starts with `sbommark:waiver:`, whatever its
-`annotationType`, is a conformance waiver: its `name=value` lines whose name starts with `sbommark:waiver:` become
+*FormatShared Design*). An annotation of the package is a recorded conformance waiver only in the form that the writer
+emits: `annotationType` `REVIEW`, an `annotator` that is a `Tool:`, `Person:` or `Organization:` with a name, an
+`annotationDate` of the SPDX form `yyyy-MM-ddTHH:mm:ssZ`, and a `comment` that starts with `sbommark:waiver:`. Its
+`name=value` lines whose name starts with `sbommark:waiver:` become
 properties of the component (`sbommark:waiver:SBMnnnn` for the reason, with the `:reviewed-by` and `:until` suffixes),
-and the annotation is removed from the package. The annotator and the date are never read, so the writer and the reader
-agree exactly whoever the annotator is. The annotations that are left are counted as `annotations` and kept in the bag
-of the package exactly as before, so a foreign annotation is neither lost nor taken for a waiver. A package `comment`
-line with a waiver name is read as a property by the comment-line rule below, which keeps a document that a tool edited
-to that form readable.
+and the annotation is removed from the package. The annotator and the date are validated and not otherwise read, so the
+writer and the reader agree exactly whoever the annotator is. The annotations that are left are counted as `annotations`
+and kept in the bag of the package exactly as before, so a foreign annotation is neither lost nor taken for a waiver: an
+`OTHER` annotation whose comment starts with the waiver prefix, or one with an invalid annotator or date, stays a
+foreign annotation. Two annotations that record one rule with different content are the warning SBM1108: the first is
+read and the other stays in the package as a foreign annotation. A package `comment` line with a waiver name is not a
+waiver: the comment-line rule below leaves it as an unmapped comment line, so a hand-written comment cannot record one.
+What a check does with a recorded waiver is in *Conformance Design*: it shows it and never applies it.
 
 ##### Comment lines and provenance
 
 The package `comment` is split into lines; a line `name=value` whose name starts with one of the known prefixes
 `sbommark:` or `bsi:` (`PropertyNames.KnownPrefixes`) is interpreted, and any other non-empty line makes the package
-count once as `package comments`. Restricting the parsing to these prefixes keeps foreign free-text comments from being
-mistaken for properties.
+count once as `package comments`. A line whose name is a waiver property (`sbommark:waiver:*`) counts as such a line
+too: a waiver is recorded in a `REVIEW` annotation only. Restricting the parsing to these prefixes keeps foreign
+free-text comments from being mistaken for properties.
 
 - `bsi:component:executable`, `bsi:component:archive`, `bsi:component:structured`: `Classification` (true for
   `executable`, `archive` and `structured`).
@@ -218,8 +224,8 @@ members. An extracted license keeps its unknown members. Invalid hash values are
   Design*). The reader deserializes with a read type description from `ModeledArrays.ReadTypeInfo` (see *FormatShared
   Design*), which refuses a null element in every list that the types define, while the extension members keep their
   null elements in the bag and are written back (decision D73).
-- Mapping problems never fail the read: dangling references give SBM1101, duplicate SPDXIDs SBM1102 and invalid
-  license expressions SBM1104, all warnings; unmapped data is counted.
+- Mapping problems never fail the read: dangling references give SBM1101, duplicate SPDXIDs SBM1102, invalid
+  license expressions SBM1104 and conflicting recorded waivers SBM1108, all warnings; unmapped data is counted.
 
 #### Dependencies
 

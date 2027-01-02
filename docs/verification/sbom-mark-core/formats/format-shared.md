@@ -29,7 +29,8 @@ N/A - standard test environment. The tests use no file system.
   when it maps onto the same kind and scope.
 - Enumerated values are read as their specification spelling in any letter case, and an unknown value is rejected.
 - `WaiverAnnotations` (decision D82) is verified through the SPDX reader and writer: the waiver annotations of a package
-  are written and read back exactly, and the foreign annotations are left alone.
+  are written and read back exactly, a foreign annotation is left alone, and an annotation that is not in the written
+  form is not read as a waiver.
 
 #### Test Scenarios
 

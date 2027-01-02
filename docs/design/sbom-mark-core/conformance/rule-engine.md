@@ -114,11 +114,12 @@ component from the failures. `Warn` is the default.
 
 **EvaluateDetailed** (decision D80): Evaluates like `Evaluate` and keeps the findings of each profile apart.
 
-- *Parameters*: as `Evaluate`.
+- *Parameters*: as `Evaluate`, and the waivers of the caller as `AppliedWaiver`s (or none).
 - *Returns*: a `RuleEvaluation` (internal record): `Profiles` (the findings of each normalized profile, in the order of
   the names, an empty list for a profile that passes, and the waived findings of the profile, `Waived`), `Notes` (the
-  diagnostics that belong to no profile: SBM7307 and SBM7310) and `All` (every diagnostic, in the order that `Evaluate`
-  returns). The diagnostics are the same objects in every list. `AllWaived()` gives the waived findings of every
+  diagnostics that belong to no profile: SBM7307 and SBM7310), `All` (every diagnostic, in the order that `Evaluate`
+  returns) and `RecordedWaivers` (the waivers that the model records and that the caller did not supply). The
+  diagnostics are the same objects in every list. `AllWaived()` gives the waived findings of every
   profile, ordered by code and then by component name. The waived findings are not diagnostics and are not in `All`.
 - *Preconditions* and *Postconditions*: as `Evaluate`, which returns `EvaluateDetailed(...).All`, so that its order and
   content are unchanged.
@@ -130,17 +131,20 @@ to the profile of the rule that produced it, because its code is the upstream co
 information covers the rules of every profile, so it is a note.
 
 **Waivers** (decision D82): The engine creates a `WaiverLedger` (private, one instance for one evaluation) from
-`WaiverEngine.AsOf(model)`. For every component-level rule, in the first pass and in the upstream-only pass, the engine
+`WaiverEngine.AsOf(model)` and the waivers that the caller supplied. It never reads the waivers that the components
+record as properties: a record is the statement of whoever produced the SBOM. For every component-level rule, in the
+first pass and in the upstream-only pass, the engine
 takes `FailingComponents` instead of `Evaluate` and gives them to `WaiverLedger.Screen`, which notes the rule as
 evaluated, calls `WaiverEngine.Split`, records each waived component as an `SbomWaivedFinding` of the profile, records
 each expired waiver as an SBM7313 warning of the profile, and returns the names of the active components, which
 `Aggregate` turns into the finding as before, so the count of affected components is the active ones and a rule whose
 components are all waived gives no diagnostic. Document-level rules are evaluated as before. When all rules ran,
-`WaiverLedger.ReportStale` visits every component of the model and gives an SBM7312 warning, attributed to the profile
-of the rule, for each recorded waiver whose rule was evaluated and that met no failing component (valid or expired); the
+`WaiverLedger.ReportStale` visits the supplied waivers, in the order of the component key and the rule, and gives an
+SBM7312 warning, attributed to the profile
+of the rule, for each one whose rule was evaluated and that met no failing component (valid or expired); the
 message says that the component is not evaluated when its key is in the delivery skip set. A waiver of a rule that no
 evaluated profile ran is not reported. The waivers of the upstream-only pass count as met too, so an upstream component
-that a waiver excuses is neither reported nor stale.
+that a waiver excuses is neither reported nor stale. The records come from `WaiverEngine.Recorded`.
 
 **EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples`, the `includeExcluded` flag and the upstream
 setting; `EvaluateForGenerationDetailed` does the same with `EvaluateDetailed`, and is the hook that the generation
@@ -163,17 +167,19 @@ Null arguments throw `ArgumentNullException`. The engine does not catch exceptio
 #### Dependencies
 
 - **NtiaProfile**, **CisaProfile** and **BsiProfile** — the rules of each profile.
-- **WaiverEngine** — `AsOf`, `Split`, `Expired`, `Stale`, `ToFinding` and `RuleOf`. `WaiverEngine` reads the profile
+- **WaiverEngine** — `AsOf`, `Split`, `Recorded`, `Expired`, `Stale`, `ToFinding` and `RuleOf`, and the type
+  `AppliedWaiver`. `WaiverEngine` reads the profile
   names of `RuleEngine`, so the two units depend on each other.
 - **SbomDiagnostic** — `DiagnosticCatalog` for the severity, the title and the exception.
-- **Model** — `SbomModel` and its components, and `WaiverProperties` to read the recorded waivers.
+- **Model** — `SbomModel` and its components.
 
 #### Callers
 
-- **SbomDocument** — `CheckDetailed` calls `NormalizeProfiles` and `EvaluateDetailed`, and `Check` returns its
-  findings.
+- **SbomDocument** — `CheckDetailed` calls `NormalizeProfiles` and `EvaluateDetailed` with the waivers that its options
+  supply, and `Check` returns its findings.
 - **LicensePolicy** — calls `Aggregate` for its findings.
 - **WaiverEngine** — calls `RuleEngine.Ntia2021`, `Cisa2025` and `BsiTr03183` constants for the profile of a rule.
-- **SbomGenerator** — calls `EvaluateForGenerationDetailed` once the generated model is complete, returns the warnings
+- **SbomGenerator** — calls `EvaluateForGenerationDetailed` once the generated model is complete, with the waivers that
+  the run applied, returns the warnings
   with the diagnostics of the generation and groups them by profile, with the waived findings, in
   `SbomGenerationResult.Conformance`.

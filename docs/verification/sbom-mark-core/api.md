@@ -35,9 +35,20 @@ writes a file uses a unique name in the temporary folder and deletes it afterwar
 - The waivers of the options are validated before anything is read (SBM4009, SBM4006), recorded on the components after
   the decorations (SBM4005 for a component that is not found), listed in `SbomProfileResult.Waived` without being
   counted, reported as stale (SBM7312) or expired (SBM7313) by the run, compared with the timestamp of the SBOM and
-  never the wall clock, and the same inputs give byte-identical documents (decision D82).
+  never the wall clock, and the same inputs give byte-identical documents; the records that a run writes are shown by
+  a later `CheckDetailed` as not applied, and that check agrees with the run when it is given the same waivers or the
+  same decoration (decision D82).
 
 ### Test Scenarios
+
+**ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_RecordedNotAppliedAndSameWaiversAgree**: The SBOM that a run with
+waivers wrote, in both formats and for a waiver that holds and one that expired, is loaded and checked: without the
+waivers the record is listed and the finding stays, and with the same waivers in `SbomCheckOptions.Waivers` the waived
+findings and the findings are those of the run. This scenario is tested by the test of the same name (a theory).
+
+**ApiSubsystem_Generate_ThenCheckWithTheSameDecoration_Agree**: A check that is given the decoration of the run in
+`SbomCheckOptions.Decorations` applies its `waivers` alone and gives the waived findings of the run, in both formats.
+This scenario is tested by the test of the same name (a theory).
 
 **ApiSubsystem_Generate_WaiversOption_WaivedFindingsListedAndNotCounted**: Waivers of the options that name components
 by name and by package URL are recorded; the waived findings leave the summary and the diagnostics, are listed as waived

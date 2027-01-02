@@ -8,7 +8,7 @@ package SbomMarkCore_ConformanceSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def ConformanceSubsystem {
-        doc /* The conformance checks: the NTIA 2021, CISA 2025 and BSI TR-03183-2 rule profiles, the license policy, the aggregation of findings and the recorded waivers that accept a finding for one component. Implemented units: RuleEngine, WaiverEngine, NtiaProfile, CisaProfile, BsiProfile, LicensePolicy. */
+        doc /* The conformance checks: the NTIA 2021, CISA 2025 and BSI TR-03183-2 rule profiles, the license policy, the aggregation of findings and the waivers that the caller supplies and that accept a finding for one component, and the waivers that an SBOM records and nobody applies. Implemented units: RuleEngine, WaiverEngine, NtiaProfile, CisaProfile, BsiProfile, LicensePolicy. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Conformance/ConformanceSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Conformance/ConformanceFixtures.cs");

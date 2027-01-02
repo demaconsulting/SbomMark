@@ -58,7 +58,8 @@ mapping of the SPDX relationship types (`SpdxRelationshipTypes`), the allocation
 (`KeyAllocator`), the converter bases of the enumerated values (`EnumeratedStringConverter` and
 `EnumeratedStringListConverter`) and the JSON helpers of the extension bags (`BagJson`). `WaiverAnnotations` (file
 `WaiverAnnotations.cs`, decision D82) is also part of the unit: it moves the conformance waivers of a component to and
-from the annotations of an SPDX package. They are the unit
+from the annotations of an SPDX package; it reads only the annotations of the recorded form and reports conflicting
+records (SBM1108). They are the unit
 `FormatShared` (see *FormatShared Design*), which the six units that use them (CycloneDxWriter, CycloneDxReader,
 SpdxWriter, SpdxReader, CycloneDxJsonModel and SpdxJsonModel) depend on.
 
@@ -364,11 +365,18 @@ The `spdxVersion` is probed in the raw JSON first.
 - **`licenseComments`, `originator`, `supplier`, `downloadLocation` and `creationInfo`** map as in the writer. The
   `comment` lines and the provenance line are parsed only for names with the `sbommark:` or `bsi:` prefix, so that
   foreign free-text comments are not mistaken for properties.
-- **Waiver annotations** (decision D82): an annotation of a package whose comment starts with `sbommark:waiver:`, of any
-  `annotationType`, is read as the waiver properties of the component, one `name=value` line each (the annotator and the
-  date are not read, so the round trip is exact). It is taken out of the annotations before they are counted as
-  unmapped data and kept in the bag, so the other annotations are counted, kept and restored as before. A waiver line
-  in a package `comment` is still read as a property, as the `sbommark:` prefix rule above says.
+- **Waiver annotations** (decision D82): an annotation of a package is a recorded waiver only in the form that the
+  writer emits: `annotationType` `REVIEW`, an `annotator` that is a `Tool:`, `Person:` or `Organization:` with a name,
+  an `annotationDate` of the SPDX form `yyyy-MM-ddTHH:mm:ssZ`, and a `comment` that starts with `sbommark:waiver:`. It
+  is read as the waiver properties of the component, one `name=value` line each (the annotator and the date are
+  validated but not otherwise read, so the round trip is exact). It is taken out of the annotations before they are
+  counted as unmapped data and kept in the bag, so the other annotations are counted, kept and restored as before. Any
+  other annotation is foreign, including an `OTHER` annotation whose comment starts with the waiver prefix and one with
+  an invalid annotator or date: it is kept exactly as every foreign annotation is, and it is not a waiver. A second
+  annotation for a rule that the component already records is ignored when it says the same, and otherwise is the load
+  warning SBM1108 and is kept as a foreign annotation, while the first stays the recorded waiver. A waiver line in a
+  package `comment` is not a recorded waiver: the reader leaves it as an unmapped comment line. A recorded waiver is
+  only shown by a check and never applied (see *Conformance Design*).
 - **Annotations, snippets, `externalDocumentRefs`, reviews and the document comment** are unmapped: counted, and kept in
   the document bag. The package and file members that the model has no field for (annotations that are not waivers,
   dates, summary, source information, attribution texts, `licenseInfoFromFiles`, `licenseInfoInFiles`, comment lines
@@ -408,9 +416,11 @@ set.
 - An other-family writer ignores the bags and reports one SBM2006 per non-empty unmapped category, with counts.
 - CycloneDX 1.7-only data cannot be written to 1.6 (SBM2006) [D24].
 - A hash algorithm that the target format does not support is reported (SBM2009).
-- A waiver crosses the formats unchanged (decision D82): CycloneDX carries the `sbommark:waiver:*` properties of a
-  component as component properties (`CycloneDxWriter` and `CycloneDxReader` need no special code), and SPDX carries
-  them as the `REVIEW` annotations above, so a waiver that one format wrote is read from the other after a conversion.
+- A recorded waiver crosses the formats unchanged (decision D82): CycloneDX carries the `sbommark:waiver:*` properties
+  of a component as component properties (`CycloneDxWriter` and `CycloneDxReader` need no special code beyond the report
+  of conflicting repeats, SBM1108), and SPDX carries them as the `REVIEW` annotations above, so a waiver that one format
+  wrote is read from the other after a conversion. Whichever format it is read from, a check shows it and does not apply
+  it.
 
 #### Units
 

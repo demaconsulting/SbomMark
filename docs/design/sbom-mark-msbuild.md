@@ -457,6 +457,8 @@ dependency of the consumer's package (decision D62).
   file, an input of the incremental build, in the pack, installer and packages.config calls alike. The `waivers` of the
   decoration of a sibling project are not applied (that decoration is read only for the license conclusion of the
   sibling, decision D68), and the tool prints a `waived` line for each waived finding, which MSBuild logs as a message.
+  The SBOMs record the waiver as evidence for a reader; a later `sbommark check` of them applies only the waivers that
+  it is given itself.
 - The licenses of the sibling projects (decision D68) have no property: the pack hook finds them. It evaluates, without
   restoring or building, every project of the restore graph (the projects that the `project.assets.json` of the packaged
   project and every `SbomMarkAssetsFile` list, the project that owns each bound assets file, and the `ProjectReference`

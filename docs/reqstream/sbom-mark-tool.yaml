@@ -365,21 +365,24 @@ sections:
         children:
           - SbomMarkTool-Commands-GenerateWaivers
         tests:
-          - SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckOfTheFilesAgrees
+          - SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckNeedsTheDecoration
 
       - id: SbomMarkTool-System-CheckWaivers
         title: >-
-          The tool shall let the check command report the waivers that an SBOM records, in a CycloneDX and an SPDX file,
-          as waived findings that do not fail the command, and report a stale or an expired waiver as a warning.
+          The tool shall let the check command apply only the waivers that its caller gives it (`--waive` and the
+          waivers of `--decoration` files), in a CycloneDX and an SPDX file, as waived findings that do not fail the
+          command, report a stale or an expired waiver of the caller as a warning, and show the waivers that the SBOM
+          records as recorded and not applied, without changing any finding.
         tags: [system]
         justification: |
-          The SBOM that travels with a package is checked later by others, and the check must give the answer of the
-          build that wrote it while showing what was accepted (issue 101, decision D82, see the Design Decisions
-          document).
+          The SBOM that travels with a package is checked later by others; a waiver recorded in it is the statement of
+          whoever produced it, so the check must give the answer of the waivers of the party that runs it, while
+          showing what the SBOM claims, and a check that is given the decoration of the build must give the answer of
+          the build that wrote the SBOM (issue 101, decision D82, see the Design Decisions document).
         children:
           - SbomMarkTool-Commands-CheckWaivers
         tests:
-          - SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckOfTheFilesAgrees
+          - SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckNeedsTheDecoration
 
       - id: SbomMarkTool-System-GenerateEmbed
         title: >-

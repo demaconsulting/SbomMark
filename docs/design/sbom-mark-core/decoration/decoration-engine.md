@@ -45,9 +45,13 @@ Phase 1 of `Apply` plans and checks without touching the model:
 - SBM4006 for a component whose key or purl is that of an existing component or file (unless the existing component
   carries the marker of the same local id), and for two components of the file with the same identity.
 - SBM4005 for a relationship end or a waiver component that matches nothing: `subject` in a document without a
-  subject, or a `purl:` reference that no component of the document or of the decoration has (the references of the
-  waivers are added to the references that are checked, so the two are reported alike; a waiver does not keep a
+  subject, or a `purl:` reference that no component of the document or of the decoration has (a waiver does not keep a
   build-only package that generation left out, so a `purl:` of such a package is SBM4005).
+- SBM4009 for a waiver whose `purl:` reference matches several components: a waiver reference is compared with the full
+  package URL of the components (`WaiverEngine.FindByPurl`), and a reference that leaves out the qualifiers and the
+  subpath is accepted only when exactly one component has that base identity; the message names the candidates and
+  says to use the full package URL with its qualifiers and subpath, or the decoration id. A relationship end keeps the
+  resolution by base identity.
 - SBM4006 for a waiver that the component already records for the rule with another reason, reviewer or expiry (from
   another decoration of the run, or from a loaded SBOM: `WaiverEngine.Conflicts`), and for two waivers of the file that
   resolve to the same component and rule. The same waiver again is not an error.
@@ -105,11 +109,14 @@ Phase 2 applies the operations in order:
    same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge. A *derived-from* edge
    has no scope (decision D60).
 5. **Waivers** (decision D82): each waiver resolves its `component` (`subject`, a component id or a purl reference) to a
-   model key with the same resolution as a relationship end, and `WaiverEngine.Attach` records it on that component as
-   the properties `sbommark:waiver:<rule>`, `sbommark:waiver:<rule>:reviewed-by` and `sbommark:waiver:<rule>:until`
-   (see *SbomModel Design*). The waivers come last, so that a waiver can name a component that the decoration added
-   in phase 2. Recording a waiver that the component already records in the same form changes nothing, so the operation
-   stays idempotent, also when the decoration is applied to an SBOM that an earlier run of it wrote.
+   model key (`subject` and an id as a relationship end; a purl reference by the full package URL, see the checks
+   above), and `WaiverEngine.Attach` records it on that component as the properties `sbommark:waiver:<rule>`,
+   `sbommark:waiver:<rule>:reviewed-by` and `sbommark:waiver:<rule>:until` (see *SbomModel Design*); the waiver is also
+   handed back, resolved to the key, to the caller that asked for the waivers that the run applies (`SbomGenerator`).
+   The waivers come last, so that a waiver can name a component that the decoration added in phase 2. Recording a waiver
+   that the component already records in the same form changes nothing, so the operation stays idempotent, also when the
+   decoration is applied to an SBOM that an earlier run of it wrote. A recorded waiver is not evaluated by a later check
+   unless the caller gives the decoration to the check.
 
 **Names**: Checks whether a decoration names a NuGet package, for generation.
 
@@ -162,7 +169,8 @@ its automaton: a pattern with about a thousand wildcards cannot be compiled (`No
 
 - **SbomModel**, **Component**, **Relationship**, **PackageUrl**, **LicenseValue**, **WaiverProperties** (Model
   subsystem).
-- **WaiverEngine** (Conformance subsystem) — `Conflicts` in the checks of phase 1 and `Attach` in phase 2.
+- **WaiverEngine** (Conformance subsystem) — `Conflicts` in the checks of phase 1, `Attach` in phase 2, and `FindByPurl`
+  and `AmbiguousPurl` for a waiver reference.
   `WaiverEngine` in turn reads `DecorationEngine.IdProperty`, so the two units depend on each other (decision D82).
 - **BoundedReader** and `PayloadReader.MaxTextBytes` (Generation subsystem) — the bounded read of a text file.
 - **Utf8Text** (Generation subsystem) — the length of a leading byte order mark, which `RtfText.IsRtf` skips.

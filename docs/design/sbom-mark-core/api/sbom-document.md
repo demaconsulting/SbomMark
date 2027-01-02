@@ -165,36 +165,45 @@ when it throws the document is unchanged.
 **Check(SbomCheckOptions options)**: Checks the document against conformance profiles and a license policy.
 
 - *Parameters*: `SbomCheckOptions options` — the profile names, the optional license policy path, `IncludeExcluded` and
-  `UpstreamConformance` (decision D69).
+  `UpstreamConformance` (decision D69), and the waivers of the caller: `Waivers` and the `Decorations` whose `waivers`
+  are applied (decision D82).
 - *Returns*: the findings, one diagnostic per failed rule, ordered by code, each with the clause of its rule in
   `Clause`, and one SBM7307 information when components that do not ship were skipped; empty when everything passes and
-  nothing was skipped. The findings that waivers recorded in the document accept are not returned (they are in the
-  result of `CheckDetailed`); a stale or expired waiver is the warning SBM7312 or SBM7313.
+  nothing was skipped. The findings that waivers of the caller accept are not returned (they are in the
+  result of `CheckDetailed`); a stale or expired waiver of the caller is the warning SBM7312 or SBM7313. A waiver that
+  the document records accepts nothing.
 - *Preconditions*: `options` is not null.
 - *Postconditions*: The document is not modified.
 
 The method is `CheckDetailed(options).Findings`.
 
-**CheckDetailed(SbomCheckOptions options)**: Checks like `Check` and also returns the findings that waivers accept
-(decision D82).
+**CheckDetailed(SbomCheckOptions options)**: Checks like `Check` and also returns the findings that the caller's waivers
+accept and the waivers that the document records (decision D82).
 
 - *Parameters*: as `Check`.
-- *Returns*: an `SbomCheckResult` (public sealed class, read-only): `Findings`, exactly what `Check` returns, and
+- *Returns*: an `SbomCheckResult` (public sealed class, read-only): `Findings`, exactly what `Check` returns,
   `Waived`, the `SbomWaivedFinding` list ordered by code and then by component name, each with the code, the severity
   that the finding would have had, the title, the clause, the component name, the reason, and the reviewer and the
-  expiry when the waiver has them.
+  expiry when the waiver has them, and `RecordedWaivers`, the `SbomRecordedWaiver` list (rule, component name, reason,
+  reviewer, expiry, as recorded) of the waivers that the document records and that the caller did not supply, ordered
+  by rule code and then by component name.
 - *Preconditions*: `options` is not null.
 - *Postconditions*: The document is not modified.
 
 The method validates the profile names (`RuleEngine.NormalizeProfiles`) and reads the license policy
-(`LicensePolicy.Load`) before any rule runs, so that a bad option fails the whole call. It then evaluates the profiles
-over the model with `RuleEngine.EvaluateDetailed`, passing `IncludeExcluded` and `UpstreamConformance` and listing every
+(`LicensePolicy.Load`) before any rule runs, so that a bad option fails the whole call. It validates the waivers of the
+options with `WaiverEngine.ValidateOptions` (location `SbomCheckOptions.Waivers[i]`) and resolves them, with the
+`waivers` of the decorations, against the model with `WaiverEngine.Supplied` (SBM4005, SBM4006, SBM4009; a decoration id
+is found in the property `sbommark:decorationId`). It then evaluates the profiles
+over the model with `RuleEngine.EvaluateDetailed`, passing `IncludeExcluded`, `UpstreamConformance` and the resolved
+waivers, and listing every
 failing component (the component
 rules skip the components that do not ship by default, decision D54; the findings that only an upstream SBOM causes are
-reported apart, decision D69; a finding for a component that records a valid waiver leaves the finding and is listed
-as waived, decision D82), and the policy with
-`LicensePolicy.Evaluate`, and merges the findings in code order. The waivers are read from the components of the
-document, so the result for an SBOM that a run wrote agrees with that run; the date that expiries are compared with is
+reported apart, decision D69; a finding for a component for which the caller supplied a valid waiver leaves the finding
+and is listed as waived, decision D82), and the policy with
+`LicensePolicy.Evaluate`, and merges the findings in code order. The waivers that the components record are never
+applied, so an SBOM that was produced by anyone cannot excuse its own findings; they are listed in `RecordedWaivers`,
+and a check that is given the waivers of a run agrees with that run. The date that expiries are compared with is
 the creation time of the document (`Timestamp`), never the wall clock. See *Conformance Design*.
 
 #### Error Handling

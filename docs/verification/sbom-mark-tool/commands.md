@@ -34,7 +34,8 @@ collection.
   writes the JSON report of `--conformance-report`, and fails with SBM7311 only when `--conformance-fail-on` asks for
   it; a default run with findings exits with 0, and an error finding exits with 1 as before (decision D80).
 - The Commands subsystem accepts `--waive`, records the waiver in both SBOMs, counts the waived finding apart in the
-  summary, the verbose output, the report and `check`, and never counts it toward a gate (decision D82; the scenarios
+  summary, the verbose output and the report, and never counts it toward a gate; `check` applies only the waivers that
+  it is given with `--waive` and `--decoration` and shows a recorded one as not applied (decision D82; the scenarios
   are those of *GenerateCommand Verification* and *CheckCommand Verification*).
 - A detector selection that cannot apply to a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
@@ -57,14 +58,14 @@ collection.
   the report options and the match message of verify are reached through the tool.
 - The `--waive` option of `generate` takes effect end to end: the waived finding is left out of the counts and of a
   `--conformance-fail-on warning` gate, is named in the summary, and the written SBOMs record the waiver, so that
-  `check` reads it back with the same result (decision D82).
+  `check` shows it as not applied and gives the same result only when it is given the same waiver (decision D82).
 
 ### Test Scenarios
 
-**CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack**: `generate` accepts a waiver from
-`--waive`, a `--conformance-fail-on warning` gate ignores the waived finding, the summary names it, and `check` reads
-the
-waiver back from both written SBOMs with the same waived finding and no failure. This scenario is tested by the test of
+**CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckNeedsTheSameWaiver**: `generate` accepts a waiver
+from `--waive`, a `--conformance-fail-on warning` gate ignores the waived finding, the summary names it, and `check`
+of both written SBOMs lists the waiver as recorded and not applied and fails on the finding, while `check` with the
+same `--waive` gives the same waived finding and no failure. This scenario is tested by the test of
 the same name.
 
 **CommandsSubsystem_Generate_Nupkg_WritesBothFormats**: `generate` is run with the fixture package, its assets file

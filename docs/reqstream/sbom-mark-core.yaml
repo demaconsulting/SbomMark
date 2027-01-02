@@ -765,11 +765,11 @@ sections:
 
       - id: SbomMarkCore-System-ConformanceWaivers
         title: >-
-          The library shall let a decoration or the generation options waive the finding of one conformance rule for
-          one component, with a reason, an optional reviewer and an optional expiry date, so that the component is no
-          longer counted in the finding and no gate counts it, while the waived finding is listed apart with its reason
-          and the waiver is reported when it is stale (SBM7312) or expired (SBM7313), with the expiry date compared with
-          the creation time of the SBOM and never with the clock of the machine.
+          The library shall let a decoration or the generation options, and the caller of a check, waive the finding of
+          one conformance rule for one component, with a reason, an optional reviewer and an optional expiry date, so
+          that the component is no longer counted in the finding and no gate counts it, while the waived finding is
+          listed apart with its reason and the waiver is reported when it is stale (SBM7312) or expired (SBM7313), with
+          the expiry date compared with the creation time of the SBOM and never with the clock of the machine.
         tags: [system]
         justification: |
           A packaged native tool may bundle a system library whose supplier cannot be identified. The gap is known,
@@ -788,17 +788,21 @@ sections:
 
       - id: SbomMarkCore-System-WaiverRecording
         title: >-
-          The library shall record the conformance waivers of an SBOM in the SBOM, in CycloneDX as component properties
-          and in SPDX as REVIEW annotations of the package, and read them back from both formats, so that a check of
-          the written SBOM gives the waived findings and the findings about waivers that the generation run gave.
+          The library shall record the conformance waivers that a generation applies in the SBOM, in CycloneDX as
+          component properties and in SPDX as REVIEW annotations of the package, and read them back from both formats
+          for display only, so that a check of the written SBOM shows what the generation accepted without applying it
+          and never lets an SBOM excuse its own findings, while a check that is given the same waivers gives the waived
+          findings and the findings about waivers that the generation run gave.
         tags: [system]
         justification: |
           The SBOM travels with the package and is checked later by others, so the record of what was accepted, by
-          whom and until when must be in the SBOM itself and a check of it must give the answer of the build (issue
-          101, decision D82, see the Design Decisions document).
+          whom and until when must be in the SBOM itself; but a record is the statement of its producer, so the party
+          that checks the SBOM decides which waivers count (issue 101, decision D82, see the Design Decisions
+          document).
         children:
           - SbomMarkCore-Model-Waivers
           - SbomMarkCore-Formats-Waivers
+          - SbomMarkCore-Conformance-RecordedWaivers
         tests:
           - SbomMarkCore_Generate_Waiver_ExcludedFromTheGateRecordedInBothFormatsAndCheckedBack
 

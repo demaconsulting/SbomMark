@@ -34,7 +34,8 @@ that write files use unique names in the temporary folder and delete them afterw
   `IncludeExcluded`.
 - A check classifies the components that only an upstream SBOM describes from the properties of the document and reports
   them as SBM7308 (the default of `UpstreamConformance`), SBM7309 or one SBM7310 (decision D69).
-- `CheckDetailed` returns the findings that `Check` returns and the findings that recorded waivers accept, ordered by
+- `CheckDetailed` returns the findings that `Check` returns, the findings that the waivers of the caller accept, and the
+  waivers that the document records without applying them, ordered by
   code and then by component name; `Check` returns the same findings as `CheckDetailed` (decision D82).
 
 #### Test Scenarios

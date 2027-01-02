@@ -58,9 +58,10 @@ examples:
     kind: snippet
     language: shell
     save-as: check-waivers.sh
-    description: Check the written SBOM. The waivers are read back, so the result agrees with generate.
+    description: Check the written SBOM with the same decoration, so that the result agrees with generate.
     content: |
-      {{tool}} check sbom/My.Tool.1.0.0.cdx.json --profile ntia-2021
+      {{tool}} check sbom/My.Tool.1.0.0.cdx.json --profile ntia-2021 \
+        --decoration waivers.decoration.yaml
 ---
 A conformance finding that cannot be avoided, such as the supplier of a system library that nobody can identify, would
 fail a `--conformance-fail-on` gate forever. A waiver accepts that one finding for that one component, says why, and
@@ -84,12 +85,14 @@ be waived: the rules about the whole document (such as the SBOM author or timest
 (`SBM7301` to `SBM7304`, which have `exceptions` in the policy file) cannot.
 
 **Option.** `--waive "rule=<SBMnnnn>&component=<component>&reason=<text>[&reviewed-by=<name>][&until=<yyyy-MM-dd>]"` on
-`{{tool}} generate` (repeatable; quote it, and percent-encode every value so that `&`, `=`, `;` and `%` may appear in a
-reason) waives the same way without a decoration file ([[#waive]]). The `component` is `subject`, the `id` of a
-decoration component, `purl:` and a package URL, or a package id that names exactly one component (several versions
-of one package need `purl:`). The rules are the same: no match is `SBM4005`, a bad value `SBM4009`, a rule waived
-twice for one component `SBM4006`. In MSBuild, the `SbomMarkWaive` item does the same: `Include` is the component, and
-the metadata `Rule`, `Reason`, `ReviewedBy` and `Until` are the other keys (`Component` overrides `Include`).
+`{{tool}} generate` and `{{tool}} check` (repeatable; quote it, and percent-encode every value so that `&`, `=`, `;` and
+`%` may appear in a reason) waives the same way without a decoration file ([[#waive]]). The `component` is `subject`,
+the `id` of a decoration component, `purl:` and a package URL, or a package id that names exactly one component. A
+`purl:` names the component by its full package URL, qualifiers and subpath included; it may leave them out only when
+one component has that base identity. A reference that several components match is `SBM4009`, which names them. No
+match is `SBM4005`, a bad value `SBM4009`, a rule waived twice for one component `SBM4006`. In MSBuild, the
+`SbomMarkWaive` item does the same: `Include` is the component, and the metadata `Rule`, `Reason`, `ReviewedBy` and
+`Until` are the other keys (`Component` overrides `Include`).
 
 **Summary and gate.** A waived finding leaves the count: the summary says
 `Conformance ntia-2021: 3 finding(s): 0 error(s), 3 warning(s), 1 waived.`, `check` and `generate --verbose` print
@@ -104,10 +107,12 @@ evaluate is ignored.
 
 **Which date.** The day is compared with the creation time of the SBOM (its UTC date), never with the wall clock: the
 same inputs and `--timestamp` (or `SOURCE_DATE_EPOCH`) give the same result on every day. `check` uses the time recorded
-in the SBOM, so a waiver that expires after an SBOM was created still holds for that SBOM; regenerating it enforces the
-expiry. An SBOM without a timestamp cannot show that a waiver with an `until` day is current, so that waiver is expired.
+in the SBOM, so a waiver that expires after an SBOM was created still holds for it; regenerating it enforces the expiry.
+An SBOM without a timestamp cannot show that a waiver with an `until` day is current, so that waiver is expired.
 
-**Recorded in the SBOM.** CycloneDX gets the component properties `sbommark:waiver:<rule>` (the reason),
-`sbommark:waiver:<rule>:reviewed-by` and `sbommark:waiver:<rule>:until`; SPDX gets one `REVIEW` annotation per waiver on
-the package. `{{tool}} check` reads them back ([[#check]]), so check and generate agree. The waivers of a dependency's
-own SBOM are never imported; only the waivers of this run and of the SBOM that is checked count.
+**Recorded, not applied.** `generate` records its waivers in the SBOM: CycloneDX component properties
+`sbommark:waiver:<rule>` (with `:reviewed-by` and `:until`), and one SPDX `REVIEW` annotation per waiver. A record is
+the statement of whoever produced the SBOM, so `{{tool}} check` only shows it (`recorded waiver, not applied, ...`) and
+never applies it: the finding stays, and it is neither stale nor expired. A check applies only the waivers that you give
+it, so pass the decoration and `--waive` options of the build ([[#check]]) to get the result of `generate`. Waivers of a
+dependency's own SBOM are never imported.

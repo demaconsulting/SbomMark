@@ -133,7 +133,8 @@ for each waived rule, in rule order, with `annotationType` `REVIEW`, the annotat
 UTC, `1970-01-01T00:00:00Z` when the model has none), and a `comment` of the sorted lines
 `sbommark:waiver:SBMnnnn={reason}`, `sbommark:waiver:SBMnnnn:reviewed-by={name}` and
 `sbommark:waiver:SBMnnnn:until={yyyy-MM-dd}` (the last two only when stated). SPDX has no component property, and the
-annotation is the element that says who reviewed a package and when.
+annotation is the element that says who reviewed a package and when. The reader takes back only an annotation of exactly
+this form as a recorded waiver, and a check shows it and never applies it (see *WaiverEngine Design*).
 
 The `licenseComments` of a component with a concluded provenance are one sentence that explains the basis, followed by
 the line `sbommark:licenseProvenance={value}`:

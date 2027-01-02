@@ -35,20 +35,24 @@ component record that one of its component-level findings is accepted; see *Waiv
   `LicensePolicyPath`, `IncludeExcluded` (default false) and `UpstreamConformance` (default `Warn`, decision D69), and
   returns one diagnostic per failed rule, ordered by
   code, and one SBM7307 information when components that do not ship were skipped. It backs
-  `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>] [--report <md>] [--fail-on error|warning] [--include-excluded] [--upstream-conformance warn|error|ignore]`.
+  `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>] [--report <md>] [--fail-on error|warning] [--include-excluded] [--upstream-conformance warn|error|ignore] [--waive <spec>]... [--decoration <file>]...`.
 - *Constraints*: Does not modify the document. An unknown profile name is SBM7306 and an invalid or missing policy file
   is SBM7305, both errors that the call throws as an `SbomException`. A check lists every failing component by name.
   Every rule finding has the fixed severity *warning* and the license policy findings that a policy forbids are
   *errors* (see *Severities*); how `--fail-on` maps to the exit code is designed in the *Commands* subsystem. A finding
-  that a waiver recorded in the document accepts is not in the result (see *Waivers*).
+  that a waiver of the caller accepts is not in the result (see *Waivers*); a waiver that the document records accepts
+  nothing.
 
-**SbomDocument.CheckDetailed**: Evaluates like `Check` and also returns the findings that waivers accept (decision D82).
+**SbomDocument.CheckDetailed**: Evaluates like `Check` and also returns the findings that the caller's waivers accept
+and the waivers that the document records (decision D82).
 
 - *Type*: In-process .NET instance method of the public API.
 - *Role*: Provider.
-- *Contract*: Accepts the same `SbomCheckOptions` and returns an `SbomCheckResult`: `Findings`, exactly what `Check`
-  returns, and `Waived`, the `SbomWaivedFinding` list ordered by code and then by component name. `check` calls it.
-- *Constraints*: As `Check`.
+- *Contract*: Accepts the same `SbomCheckOptions`, whose `Waivers` and `Decorations` are the waivers that the caller
+  applies, and returns an `SbomCheckResult`: `Findings`, exactly what `Check` returns, `Waived`, the
+  `SbomWaivedFinding` list ordered by code and then by component name, and `RecordedWaivers`, the `SbomRecordedWaiver`
+  list of the waivers that the document records and the caller did not apply. `check` calls it.
+- *Constraints*: As `Check`, and a waiver of the caller that cannot be applied is SBM4005, SBM4006 or SBM4009.
 
 **Generation-time conformance**: The call that the generation pipeline makes.
 
@@ -138,8 +142,10 @@ promotes SBM7xxx under `TreatWarningsAsErrors`, and SBM7309 is an error, so it f
 
 A conformance finding that cannot be avoided, for example the supplier of a system library that nobody can identify,
 would fail a `--conformance-fail-on` gate for ever. A waiver (decision D82) accepts one component-level finding for one
-component, says why, and stays visible. It is recorded in the SBOM, so that `check` of the written SBOM agrees with the
-`generate` run that wrote it.
+component, says why, and stays visible. The waivers that the caller supplies are applied; a waiver that an SBOM merely
+records is shown and never applied, because a record in an SBOM is the statement of whoever produced it (an SBOM from
+outside must not be able to excuse its own gaps). `generate` records the waivers that it applies in the SBOM it writes,
+and a `check` that is given the same waivers agrees with it.
 
 **What can be waived.** The component-level rules of the three profiles, the rules that the delivery scope applies to.
 The document-level rules (they name no component) and the license policy findings SBM7301 to SBM7304 (the policy has its
@@ -147,27 +153,32 @@ own `exceptions`) cannot be waived, and a waiver that names one is an SBM4009 er
 component: there is no wildcard, list or global waiver. `WaiverEngine` holds the table of the waivable rules, built from
 the profile files.
 
-**Where a waiver comes from.** The `waivers` list of a decoration file (`DecorationFileReader` validates it,
-`DecorationEngine` records it), and the waivers of `SbomGenerationOptions.Waivers` (`--waive`, the MSBuild item
-`SbomMarkWaive`), which `SbomGenerator` validates at the start of the run and records after the decorations. Both record
-the same thing on the component, as properties (see *SbomModel Design*): CycloneDX writes them as component properties
-and SPDX as one `REVIEW` annotation per waiver of the package (see *Formats Design*). The rule engine reads the waivers
-from the components of the model only, whatever their source, which is what makes a loaded SBOM evaluate like the
-generated one. The waivers of the SBOM of a dependency package are never imported (the embedded SBOM merger copies
-fields and never component properties), so only the waivers of this run and of the SBOM that is checked count.
+**Where a waiver comes from.** For a generation: the `waivers` list of a decoration file (`DecorationFileReader`
+validates it, `DecorationEngine` applies and records it), and the waivers of `SbomGenerationOptions.Waivers` (`--waive`,
+the MSBuild item `SbomMarkWaive`), which `SbomGenerator` validates at the start of the run and applies after the
+decorations. Each is recorded on the component as properties (see *SbomModel Design*): CycloneDX writes them as
+component properties and SPDX as one `REVIEW` annotation per waiver of the package (see *Formats Design*). For a check:
+`SbomCheckOptions.Waivers` (`check --waive`) and the `waivers` of `SbomCheckOptions.Decorations` (`check --decoration`),
+which `SbomDocument.CheckDetailed` resolves against the loaded model with `WaiverEngine.Supplied` without recording
+anything; a decoration waiver names `subject`, a `purl:` reference or the id of a decoration component, which is found
+in the property `sbommark:decorationId` that the generation recorded, and the rest of a decoration file is ignored. The
+rule engine evaluates the list of applied waivers that it is given and never reads the waivers from the component
+properties, so a loaded SBOM does not evaluate with the waivers of its producer. The waivers of the SBOM of a dependency
+package are never imported (the embedded SBOM merger copies fields and never component properties), and are not applied
+either.
 
 **Evaluation.** For each component-level rule, in both passes of the rule engine (the first-party components and the
 upstream-only components, see *Upstream findings*), the failing components are split by `WaiverEngine.Split`:
 
-- a component with a valid waiver leaves the finding (the count of affected components is the active ones, and a rule
-  whose every failing component is waived gives no diagnostic) and is listed as a waived finding of the profile;
+- a component with a valid waiver of the caller leaves the finding (the count of affected components is the active ones,
+  and a rule whose every failing component is waived gives no diagnostic) and is listed as a waived finding of the
+  profile;
 - a component with an expired waiver stays in the finding, so the finding is reported again, and the waiver gets one
   SBM7313 warning;
-- after all rules of all profiles ran, a recorded waiver whose rule is a component rule that was evaluated, and that met
+- after all rules of all profiles ran, a supplied waiver whose rule is a component rule that was evaluated, and that met
   no failing component, gets one SBM7312 warning (stale): the finding is gone, or the component is not evaluated because
   it does not ship (the message says so, see *Delivery scope*; `IncludeExcluded` evaluates it). A waiver of a rule that
-  no evaluated profile ran is not considered, so one decoration can serve several profiles without noise, and a waiver
-  that names a code that is not a waivable rule is ignored.
+  no evaluated profile ran is not considered, so one decoration can serve several profiles without noise.
 
 A waiver that is stale is a warning, so it counts in the summary and fails a `warning` gate: waivers cannot pile up. A
 waiver for an SBM7008 finding (known unknowns) should rarely be needed, because a component that states that its
@@ -178,7 +189,7 @@ stale (SBM7312).
 (`SbomModel.Timestamp`) is not after it; the day itself is included. At generation the creation time is the resolved
 timestamp of decision D7 (`--timestamp`, `DeterministicTimestamp`, `SOURCE_DATE_EPOCH`, else the time of generation),
 and in a check it is the time recorded in the SBOM. The waiver logic never reads the wall clock, so a result is a
-function of the SBOM alone. Consequently a waiver that expires after an SBOM was created still holds in that SBOM when
+function of the SBOM alone. Consequently a waiver that expires after an SBOM was created still holds for that SBOM when
 it is checked later, and regenerating the SBOM enforces the expiry. An SBOM without a timestamp cannot show that a
 waiver with an `until` date is current, so that waiver counts as expired; a waiver without `until` never expires.
 
@@ -186,7 +197,10 @@ waiver with an `until` date is current, so that waiver counts as expired; a waiv
 consumer counts them: they are `SbomWaivedFinding` objects in `SbomProfileResult.Waived` and `SbomCheckResult.Waived`.
 `SbomProfileResult.Errors` and `Warnings` exclude them. SBM7312 and SBM7313 are ordinary warnings of the profile of the
 rule, in `Findings` and in the diagnostics of the generation result. An expired waiver therefore counts twice: the
-finding that returns and the SBM7313 warning.
+finding that returns and the SBM7313 warning. The waivers that the SBOM records and that the caller did not supply are
+`SbomRecordedWaiver` objects in `SbomCheckResult.RecordedWaivers` (and `SbomConformanceSummary.RecordedWaivers`, which
+is empty for a generation, whose waivers are all applied): they are listed with their rule, component, reason, reviewer
+and expiry as recorded, change no finding, count for no gate, and are never stale or expired.
 
 #### Severities
 
@@ -345,10 +359,11 @@ is SBM7302. The license policy's own diagnostics use the SBM73xx range (SBM7301 
 #### Units
 
 - **RuleEngine**: evaluates a profile over the model, aggregates the findings per rule (the count and the names, up to
-  five at generation), applies the recorded waivers, and returns the diagnostics and the waived findings. See
-  *RuleEngine Design*.
+  five at generation), applies the waivers that the caller supplied, and returns the diagnostics, the waived findings
+  and the recorded waivers. See *RuleEngine Design*.
 - **WaiverEngine**: the waivable rules, the validation, resolution and recording of the waivers that a caller states,
-  and the split of failing components by recorded waivers. See *WaiverEngine Design*.
+  the split of failing components by the waivers that the caller supplied, and the list of the waivers that a model
+  records. See *WaiverEngine Design*.
 - **NtiaProfile**: the rules SBM7001 to SBM7008. See *NtiaProfile Design*.
 - **CisaProfile**: the rules SBM7101 to SBM7104. See *CisaProfile Design*.
 - **BsiProfile**: the rules SBM7201 to SBM7216, each with a clause reference, including the format rule for SPDX 2.x

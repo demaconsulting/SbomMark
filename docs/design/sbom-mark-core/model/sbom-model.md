@@ -226,14 +226,17 @@ definition. `WaiverRecord` is the internal record of `Rule`, `Reason`, `Reviewed
   conclusion reason uses the same algorithm (`GenerationProperties.NormalizeLicenseReason` calls it).
 - **TryParseDate** and **FormatDate**: the strict `yyyy-MM-dd` form; `TryParseDate` accepts real calendar dates only.
   **IsRuleCode**: `SBM` and exactly four digits; the code is not checked against the catalog.
-- **Read**: the waivers that a component records, ordered by rule code. The reading is tolerant: a reason that is blank,
-  a rule that is not a rule code, or an `until` that cannot be parsed (the whole waiver is then invalid, so that the
-  finding stays) is not a waiver and is left out, so an SBOM edited by hand cannot fail a check.
+- **Read**: the waivers that a component records, ordered by rule code. These are *recorded* waivers: the statement of
+  whoever produced the SBOM, which `WaiverEngine.Recorded` lists for display and the rule engine never evaluates
+  (decision D82). The reading is tolerant: a reason that is blank, a rule that is not a rule code, or an `until` that
+  cannot be parsed (the whole waiver is then invalid) is not a waiver and is left out, so an SBOM edited by hand cannot
+  fail a check.
 - **Write**: records a `WaiverRecord` on a component, replacing the waiver of the same rule, and removes the reviewer
   and expiry properties that the record does not have.
 
 `PackageUrl.SameIdentity(left, right)` (the *PackageUrl Design* unit) compares two purl texts by identity, ignoring the
-qualifiers and the subpath, and gives `WaiverEngine` and `DecorationEngine` one definition.
+qualifiers and the subpath, and gives `DecorationEngine` and `WaiverEngine` (for a reference that leaves them out) one
+definition.
 
 #### Error Handling
 
@@ -255,7 +258,9 @@ The unit references no third-party library.
 - **Formats** — `CycloneDxReader` and `SpdxReader` build models and call `CountUnmapped`; `CycloneDxWriter` and
   `SpdxWriter` write them; `FormatText.ReportUnmapped` reports `UnmappedCounts` on save (see *Formats Design*);
   `WaiverAnnotations` reads and writes `WaiverProperties` names for the SPDX annotations.
-- **Conformance** — `WaiverEngine` and `RuleEngine` read and write the waivers through `WaiverProperties`.
+- **Conformance** — `WaiverEngine` reads and writes the waivers through `WaiverProperties`: it records the waivers that
+  a generation applies and lists the recorded ones; `RuleEngine` evaluates only the waivers that its caller supplies and
+  reads no record.
 - **Decoration** — `DecorationFileReader` normalizes and parses the values of a waiver with `WaiverProperties`.
 - **Api** — `SbomDocument` wraps a model and `ComponentInfo` reads its components (see *Api Design*).
 - **ModelOrdering** — canonicalizes the model in place.

@@ -36,8 +36,8 @@ in [[check]]) on the SBOM that it writes.
 **Summary line.** Each profile gets one line on the standard output, and the findings are not printed:
 `Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6 warning(s).` A profile without findings says `No findings.`.
 As in `check`, only warnings and errors count, and the upstream data-quality warnings (`SBM7308`) are named apart. A
-finding that a waiver accepts (topic `waivers`) is not counted as a finding: the line ends with the number of waived
-findings, `... 6 warning(s), 1 waived.` or `No findings, 2 waived.`.
+finding that a waiver of the run accepts (topic `waivers`) is not counted as a finding: the line ends with the number of
+waived findings, `... 6 warning(s), 1 waived.` or `No findings, 2 waived.`.
 
 **Findings.** `--verbose` prints every finding, `warning SBM7205: ...` as before the summary, and a line
 `waived SBM7001: ...` for each waived finding. `--conformance-report <file>` writes them as JSON (below) and creates
@@ -58,10 +58,12 @@ them. `--upstream-conformance warn|error|ignore` is the gate of upstream finding
 
 **Report.** `sbommark-conformance-report/1` has no time stamp, so the same inputs give the same file. Its members are
 `schema`, `tool` (`name`, `version`), `subject` (`name`, `version`, or null), `options` (`includeExcluded`,
-`upstreamConformance`, `failOn`), `profiles`, `notes` and `summary` (`errors`, `warnings`, `upstreamWarnings`, `waived`,
-`failed`, the last for the gate). A profile has `name`, `result` (`pass` or `fail`), `errors`, `warnings`,
-`upstreamWarnings`, `findings`, `waived` and `waivedFindings`; a finding and a note have `code`, `severity` (`error`,
-`warning`, `info`), `message` and `clause` (or null). A waived finding has `code`, `severity` (what it would have had),
-`message`, `clause`, `component`, `reason`, `reviewedBy` (or null) and `until` (`yyyy-MM-dd`, or null). The notes hold
-`SBM7307` and `SBM7310`. A profile is `pass` when it has no error and no counted warning, waived findings aside. The
-user guide has the JSON Schema.
+`upstreamConformance`, `failOn`), `profiles`, `notes`, `recordedWaivers` and `summary` (`errors`, `warnings`,
+`upstreamWarnings`, `waived`, `recordedWaivers`, `failed`, the last for the gate). A profile has `name`, `result`
+(`pass` or `fail`), `errors`, `warnings`, `upstreamWarnings`, `findings`, `waived` and `waivedFindings`; a finding and a
+note have `code`, `severity` (`error`, `warning`, `info`), `message` and `clause` (or null). A waived finding has
+`code`, `severity` (what it would have had), `message`, `clause`, `component`, `reason`, `reviewedBy` (or null) and
+`until` (`yyyy-MM-dd`, or null). A recorded waiver (recorded in the SBOM, not applied; always empty for `generate`,
+which applies what it records) has `rule`, `component`, `reason`, `reviewedBy` and `until`. The notes hold `SBM7307` and
+`SBM7310`. A profile is `pass` when it has no error and no counted warning, waived findings aside. The user guide has
+the JSON Schema.

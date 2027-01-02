@@ -31,8 +31,11 @@ namespace DemaConsulting.SbomMark;
 ///         (<see cref="Rule"/>) and exactly one component (<see cref="Component"/>); there are no wildcards, no lists and
 ///         no global waivers. A waived finding is not hidden: <see cref="SbomProfileResult.Waived"/> lists it with the
 ///         reason, it does not count toward a conformance gate, and the waiver is recorded in the SBOM (CycloneDX
-///         component properties, an SPDX package annotation) so that <see cref="SbomDocument.CheckDetailed"/> reads it
-///         back and agrees with the generation run. A waiver that matches no finding is stale (SBM7312), and one whose
+///         component properties, an SPDX package annotation) as evidence for a reader. A later
+///         <see cref="SbomDocument.CheckDetailed"/> shows that record and never applies it, because whoever produced an
+///         SBOM could have written it; it applies a waiver only when its caller gives it again in
+///         <see cref="SbomCheckOptions.Waivers"/> (or in a decoration), and then agrees with the generation run. A waiver
+///         that matches no finding is stale (SBM7312), and one whose
 ///         <see cref="Until"/> date has passed is expired (SBM7313): the finding is reported again.
 ///     </para>
 ///     <para>

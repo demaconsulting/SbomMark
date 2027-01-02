@@ -66,9 +66,12 @@ operating system of the CI build. No other setup is required.
 - No type of the library assembly uses, and the assembly does not reference, NJsonSchema or the libraries it brings
   (the schema validation is a command of the tool, decision D81).
 - The conformance waivers of a component are written as component properties in CycloneDX and as one `REVIEW`
-  annotation for each waiver in SPDX, read back from both, kept through a conversion in both directions, and the check
-  of the written SBOM agrees with the check of the model; a foreign SPDX annotation next to a waiver is kept and counted
-  as before, and a waiver that an edited SBOM records in an invalid form is ignored (decision D82).
+  annotation for each waiver in SPDX, read back from both as records, kept through a conversion in both directions, and
+  shown by a check and never applied by it: the check of the written SBOM gives the findings of the model without the
+  records, and with the waivers of the caller it agrees with the check of the model; a foreign SPDX annotation next to a
+  waiver is kept and counted as before; an annotation that is not a `REVIEW` annotation with a valid annotator and date,
+  a waiver line in a package comment, and a waiver that an edited SBOM records in an invalid form are not read as
+  waivers; conflicting duplicates are reported as SBM1108 (decision D82).
 
 ### Test Scenarios
 
@@ -83,23 +86,38 @@ of the document as the date and the sorted `name=value` lines as the comment, an
 package comment. This scenario is tested by the test of the same name.
 
 **WaiverRoundTrip_CycloneDx_CheckOfTheWrittenSbomAgreesWithTheModel** and
-**WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel**: The written and loaded document is checked with the
-same waived findings and the same findings as the model. These scenarios are tested by the tests of the same names.
+**WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel**: The written and loaded document shows the records as
+not applied and gives the findings of the model; with the waivers of the caller it gives the same waived findings and
+the same findings as the model. These scenarios are tested by the tests of the same names.
 
 **WaiverRoundTrip_CrossFormat_WaiversSurviveBothConversions**: A waiver survives CycloneDX to SPDX to CycloneDX and
 back. This scenario is tested by the test of the same name.
 
-**WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated** and
-**WaiverRoundTrip_Spdx_WaiverInPackageCommentOrOtherAnnotationType_Read**: A foreign annotation beside a waiver
-annotation is counted as unmapped data, kept by a same-family save and not duplicated, while the waiver is read; a
-waiver line in a package comment, and an annotation of another type that holds waiver lines, are read as waivers. These
-scenarios are tested by the tests of the same names.
+**WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated**: A foreign annotation beside a waiver
+annotation is counted as unmapped data, kept by a same-family save and not duplicated, while the waiver is read. This
+scenario is tested by the test of the same name.
+
+**WaiverRoundTrip_Spdx_AnnotationNotInTheRecordedForm_NotReadAndKept** and
+**WaiverRoundTrip_Spdx_WaiverLineInPackageComment_NotRead**: An annotation of another type, with an annotator that is
+no SPDX actor or with a date that is no SPDX date-time is not read as a waiver and is kept as a foreign annotation
+without a diagnostic, and a waiver line in a package comment is not read. These scenarios are tested by the tests of the
+same names (the first is a theory).
+
+**WaiverRoundTrip_Spdx_DuplicateAnnotations_ConflictReportedIdenticalAccepted** and
+**WaiverRoundTrip_CycloneDx_DuplicateProperties_ConflictReportedIdenticalAccepted**: Two records of one rule and
+component that say different things are one SBM1108 warning, the first is read and the other is kept; an identical
+repeat is silent. These scenarios are tested by the tests of the same names.
 
 **WaiverRoundTrip_RevisionDigest_WaiverAdded_DigestChanges**: Adding a waiver to a loaded document changes its revision
 digest, and an identical waiver does not. This scenario is tested by the test of the same name.
 
-**WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReported**: A recorded waiver with an unreadable expiry date is
-ignored and the finding is reported. This scenario is tested by the test of the same name.
+**WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReportedAndRecordNotShown**: A recorded waiver with an
+unreadable expiry date is not read, is not shown and the finding is reported. This scenario is tested by the test of the
+same name.
+
+**WaiverRoundTrip_ForeignCycloneDx_RecordedWaiverOfItsOwnGap_DoesNotExcuseTheFinding**: A hand-written CycloneDX SBOM
+that records a waiver of its own gap is checked: the finding is reported, nothing is waived and the waiver is listed as
+recorded. This scenario is tested by the test of the same name (a theory).
 
 **WaiverRoundTrip_Sbm7008_WaivedAndStaleAgreeInBothFormats** and
 **WaiverRoundTrip_Sbm7008_CompleteWithDependencyReadsUnknownInSpdx_WaiverStaleInBothFormats**: A waiver of SBM7008

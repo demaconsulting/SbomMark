@@ -77,8 +77,10 @@ and writing every other byte as `%` with two uppercase hexadecimal digits, so eq
 - *Parameters*: `string? left`, `string? right`.
 - *Returns*: `bool` — true when both parse and their identity keys are equal after the qualifiers (`?`) and the subpath
   (`#`) are cut off, so that a purl written without the `repository_url` qualifier that generation adds still names
-  the package. `DecorationEngine` (relationship ends and overrides) and `WaiverEngine` (the `purl:` reference of a
-  waiver) use it; it replaces a private copy in the decoration engine.
+  the package. `DecorationEngine` (relationship ends and overrides) uses it, and `WaiverEngine` uses it for the `purl:`
+  reference of a waiver that leaves out the qualifiers and the subpath, and only to find the candidates: a waiver
+  reference names a component by its full canonical `Key`, and the base identity names one only when exactly one
+  component has it (see *WaiverEngine Design*, `FindByPurl`). It replaces a private copy in the decoration engine.
 - *Postconditions*: No state is changed; null or invalid text gives false.
 
 #### Error Handling
@@ -97,4 +99,5 @@ The unit uses no other unit and no third-party library.
 
 - **ModelOrdering** — canonicalizes the purl of every component and groups NuGet components by `Key` to merge their
   case variants.
-- **DecorationEngine** and **WaiverEngine** — `SameIdentity` for a purl reference.
+- **DecorationEngine** and **WaiverEngine** — `SameIdentity` for a purl reference; `WaiverEngine` also uses `Parse`,
+  `TryParse` and `Key` to compare a waiver reference with the full canonical package URL.

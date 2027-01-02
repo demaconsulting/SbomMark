@@ -150,10 +150,12 @@ sections:
                   The SbomGenerator class shall take the conformance waivers of `SbomGenerationOptions.Waivers` (a
                   snapshot; a null list is rejected), validate them before it reads any input (SBM4009, SBM4006 and
                   SBM4005 with the source of the option in the location), apply them after the decorations so that a
-                  waiver of the options and one of a decoration are both recorded (the same rule for the same component
-                  from both is SBM4006), record them in both formats, return the waived findings in the summary of the
-                  profile and the warnings SBM7312 and SBM7313 with the diagnostics of the run, compare an expiry date
-                  with the timestamp of the SBOM only, and give byte-identical SBOMs for the same inputs.
+                  waiver of the options and one of a decoration are both applied and recorded (the same rule for the
+                  same component from both is SBM4006), record them in both formats, evaluate only the waivers of its
+                  own decorations and options (nothing that a component of an input SBOM or a dependency records), return
+                  the waived findings in the summary of the profile and the warnings SBM7312 and SBM7313 with the
+                  diagnostics of the run, compare an expiry date with the timestamp of the SBOM only, and give
+                  byte-identical SBOMs for the same inputs.
                 justification: |
                   The MSBuild extension and the tool pass the waivers of a project through the options; an invalid
                   waiver must fail the run before any work is done, and a waiver must never make an SBOM depend on the
@@ -166,7 +168,7 @@ sections:
                   - ApiSubsystem_Generate_InvalidWaiver_ThrownBeforeAnythingIsRead
                   - ApiSubsystem_Options_Waivers_SnapshotAndNull
                   - ApiSubsystem_Generate_WithWaivers_ByteIdenticalForTheSameInputs
-                  - ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_Agree
+                  - ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_RecordedNotAppliedAndSameWaiversAgree
 
               - id: SbomMarkCore-SbomGenerator-ReviewedConclusions
                 title: >-

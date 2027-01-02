@@ -96,14 +96,16 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   checks the values (SBM3048 for an invalid conclusion, which is printed with its code and exits 1 without writing a
   file; SBM3046, SBM3047 and SBM3049 are warnings);
 - `--waive "rule=<SBMnnnn>&component=<component>&reason=<text>[&reviewed-by=<name>][&until=<yyyy-MM-dd>]"` (repeatable;
-  decision D82) becomes an entry of `SbomGenerationOptions.Waivers` (`ParseWaiver`), a waiver of one component-level
-  conformance finding of one component that is recorded in the SBOM. Every value is percent-encoded and decoded like
-  `--conclude-license` (`;`, `&`, `=` and `%` may appear in a reason); the value is split at `&` and each part at its
-  first `=`. A part with another key than `rule`, `component`, `reason`, `reviewed-by` or `until` (letter case is not
-  significant), a part without `=`, an empty part, or a key twice is an `ArgumentException`; a missing key stays empty
-  and the generator checks the values: SBM4009 for an invalid waiver, SBM4005 for a component that is not found, SBM4006
-  for a duplicate, each printed with its code, exit code 1, and nothing written. The `component` is `subject`, the id of
-  a decoration component, `purl:` and a package URL, or a package id that names exactly one component;
+  decision D82) becomes an entry of `SbomGenerationOptions.Waivers` (`CommandOptions.ParseWaiver`, shared with `check`),
+  a waiver of one component-level conformance finding of one component that the run applies and records in the SBOM.
+  Every value is percent-encoded and decoded like `--conclude-license` (`;`, `&`, `=` and `%` may appear in a reason);
+  the value is split at `&` and each part at its first `=`. A part with another key than `rule`, `component`, `reason`,
+  `reviewed-by` or `until` (letter case is not significant), a part without `=`, an empty part, or a key twice is an
+  `ArgumentException`; a missing key stays empty and the generator checks the values: SBM4009 for an invalid waiver,
+  SBM4005 for a component that is not found, SBM4006 for a duplicate, each printed with its code, exit code 1, and
+  nothing written. The `component` is `subject`, the id of a decoration component, `purl:` and a full package URL, or a
+  package id that names exactly one component (a package URL without its qualifiers, or a package id, that several
+  components match is SBM4009, which names the candidates);
 - `--project-license "name=<name>[&alias=<name>]&license=<expression>"` or `"name=<name>[&alias=<name>]&file=<path>"`
   (repeatable; decision D68) becomes an entry of `SbomGenerationOptions.ProjectLicenses` (`ParseProjectLicense`), the
   license of a project of the same build that is published in the same release. Every value is percent-encoded and
@@ -112,14 +114,14 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   repeat) is an `ArgumentException`, and a missing key stays empty, so that the generator rejects an entry without a
   name, or with neither or both of a license and a file, as an `ArgumentException` too (nothing is written). Since 0.1.6
   the parts `decoration=<path>`, `variable-file=<path>` and `variable=<name>%3D<value>` give the decorations of the
-  project itself: the variables are built as those of `--decoration` are (`BuildVariables`: the variable files in order,
-  a later file wins, then the `variable=` entries, which win over every file), every `decoration=` file is loaded with
-  them and becomes an element of `SbomProjectLicense.Decorations`, and the generator carries the conclusion that they
-  state for the project. A `variable-file=` or `variable=` without a `decoration=`, or a `variable=` that is not
-  `name=value`, is an `ArgumentException`; a decoration or a variable file that cannot be loaded is the error (SBM4001
-  to SBM4010) that names the file, printed with its code, exit code 1 and nothing written (the sibling's own pack would
-  fail on the same file). The entries are parsed before the installer image is prepared, so such an error ends the
-  command before any work;
+  project itself: the variables are built as those of `--decoration` are (`CommandOptions.BuildVariables`: the variable
+  files in order, a later file wins, then the `variable=` entries, which win over every file), every `decoration=` file
+  is loaded with them and becomes an element of `SbomProjectLicense.Decorations`, and the generator carries the
+  conclusion that they state for the project. A `variable-file=` or `variable=` without a `decoration=`, or a
+  `variable=` that is not `name=value`, is an `ArgumentException`; a decoration or a variable file that cannot be loaded
+  is the error (SBM4001 to SBM4010) that names the file, printed with its code, exit code 1 and nothing written (the
+  sibling's own pack would fail on the same file). The entries are parsed before the installer image is prepared, so
+  such an error ends the command before any work;
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
   files with `--embed`);
 - `--output-name <pattern>` (decision D79) names the files that `--output` receives: literal text and the fields
@@ -172,13 +174,15 @@ quieted, so the exit code, which `Context.WriteDiagnostic` sets for an error, is
 `WriteConformance` writes the summary line of each profile through `ConformanceReport.Line`, writes the JSON report when
 `--conformance-report` is given, and writes SBM7311 with `Context.WriteCodedError` when `ConformanceReport.Failing` is
 not 0. `ConformanceReport` counts as `check` does: the errors, the warnings without SBM7308, and the SBM7308 warnings
-apart; the gate counts the errors, and with `warning` the warnings too. The findings that waivers accept (decision D82,
-`SbomProfileResult.Waived`) are not findings: they are counted apart, as `waived`, and never count toward the gate,
-while the warnings SBM7312 and SBM7313 (a stale or an expired waiver) are ordinary warnings of the profile, so they do.
-`ConformanceReport.Counts` builds the counts of the summary, which `check` shares: the text of a run without a waived
-finding is `No findings.` or `N finding(s): E error(s), W warning(s).`, and with waived findings it ends with
-`, K waived.` (`No findings, K waived.` when nothing else is reported); the hint sentence is added when anything is
-reported or waived. With `--verbose` the command also writes one line for each waived finding, before the summary lines
+apart; the gate counts the errors, and with `warning` the warnings too. The findings that the waivers of the run accept
+(decision D82, `SbomProfileResult.Waived`) are not findings: they are counted apart, as `waived`, and never count toward
+the gate, while the warnings SBM7312 and SBM7313 (a stale or an expired waiver) are ordinary warnings of the profile, so
+they do. `ConformanceReport.Counts` builds the counts of the summary, which `check` shares: the text of a run without a
+waived finding is `No findings.` or `N finding(s): E error(s), W warning(s).`, and with waived findings it ends with
+`, K waived.` (`No findings, K waived.` when nothing else is reported), and `check` also adds
+`, R recorded waiver(s) not applied` for the waivers that the SBOM records and the caller did not apply (a generation
+applies every waiver that it records, so `generate` never has any); the hint sentence is added when anything is reported
+or waived. With `--verbose` the command also writes one line for each waived finding, before the summary lines
 (`ConformanceReport.WaivedLine`: `waived {code}: {title}: {component}; reason: {reason}`, and `; reviewed by {name}` and
 `; until {date}` when the waiver has them); the line is not a warning, so the MSBuild task logs it as a message.
 `ConformanceReport.Build` writes the report with `Utf8JsonWriter` (no reflection; `Indented`, two spaces, LF, relaxed
@@ -186,9 +190,10 @@ escaping because the file is not HTML) from the result, the options of the run a
 line feed. The command writes the bytes with `File.WriteAllBytes` after `PathHelpers.CreateParentDirectory`: **the path
 is used as it is and no decision depends on its text**. The report is written before the gate is decided, and the gate
 does not stop the command (the SBOMs are still written, as they are for any error diagnostic). The report lists the
-waived findings of each profile (`waivedFindings`) and the counts (`waived` of a profile and of the summary); see the
-*Conformance report* section of the user guide for the members. The schema `sbommark-conformance-report/1` was extended
-in place for this, because it had not been released (decision D80, amended). The JSON Schema of the report,
+waived findings of each profile (`waivedFindings`), the recorded waivers that were not applied (`recordedWaivers`, empty
+for a generation) and the counts (`waived` of a profile and of the summary, and `recordedWaivers` of the summary); see
+the *Conformance report* section of the user guide for the members. The schema `sbommark-conformance-report/1` was
+extended in place for this, because it had not been released (decision D80, amended). The JSON Schema of the report,
 `Commands/sbommark-conformance-report-1.schema.json`, is an embedded resource of the tool; the tests validate the
 generated reports against it.
 
@@ -253,8 +258,10 @@ error.
 - **PathHelpers** — `CreateParentDirectory` creates the output folder and the folder of the report.
 - **MsiImage** — the administrative image of an MSI (`msiexec /a`), for `--msi`.
 - **OutputName** — the pattern of `--output-name`: its parsing, expansion and the structural check of the name.
-- **ConformanceReport** — the summary line, the counts, the waived-finding line, the gate count and the JSON report of
+- **ConformanceReport** — the summary line, the counts, the waived-finding and recorded-waiver lines, the gate count and
+  the JSON report of
   the conformance output (in `ConformanceReport.cs`, with the `ConformanceFailOn` enumeration).
+- **CommandOptions** — `ParseWaiver`, `LoadDecorations` and `BuildVariables`, shared with `CheckCommand`.
 
 #### Callers
 

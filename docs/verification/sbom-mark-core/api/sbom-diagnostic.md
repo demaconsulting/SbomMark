@@ -24,6 +24,7 @@ N/A - standard test environment.
 - `ToString` gives `CODE: message`, followed by the location in parentheses when there is one.
 - A conformance finding carries the clause of its rule, and any other diagnostic has none.
 - SBM7312 and SBM7313 are warnings with the titles that name a stale and an expired waiver (decision D82).
+- SBM1108 is a load warning that names conflicting recorded waivers (decision D82).
 
 #### Test Scenarios
 

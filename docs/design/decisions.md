@@ -4145,10 +4145,15 @@ The summary lists every decision, D1 to D76, in order, each with the status that
 ### D82. Conformance waivers: targeted, recorded, expiring exceptions
 
 - **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #101). It adds the decoration key
-  `waivers`, the option `--waive`, the MSBuild item `SbomMarkWaive`, the diagnostic codes SBM7312 and SBM7313, additive
-  public API (`SbomWaiver`, `SbomWaivedFinding`, `SbomCheckResult`, `SbomDocument.CheckDetailed`,
-  `SbomGenerationOptions.Waivers`, `SbomProfileResult.Waived`), the internal unit `WaiverEngine`, and it amends D80 in
-  place (the report schema `sbommark-conformance-report/1`). The exit code of a run without a waiver does not change.
+  `waivers`, the option `--waive`, the MSBuild item `SbomMarkWaive`, the diagnostic codes SBM7312, SBM7313 and SBM1108,
+  additive public API (`SbomWaiver`, `SbomWaivedFinding`, `SbomRecordedWaiver`, `SbomCheckResult`,
+  `SbomDocument.CheckDetailed`, `SbomCheckOptions.Waivers` and `Decorations`, `SbomGenerationOptions.Waivers`,
+  `SbomProfileResult.Waived`, `SbomConformanceSummary.RecordedWaivers`), the internal unit `WaiverEngine`, and it amends
+  D80 in place (the report schema `sbommark-conformance-report/1`). The exit code of a run without a waiver does not
+  change. **Amended 2027-01-01 (owner decisions after the formal review)**: items 1 to 5 say what changed (a check never
+  applies a waiver that the SBOM records; a package URL reference matches the full package URL; the SPDX reader accepts
+  only the recorded form). The first form of this decision, in which `check` honored the waivers of any SBOM it read,
+  was never released.
 - **Context**: some conformance findings cannot be fixed. A packaged native tool that bundles a system library whose
   supplier nobody can identify fails the supplier rule (SBM7001) for ever, so a `--conformance-fail-on` gate
   (decision D80) is either off or red. The ways out that existed were all too broad: a lower fail-on level, `NoWarn`
@@ -4163,8 +4168,14 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      license policy findings (SBM7301 to SBM7304) have the `exceptions` of the policy file, so a waiver for one of them
      is the error SBM4009. The component is `subject`, the local id of a decoration component, or `purl:` and a
      package URL; an option waiver also takes a decoration id or a name that exactly one component has, ignoring
-     letter case, which is the package id of a NuGet package (several versions of one package need `purl:`, SBM4009
-     otherwise). An invalid waiver is an error before anything is generated: SBM4009 (value), SBM4005 (no such
+     letter case, which is the package id of a NuGet package. A `purl:` reference names a component by its **full**
+     canonical package URL (the type, namespace and name in the case that the type prescribes, the version, the
+     qualifiers sorted by key, the subpath), so two components that differ only in a qualifier or a subpath are two
+     components; a reference that leaves out the qualifiers and the subpath is accepted only when exactly one component
+     has that base identity, and a reference (a package URL without its qualifiers, or a package id) that several
+     components match is refused as SBM4009, naming the candidates and the way out (the full package URL, or the
+     decoration id), because a waiver that is applied to the first match could excuse the wrong component. An invalid
+     waiver is an error before anything is generated: SBM4009 (value, or an ambiguous reference), SBM4005 (no such
      component), SBM4006 (the same rule and component twice, also across a decoration and an option; recording the same
      waiver again is not an error), SBM4003 (an unknown key in a decoration entry). Values are put on one line, so that
      a reason cannot start a line of the SPDX comment, the console or a Markdown cell.
@@ -4173,25 +4184,47 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      (`yyyy-MM-dd`). CycloneDX writes them as component properties, the subject's included, with no special code. SPDX
      has no component property, so the writer records each waiver as one `REVIEW` annotation of the package (the
      annotator is `Person: <reviewed-by>` or `Tool: SbomMark`, the date is the creation time of the SBOM, and the
-     comment holds the `name=value` lines); the reader takes the data from those lines only, and leaves foreign
-     annotations alone. The waivers of the SBOM of a dependency package are never imported: only the waivers of this
-     run, and of the SBOM that `check` reads, count. A waiver that a hand-edited SBOM records in an invalid form is not
-     a waiver, so the finding stays visible.
-  3. **`check` reads them back.** The rule engine reads the waivers from the model, whoever stated them, so `check` of
-     a written SBOM gives the result of the `generate` run that wrote it.
+     comment holds the `name=value` lines). The reader accepts an annotation as a recorded waiver only in that form: the
+     type `REVIEW`, an annotator that is a `Tool:`, `Person:` or `Organization:` with a name, a date of the SPDX form
+     `yyyy-MM-ddTHH:mm:ssZ`, and a comment that starts with the waiver prefix; any other annotation (an `OTHER`
+     annotation whose comment starts with the prefix, a bad annotator or date) is an ordinary foreign annotation that
+     is counted, kept and restored exactly as before, and a waiver line in a package comment is not a waiver either. Two
+     records of one rule and component that say different things are the load warning SBM1108: the first is read and the
+     other is kept as unmapped data (identical repeats are silent). The waivers of the SBOM of a dependency package are
+     never imported. A waiver that a hand-edited SBOM records in an invalid form is not read.
+  3. **Recorded is not applied: `check` applies only the caller's waivers.** A waiver recorded in an SBOM is the
+     statement of whoever produced it, not a decision of the party that checks it; honoring it would let a foreign or
+     hand-edited SBOM excuse its own gaps and pass a gate. So the rule engine evaluates only the waivers that the caller
+     supplies: `generate` applies the waivers of its decorations and options (and records them), and `check` applies
+     `--waive` and the `waivers` of `--decoration` files (the library: `SbomCheckOptions.Waivers` and `Decorations`).
+     The waivers that a loaded SBOM records are read and shown, in the summary, the verbose output, the Markdown report
+     and the JSON report, as **recorded in the SBOM, not applied**, with the rule, component, reason, reviewer and
+     expiry; they change no finding, do not affect a gate and are never stale or expired (they are not evaluated). A
+     recorded waiver for which the caller supplied a waiver of the same rule for the same component is not listed,
+     because the caller's waiver is the one that applies. To reproduce the result of a generation, give `check` the same
+     decoration and `--waive` options (and the `--variable` options that the decoration needs). There is no trust flag,
+     and no signing: a reviewer who wants a recorded waiver to count states it again where the check runs. `check`
+     resolves a decoration waiver against the loaded SBOM: `subject`; `purl:` by the rule of item 1; and a decoration
+     component id by the property `sbommark:decorationId`, which generation records on the component that the decoration
+     added and which both formats carry (an id that the SBOM does not record is SBM4005). Of a decoration file only the
+     `waivers` are used; the rest is validated and ignored, so the file that generated the SBOM can be passed
+     unchanged. The same waiver from two sources (two decorations, or a decoration and an option) is accepted once;
+     a different waiver for the same rule and component is SBM4006.
   4. **Reporting and the gate.** A waived finding leaves the finding (the count of affected components is the active
      ones), is listed as waived with its reason, reviewer and expiry, and is not counted: not in the summary counts
-     (`, 1 waived.`), not toward `--conformance-fail-on` or `check --fail-on`. Waived findings are not diagnostics,
-     because a diagnostic has one fixed severity per code and every consumer counts them; they are `SbomWaivedFinding`
-     objects. A waiver that matches no finding of an evaluated rule is the warning **SBM7312** (stale), and one that has
-     expired the warning **SBM7313**, and the finding it excused is reported again, so an expired waiver counts twice
-     (documented). Both are ordinary warnings, so they show in the summary and fail a `warning` gate (waivers cannot
-     pile up), and, like every SBM7xxx code, they are never promoted by `TreatWarningsAsErrors`. A waiver for a rule of
-     a profile that the run does not evaluate is not considered, so one decoration serves several profiles; a waiver
-     for a component that is not evaluated because it does not ship is stale, and the message says so. After the
-     completeness change of decision D20 (PR 100), a waiver for the known-unknowns rule SBM7008 should rarely be
-     needed, because `dependencies-complete: false` already satisfies it, and a waiver for a component that states
-     completeness is stale.
+     (`, 1 waived`), not toward `--conformance-fail-on` or `check --fail-on`. The one-line summary of `check` adds
+     `, 2 recorded waiver(s) not applied` after the waived part; each part is present only when its count is not zero.
+     Waived findings are not diagnostics, because a diagnostic has one fixed severity per code and every consumer counts
+     them; they are `SbomWaivedFinding` objects, and the records are `SbomRecordedWaiver` objects. A supplied waiver
+     that matches no finding of an evaluated rule is the warning **SBM7312** (stale), and one that has expired the
+     warning **SBM7313**, and the finding it excused is reported again, so an expired waiver counts twice (documented).
+     Both are ordinary warnings, so they show in the summary and fail a `warning` gate (waivers cannot pile up), and,
+     like every SBM7xxx code, they are never promoted by `TreatWarningsAsErrors`. A waiver for a rule of a profile that
+     the run does not evaluate is not considered, so one decoration serves several profiles; a waiver for a component
+     that is not evaluated because it does not ship is stale, and the message says so. After the completeness change of
+     decision D20 (PR 100), a waiver for the known-unknowns rule SBM7008 should rarely be needed, because
+     `dependencies-complete: false` already satisfies it, and a waiver for a component that states completeness is
+     stale.
   5. **Expiry by the SBOM timestamp.** A waiver holds while the UTC date of the creation time of the SBOM is not after
      its `until` (the day itself is included). At generation that time is the resolved timestamp of decision D7
      (`--timestamp`, `DeterministicTimestamp`, `SOURCE_DATE_EPOCH`, else the time of generation); in a loaded SBOM it
@@ -4200,34 +4233,48 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      (fail safe); a waiver without `until` never expires. A waiver that expires after an SBOM was created still holds
      for that SBOM when it is checked later; regenerating the SBOM, as every CI build does, enforces the expiry.
   6. **Report schema.** `sbommark-conformance-report/1` is extended in place (see D80, item 6), not replaced by `/2`,
-     because it had never been released.
+     because it had never been released. The new members are `recordedWaivers` (an array) and `summary.recordedWaivers`
+     (its count). The report is written by `generate`, whose own waivers are all applied, so the array is empty there;
+     the members keep the shape of the report the same for every run.
   7. **Options.** `--waive "rule=<r>&component=<c>&reason=<t>[&reviewed-by=<n>][&until=<d>]"` is repeatable and
-     percent-encoded like `--conclude-license`. The MSBuild item `SbomMarkWaive` has `Include` (the component) or the
+     percent-encoded like `--conclude-license`, on `generate` and on `check`; `check` also takes `--decoration`,
+     `--variable` and `--variable-file` like `generate` (the parsing is shared code of the two commands). The MSBuild
+     item `SbomMarkWaive` has `Include` (the component) or the
      `Component` metadata, and the metadata `Rule`, `Reason`, `ReviewedBy` and `Until`, and is passed as one `--waive`
-     each. The tool prints a `waived` line for each waived finding with `--verbose`, and `check` always.
+     each. The tool prints a `waived` line for each waived finding with `--verbose`, and `check` always, and `check`
+     prints a `recorded waiver, not applied` line for each record that it shows.
   8. **A dependency cycle inside one assembly.** `WaiverEngine` (Conformance) reads `DecorationEngine.IdProperty`, and
      `DecorationEngine` calls `WaiverEngine`; `WaiverEngine` reads the profile names of `RuleEngine`, and `RuleEngine`
      calls `WaiverEngine`. The cycles use constants and static methods only. They are accepted and listed in the design
      documents of all four units, rather than moving the constants to a fifth unit.
 - **Alternatives considered**: lowering `--conformance-fail-on`, or `NoWarn` for the rule (rejected: it hides the
   finding for every component and every build, with no reason recorded); an external suppression list (rejected: it
-  would have to be carried beside the SBOM, and `check` of the SBOM alone would disagree with `generate`); wildcard or
+  would have to be carried beside the SBOM, and a record in the SBOM is still needed to show a reviewer what the
+  producer decided); honoring the waivers that a checked SBOM records (the first form of this decision; rejected after
+  the formal review: a foreign or hand-edited SBOM could excuse its own gaps and pass a gate); a trust flag such as
+  `--trust-recorded-waivers`, or signed waivers (rejected for now: a flag is one more way to turn the gate off without
+  a reason, and signing is a larger design; the caller states the waivers again where the check runs); wildcard or
   global waivers (rejected: they are the way to lower the bar silently; the issue asks for targeted waivers); a
   waiver by component name in a decoration (rejected: a name is ambiguous across versions; decoration waivers use ids
-  and `purl:`); expiry by the wall clock (rejected: the same SBOM would check differently on different days, and
+  and `purl:`); matching a `purl:` reference by the base identity, first match wins (rejected after the review: two
+  components that differ in a qualifier or a subpath would be confused); expiry by the wall clock (rejected: the same
+  SBOM would check differently on different days, and
   reproducible builds would break); a separate `waived` status inside `findings` (rejected: every existing consumer
   would count it); a new report schema `/2` (rejected: `/1` is unreleased); making the document-level rules and the
   license policy findings waivable (rejected: they name no component, and the policy has its own `exceptions`);
   importing the waivers of a dependency's SBOM (rejected: a consumer would accept a supplier's exception without
   review).
 - **Consequences**: a build can keep `--conformance-fail-on warning` and still carry a reviewed, expiring exception that
-  shows in the summary, the report and `check`. Stale and expired waivers fail a `warning` gate, which is the intended
-  pressure. A reviewer can read the reason, the reviewer and the date in the SBOM itself. An expired waiver counts
-  twice, and a waiver that the SBOM recorded still holds in that SBOM after its date passes. Anyone who edits an SBOM
-  can add a waiver to it, and `check` honors it, but it is listed as `waived` with its reason in every output, so it is
-  never silent. The waiver properties change the revision digest of a loaded SBOM, like any property.
+  shows in the summary, the report and `check`, provided that `check` is given the same waiver. Stale and expired
+  waivers fail a `warning` gate, which is the intended pressure. A reviewer can read the reason, the reviewer and the
+  date in the SBOM itself. An expired waiver counts twice, and a waiver that the SBOM recorded still holds for the
+  generation that wrote it after its date passes. A `check` of an SBOM without the waivers of the build fails on the
+  findings that the generation waived, and names the records as not applied; a pipeline that checks the written SBOM
+  passes the decoration and `--waive` options of the build to `check` as well. Anyone who edits an SBOM can add a record
+  to it, and it changes nothing, but it is listed in every output. The waiver properties change the revision digest of
+  a loaded SBOM, like any property.
 - **Not changed**: the conformance rules and the profile files, the upstream mechanism (D69), the gate code, the
-  license policy and its `exceptions`, the embedded SBOM merger, the CycloneDX reader and writer code, `validate`,
+  license policy and its `exceptions`, the embedded SBOM merger, the CycloneDX writer code, `validate`,
   `report`, `extract`, `verify`, and the exit code of every run without a waiver.
 
 ## Review Disposition

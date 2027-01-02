@@ -51,14 +51,16 @@ other than `YamlLoader` and its nested types are checked for SharpYaml types.
   and the line of the copyright file that the pattern selects; the same works for a payload folder; a file that the
   package does not hold fails the generation with SBM4012, and a document that has no package cannot use the keys
   (decision D77).
-- A decoration with a waiver makes `SbomDocument.CheckDetailed` list the waived finding, and the embedded decoration
+- A decoration with a waiver records it on the model and makes the generation apply it; a check of the written SBOM
+  shows the record as not applied, and a check is given the decoration to apply its waivers; the embedded decoration
   schema accepts and rejects the same waivers as the reader (decision D82).
 
 ### Test Scenarios
 
-**DecorationSubsystem_Apply_WaiverInTheDecoration_ListedWaivedByCheckDetailed**: `SbomDocument.Apply` of a parsed
-decoration with a waiver makes `SbomDocument.CheckDetailed` list the waived finding. This scenario is tested by the test
-of the same name.
+**DecorationSubsystem_Apply_WaiverInTheDecoration_RecordedAndAppliedOnlyWhenGivenToCheck**: `SbomDocument.Apply` of a
+parsed decoration with a waiver records it on the component; `SbomDocument.CheckDetailed` lists it as recorded and keeps
+the finding, and lists the waived finding when it is given the decoration in `SbomCheckOptions.Decorations`. This
+scenario is tested by the test of the same name.
 
 **DecorationSubsystem_WaiverSchema_AgreesWithTheValidator**: The embedded JSON Schema and the decoration reader accept
 and reject the same waiver documents. This scenario is tested by the test of the same name.

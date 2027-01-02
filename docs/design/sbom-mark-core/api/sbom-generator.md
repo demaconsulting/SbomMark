@@ -129,16 +129,23 @@ It holds data only and is tracked in `PublicAPI.Unshipped.txt` [D54].
 
 **SbomWaiver**: `public sealed class` with `init`-only members, parallel to `SbomLicenseConclusion` (decision D82) —
 `Rule` (the code of a component-level conformance rule, for example `SBM7001`), `Component` (`subject`, the local id of
-a decoration component, `purl:` and a package URL, or a name that exactly one component has, compared ignoring letter
-case; this is the package id of a NuGet package), `Reason` (required; line breaks and runs of white space become one
+a decoration component, `purl:` and a package URL, which names one component by its full package URL, or a name that
+exactly one component has, compared ignoring letter case; this is the package id of a NuGet package; a package URL
+without qualifiers and subpath, or a name, that several components match is SBM4009), `Reason` (required; line breaks
+and runs of white space become one
 space), and the optional `ReviewedBy` and `Until` (the last day, `yyyy-MM-dd`, UTC, inclusive). It holds data only and
-is tracked in `PublicAPI.Unshipped.txt`.
+is tracked in `PublicAPI.Unshipped.txt`. `SbomCheckOptions.Waivers` takes the same type.
 
 **SbomWaivedFinding**: `public sealed class` with an internal constructor and getters only (decision D82) — a
 conformance finding that a waiver accepts: `Code`, `Severity` (the severity that the finding would have had),
 `Message` (the title of the code), `Clause` (or null), `Component` (the name of the component), `Reason`, and
 `ReviewedBy` and `Until` (or null). It is not an `SbomDiagnostic`: a diagnostic has one fixed severity per code, and
 every consumer counts diagnostics. It is tracked in `PublicAPI.Unshipped.txt`.
+
+**SbomRecordedWaiver**: `public sealed class` with an internal constructor and getters only (decision D82) — a waiver
+that an SBOM records and that the caller did not apply: `Rule`, `Component` (the name of the component), `Reason`, and
+`ReviewedBy` and `Until` (or null, the date as recorded). It is shown by `SbomCheckResult.RecordedWaivers` and changes
+no finding. It is tracked in `PublicAPI.Unshipped.txt`.
 
 **SbomProjectLicense**: `public sealed class` with `init`-only members — `Name` (the package id or project name,
 compared ignoring letter case), `Alias` (another name of the project, or null), `License` (an SPDX expression) and
@@ -164,7 +171,9 @@ is an `SbomConformanceSummary` (never null): `Profiles` (one `SbomProfileResult`
 findings, the upstream warnings SBM7308 included in `Warnings`, and `Waived`, the `SbomWaivedFinding` list of the
 findings that waivers accept, ordered by code and then by component name, which is not counted in `Errors` and
 `Warnings`; `Findings` holds the warnings SBM7312 and SBM7313 of stale and expired waivers) and `Notes` (SBM7307 and
-SBM7310, which belong to no profile); both are empty when `ConformanceProfiles` is empty. The findings are the same
+SBM7310, which belong to no profile), and `RecordedWaivers`, the `SbomRecordedWaiver` list of the waivers that the
+document records and the run did not apply, which is empty for a generation (it applies every waiver that it records;
+decision D82); the first two are empty when `ConformanceProfiles` is empty. The findings are the same
 `SbomDiagnostic` objects that `Diagnostics` holds, so that the content and the order of `Diagnostics` are those of
 earlier versions and a caller can write one line for each profile without deriving the profile from a code (the upstream
 findings carry SBM7308 to SBM7310 whatever the rule). The two types are immutable and have internal constructors; their
@@ -215,10 +224,11 @@ read), `Waivers` with `WaiverEngine.ValidateOptions` (SBM4009 and SBM4006 before
 conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the diagnostics in
 code order; decisions D54 and D55), applies the decoration with `DecorationEngine.ApplyAll` for `Decoration` and
 `Decorations` (step 11 of the pipeline, before the model is canonicalized; the package of `PackagePath`, or the payload
-folder, is the source of the files that `license-text-file` and `copyright-file` name, decision D77), records the
-waivers of the options on the components with `WaiverEngine.ApplyOptions` (after the decorations, so that a waiver can
-name a component that a decoration added; SBM4005, SBM4006 or SBM4009 for a component that is not found, a waiver that
-clashes with one of a decoration, or a name that several components share), decides the completeness statements that
+folder, is the source of the files that `license-text-file` and `copyright-file` name, decision D77; the waivers of the
+decorations are recorded and collected as the waivers that the run applies), applies and records the waivers of the
+options on the components with `WaiverEngine.ApplyOptions` (after the decorations, so that a waiver can name a component
+that a decoration added; SBM4005, SBM4006 or SBM4009 for a component that is not found, a waiver that clashes with one
+of a decoration, or a name or package URL that several components match), decides the completeness statements that
 embedded SBOMs made about their packages, and the statements that the build makes about its bundled first-party projects
 (decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the
 decorations, so that a decoration that adds an edge or states the completeness is respected), reports the components
@@ -227,10 +237,11 @@ that remain `upstream-asserted` in SBM3050 from that same final model with `Embe
 the document with `RuleEngine.EvaluateForGenerationDetailed` (with `ConformanceIncludeExcluded`, decision D54: by
 default the components that do not ship are skipped and one SBM7307 information reports them, and with
 `UpstreamConformance`, decision D69: the findings that only an upstream SBOM causes are SBM7308 warnings by default,
-SBM7309 errors or one SBM7310 information, and with the waivers that the components record, decision D82: a waived
-finding leaves the finding and is listed as waived, a stale waiver is SBM7312 and an expired one SBM7313, compared with
-the timestamp of the document); the decoration warnings and the conformance warnings are added to the diagnostics, and
-the conformance findings are grouped by profile into `SbomGenerationResult.Conformance` (decision D80).
+SBM7309 errors or one SBM7310 information, and with the waivers that the run applied (those of its decorations and its
+options, and nothing that a component records from another source), decision D82: a waived finding leaves the finding
+and is listed as waived, a stale waiver is SBM7312 and an expired one SBM7313, compared with the timestamp of the
+document); the decoration warnings and the conformance warnings are added to the diagnostics, and the conformance
+findings are grouped by profile into `SbomGenerationResult.Conformance` (decision D80).
 
 #### Error Handling
 

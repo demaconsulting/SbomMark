@@ -136,6 +136,7 @@ public class HelpCommandTests
         Assert.Contains("SBM7312", text, StringComparison.Ordinal);
         Assert.Contains("SBM7313", text, StringComparison.Ordinal);
         Assert.Contains("never with the wall clock", text, StringComparison.Ordinal);
+        Assert.Contains("recorded waiver, not applied", text, StringComparison.Ordinal);
     }
 
     /// <summary>

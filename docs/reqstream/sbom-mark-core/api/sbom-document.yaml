@@ -95,15 +95,20 @@ sections:
               - id: SbomMarkCore-SbomDocument-CheckDetailed
                 title: >-
                   The SbomDocument class shall offer `CheckDetailed`, which checks the document like `Check` and
-                  returns both the findings (exactly what `Check` returns: the active findings and the warnings about
-                  waivers, ordered by code) and the findings that the waivers recorded in the document accept (ordered
-                  by code and component, none for a document without waivers), while `Check` returns no waived finding.
+                  returns the findings (exactly what `Check` returns: the active findings and the warnings about the
+                  waivers of the caller, ordered by code), the findings that the waivers of the caller accept
+                  (`SbomCheckOptions.Waivers` and the waivers of `SbomCheckOptions.Decorations`, ordered by code and
+                  component, none without waivers), and the waivers that the document records and the caller did not
+                  apply (`SbomCheckResult.RecordedWaivers`), while `Check` returns no waived finding and a recorded
+                  waiver never changes a finding.
                 justification: |
-                  A caller that gates on a check, such as `validate --profile`, must not fail on a finding that was
-                  accepted, and a report of a check must still say what was accepted (decision D82, see the Design
+                  A caller that gates on a check, such as `validate --profile`, must not fail on a finding that the
+                  caller accepted, a report of a check must still say what was accepted and what the document merely
+                  claims, and a document must not be able to accept its own findings (decision D82, see the Design
                   Decisions document).
                 tests:
                   - WaiverConformance_CheckDetailed_SeveralWaived_OrderedAndCheckReturnsTheActiveFindings
                   - RuleEngine_EvaluateDetailed_NoWaivers_NothingWaived
-                  - DecorationSubsystem_Apply_WaiverInTheDecoration_ListedWaivedByCheckDetailed
-                  - ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_Agree
+                  - DecorationSubsystem_Apply_WaiverInTheDecoration_RecordedAndAppliedOnlyWhenGivenToCheck
+                  - ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_RecordedNotAppliedAndSameWaiversAgree
+                  - ApiSubsystem_Generate_ThenCheckWithTheSameDecoration_Agree

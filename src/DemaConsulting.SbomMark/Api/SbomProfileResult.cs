@@ -42,7 +42,7 @@ public sealed class SbomProfileResult
     /// </summary>
     /// <param name="profile">The profile name.</param>
     /// <param name="findings">The findings of the profile.</param>
-    /// <param name="waived">The findings that recorded waivers accept.</param>
+    /// <param name="waived">The findings that the waivers of the caller accept.</param>
     internal SbomProfileResult(string profile, IReadOnlyList<SbomDiagnostic> findings, IReadOnlyList<SbomWaivedFinding> waived)
     {
         Profile = profile;
@@ -59,13 +59,13 @@ public sealed class SbomProfileResult
 
     /// <summary>
     ///     Gets the findings of the profile, ordered by code; empty when the profile passes. A finding for a component
-    ///     that records a valid waiver is not among them (see <see cref="Waived"/>); the warnings SBM7312 (a waiver that
+    ///     that a waiver of the caller accepts is not among them (see <see cref="Waived"/>); the warnings SBM7312 (a waiver that
     ///     matches no finding) and SBM7313 (a waiver that has expired) are.
     /// </summary>
     public IReadOnlyList<SbomDiagnostic> Findings { get; }
 
     /// <summary>
-    ///     Gets the findings that recorded waivers accept, ordered by rule code and then by component name; empty when no
+    ///     Gets the findings that the waivers of the caller accept, ordered by rule code and then by component name; empty when no
     ///     waiver applies. They are listed so that an accepted gap stays visible, and they are not counted in
     ///     <see cref="Errors"/> and <see cref="Warnings"/>.
     /// </summary>
