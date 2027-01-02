@@ -142,6 +142,77 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves the conformance waivers end to end (issue 101): a waiver that an option gives for a component of the
+    ///     package leaves the finding out of the diagnostics and the counts of the generation run and is listed as
+    ///     waived; the SBOM records it in both formats, so that a check of the written file, loaded back, shows it as
+    ///     recorded and applies nothing, while a check that is given the same waiver lists the same waived finding; and an
+    ///     expiry date is compared with the timestamp of the SBOM, so that the waiver holds on
+    ///     the day it names and has expired the day after (the finding returns with SBM7313), whatever today is.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Waiver_ExcludedFromTheGateRecordedInBothFormatsAndCheckedBack()
+    {
+        // Arrange: the package with a third-party dependency whose supplier a decoration makes unknown (NTIA SBM7001, which a check of
+        // SPDX evaluates as well as a check of CycloneDX); the timestamp is 2026-01-02
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var decoration = SbomDecoration.Parse(
+            "schema: sbommark-decoration/1\noverrides:\n  - { match: { name: \"Declared.Pkg\" }, supplier: unknown }\n",
+            "test.yaml",
+            null);
+        SbomGenerationOptions With(string until) => new()
+        {
+            ConformanceProfiles = ["ntia-2021"],
+            Decoration = decoration,
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            Waivers =
+            [
+                new SbomWaiver
+                {
+                    Rule = "SBM7001",
+                    Component = "Declared.Pkg",
+                    Reason = "The supplier is unknown.",
+                    ReviewedBy = "build-team",
+                    Until = until,
+                },
+            ],
+        };
+
+        // Act: generate with a waiver that holds and one that expired the day before the SBOM was created, and check each
+        // written file as it is and with the waiver of the run
+        var holds = SbomGenerator.Generate(With("2026-01-02"));
+        var expired = SbomGenerator.Generate(With("2026-01-01"));
+        var checkedBack = new[] { SbomFormat.CycloneDx, SbomFormat.Spdx }
+            .Select(format => TestSupport.Load(TestSupport.Save(holds.Document, format).Bytes))
+            .Select(loaded => (
+                AsWritten: loaded.CheckDetailed(new SbomCheckOptions { Profiles = ["ntia-2021"] }),
+                WithWaiver: loaded.CheckDetailed(new SbomCheckOptions { Profiles = ["ntia-2021"], Waivers = With("2026-01-02").Waivers })))
+            .ToList();
+
+        // Assert: the waived component is listed apart and leaves the diagnostics
+        var profile = Assert.Single(holds.Conformance.Profiles);
+        var waived = Assert.Single(profile.Waived);
+        Assert.Equal(("SBM7001", "Declared.Pkg", "build-team", "2026-01-02"), (waived.Code, waived.Component, waived.ReviewedBy, waived.Until));
+        Assert.DoesNotContain(holds.Diagnostics, d => d.Code == "SBM7001");
+
+        // Assert: both formats record the waiver; a check of each written file shows the record and applies nothing, and
+        // the check that is given the waiver of the run waives the same finding
+        Assert.All(checkedBack, c => Assert.Empty(c.AsWritten.Waived));
+        Assert.All(checkedBack, c => Assert.Contains(c.AsWritten.Findings, f => f.Code == "SBM7001"));
+        Assert.All(checkedBack, c => Assert.Equal("Declared.Pkg", Assert.Single(c.AsWritten.RecordedWaivers).Component));
+        Assert.All(checkedBack, c => Assert.Single(c.WithWaiver.Waived));
+        Assert.All(checkedBack, c => Assert.DoesNotContain(c.WithWaiver.Findings, f => f.Code == "SBM7001"));
+
+        // Assert: the expired waiver lists nothing as waived and returns the finding, with one SBM7313
+        Assert.Empty(expired.Conformance.Profiles[0].Waived);
+        Assert.Single(expired.Diagnostics, d => d.Code == "SBM7313");
+        Assert.Contains("Declared.Pkg", Assert.Single(expired.Diagnostics, d => d.Code == "SBM7001").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the identity comes from the nuspec in the package, not from a project version.
     /// </summary>
     [Fact]

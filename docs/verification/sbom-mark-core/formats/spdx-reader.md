@@ -48,8 +48,26 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   or an underscore, and a creation time with an offset as UTC in whole seconds; unknown members are ignored without a
   diagnostic; enumerated values outside the specification fail the read with a `JsonException`; the reviews of an SPDX
   2.2 document are counted.
+- A package annotation is read as the waiver properties of the component only in the form that the writer emits (type
+  `REVIEW`, an annotator `Tool:`, `Person:` or `Organization:` with a name, a date-time of the form
+  `yyyy-MM-ddTHH:mm:ssZ`, and a comment that is one complete waiver: only waiver lines of one rule, with a reason);
+  any other annotation (including an incomplete waiver or a comment that mixes waiver lines with other lines), and a
+  waiver line in
+  the package comment, is not a waiver and is counted and kept as before; a conflicting duplicate is reported as SBM1108
+  (decision D82).
 
 #### Test Scenarios
+
+**WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated**: A foreign annotation next to a waiver
+annotation is counted as unmapped data and kept, and the waiver is read. This scenario is tested by the test of the same
+name (in `Formats/WaiverRoundTripTests.cs`).
+
+**WaiverRoundTrip_Spdx_AnnotationNotInTheRecordedForm_NotReadAndKept**,
+**WaiverRoundTrip_Spdx_WaiverLineInPackageComment_NotRead** and
+**WaiverRoundTrip_Spdx_DuplicateAnnotations_ConflictReportedIdenticalAccepted**: An annotation of another type, with an
+invalid annotator or with an invalid date is not read as a waiver and is kept; a waiver line in a package comment is
+not read; two annotations that say different things for one rule are one SBM1108 and an identical repeat is silent.
+These scenarios are tested by the tests of the same names.
 
 **SpdxReader_Read_DocumentDescribesAndDescribes_Union**: An inline document describes package A by
 `documentDescribes` and by `DESCRIBES`, B by `DESCRIBES` and C by `DESCRIBED_BY`; after canonicalization the described

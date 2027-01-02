@@ -82,7 +82,7 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
     /// <summary>
     ///     The keys of the root mapping.
     /// </summary>
-    private static readonly string[] RootKeys = ["schema", "variables", "components", "overrides", "relationships"];
+    private static readonly string[] RootKeys = ["schema", "variables", "components", "overrides", "relationships", "waivers"];
 
     /// <summary>
     ///     The keys of a component entry.
@@ -105,6 +105,16 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
     ///     The keys of a relationship entry.
     /// </summary>
     private static readonly string[] RelationshipKeys = ["from", "type", ScopeKey, "to", "comment"];
+
+    /// <summary>
+    ///     The keys of a waiver entry.
+    /// </summary>
+    private static readonly string[] WaiverKeys = ["rule", "component", "reason", "reviewed-by", "until"];
+
+    /// <summary>
+    ///     The rule and component reference of the waivers read so far, to find a duplicate.
+    /// </summary>
+    private readonly HashSet<(string Rule, DecorationRef Component)> _waivers = [];
 
     /// <summary>
     ///     The ids of the components of the file.
@@ -141,6 +151,13 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
                      .OfType<DecorationRelationship>())
         {
             data.Relationships.Add(relationship);
+        }
+
+        foreach (var waiver in Items(root.Find("waivers"), "waivers")
+                     .Select(node => ReadWaiver(node, data.Waivers.Count))
+                     .OfType<DecorationWaiver>())
+        {
+            data.Waivers.Add(waiver);
         }
 
         return data;
@@ -745,6 +762,120 @@ internal sealed partial class DecorationValidator(DecorationErrors errors, strin
         }
 
         return new DecorationRelationship(from, kind.Value, scope, to, comment);
+    }
+
+    /// <summary>
+    ///     Reads one conformance waiver entry (issue 101).
+    /// </summary>
+    /// <remarks>
+    ///     A waiver names one rule and one component: the <c>component</c> reference has the grammar of a relationship
+    ///     reference (<c>subject</c>, a local id of the file or <c>purl:</c> and a purl), and no wildcard or list exists.
+    ///     The rule must be a component-level rule of a conformance profile. A second waiver of the same rule for the same
+    ///     reference is SBM4006. The expiry date is a plain string, so a YAML 1.2 loader that reads it as a date is not
+    ///     needed (nor wanted).
+    /// </remarks>
+    /// <param name="node">The entry.</param>
+    /// <param name="index">The index of the entry, for messages.</param>
+    /// <returns>The waiver, or null when the entry is invalid.</returns>
+    private DecorationWaiver? ReadWaiver(YamlNode node, int index)
+    {
+        var where = $"waivers[{index}]";
+        if (!AsMapping(node, where, out var map))
+        {
+            return null;
+        }
+
+        CheckKeys(map, WaiverKeys, where);
+        var rule = ReadWaiverRule(map, where);
+        var component = ReadRef(map, "component", where);
+        var reason = ReadOneLine(map, "reason", where, required: true);
+        var reviewedBy = ReadOneLine(map, "reviewed-by", where, required: false);
+        var until = ReadWaiverDate(map, where);
+        if (rule == null || component == null || reason == null)
+        {
+            return null;
+        }
+
+        // A rule is waived once for a component; the same reference written twice is a duplicate
+        if (!_waivers.Add((rule, component)))
+        {
+            errors.Add("SBM4006", node, $"{where} repeats the waiver of {rule} for '{component}'");
+            return null;
+        }
+
+        return new DecorationWaiver(rule, component, reason, reviewedBy, until);
+    }
+
+    /// <summary>
+    ///     Reads the rule of a waiver and checks that it can be waived.
+    /// </summary>
+    /// <param name="map">The waiver mapping.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The rule code, or null when it is missing or cannot be waived (which is reported).</returns>
+    private string? ReadWaiverRule(YamlMappingNode map, string where)
+    {
+        var rule = String(map, "rule", where, required: true);
+        if (rule == null)
+        {
+            return null;
+        }
+
+        if (Conformance.WaiverEngine.CheckRule(rule) is { } problem)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("rule")!, $"{where}.rule {problem}");
+            return null;
+        }
+
+        return rule;
+    }
+
+    /// <summary>
+    ///     Reads a text that is recorded on one line: a reason or a reviewer.
+    /// </summary>
+    /// <param name="map">The waiver mapping.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <param name="required">Whether the key is required.</param>
+    /// <returns>The text on one line, or null when absent or blank (which is reported).</returns>
+    private string? ReadOneLine(YamlMappingNode map, string key, string where, bool required)
+    {
+        var text = String(map, key, where, required);
+        if (text == null)
+        {
+            return null;
+        }
+
+        var line = WaiverProperties.OneLine(text);
+        if (line.Length == 0)
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} must not be blank");
+            return null;
+        }
+
+        return line;
+    }
+
+    /// <summary>
+    ///     Reads the optional expiry date of a waiver: a real calendar date as <c>yyyy-MM-dd</c>.
+    /// </summary>
+    /// <param name="map">The waiver mapping.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The date, or null when absent or invalid (which is reported).</returns>
+    private DateOnly? ReadWaiverDate(YamlMappingNode map, string where)
+    {
+        var text = String(map, "until", where);
+        if (text == null)
+        {
+            return null;
+        }
+
+        if (!WaiverProperties.TryParseDate(text, out var date))
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("until")!, $"{where}.until '{text}' is not a date of the form yyyy-MM-dd");
+            return null;
+        }
+
+        return date;
     }
 
     /// <summary>

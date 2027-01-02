@@ -268,3 +268,25 @@ sections:
               - SbomMarkCore-DecorationEngine-LinearGlobs
             tests:
               - DecorationSubsystem_HostileInput_ReportedWithTheirCodes
+
+          - id: SbomMarkCore-Decoration-Waivers
+            title: >-
+              The Decoration subsystem shall let a decoration file list conformance waivers (the rule, the component
+              as the subject, the id of a component of the file or a package URL, the reason, and optionally the
+              reviewer and an expiry date), validate them strictly (an unknown key, a rule that cannot be waived, a
+              blank reason, an expiry that is not a real date, a duplicate and an unknown component are errors with
+              the position), record each waiver on its component when the decoration is applied, change nothing when
+              one cannot be applied, and describe the list in the embedded JSON Schema in agreement with the
+              validation.
+            justification: |
+              The waivers of a project belong with the other corrections of its SBOM and are reviewed with them;
+              a misspelled rule or component must fail where it is written instead of silently waiving nothing
+              (issue 101, decision D82, see the Design Decisions document).
+            children:
+              - SbomMarkCore-DecorationFileReader-Waivers
+              - SbomMarkCore-DecorationEngine-Waivers
+              - SbomMarkCore-WaiverEngine-Record
+            tests:
+              - DecorationSubsystem_WaiverSchema_AgreesWithTheValidator
+              - DecorationSubsystem_Apply_WaiverInTheDecoration_RecordedAndAppliedOnlyWhenGivenToCheck
+              - DecorationEngine_Apply_WaiverPurlAmbiguousOrFull_RefusedOrExact

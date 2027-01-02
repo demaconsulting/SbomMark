@@ -32,8 +32,47 @@ writes a file uses a unique name in the temporary folder and deletes it afterwar
   and rejects a bad call without touching the package.
 - The package entry point writes the SPDX file under a namespace base that the caller gives, and rejects an invalid base
   with SBM3011 without writing a file.
+- The waivers of the options are validated before anything is read (SBM4009, SBM4006), recorded on the components after
+  the decorations (SBM4005 for a component that is not found), listed in `SbomProfileResult.Waived` without being
+  counted, reported as stale (SBM7312) or expired (SBM7313) by the run, compared with the timestamp of the SBOM and
+  never the wall clock, and the same inputs give byte-identical documents; the records that a run writes are shown by
+  a later `CheckDetailed` as not applied, and that check agrees with the run when it is given the same waivers or the
+  same decoration (decision D82).
 
 ### Test Scenarios
+
+**ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_RecordedNotAppliedAndSameWaiversAgree**: The SBOM that a run with
+waivers wrote, in both formats and for a waiver that holds and one that expired, is loaded and checked: without the
+waivers the record is listed and the finding stays, and with the same waivers in `SbomCheckOptions.Waivers` the waived
+findings and the findings are those of the run. This scenario is tested by the test of the same name (a theory).
+
+**ApiSubsystem_Generate_ThenCheckWithTheSameDecoration_Agree**: A check that is given the decoration of the run in
+`SbomCheckOptions.Decorations` applies its `waivers` alone and gives the waived findings of the run, in both formats.
+This scenario is tested by the test of the same name (a theory).
+
+**ApiSubsystem_Generate_WaiversOption_WaivedFindingsListedAndNotCounted**: Waivers of the options that name components
+by name and by package URL are recorded; the waived findings leave the summary and the diagnostics, are listed as waived
+and are not in the counts. This scenario is tested by the test of the same name (in `Api/ApiSubsystemWaiverTests.cs`).
+
+**ApiSubsystem_Generate_WaiverUntil_ComparedWithTheSbomTimestamp**: A waiver holds on the day it names and expires on
+the day after, judged by the timestamp of the SBOM, and a date that is long before the wall clock but after the
+timestamp still holds. This scenario is tested by the test of the same name.
+
+**ApiSubsystem_Generate_WaiverWithoutFinding_Sbm7312**: A waiver that matches no finding is SBM7312 in the result of the
+run. This scenario is tested by the test of the same name.
+
+**ApiSubsystem_Generate_WaiverInDecorationAndOptions_BothAppliedDuplicateIsSbm4006**: A waiver of a decoration and a
+waiver of the options are both applied, and the same rule for the same component from both is SBM4006. This scenario is
+tested by the test of the same name.
+
+**ApiSubsystem_Generate_InvalidWaiver_ThrownBeforeAnythingIsRead**: An invalid waiver stops the run before the package
+is read, and a component that is not found is SBM4005. This scenario is tested by the test of the same name.
+
+**ApiSubsystem_Options_Waivers_SnapshotAndNull**: The waivers of the options are a snapshot and a null list is
+rejected. This scenario is tested by the test of the same name.
+
+**ApiSubsystem_Generate_WithWaivers_ByteIdenticalForTheSameInputs**: The same inputs and timestamp give byte-identical
+documents with waivers in both formats. This scenario is tested by the test of the same name.
 
 **ApiSubsystem_Load_MisnamedCycloneDxFile_Detected**: The CycloneDX 1.5 fixture `hand-made-15.cdx.json` is copied to a
 temporary file with the extension `.spdx.json` and loaded by path; `Format` is `CycloneDx` and `FormatVersion` is

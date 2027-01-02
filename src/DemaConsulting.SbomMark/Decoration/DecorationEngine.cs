@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using DemaConsulting.SbomMark.Conformance;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Decoration;
@@ -29,13 +30,15 @@ namespace DemaConsulting.SbomMark.Decoration;
 /// <remarks>
 ///     <para>
 ///         The operations run in a fixed order: add the components, apply the <c>files</c> globs, apply the overrides,
-///         add the relationships. The checks that can fail (a component that collides with an existing one, a
-///         reference that resolves to nothing, an override license without text) run first and leave the model
+///         add the relationships, record the waivers. The checks that can fail (a component that collides with an existing one, a
+///         reference that resolves to nothing, an override license without text, a waiver that differs from the one the
+///         component already records) run first and leave the model
 ///         untouched when they fail, so a rejected decoration changes nothing.
 ///     </para>
 ///     <para>
 ///         The operation is idempotent: a component that a decoration added is recognized by the property
-///         <see cref="IdProperty"/> and replaced in place, and relationships are added only when absent. The
+///         <see cref="IdProperty"/> and replaced in place, relationships are added only when absent, and a waiver that
+///         the component already records in the same form is recorded again without change. The
 ///         provenance of a concluded license that a decoration sets is <see cref="LicenseProvenance.Decoration"/>
 ///         (decision D23). Stateless and thread-safe; the model is not.
 ///     </para>
@@ -62,6 +65,7 @@ internal static class DecorationEngine
     ///     The license texts that the components of the run took from files, by license identifier, which several calls
     ///     share so that two texts of one identifier are found; or null for the texts of this call only.
     /// </param>
+    /// <param name="appliedWaivers">Receives the waivers of the decoration, resolved to components, or null.</param>
     /// <returns>The warnings: SBM4007 for unmatched overrides and SBM4008 for unmatched globs.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision or for two texts of one
@@ -74,7 +78,8 @@ internal static class DecorationEngine
         string sourceName,
         ISet<string>? attributedPaths = null,
         PackageTextFiles? files = null,
-        IDictionary<string, string>? runTexts = null)
+        IDictionary<string, string>? runTexts = null,
+        ICollection<AppliedWaiver>? appliedWaivers = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(data);
@@ -84,6 +89,7 @@ internal static class DecorationEngine
         var errors = new List<SbomDiagnostic>();
         CheckCollisions(model, data, keys, sourceName, errors);
         CheckReferences(model, data, keys, sourceName, errors);
+        CheckWaivers(model, data, keys, sourceName, errors);
         CheckOverrideLicenses(model, data, sourceName, errors);
         var fileHashes = ComputeFileHashes(data, sourceName, errors);
         var fileTexts = ReadTextFiles(model, data, files, runTexts ?? new Dictionary<string, string>(StringComparer.Ordinal), sourceName, errors);
@@ -114,6 +120,16 @@ internal static class DecorationEngine
             AddRelationship(model, data, relationship, keys);
         }
 
+        // The waivers go last, so that one can name a component that this decoration added (issue 101). They are recorded
+        // on the component and handed back as the waivers that the caller applied
+        foreach (var waiver in data.Waivers)
+        {
+            var key = ResolveWaiver(model, data, keys, waiver.Component, out _)!;
+            var record = new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until);
+            WaiverEngine.Attach(model, key, record);
+            appliedWaivers?.Add(new AppliedWaiver(key, record));
+        }
+
         return diagnostics.ToList();
     }
 
@@ -124,16 +140,18 @@ internal static class DecorationEngine
     /// <param name="decorations">The validated decorations with their source names, in the order of application.</param>
     /// <param name="attributedPaths">Receives the payload paths that a <c>files</c> glob of a component or an override attributed, or null.</param>
     /// <param name="files">The package or folder that the license text and copyright files are read from, or null.</param>
+    /// <param name="appliedWaivers">Receives the waivers of the decorations, resolved to components, or null.</param>
     /// <returns>The warnings of every decoration.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4006 when two decorations declare the same local id, and otherwise as for
-    ///     <see cref="Apply(SbomModel, DecorationData, string, ISet{string}, PackageTextFiles, IDictionary{string, string})"/>.
+    ///     <see cref="Apply(SbomModel, DecorationData, string, ISet{string}, PackageTextFiles, IDictionary{string, string}, ICollection{AppliedWaiver})"/>.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> ApplyAll(
         SbomModel model,
         IReadOnlyList<(DecorationData Data, string SourceName)> decorations,
         ISet<string>? attributedPaths = null,
-        PackageTextFiles? files = null)
+        PackageTextFiles? files = null,
+        ICollection<AppliedWaiver>? appliedWaivers = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(decorations);
@@ -168,7 +186,7 @@ internal static class DecorationEngine
         var runTexts = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (data, sourceName) in decorations)
         {
-            diagnostics.AddRange(Apply(model, data, sourceName, attributedPaths, files, runTexts));
+            diagnostics.AddRange(Apply(model, data, sourceName, attributedPaths, files, runTexts, appliedWaivers));
         }
 
         return diagnostics;
@@ -281,6 +299,48 @@ internal static class DecorationEngine
     }
 
     /// <summary>
+    ///     Reports the waivers that name no component, several components, or would record a rule twice for one
+    ///     component: two references of the file that resolve to the same component, or a component of the document that
+    ///     already records the waiver (another decoration of the run, or an SBOM that was loaded).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    private static void CheckWaivers(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        string sourceName,
+        List<SbomDiagnostic> errors)
+    {
+        var seen = new HashSet<(string Key, string Rule)>();
+        foreach (var waiver in data.Waivers)
+        {
+            var key = ResolveWaiver(model, data, keys, waiver.Component, out var candidates);
+            if (key == null)
+            {
+                errors.Add(candidates.Count > 0
+                    ? DiagnosticCatalog.Create(
+                        DiagnosticCatalog.InvalidDecorationValue,
+                        WaiverEngine.AmbiguousPurl(waiver.Component.ToString(), candidates),
+                        sourceName)
+                    : DiagnosticCatalog.Create("SBM4005", NoComponentText(model, waiver.Component), sourceName));
+                continue;
+            }
+            var record = new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until);
+            if (WaiverEngine.Conflicts(model, key, record) || !seen.Add((key, waiver.Rule)))
+            {
+                errors.Add(DiagnosticCatalog.Create(
+                    "SBM4006",
+                    $"{waiver.Rule} is already waived for '{waiver.Component}'",
+                    sourceName));
+            }
+        }
+    }
+
+    /// <summary>
     ///     Reports the licenses of overrides that need a <c>LicenseRef-</c> text that the document does not have.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -327,17 +387,53 @@ internal static class DecorationEngine
     /// <param name="left">The first purl, or null.</param>
     /// <param name="right">The second purl, or null.</param>
     /// <returns>True when both parse and their identity keys are equal.</returns>
-    private static bool SamePurl(string? left, string? right) =>
-        PackageUrl.TryParse(left, out var a) && PackageUrl.TryParse(right, out var b) &&
-        string.Equals(IdentityOf(a!), IdentityOf(b!), StringComparison.Ordinal);
+    private static bool SamePurl(string? left, string? right) => PackageUrl.SameIdentity(left, right);
 
     /// <summary>
-    ///     Gets the identity of a purl without its qualifiers and subpath, so that a purl written without the
-    ///     <c>repository_url</c> qualifier that generation adds still names the package.
+    ///     Creates the text of the SBM4005 error for a reference that matches no component.
     /// </summary>
-    /// <param name="purl">The purl.</param>
-    /// <returns>The identity text.</returns>
-    private static string IdentityOf(PackageUrl purl) => purl.Key.Split('?')[0].Split('#')[0];
+    /// <param name="model">The model, which tells whether a document without a subject is the reason.</param>
+    /// <param name="reference">The reference.</param>
+    /// <returns>The text.</returns>
+    private static string NoComponentText(SbomModel model, DecorationRef reference) =>
+        reference.Subject && model.Subject == null
+            ? "'subject' is used but the document has no subject"
+            : $"'{reference}' matches no component of the document";
+
+    /// <summary>
+    ///     Resolves the component reference of a waiver to an element key.
+    /// </summary>
+    /// <remarks>
+    ///     <c>subject</c> and a local id resolve as in <see cref="Resolve"/>. A <c>purl:</c> reference is compared with the
+    ///     full package URL of the components of the document and of the components that the file adds, and is refused when
+    ///     it leaves out qualifiers or a subpath that several components differ in (see
+    ///     <see cref="WaiverEngine.FindByPurl"/>): a waiver must not excuse a component that it did not name.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="reference">The reference.</param>
+    /// <param name="candidates">Receives the package URLs of the components that an ambiguous reference matches, else empty.</param>
+    /// <returns>The key, or null when the reference matches nothing or several components.</returns>
+    private static string? ResolveWaiver(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        DecorationRef reference,
+        out IReadOnlyList<string> candidates)
+    {
+        candidates = [];
+        if (reference.Purl == null)
+        {
+            return Resolve(model, data, keys, reference);
+        }
+
+        var elements = data.Components.Select(c => (keys[c.Id], c.Purl))
+            .Concat(model.Components.Values.Select(c => (c.Key, c.Purl)));
+        var (key, found) = WaiverEngine.FindByPurl(elements, reference.Purl);
+        candidates = found;
+        return key;
+    }
 
     /// <summary>
     ///     Resolves a reference to an element key.

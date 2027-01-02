@@ -105,7 +105,7 @@ public static class SbomGenerator
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
     ///     SBM3011 or SBM3012, SBM3051 for an invalid subject license, package URL or home page of a folder, SBM3024 or SBM3026 for a detector that cannot be used or fails, SBM3048 for an invalid reviewed
-    ///     license conclusion, SBM4005, SBM4006, SBM4009, SBM4011 or SBM4012 when a decoration cannot be applied, SBM7306 for an unknown
+    ///     license conclusion, SBM4005, SBM4006, SBM4009, SBM4011 or SBM4012 when a decoration or a waiver cannot be applied, SBM7306 for an unknown
     ///     conformance profile, or SBM9001 on an internal error.
     /// </exception>
     public static SbomGenerationResult Generate(SbomGenerationOptions options)
@@ -115,9 +115,11 @@ public static class SbomGenerator
         {
             var folder = !string.IsNullOrWhiteSpace(options.PayloadDirectory);
 
-            // A reviewed conclusion that is not valid stops the run before anything is read (decision D54)
+            // A reviewed conclusion that is not valid stops the run before anything is read (decision D54), and so does a
+            // waiver that is not valid (issue 101)
             LicenseResolver.ValidateConclusions(options.LicenseConclusions);
             LicenseResolver.ValidateProjectLicenses(options.ProjectLicenses);
+            WaiverEngine.ValidateOptions(options.Waivers);
             var (model, diagnostics, unattributed, unresolvedLicenses) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
@@ -134,6 +136,10 @@ public static class SbomGenerator
 
             var decorations = options.GetAllDecorations();
             var attributed = new HashSet<string>(StringComparer.Ordinal);
+
+            // The waivers that this run applies: those of its decorations and of its options, and nothing else. Whatever an
+            // input SBOM or a dependency records as a waiver is never applied here, and is not imported either
+            var applied = new List<AppliedWaiver>();
             if (decorations.Count > 0)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model
@@ -141,8 +147,16 @@ public static class SbomGenerator
                     model,
                     [.. decorations.Select(d => (d.Data, d.SourceName))],
                     attributed,
-                    PackageTextFiles.Create(options.PackagePath, options.PayloadDirectory));
+                    PackageTextFiles.Create(options.PackagePath, options.PayloadDirectory),
+                    applied);
                 diagnostics = [.. diagnostics, .. warnings];
+            }
+
+            // The waivers that the options state are recorded on the components after the decorations have added theirs,
+            // so that a waiver can name a component that a decoration added (issue 101)
+            if (options.Waivers.Count > 0)
+            {
+                applied.AddRange(WaiverEngine.ApplyOptions(model, options.Waivers));
             }
 
             // The completeness that an embedded SBOM stated for its package, and the completeness that the build states for
@@ -196,10 +210,12 @@ public static class SbomGenerator
                 document.Model,
                 options.ConformanceProfiles,
                 options.ConformanceIncludeExcluded,
-                options.UpstreamConformance);
+                options.UpstreamConformance,
+                applied);
             var summary = new SbomConformanceSummary(
-                [.. conformance.Profiles.Select(p => new SbomProfileResult(p.Profile, p.Findings))],
-                conformance.Notes);
+                [.. conformance.Profiles.Select(p => new SbomProfileResult(p.Profile, p.Findings, p.Waived))],
+                conformance.Notes,
+                conformance.RecordedWaivers);
             return new SbomGenerationResult(document, [.. diagnostics, .. conformance.All], summary);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))

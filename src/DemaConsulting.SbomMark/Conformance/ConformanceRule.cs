@@ -41,6 +41,12 @@ internal sealed class ConformanceRule
     private readonly Func<SbomModel, IReadOnlySet<string>, IReadOnlyList<string>> _evaluate;
 
     /// <summary>
+    ///     The predicate of a component-level rule, which <see cref="FailingComponents"/> applies; null for a rule about
+    ///     the document as a whole.
+    /// </summary>
+    private readonly Func<SbomModel, Component, bool>? _fails;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="ConformanceRule"/> class.
     /// </summary>
     /// <param name="code">The catalog code of the rule.</param>
@@ -60,6 +66,21 @@ internal sealed class ConformanceRule
         Clause = clause;
         DocumentLevel = documentLevel;
         _evaluate = evaluate;
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="ConformanceRule"/> class for a rule over the components.
+    /// </summary>
+    /// <param name="code">The catalog code of the rule.</param>
+    /// <param name="clause">The clause of the specification behind the rule.</param>
+    /// <param name="fails">The predicate that is true for a failing component; it also receives the model.</param>
+    private ConformanceRule(string code, string clause, Func<SbomModel, Component, bool> fails)
+    {
+        Code = code;
+        Clause = clause;
+        DocumentLevel = false;
+        _fails = fails;
+        _evaluate = (model, skipKeys) => FailingComponents(model, skipKeys).Select(Describe).ToList();
     }
 
     /// <summary>
@@ -103,10 +124,22 @@ internal sealed class ConformanceRule
     /// <param name="fails">The predicate that is true for a failing component; it also receives the model.</param>
     /// <returns>The rule.</returns>
     public static ConformanceRule ForComponents(string code, string clause, Func<SbomModel, Component, bool> fails) =>
-        new(code, clause, false, (model, skipKeys) => model.Components.Values
-            .Where(component => !skipKeys.Contains(component.Key) && fails(model, component))
-            .Select(Describe)
-            .ToList());
+        new(code, clause, fails);
+
+    /// <summary>
+    ///     Finds the components that fail a component-level rule.
+    /// </summary>
+    /// <param name="model">The model; it is not modified.</param>
+    /// <param name="skipKeys">The keys of the components that the rule does not examine; may be empty.</param>
+    /// <returns>
+    ///     The failing components in the order of the model, the same ones whose names <see cref="Evaluate"/> returns;
+    ///     empty when the rule passes, and always empty for a document-level rule. A waiver names a component, so the
+    ///     engine needs the components and not their names.
+    /// </returns>
+    public IReadOnlyList<Component> FailingComponents(SbomModel model, IReadOnlySet<string> skipKeys) =>
+        _fails == null
+            ? []
+            : model.Components.Values.Where(component => !skipKeys.Contains(component.Key) && _fails(model, component)).ToList();
 
     /// <summary>
     ///     Creates a rule about the document as a whole.

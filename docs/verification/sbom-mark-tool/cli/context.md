@@ -24,8 +24,14 @@ N/A - standard test environment.
   an option of no command are `ArgumentException`s, and a diagnostic is written as its severity, code, message and
   clause with an error setting the exit code.
 - The verify and extract commands are parsed with their own input and options, and reject the options of other commands.
+- `--waive` is a value option of `generate` that repeats, keeps every value, and is refused by the other commands
+  (decision D82).
 
 #### Test Scenarios
+
+**Context_Parse_GenerateWaive_IsRepeatableValueOption**: `--waive` given twice to `generate`, with percent-encoded
+values that hold `&` and `=` as separators, gives both values unchanged, and the other commands refuse the option. This
+scenario is tested by the test of the same name.
 
 **Context_Create_NoArguments_ReturnsDefaultContext**: `Context.Create` is called with an empty
 argument array; all boolean flags are false, `ResultsFile` is null, `HeadingDepth` is 1, and

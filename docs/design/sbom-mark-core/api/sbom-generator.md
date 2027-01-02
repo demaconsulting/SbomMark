@@ -25,7 +25,7 @@ methods of `SbomDocument`, see *SbomDocument Design*). The embedding class `Nupk
 **SbomGenerationOptions**: `public sealed class` whose members are `init`-only; the package identity always comes from
 the nuspec inside the package [D10], so there is no name or version member. Every list member (`Assets`,
 `PackageFolders`, `PackagesConfigs`, `AssemblyNames`, `PublishedProjects`, `Detectors`, `DetectorPlugins`,
-`Decorations`, `InputSboms`, `LicenseConclusions`, `ProjectLicenses` and `ConformanceProfiles`, and
+`Decorations`, `InputSboms`, `LicenseConclusions`, `ProjectLicenses`, `Waivers` and `ConformanceProfiles`, and
 `SbomAssetsBinding.TargetFrameworks`) copies the list that it is given into a read-only collection when it is set, so a
 later change of the caller's list has no effect on a run, and a null list throws `ArgumentNullException` (D61). The
 property types stay `IReadOnlyList<T>`, so every initializer still compiles. The elements are not copied; they are
@@ -112,6 +112,10 @@ immutable or init-only data.
   each with a path, the role of its root and a scope (decisions D38 and D43). An entry that cannot be used is SBM3041.
 - `ConformanceProfiles`: `IReadOnlyList<string>` — the conformance profiles that are evaluated on the finished document
   (`bsi-tr-03183-2` by default); the findings are returned as warnings (see *RuleEngine Design*).
+- `Waivers`: `IReadOnlyList<SbomWaiver>` — the conformance waivers of the run (decision D82), a snapshot like the other
+  lists (a null list throws `ArgumentNullException` when it is set); the default is none. `--waive` and the MSBuild
+  item `SbomMarkWaive` set it. They are validated before anything is read and recorded on the components after the
+  decorations (below). A decoration can state the same waivers in its `waivers` list.
 
 **SbomAssetsBinding**: `public sealed class` — `Path` (the assets file), `TargetFrameworks` (the target frameworks of
 the file that the package is built for, for example `net10.0`), `RuntimeIdentifier` (or null) and `Bundled` (default
@@ -122,6 +126,26 @@ binding without target frameworks is an error (SBM3002) [D20].
 `Version` (null or empty for every version; compared as a NuGet version), `License` (an SPDX expression, not
 `NOASSERTION`, `NONE` or a `LicenseRef-`) and `Reason` (required; line breaks and runs of white space become one space).
 It holds data only and is tracked in `PublicAPI.Unshipped.txt` [D54].
+
+**SbomWaiver**: `public sealed class` with `init`-only members, parallel to `SbomLicenseConclusion` (decision D82) —
+`Rule` (the code of a component-level conformance rule, for example `SBM7001`), `Component` (`subject`, the local id of
+a decoration component, `purl:` and a package URL, which names one component by its full package URL, or a name that
+exactly one component has, compared ignoring letter case; this is the package id of a NuGet package; a package URL
+without qualifiers and subpath, or a name, that several components match is SBM4009), `Reason` (required; line breaks
+and runs of white space become one
+space), and the optional `ReviewedBy` and `Until` (the last day, `yyyy-MM-dd`, UTC, inclusive). It holds data only and
+is tracked in `PublicAPI.Unshipped.txt`. `SbomCheckOptions.Waivers` takes the same type.
+
+**SbomWaivedFinding**: `public sealed class` with an internal constructor and getters only (decision D82) — a
+conformance finding that a waiver accepts: `Code`, `Severity` (the severity that the finding would have had),
+`Message` (the title of the code), `Clause` (or null), `Component` (the name of the component), `Reason`, and
+`ReviewedBy` and `Until` (or null). It is not an `SbomDiagnostic`: a diagnostic has one fixed severity per code, and
+every consumer counts diagnostics. It is tracked in `PublicAPI.Unshipped.txt`.
+
+**SbomRecordedWaiver**: `public sealed class` with an internal constructor and getters only (decision D82) — a waiver
+that an SBOM records and that the caller did not apply: `Rule`, `Component` (the name of the component), `Reason`, and
+`ReviewedBy` and `Until` (or null, the date as recorded). It is shown by `SbomCheckResult.RecordedWaivers` and changes
+no finding. It is tracked in `PublicAPI.Unshipped.txt`.
 
 **SbomProjectLicense**: `public sealed class` with `init`-only members — `Name` (the package id or project name,
 compared ignoring letter case), `Alias` (another name of the project, or null), `License` (an SPDX expression) and
@@ -144,12 +168,16 @@ supplies, and carries the conclusion with the provenance of a decoration and the
 are thrown, not returned. The diagnostics include one conformance warning per failed rule of the profiles. `Conformance`
 is an `SbomConformanceSummary` (never null): `Profiles` (one `SbomProfileResult` for each profile, in the order of
 `ConformanceProfiles`, with `Profile`, `Findings` ordered by code, and the counts `Errors` and `Warnings` of the
-findings, the upstream warnings SBM7308 included in `Warnings`) and `Notes` (SBM7307 and SBM7310, which belong to no
-profile); both are empty when `ConformanceProfiles` is empty. The findings are the same `SbomDiagnostic` objects that
-`Diagnostics` holds, so that the content and the order of `Diagnostics` are those of earlier versions and a caller can
-write one line for each profile without deriving the profile from a code (the upstream findings carry SBM7308 to SBM7310
-whatever the rule). The two types are immutable and have internal constructors; their members are tracked in
-`PublicAPI.Unshipped.txt`.
+findings, the upstream warnings SBM7308 included in `Warnings`, and `Waived`, the `SbomWaivedFinding` list of the
+findings that waivers accept, ordered by code and then by component name, which is not counted in `Errors` and
+`Warnings`; `Findings` holds the warnings SBM7312 and SBM7313 of stale and expired waivers) and `Notes` (SBM7307 and
+SBM7310, which belong to no profile), and `RecordedWaivers`, the `SbomRecordedWaiver` list of the waivers that the
+document records and the run did not apply, which is empty for a generation (it applies every waiver that it records;
+decision D82); the first two are empty when `ConformanceProfiles` is empty. The findings are the same
+`SbomDiagnostic` objects that `Diagnostics` holds, so that the content and the order of `Diagnostics` are those of
+earlier versions and a caller can write one line for each profile without deriving the profile from a code (the upstream
+findings carry SBM7308 to SBM7310 whatever the rule). The two types are immutable and have internal constructors; their
+members are tracked in `PublicAPI.Unshipped.txt`.
 
 **SbomReportOptions**: `public sealed class` — `Depth` (1 to 6, default 1), `Title`, `GroupBy` (`SbomReportGrouping`:
 none, license or supplier; a grouped table leaves out the grouped-by column, decision D66), `ThirdPartyOnly`,
@@ -190,23 +218,30 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
   timestamp give a byte-identical document when it is saved.
 
 The method first validates `LicenseConclusions` with `LicenseResolver.ValidateConclusions` (SBM3048 before any input is
-read) and `ProjectLicenses` with `LicenseResolver.ValidateProjectLicenses` (an `ArgumentException`; decision D68), then
-calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the reviewed
+read), `Waivers` with `WaiverEngine.ValidateOptions` (SBM4009 and SBM4006 before any input is read, decision D82) and
+`ProjectLicenses` with `LicenseResolver.ValidateProjectLicenses` (an `ArgumentException`; decision D68), then calls
+`GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the reviewed
 conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the diagnostics in
 code order; decisions D54 and D55), applies the decoration with `DecorationEngine.ApplyAll` for `Decoration` and
 `Decorations` (step 11 of the pipeline, before the model is canonicalized; the package of `PackagePath`, or the payload
-folder, is the source of the files that `license-text-file` and `copyright-file` name, decision D77), decides the
-completeness statements that embedded SBOMs made about their packages, and the statements that the build makes about its
-bundled first-party projects (decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63:
-after the plugins and the decorations, so that a decoration that adds an edge or states the completeness is respected),
-reports the components that remain `upstream-asserted` in SBM3050 from that same final model with
-`EmbeddedSbomMerger.ReportUpstreamAsserted` (decision D69), wraps the model in an `SbomDocument` with no load
-diagnostics, and evaluates `ConformanceProfiles` on the document with `RuleEngine.EvaluateForGenerationDetailed` (with
-`ConformanceIncludeExcluded`, decision D54: by default the components that do not ship are skipped and one SBM7307
-information reports them, and with `UpstreamConformance`, decision D69: the findings that only an upstream SBOM causes
-are SBM7308 warnings by default, SBM7309 errors or one SBM7310 information); the decoration warnings and the conformance
-warnings are added to the diagnostics, and the conformance findings are grouped by profile into
-`SbomGenerationResult.Conformance` (decision D80).
+folder, is the source of the files that `license-text-file` and `copyright-file` name, decision D77; the waivers of the
+decorations are recorded and collected as the waivers that the run applies), applies and records the waivers of the
+options on the components with `WaiverEngine.ApplyOptions` (after the decorations, so that a waiver can name a component
+that a decoration added; SBM4005, SBM4006 or SBM4009 for a component that is not found, a waiver that clashes with one
+of a decoration, or a name or package URL that several components match), decides the completeness statements that
+embedded SBOMs made about their packages, and the statements that the build makes about its bundled first-party projects
+(decision D67), on the final graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the
+decorations, so that a decoration that adds an edge or states the completeness is respected), reports the components
+that remain `upstream-asserted` in SBM3050 from that same final model with `EmbeddedSbomMerger.ReportUpstreamAsserted`
+(decision D69), wraps the model in an `SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on
+the document with `RuleEngine.EvaluateForGenerationDetailed` (with `ConformanceIncludeExcluded`, decision D54: by
+default the components that do not ship are skipped and one SBM7307 information reports them, and with
+`UpstreamConformance`, decision D69: the findings that only an upstream SBOM causes are SBM7308 warnings by default,
+SBM7309 errors or one SBM7310 information, and with the waivers that the run applied (those of its decorations and its
+options, and nothing that a component records from another source), decision D82: a waived finding leaves the finding
+and is listed as waived, a stale waiver is SBM7312 and an expired one SBM7313, compared with the timestamp of the
+document); the decoration warnings and the conformance warnings are added to the diagnostics, and the conformance
+findings are grouped by profile into `SbomGenerationResult.Conformance` (decision D80).
 
 #### Error Handling
 
@@ -216,7 +251,7 @@ warnings are added to the diagnostics, and the conformance findings are grouped 
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
   SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM3041 for an input SBOM
   that cannot be used, SBM3048 for an invalid reviewed license conclusion (all of them in one exception), SBM4005,
-  SBM4006, SBM4009, SBM4011 or SBM4012 when a decoration cannot be applied, or SBM7306 for an unknown
+  SBM4006, SBM4009, SBM4011 or SBM4012 when a decoration or a waiver cannot be applied, or SBM7306 for an unknown
   conformance profile (see *Api Design* for the catalog). An unknown `SubjectKind` or `InstallerEvidence` is an
   `ArgumentException`.
 - Any other exception, including I/O errors, is wrapped as `SbomException` with SBM9001 and the original exception as
@@ -230,6 +265,7 @@ warnings are added to the diagnostics, and the conformance findings are grouped 
 - **EmbeddedSbomMerger** — `ApplyCarried` decides the completeness that embedded SBOMs stated (see *EmbeddedSbomMerger
   Design*).
 - **RuleEngine** — evaluates the conformance profiles (see *RuleEngine Design*).
+- **WaiverEngine** — `ValidateOptions` and `ApplyOptions` for the waivers of the options (see *WaiverEngine Design*).
 - **SbomDocument** — the wrapper of the generated model (see *SbomDocument Design*).
 - **SbomDiagnostic** — `SbomException`, the diagnostics and the catalog.
 

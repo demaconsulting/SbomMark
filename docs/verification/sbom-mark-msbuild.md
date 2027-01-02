@@ -103,8 +103,34 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
   missing version is SBM5013, the switches turn the hook off, and an unchanged second build skips it.
 - A project that is not SDK-style and uses `PackageReference` gets the restore graph of its assets file in the same
   SBOMs, and a WiX project that names `SbomMarkMsiAssetsFile` gets that graph in the SBOMs of its installer.
+- A `SbomMarkWaive` item waives a conformance finding of a packed project: the pack passes a `warning` gate, the report
+  lists the finding under `waivedFindings`, both embedded SBOMs record the waiver, an expired waiver returns the finding
+  with SBM7313, a waiver on a component that does not ship is SBM7312 unless the component is evaluated, an invalid
+  item fails the pack with its code, and a changed item regenerates the SBOMs (decision D82).
 
 ## Test Scenarios
+
+**SbomMarkMsbuild_Pack_WaiveItem_WaivesFindingAndRecordsItInBothFormats**: A waiver item for a component finding makes
+the pack pass the gate of that finding; the report lists it under `waivedFindings` with the reason, the reviewer and the
+last day and no longer under `findings`, and both embedded SBOMs record the waiver (CycloneDX component properties, one
+SPDX annotation). This scenario is tested by the test of the same name (in
+`DecorationAndConformanceTests.cs` of the package tests).
+
+**SbomMarkMsbuild_Pack_WaiveItemExpired_FindingReturnsWithSbm7313**: A waiver whose last day is before the creation time
+of the SBOM has expired: the pack succeeds, the finding is reported again and the log has the warning SBM7313. This
+scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_WaiveItemOnComponentThatDoesNotShip_StaleUnlessIncluded**: A waiver of a build-only package is
+stale (SBM7312, which says why), and with the strict option the same item waives the finding. This scenario is tested
+by the test of the same name.
+
+**SbomMarkMsbuild_Pack_WaiveItemInvalid_FailsWithItsCode**: An unknown or document-level rule, a missing reason, a
+missing rule and a bad expiry date each fail the pack with SBM4009, a component that the project does not have with
+SBM4005, and the same rule and component twice with SBM4006, each with the message of the library. This scenario is
+tested by the test of the same name (a theory).
+
+**SbomMarkMsbuild_Pack_WaiveItemChanged_Regenerates**: A changed waiver regenerates the SBOMs of an unchanged package.
+This scenario is tested by the test of the same name.
 
 **SbomMarkMsbuild_Package_Layout**: FileAssert opens the packed package and checks its entries and its manifest against
 the first acceptance criterion, including the absence of the JSON Schema engine: no `NJsonSchema*.dll`,

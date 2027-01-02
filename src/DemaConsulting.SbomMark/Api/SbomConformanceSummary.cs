@@ -42,10 +42,15 @@ public sealed class SbomConformanceSummary
     /// </summary>
     /// <param name="profiles">The result of each profile.</param>
     /// <param name="notes">The information that belongs to no profile.</param>
-    internal SbomConformanceSummary(IReadOnlyList<SbomProfileResult> profiles, IReadOnlyList<SbomDiagnostic> notes)
+    /// <param name="recordedWaivers">The waivers that the SBOM records and that no caller applied.</param>
+    internal SbomConformanceSummary(
+        IReadOnlyList<SbomProfileResult> profiles,
+        IReadOnlyList<SbomDiagnostic> notes,
+        IReadOnlyList<SbomRecordedWaiver> recordedWaivers)
     {
         Profiles = profiles;
         Notes = notes;
+        RecordedWaivers = recordedWaivers;
     }
 
     /// <summary>
@@ -58,4 +63,12 @@ public sealed class SbomConformanceSummary
     ///     Gets the information diagnostics that belong to no single profile, ordered by code.
     /// </summary>
     public IReadOnlyList<SbomDiagnostic> Notes { get; }
+
+    /// <summary>
+    ///     Gets the waivers that the generated SBOM records and that the run did not apply, ordered by rule code and then
+    ///     by component name. A generation run records exactly the waivers that it applies (its decorations and options)
+    ///     and imports no waiver from an input SBOM or a dependency, so the list is empty; it is there so that a
+    ///     consumer reads the result of a generation and of <see cref="SbomCheckResult.RecordedWaivers"/> alike.
+    /// </summary>
+    public IReadOnlyList<SbomRecordedWaiver> RecordedWaivers { get; }
 }

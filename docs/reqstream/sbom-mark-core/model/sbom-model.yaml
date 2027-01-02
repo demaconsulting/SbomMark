@@ -47,3 +47,25 @@ sections:
                   restores only the data of the elements that remain (decision D21).
                 tests:
                   - SbomModel_ExtensionBag_Clone_IsIndependentDeepCopy
+
+              - id: SbomMarkCore-SbomModel-WaiverProperties
+                title: >-
+                  The SbomModel unit shall write a conformance waiver on a component as the properties
+                  `sbommark:waiver:<rule>` (the reason, required), `sbommark:waiver:<rule>:reviewed-by` and
+                  `sbommark:waiver:<rule>:until` (yyyy-MM-dd), each on one line with every run of white space, line
+                  break and control character as one space, replace the optional properties of an earlier waiver of
+                  the rule, and read the waivers of a component back in the order of the rules, ignoring a set of
+                  properties that is not a valid waiver (a rule that is not SBM and four digits, an expiry that is not
+                  a real date, an empty reason, or the reviewer or the expiry without a reason).
+                justification: |
+                  The waiver must reach both formats as data that a line-based place such as an SPDX comment cannot
+                  split, and an SBOM that an author edited must never crash a check or hide a finding by accident
+                  (decision D82, see the Design Decisions document).
+                tests:
+                  - WaiverProperties_WriteRead_AllFields_RoundTripAndPropertyNames
+                  - WaiverProperties_Write_OptionalFieldsOmittedAndReplaced
+                  - WaiverProperties_OneLine_WhiteSpaceAndControlCharacters_BecomeOneSpace
+                  - WaiverProperties_Read_MultiLineValues_OneLine
+                  - WaiverProperties_Read_InvalidWaiver_Ignored
+                  - WaiverProperties_Read_SeveralRules_OrderedByRule
+                  - WaiverProperties_TryParseDateAndIsRuleCode_StrictForms

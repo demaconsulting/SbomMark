@@ -455,7 +455,10 @@ public sealed class SbomDocument
     ///         were skipped (see <see cref="SbomCheckOptions.IncludeExcluded"/>). The findings of a component rule that
     ///         fail only for components that an upstream SBOM describes are reported as SBM7308, SBM7309 or SBM7310 by
     ///         <see cref="SbomCheckOptions.UpstreamConformance"/>. A document that passes everything
-    ///         and has no skipped component returns an empty list. The document is not modified.
+    ///         and has no skipped component returns an empty list. A finding that a waiver of the caller
+    ///         (<see cref="SbomCheckOptions.Waivers"/>, <see cref="SbomCheckOptions.Decorations"/>) accepts is not returned
+    ///         (see <see cref="CheckDetailed"/>, which lists it); a stale or expired waiver of the caller is the warning
+    ///         SBM7312 or SBM7313. A waiver that the SBOM itself records accepts nothing. The document is not modified.
     ///     </para>
     /// </remarks>
     /// <example>
@@ -476,7 +479,60 @@ public sealed class SbomDocument
     ///     Thrown with SBM7306 when a profile name is not known, SBM7305 when the license policy file is missing or
     ///     invalid, and SBM9001 on an internal error.
     /// </exception>
-    public IReadOnlyList<SbomDiagnostic> Check(SbomCheckOptions options)
+    public IReadOnlyList<SbomDiagnostic> Check(SbomCheckOptions options) => CheckDetailed(options).Findings;
+
+    /// <summary>
+    ///     Checks the document like <see cref="Check"/> and also returns the findings that the caller's waivers accept and
+    ///     the waivers that the SBOM records (issue 101).
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A check applies only the waivers that its caller supplies: <see cref="SbomCheckOptions.Waivers"/> and the
+    ///         <c>waivers</c> of <see cref="SbomCheckOptions.Decorations"/>. A component-level finding for a component for
+    ///         which a valid waiver of the rule was supplied is not in <see cref="SbomCheckResult.Findings"/>; it is in
+    ///         <see cref="SbomCheckResult.Waived"/>, with the reason, the reviewer and the expiry date. A supplied waiver
+    ///         whose <c>until</c> date is before the UTC date of the creation time of the document has expired: the finding
+    ///         is in <see cref="SbomCheckResult.Findings"/> again, with a warning SBM7313. A supplied waiver that matches no
+    ///         finding of an evaluated rule is the warning SBM7312. The wall clock is never read.
+    ///     </para>
+    ///     <para>
+    ///         A component can also <em>record</em> waivers (CycloneDX component properties
+    ///         <c>sbommark:waiver:SBMnnnn</c>, an SPDX package annotation of the same content), which a generation run or
+    ///         <see cref="Apply"/> wrote. They are read and listed in <see cref="SbomCheckResult.RecordedWaivers"/> and
+    ///         change nothing: a record in an SBOM is the statement of whoever produced it, so a foreign or hand-edited
+    ///         SBOM cannot excuse its own findings. The finding stays active, counts for a gate, and the record is never
+    ///         stale or expired. To obtain the result of the generation that wrote the SBOM, pass the same decoration and
+    ///         waivers in the options.
+    ///     </para>
+    /// </remarks>
+    /// <example>
+    ///     Check an SBOM with the decoration that generated it, and list what was waived and what is only recorded.
+    ///     <code language="csharp">
+    /// var result = document.CheckDetailed(new SbomCheckOptions
+    /// {
+    ///     Profiles = ["bsi-tr-03183-2"],
+    ///     Decorations = [SbomDecoration.Load("extras.decoration.yaml")],
+    /// });
+    /// foreach (var waived in result.Waived)
+    /// {
+    ///     Console.WriteLine($"{waived.Code} for {waived.Component}: {waived.Reason}");
+    /// }
+    /// foreach (var recorded in result.RecordedWaivers)
+    /// {
+    ///     Console.WriteLine($"recorded, not applied: {recorded.Rule} for {recorded.Component}: {recorded.Reason}");
+    /// }
+    /// var failed = result.Findings.Any(f => f.Severity == SbomSeverity.Error);
+    /// </code>
+    /// </example>
+    /// <param name="options">The profiles, the license policy file and the waivers of the caller.</param>
+    /// <returns>The active findings, exactly what <see cref="Check"/> returns, the waived findings and the recorded waivers.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM7306 when a profile name is not known, SBM7305 when the license policy file is missing or
+    ///     invalid, SBM4005, SBM4006 or SBM4009 when a waiver of the caller cannot be applied, and SBM9001 on an internal
+    ///     error.
+    /// </exception>
+    public SbomCheckResult CheckDetailed(SbomCheckOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         try
@@ -485,14 +541,30 @@ public sealed class SbomDocument
             var profiles = RuleEngine.NormalizeProfiles(options.Profiles);
             var policy = options.LicensePolicyPath == null ? null : LicensePolicy.Load(options.LicensePolicyPath);
 
-            var findings = new List<SbomDiagnostic>();
-            findings.AddRange(RuleEngine.Evaluate(_model, profiles, int.MaxValue, options.IncludeExcluded, options.UpstreamConformance));
+            // The waivers of the caller are resolved against this document; the ones that the document records are not
+            WaiverEngine.ValidateOptions(options.Waivers, nameof(SbomCheckOptions));
+            var supplied = WaiverEngine.Supplied(
+                _model,
+                options.Waivers,
+                [.. options.Decorations.Select(d => (d.Data, d.SourceName))]);
+
+            var evaluation = RuleEngine.EvaluateDetailed(
+                _model,
+                profiles,
+                int.MaxValue,
+                options.IncludeExcluded,
+                options.UpstreamConformance,
+                supplied);
+            var findings = new List<SbomDiagnostic>(evaluation.All);
             if (policy != null)
             {
                 findings.AddRange(policy.Evaluate(_model, int.MaxValue));
             }
 
-            return findings.OrderBy(d => d.Code, StringComparer.Ordinal).ToList();
+            return new SbomCheckResult(
+                [.. findings.OrderBy(d => d.Code, StringComparer.Ordinal)],
+                evaluation.AllWaived(),
+                evaluation.RecordedWaivers);
         }
         catch (Exception ex) when (ex is not SbomException)
         {

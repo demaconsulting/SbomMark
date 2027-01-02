@@ -518,6 +518,86 @@ sections:
                   - GenerateCommand_Run_FailOnError_ErrorFinding_FailsWithSbm7311
                   - GenerateCommand_Run_InvalidConformanceOutputOptions_ThrowBeforeAnyWork
 
+              - id: SbomMarkTool-GenerateCommand-WaivedSummary
+                title: >-
+                  The GenerateCommand class shall keep the text of the conformance summary line of a run that waives
+                  nothing, name the waived findings in the line of a profile that has some (the waived count after the
+                  counts of the others, `No findings, 2 waived.` for a profile with nothing else) without counting them
+                  as findings, keep the hint to look at the findings when anything was reported or waived, and print
+                  with --verbose one `waived` line for each waived finding before the summary, with the code, the
+                  finding, the component, the reason, the reviewer and the expiry date.
+                justification: |
+                  A waiver that hid a finding from the summary would hide a decision from the people who review the
+                  build, while a build without a waiver must not see its output change (decision D82, see the Design
+                  Decisions document).
+                tests:
+                  - GenerateCommand_Run_NoWaiver_SummaryLineUnchanged
+                  - GenerateCommand_Run_WaivedFinding_SummaryCountsWaivedAndVerbosePrintsTheWaivedLine
+                  - ConformanceReport_Counts_AndWaivedLine_TextOfTheOutput
+
+              - id: SbomMarkTool-GenerateCommand-WaivedReport
+                title: >-
+                  The GenerateCommand class shall write the waived findings into the JSON report
+                  `sbommark-conformance-report/1`: for each profile the count `waived` and the list `waivedFindings`
+                  after `findings` (the code, severity, message, clause, component, reason, reviewedBy and until, with
+                  null for a reviewer or an expiry date that is not recorded, ordered by code and component), the list
+                  `recordedWaivers` after `notes` (the waivers that the SBOM records and the run did not apply: the
+                  rule, component, reason, reviewedBy and until; empty for a generation) and the totals `summary.waived`
+                  and `summary.recordedWaivers`, with an empty list and a count of 0 for a run without waivers, in the
+                  same fixed order and the same bytes for the same inputs, and a report that the embedded JSON Schema
+                  accepts.
+                justification: |
+                  A pipeline that reads the report must be able to tell an accepted finding from an open one without
+                  parsing text, and the members are additive to the schema that no release has published yet (decisions
+                  D80 and D82, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_ConformanceReport_IsDeterministicWithDocumentedMembers
+                  - GenerateCommand_Run_WaivedFinding_ReportHasWaivedMembersAndIsDeterministic
+                  - GenerateCommand_Run_WaiverWithoutOptionalKeys_ReportHasNullMembers
+
+              - id: SbomMarkTool-GenerateCommand-WaivedGate
+                title: >-
+                  The GenerateCommand class shall not count a waived finding for the gate of --conformance-fail-on,
+                  and shall count the warnings SBM7312 (a stale waiver) and SBM7313 (an expired waiver) like every
+                  other warning.
+                justification: |
+                  The purpose of a waiver is that a reviewed, unavoidable gap does not fail the build, while a waiver
+                  that no longer applies must not pile up unnoticed (decision D82, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_ConformanceFailOnWarning_IgnoresWaivedAndCountsStaleAndExpired
+
+              - id: SbomMarkTool-GenerateCommand-Waive
+                title: >-
+                  The GenerateCommand class shall pass each `--waive` option (repeatable; the keys rule, component,
+                  reason, reviewed-by and until, each at most once, every value percent-encoded) to the generator as a
+                  waiver, so that the waiver records in both SBOMs what a waiver of a decoration records, and shall
+                  reject a malformed value (an unknown or repeated key, a part without a value or an empty part) as an
+                  argument error before any work.
+                justification: |
+                  The MSBuild extension runs the tool out of process with a settings file and a reason is free text, so
+                  the values are encoded as the values of --conclude-license are; the waiver of the command line and the
+                  one of a decoration file are the same waiver (decision D82, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_WaiveOption_WaivesByPackageIdAndRecordsInBothFormats
+                  - GenerateCommand_Run_WaiveOptionComponentForms_ResolveTheComponent
+                  - GenerateCommand_Run_WaiveOptionDecorationId_WaivesTheDecorationComponent
+                  - GenerateCommand_Run_WaiveOptionMalformed_FailsWithArgumentError
+
+              - id: SbomMarkTool-GenerateCommand-WaiveInvalid
+                title: >-
+                  The GenerateCommand class shall fail with the code of the library and exit code 1, and write nothing,
+                  for a waiver of a decoration or of --waive whose rule, reason, expiry date or component is not valid
+                  (SBM4009), that names a component that does not exist (SBM4005) or that several components share
+                  (SBM4009), that names the same rule for the same component twice (SBM4006), or that uses an unknown
+                  key in a decoration (SBM4003).
+                justification: |
+                  A waiver that cannot be applied must fail the build that wrote it instead of silently accepting
+                  nothing, or too much (decision D82, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_InvalidWaiver_ErrorWithCodeAndNoOutput
+                  - GenerateCommand_Run_WaiveOptionInvalid_ErrorWithCodeAndNoOutput
+                  - GenerateCommand_Run_WaiveOptionAmbiguousOrDuplicate_PurlResolvesAndDuplicateFails
+
               - id: SbomMarkTool-GenerateCommand-FolderSubject
                 title: >-
                   The GenerateCommand class shall pass `--subject-license`, `--subject-purl` and `--subject-url` of a

@@ -790,6 +790,33 @@ sections:
           - SbomMarkMsbuild_Pack_ConcludeItemAndDecoration_DecorationWins
           - SbomMarkMsbuild_Pack_ConcludeItemAndConcludeFromDeclared_ItemWins
           - SbomMarkMsbuild_Pack_ConcludeItemAndExpression_LicenseObjectsAndNoSbm2003UnderTreatWarningsAsErrors
+
+      - id: SbomMarkMsbuild-System-WaiveItems
+        title: >-
+          SbomMarkMsbuild shall apply the SbomMarkWaive items of the project (a package id, `subject` or `purl:` and a
+          package URL as the item, or in the Component metadata, with the Rule, the Reason, an optional ReviewedBy and an
+          optional Until) as conformance waivers in the SBOMs that it embeds: the waived finding is left out of the
+          build warnings and of the SbomMarkConformanceFailOn gate, listed in the conformance report apart from the
+          findings, and recorded in the embedded CycloneDX SBOM and the SPDX sidecar, with an expiry date compared with
+          the creation time of the SBOM and never with the clock of the build; regenerate the SBOMs when an item changes;
+          warn with SBM7313 for an expired item (its finding returns) and with SBM7312 for a stale one (also for a
+          build-only component, unless the strict option is set); and fail the pack with the code of the tool for an
+          invalid item.
+        tags: [system]
+        justification: |
+          The project, and not a side file, is where a team states what it reviewed; a packaged native tool that bundles
+          a system library whose supplier cannot be identified must still be able to gate its build on conformance
+          without turning the gate off, and a waiver that lapsed must be noticed (issue 101, decision D82, see the
+          Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WaiveItems
+          - SbomMarkMsbuild-SbomMarkTask-WaivedLines
+        tests:
+          - SbomMarkMsbuild_Pack_WaiveItem_WaivesFindingAndRecordsItInBothFormats
+          - SbomMarkMsbuild_Pack_WaiveItemExpired_FindingReturnsWithSbm7313
+          - SbomMarkMsbuild_Pack_WaiveItemOnComponentThatDoesNotShip_StaleUnlessIncluded
+          - SbomMarkMsbuild_Pack_WaiveItemInvalid_FailsWithItsCode
+          - SbomMarkMsbuild_Pack_WaiveItemChanged_Regenerates
       - id: SbomMarkMsbuild-System-GenerateForMsi
         title: >-
           For WiX projects, SbomMarkMsbuild shall write CycloneDX and SPDX SBOMs next to the MSI whose file hashes are

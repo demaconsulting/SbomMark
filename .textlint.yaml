@@ -44,6 +44,8 @@ enableGlobDot: true
 # Project-specific technical terms and tool names
 words:
   - Dema
+  - waivable
+  - mnnnn
   - fileshare
   - newpage
   - nullglob

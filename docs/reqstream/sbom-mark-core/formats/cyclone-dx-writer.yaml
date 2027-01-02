@@ -146,3 +146,15 @@ sections:
                 tests:
                   - CycloneDxWriter_Write_ListedLicenseText_OnFirstEntryOnlyAndAbsentWithoutIt
                   - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+
+              - id: SbomMarkCore-CycloneDxWriter-WaiverProperties
+                title: >-
+                  The CycloneDxWriter class shall write the conformance waivers of a component, the subject included, as
+                  the component properties `sbommark:waiver:<rule>`, `sbommark:waiver:<rule>:reviewed-by` and
+                  `sbommark:waiver:<rule>:until` with their values, in the canonical order of the properties.
+                justification: |
+                  CycloneDX component properties are the carrier of the SbomMark data and need no new mapping, so a
+                  waiver is written as it is held and the output stays reproducible (decision D82, see the Design
+                  Decisions document).
+                tests:
+                  - WaiverRoundTrip_CycloneDx_WaiversAreComponentProperties

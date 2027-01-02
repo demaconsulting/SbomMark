@@ -5,9 +5,9 @@
 ### Overview
 
 The `Decoration` subsystem applies a decoration file to an SBOM model. A decoration states what cannot be derived from
-the build inputs: bundled third-party tools such as a Pandoc binary, corrected suppliers and manufacturers,
-conclusions about licenses, and extra relationships. It works on a generated model (see *Generation Design*) and on a
-loaded foreign model alike, so the same file can correct either.
+the build inputs: bundled third-party tools such as a Pandoc binary, corrected suppliers and manufacturers, conclusions
+about licenses, extra relationships, and waivers of conformance findings that cannot be avoided. It works on a generated
+model (see *Generation Design*) and on a loaded foreign model alike, so the same file can correct either.
 
 The subsystem holds three units, `DecorationFileReader`, `DecorationEngine` and `YamlLoader`, which have their own
 design documents (*DecorationFileReader Design*, *DecorationEngine Design* and *YamlLoader Design*). The file format is
@@ -167,10 +167,21 @@ relationships:
     scope: runtime|development|build     # depends-on only
     to: <subject|id|purl:purl>
     comment: <string>                    # SPDX relationship comment; a CycloneDX component property [D59]
+waivers:                                 # accepted conformance findings, applied and recorded in the SBOM [D82]
+  - rule: <SBMnnnn>                      # a component-level rule of a conformance profile
+    component: <subject|id|purl:purl>    # one component; no wildcard, no list
+    reason: <string>                     # required
+    reviewed-by: <string>
+    until: <yyyy-MM-dd>                  # the last day the waiver holds (UTC, inclusive)
 ```
 
 The file is validated against the embedded JSON Schema. In the `relationships` entries, `from` and `to` take the same
-reference forms.
+reference forms, and so does the `component` of a `waivers` entry. An entry of `waivers` has the keys `rule`,
+`component`, `reason`, `reviewed-by` and `until` only (any other key is SBM4003); every scalar is a string, so an
+unquoted date is the text that the loader hands over. The `rule` must be a component-level rule of a conformance
+profile (SBM4009 names whether a code is unknown, a document-level rule or a license policy finding), the `reason` and
+the `reviewed-by` must not be blank after white space is put on one line, the `until` is a real calendar date of the
+form `yyyy-MM-dd` (SBM4009), and the same rule for the same reference twice in a file is SBM4006.
 
 #### Semantics
 
@@ -198,7 +209,18 @@ reference forms.
    `repository_url` qualifier. An override `source` and an override `description` replace the source repository and
    the description of the component, whether they were detected or came from an earlier decoration [D65].
 5. Add the relationships.
-
+6. Record the waivers (decision D82). Each `component` reference resolves to a component (`subject`, a local
+   id of the file, or `purl:` and the full purl of a component of the document: a reference that leaves out qualifiers
+   that several components differ in is SBM4009, see *DecorationEngine Design*) and the waiver is recorded on that
+   component as properties (see *SbomModel Design*), and is applied by the generation that calls the decoration. The
+   waivers go last so that one can name a component that this decoration added. An
+   unresolved reference is SBM4005, and a waiver that the component already records for the rule in another form (from
+   another decoration, or from a loaded SBOM), or two references of the file that resolve to one component, is
+   SBM4006, in the checks that run first. Recording the same waiver again changes nothing. A waiver does not keep a
+   left-out build-only package in the SBOM, unlike a relationship end `purl:`: a waiver that names such a package is
+   SBM4005. `check` uses the `waivers` of a decoration file only (see *Conformance Design*): it resolves them against
+   the loaded SBOM, where a local id is found in the property `sbommark:decorationId` below, and ignores the rest of
+   the file.
 The operation is idempotent: a component that a decoration added carries the property `sbommark:decorationId` with its
 local id, so a second application replaces it in place instead of colliding with it, and relationships are added only
 when absent. Provenance of a concluded license that a decoration sets is `decoration`, and a
@@ -296,9 +318,8 @@ The result in each format:
   bounded deserializer, both within the nesting limit of 64 levels and with 1-based positions; a text it cannot read is
   returned as a failure with the reason and the position.
 - **DecorationEngine** (see *DecorationEngine Design*): applies the data to a model in the order of *Semantics*:
-  components, `files` globs, overrides (including reclassification), and relationships. It also tells generation which
-  packages a decoration names (`Names`). It sets the provenance
-  `decoration` and the completeness, keeps the operation idempotent and atomic, reads the files of `sha512-file` hashes
-  and the text files of the package (`PackageTextFiles`, with the `RtfText` converter), and reports SBM4005 to SBM4009,
-  SBM4011 and SBM4012 (as
-  errors where the decoration cannot be applied), the information SBM4007 and the warning SBM4008.
+  components, `files` globs, overrides (including reclassification), relationships, and waivers. It also tells
+  generation which packages a decoration names (`Names`). It sets the provenance `decoration` and the completeness,
+  keeps the operation idempotent and atomic, reads the files of `sha512-file` hashes and the text files of the package
+  (`PackageTextFiles`, with the `RtfText` converter), and reports SBM4005 to SBM4009, SBM4011 and SBM4012 (as errors
+  where the decoration cannot be applied), the information SBM4007 and the warning SBM4008.

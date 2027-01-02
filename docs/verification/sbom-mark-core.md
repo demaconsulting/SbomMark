@@ -103,8 +103,20 @@ and checks its target frameworks, its dependencies, its third-party notices, its
   whose aliases expand beyond 100,000 nodes is SBM7305 with the limit and a line and column; the test process survives.
 - Checking an SBOM against the BSI profile reports an SPDX 2.3 document by format only (SBM7210), the NTIA profile
   reports a component without a supplier by name, and a license policy reports a denied license as an error.
+- A conformance waiver that a run records in the SBOM is shown and not applied by a later check: a component finding
+  that an option waiver accepts leaves the diagnostics and the counts of the run and is listed as waived, both written
+  formats record the waiver, the check of the loaded file lists the record and keeps the finding, the check that is
+  given the same waiver lists the same waived finding, and the expiry is compared with the timestamp of the SBOM and
+  not the date of today (decision D82).
 
 ## Test Scenarios
+
+**SbomMarkCore_Generate_Waiver_ExcludedFromTheGateRecordedInBothFormatsAndCheckedBack**: A waiver that an option gives
+for a component of the package leaves the finding out of the diagnostics and the counts of the generation run and is
+listed as waived; the SBOM records it in CycloneDX and in SPDX, and a check of each written file, loaded back, lists the
+record as not applied and keeps the finding, while a check that is given the same waiver lists the same waived finding;
+the waiver holds on the day it names and has expired the day after, judged by the timestamp of the SBOM,
+with the finding returning with SBM7313. This scenario is tested by the test of the same name.
 
 **SbomMarkCore_Save_CycloneDx_PassesOfficialSchema**: Every corpus model and every foreign fixture is saved as
 CycloneDX, and each output is valid against the official CycloneDX 1.6 schema; a copy of the full-package output with

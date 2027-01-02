@@ -170,3 +170,19 @@ sections:
                 tests:
                   - CycloneDxReader_Read_ListedLicenseWithPlainText_KeptUnderTheIdentifier
                   - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+
+              - id: SbomMarkCore-CycloneDxReader-WaiverProperties
+                title: >-
+                  The CycloneDxReader class shall read the `sbommark:waiver:` properties of a component back as its
+                  recorded waivers, so that a check of the loaded document can show them, shall leave a set of
+                  properties that is not a valid waiver (an expiry that is not a date) as a plain property that is
+                  no waiver, and shall report a repeated waiver property whose value differs from the first as the
+                  warning SBM1108 (an identical repeat is silent).
+                justification: |
+                  A check of an SBOM must be able to show the waivers that the build recorded, and an SBOM that a person
+                  edited must never crash the check or make a record out of damaged data (decision D82, see the Design
+                  Decisions document).
+                tests:
+                  - WaiverRoundTrip_CycloneDx_CheckOfTheWrittenSbomAgreesWithTheModel
+                  - WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReportedAndRecordNotShown
+                  - WaiverRoundTrip_CycloneDx_DuplicateProperties_ConflictReportedIdenticalAccepted

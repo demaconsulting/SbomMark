@@ -276,6 +276,16 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public ITaskItem[]? Conclusions { get; set; }
 
     /// <summary>
+    ///     Gets or sets the <c>SbomMarkWaive</c> items (issue 101): targeted, recorded waivers of single conformance
+    ///     findings. The item is the component (the package id, <c>subject</c> or <c>purl:</c> and a package URL) unless
+    ///     the <c>Component</c> metadata names it; the <c>Rule</c> metadata is the code of the rule (for example
+    ///     <c>SBM7001</c>), the <c>Reason</c> metadata why the finding is accepted, and the optional <c>ReviewedBy</c> and
+    ///     <c>Until</c> metadata the reviewer and the last day (<c>yyyy-MM-dd</c>) the waiver holds. Each becomes one
+    ///     <c>--waive</c> argument with percent-encoded values; the library checks them (SBM4005, SBM4006, SBM4009).
+    /// </summary>
+    public ITaskItem[]? Waivers { get; set; }
+
+    /// <summary>
     ///     Gets or sets the <c>_SbomMarkProjectLicense</c> items (decision D68): the licenses of the projects of the
     ///     restore graph, which the build probed. The item is the project name (its package id, or its project name when
     ///     it has none); the <c>Alias</c> metadata (optional) is another name of the project, the <c>License</c> metadata
@@ -566,6 +576,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             Add(arguments, "--conclude-license", ConclusionArgument(item));
         }
 
+        // The waivers are passed as they are, valid or not: the library names what is wrong (SBM4005, SBM4006, SBM4009)
+        foreach (var item in Waivers ?? [])
+        {
+            Add(arguments, "--waive", WaiverArgument(item));
+        }
+
         // The licenses of the projects of the build; a project that states none is left out
         foreach (var argument in (ProjectLicenses ?? []).Select(ProjectLicenseArgument).Where(a => a is not null))
         {
@@ -646,6 +662,41 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
 
         builder.Append("&license=").Append(Uri.EscapeDataString(item.GetMetadata("License")?.Trim() ?? string.Empty));
         builder.Append("&reason=").Append(Uri.EscapeDataString(item.GetMetadata("Reason")?.Trim() ?? string.Empty));
+        return builder.ToString();
+    }
+
+    /// <summary>
+    ///     Builds the value of <c>--waive</c> for an item:
+    ///     <c>rule=&lt;r&gt;&amp;component=&lt;c&gt;&amp;reason=&lt;t&gt;[&amp;reviewed-by=&lt;n&gt;][&amp;until=&lt;d&gt;]</c> with every value
+    ///     percent-encoded, so that a reason may hold semicolons, equals signs, ampersands and line breaks. The task only
+    ///     passes the text on; the library validates the values.
+    /// </summary>
+    /// <param name="item">The <c>SbomMarkWaive</c> item.</param>
+    /// <returns>The option value; the rule, the component and the reason are written even when empty, so that the library names them.</returns>
+    private static string WaiverArgument(ITaskItem item)
+    {
+        // The Component metadata wins over the item, which is the component when it is not set
+        var component = item.GetMetadata("Component")?.Trim();
+        if (string.IsNullOrEmpty(component))
+        {
+            component = item.ItemSpec?.Trim() ?? string.Empty;
+        }
+
+        var builder = new StringBuilder("rule=").Append(Uri.EscapeDataString(item.GetMetadata("Rule")?.Trim() ?? string.Empty));
+        builder.Append("&component=").Append(Uri.EscapeDataString(component));
+        builder.Append("&reason=").Append(Uri.EscapeDataString(item.GetMetadata("Reason")?.Trim() ?? string.Empty));
+        var reviewedBy = item.GetMetadata("ReviewedBy")?.Trim();
+        if (!string.IsNullOrEmpty(reviewedBy))
+        {
+            builder.Append("&reviewed-by=").Append(Uri.EscapeDataString(reviewedBy));
+        }
+
+        var until = item.GetMetadata("Until")?.Trim();
+        if (!string.IsNullOrEmpty(until))
+        {
+            builder.Append("&until=").Append(Uri.EscapeDataString(until));
+        }
+
         return builder.ToString();
     }
 

@@ -36,3 +36,16 @@ sections:
                   Callers report the same codes whether an operation fails or returns diagnostics.
                 tests:
                   - SbomException_Diagnostics_Constructed_ExposesDiagnosticsAndMessage
+
+              - id: SbomMarkCore-SbomDiagnostic-WaiverCodes
+                title: >-
+                  The SbomDiagnostic class shall carry SBM7312 (a waiver matches no finding and is stale), SBM7313 (a
+                  waiver has expired and its finding is reported again) and SBM1108 (recorded waivers of one rule and
+                  component conflict) as warnings with a fixed severity and a title, in the catalog of the codes.
+                justification: |
+                  Callers filter and escalate by code and severity (decision D13), and the warnings about waivers must
+                  count in the summary and in a gate on warnings (decision D82, see the Design Decisions document).
+                tests:
+                  - SbomDiagnostic_Catalog_UpstreamAndDeliveryCodes_HaveFixedSeverities
+                  - SbomDiagnostic_Catalog_EveryCode_FormattedWithFixedSeverity
+                  - WaiverRoundTrip_CycloneDx_DuplicateProperties_ConflictReportedIdenticalAccepted

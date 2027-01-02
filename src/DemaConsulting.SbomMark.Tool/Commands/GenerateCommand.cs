@@ -95,7 +95,7 @@ internal static class GenerateCommand
         IReadOnlyList<SbomDecoration> decorations;
         try
         {
-            decorations = LoadDecorations(context);
+            decorations = CommandOptions.LoadDecorations(context);
         }
         catch (SbomException ex)
         {
@@ -166,6 +166,7 @@ internal static class GenerateCommand
             Decorations = decorations,
             InputSboms = [.. context.GetOptions("--input-sbom").Select(ParseInputSbom)],
             LicenseConclusions = [.. context.GetOptions("--conclude-license").Select(ParseConclusion)],
+            Waivers = [.. context.GetOptions("--waive").Select(CommandOptions.ParseWaiver)],
             ProjectLicenses = projectLicenses,
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance")),
             ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded"),
@@ -318,7 +319,14 @@ internal static class GenerateCommand
         if (output.Verbose)
         {
             hint = string.Empty;
+
+            // The findings that the waivers of the run accept are named like the findings, so that an accepted gap is visible
+            foreach (var waived in result.Conformance.Profiles.SelectMany(profile => profile.Waived))
+            {
+                context.WriteLine(ConformanceReport.WaivedLine(waived));
+            }
         }
+
         foreach (var profile in result.Conformance.Profiles)
         {
             context.WriteLine(ConformanceReport.Line(profile, hint));
@@ -584,33 +592,6 @@ internal static class GenerateCommand
         string.Concat(text.Select(c => Array.IndexOf(Path.GetInvalidFileNameChars(), c) >= 0 ? '_' : c));
 
     /// <summary>
-    ///     Reads the decoration files named by <c>--decoration</c>, with the variables of <c>--variable-file</c> and
-    ///     <c>--variable</c>.
-    /// </summary>
-    /// <param name="context">The context.</param>
-    /// <returns>The decorations in the order of the options; empty when <c>--decoration</c> is not given.</returns>
-    /// <remarks>
-    ///     The variables come from the <c>--variable-file</c> files in order (a later file wins), and a <c>--variable</c>
-    ///     value wins over every file (decision D37). Every decoration file gets the same variables.
-    /// </remarks>
-    /// <exception cref="ArgumentException">Thrown when <c>--variable</c> is not <c>name=value</c>, or a variable option is given without a decoration.</exception>
-    /// <exception cref="SbomException">Thrown with SBM4001 to SBM4010 when a decoration file or a variable file is invalid.</exception>
-    private static IReadOnlyList<SbomDecoration> LoadDecorations(Context context)
-    {
-        var paths = context.GetOptions("--decoration");
-        var files = context.GetOptions("--variable-file");
-        if (paths.Count == 0)
-        {
-            return files.Count == 0 && context.GetOptions("--variable").Count == 0
-                ? []
-                : throw new ArgumentException("--variable and --variable-file require --decoration <file>");
-        }
-
-        var variables = BuildVariables(files, context.GetOptions("--variable"), "--variable");
-        return [.. paths.Select(path => SbomDecoration.Load(path, variables))];
-    }
-
-    /// <summary>
     ///     Parses the value of <c>--input-sbom</c>: <c>&lt;file&gt;[;role=&lt;role&gt;][;scope=&lt;scope&gt;]</c>.
     /// </summary>
     /// <param name="spec">The option value.</param>
@@ -749,7 +730,7 @@ internal static class GenerateCommand
 
         // The decorations are the project's own: they are loaded with its variables, and a file that cannot be loaded is
         // an error, because the project's own pack would fail on it too
-        var variables = BuildVariables(variableFiles, assignments, "--project-license variable=");
+        var variables = CommandOptions.BuildVariables(variableFiles, assignments, "--project-license variable=");
         return new SbomProjectLicense
         {
             Name = values.GetValueOrDefault("name", string.Empty),
@@ -758,41 +739,6 @@ internal static class GenerateCommand
             LicenseFile = values.GetValueOrDefault("file"),
             Decorations = [.. decorationPaths.Select(path => SbomDecoration.Load(path, variables))],
         };
-    }
-
-    /// <summary>
-    ///     Builds the variables of decorations: the variable files in order (a later file wins), then the assignments,
-    ///     which win over every file (decision D37).
-    /// </summary>
-    /// <param name="files">The variable files.</param>
-    /// <param name="assignments">The <c>name=value</c> assignments.</param>
-    /// <param name="option">The option, for the message.</param>
-    /// <returns>The variables.</returns>
-    /// <exception cref="ArgumentException">Thrown when an assignment is not <c>name=value</c>.</exception>
-    /// <exception cref="SbomException">Thrown with SBM4001 to SBM4010 when a variable file is invalid.</exception>
-    private static Dictionary<string, string> BuildVariables(IEnumerable<string> files, IEnumerable<string> assignments, string option)
-    {
-        var variables = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in files)
-        {
-            foreach (var pair in SbomDecoration.LoadVariables(file))
-            {
-                variables[pair.Key] = pair.Value;
-            }
-        }
-
-        foreach (var text in assignments)
-        {
-            var split = text.IndexOf('=', StringComparison.Ordinal);
-            if (split <= 0)
-            {
-                throw new ArgumentException($"{option} requires name=value, not '{text}'");
-            }
-
-            variables[text[..split].Trim()] = text[(split + 1)..];
-        }
-
-        return variables;
     }
 
     /// <summary>

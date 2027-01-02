@@ -226,3 +226,21 @@ sections:
                   - RtfText_TryConvert_Output_NeverLongerThanInput
                   - RtfText_IsRtf_SignatureAfterWhiteSpaceOrBom_Accepted
                   - RtfText_TryConvert_EmptyAndBlankLines_Normalized
+
+              - id: SbomMarkCore-DecorationEngine-Waivers
+                title: >-
+                  The DecorationEngine class shall record each waiver of a decoration on the component that it names
+                  (the subject, a component that the decoration adds, or a component of the document by package URL)
+                  with its reason, reviewer and expiry date after the relationships, check the components that the
+                  waivers name together with the other references before it changes the model (SBM4005 for a package
+                  URL that matches nothing), report a waiver that differs from the one recorded for the same rule and
+                  component, or that a second decoration gives, as SBM4006 before it changes the model, and give the
+                  same model when the same decoration is applied again.
+                justification: |
+                  A decoration that cannot be applied must not leave a half-decorated SBOM behind, and the same
+                  decoration applied to an SBOM that it produced earlier must be harmless (decision D82, see the
+                  Design Decisions document).
+                tests:
+                  - DecorationEngine_Apply_Waivers_RecordedOnTheNamedComponents
+                  - DecorationEngine_Apply_WaiverOfUnknownPurl_Sbm4005AndNothingChanged
+                  - DecorationEngine_Apply_WaiverTwice_Sbm4006UnlessTheSameDecorationAgain

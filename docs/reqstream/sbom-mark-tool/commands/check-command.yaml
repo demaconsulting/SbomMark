@@ -138,3 +138,66 @@ sections:
                   A check that cannot run must never look like a check that passed.
                 tests:
                   - CheckCommand_Run_InvalidInputOrOptions_ExitsOneWithMessage
+
+              - id: SbomMarkTool-CheckCommand-Waived
+                title: >-
+                  The CheckCommand class shall apply the waivers that its caller gives it (`--waive` and the waivers of
+                  `--decoration` files, the same waivers that a generation run applied), print one `waived` line for
+                  each waived finding before the summary (the code, the finding, the component, the reason, the reviewer
+                  and the expiry date), name the waived findings in the summary (`No findings, 1 waived.` or the counts
+                  followed by `, 1 waived`) without counting them as findings, give the same waived findings for a
+                  CycloneDX and an SPDX document that a generation run gave, and write them in the Markdown report as a
+                  second table `Waived findings` that a report without waived findings does not have.
+                justification: |
+                  A reviewer of an SBOM must see what was accepted, by whom and until when, and a check that is given
+                  the waivers of the build must give the answer of the build that wrote the file (decision D82, see the
+                  Design Decisions document).
+                tests:
+                  - CheckCommand_Run_SbomWithWaiver_SameWaiverGivenToCheck_WaivedLineAndSummaryAgreeWithGenerate
+                  - CheckCommand_Run_ReportOption_WaivedAndRecordedTables
+
+              - id: SbomMarkTool-CheckCommand-WaivedGate
+                title: >-
+                  The CheckCommand class shall not count a waived finding for the exit code (`--fail-on`), return the
+                  finding of an expired waiver of the caller with the warning SBM7313, and count the warning SBM7312 of
+                  a stale waiver of the caller, so that a stale or an expired waiver fails the check at the default
+                  threshold warning.
+                justification: |
+                  A reviewed gap must not fail the pipeline, and a waiver that lapsed or that matches nothing must be
+                  noticed (decision D82, see the Design Decisions document).
+                tests:
+                  - CheckCommand_Run_SbomWithWaiver_SameWaiverGivenToCheck_WaivedLineAndSummaryAgreeWithGenerate
+                  - CheckCommand_Run_StaleWaiver_RecordOnlyUnlessGivenToCheck
+                  - CheckCommand_Run_ExpiredWaiver_RecordOnlyUnlessGivenToCheck
+
+              - id: SbomMarkTool-CheckCommand-RecordedNotApplied
+                title: >-
+                  The CheckCommand class shall print one `recorded waiver, not applied` line for each waiver that the
+                  SBOM records and that the caller did not apply (the rule, the component, the reason, the reviewer and
+                  the expiry date), name them in the summary (`, 2 recorded waiver(s) not applied`, only when there are
+                  any), list them in the Markdown report as a table `Recorded waivers, not applied`, and leave every
+                  finding, the exit code and the stale and expired warnings as they are without them, so that a
+                  foreign SBOM that records a waiver of its own gap still fails the check.
+                justification: |
+                  A record in an SBOM is the statement of whoever produced it; the reviewer must see it, and it must not
+                  be able to pass a gate (decision D82, amended after the formal review, see the Design Decisions
+                  document).
+                tests:
+                  - CheckCommand_Run_SbomWithWaiver_RecordedWaiverShownNotApplied
+                  - CheckCommand_Run_ForeignSbomWithWaiverOfItsOwnGap_StillFailsTheGate
+                  - CheckCommand_Run_ReportOption_WaivedAndRecordedTables
+
+              - id: SbomMarkTool-CheckCommand-WaiverOptions
+                title: >-
+                  The CheckCommand class shall accept the repeatable options `--waive`, `--decoration`, `--variable` and
+                  `--variable-file` with the syntax of the generate command (shared parsing), use only the waivers of
+                  a decoration file, and report a waiver that cannot be applied (no such component, an id that the
+                  SBOM does not record, an invalid waiver) with the code of the library and exit code 1, and a `--waive`
+                  value of an invalid form, or a variable option without a decoration, as an error of the command line.
+                justification: |
+                  The decoration and the options of a build must be usable for the check unchanged, and a waiver that
+                  cannot be applied must fail the check instead of being ignored (decision D82, see the Design
+                  Decisions document).
+                tests:
+                  - CheckCommand_Run_WaiverThatCannotBeApplied_ErrorWithItsCode
+                  - Context_Parse_GenerateWaive_IsRepeatableValueOption

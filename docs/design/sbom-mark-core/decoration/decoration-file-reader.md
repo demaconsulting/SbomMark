@@ -17,8 +17,9 @@ it reads the tree of `YamlNodes.cs` that the `YamlLoader` unit builds (see *Yaml
 
 #### Data Model
 
-**DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride` and
-`DecorationRelationship` entries, all in file order with variables substituted and values validated (licenses parsed,
+**DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride`,
+`DecorationRelationship` and `DecorationWaiver` entries, all in file order with variables substituted and values
+validated (licenses parsed,
 purls canonical, hashes valid hexadecimal, the full path of a hash file (`HashFile`, not yet read), the package-relative
 paths and the license identifier of `license-text-file` and `copyright-file` (not yet read), the copyright pattern
 (a compiled non-backtracking expression) and line, kinds and scopes
@@ -96,6 +97,20 @@ The steps:
    is SBM4006, and a relationship end that is neither `subject`, a `purl:` reference nor the id of a component of the
    file is SBM4005. Validation continues after an error, so one run reports all problems.
 
+   The `waivers` list (decision D82) is read by `ReadWaiver`: the keys of an entry are `rule`, `component`, `reason`,
+   `reviewed-by` and `until` (any other key is SBM4003), and the values are strings. The `rule` is required and is
+   checked by `WaiverEngine.CheckRule`: a code that is not a component-level rule is SBM4009, whose message says whether
+   the code is not a rule code, a document-level rule, a license policy finding or another code. The `component` is
+   required and read like a relationship end (`subject`, a local id of the file that must exist, else SBM4005, or
+   `purl:` and a purl that is parsed). The `reason` is required and the `reviewed-by` optional; each is put on one line
+   (`WaiverProperties.OneLine`: every run of white space, line break and control character becomes one space) and must
+   not be blank afterwards (SBM4009). The `until` is optional and must be a real calendar date of the exact form
+   `yyyy-MM-dd` (`WaiverProperties.TryParseDate`), else SBM4009; being a string, it needs no YAML date type. The same
+   rule for the same reference twice in a file is SBM4006, reported at the second entry. An entry that is not a mapping,
+   or a `waivers` value that is not a list, is SBM4009. `check --decoration` reads the same file and uses only its
+   `waivers`; the component references of a waiver that name a local id of the file need the component that the file
+   adds, which the SBOM records as `sbommark:decorationId` (see *WaiverEngine Design*).
+
 The embedded JSON Schema `sbommark-decoration-1.schema.json` states the same structural rules for the JSON view of
 the file, for editors and other tools.
 
@@ -119,7 +134,8 @@ invalid values (SBM4009) at their positions, so the application of a checked dec
 
 - **YamlLoader** (Decoration subsystem) — `ReadStrict`, the tree of `YamlNodes.cs`, the problems and the failure.
 - **PackageUrl**, **LicenseValue** and **ContentHashes** (Model subsystem) — canonical purls, license expression
-  parsing and hash validation.
+  parsing and hash validation; **WaiverProperties** (Model subsystem) — `OneLine` and `TryParseDate` for a waiver.
+- **WaiverEngine** (Conformance subsystem) — `CheckRule`, the table of the waivable rules.
 - **DiagnosticCatalog** (Api subsystem) — creates the diagnostics with their fixed severity.
 - **Utf8Text** (Generation subsystem) — the decoder of the bytes of a variable file, which skips a byte order mark.
 

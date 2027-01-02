@@ -40,20 +40,19 @@ holds only the Markdown. A command prints no banner.
 
 - *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> --subject-name <name> --subject-version <version>)`,
   with the options `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable) or `--assets <file>` with `--framework <tfm>`
-  (repeatable) and `--runtime <rid>` (decision D78), `--kind`, `--supplier`, `--author`,
-  `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable), `--detector <name>`
-  (repeatable), `--package-folder <dir>` (repeatable), `--packages-config <file>` (repeatable), `--packages-dir <dir>`,
+  (repeatable) and `--runtime <rid>` (decision D78), `--kind`, `--supplier`, `--author`, `--author-url`,
+  `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable), `--detector <name>` (repeatable),
+  `--package-folder <dir>` (repeatable), `--packages-config <file>` (repeatable), `--packages-dir <dir>`,
   `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--subject-license <spdx>`,
   `--subject-purl <purl>` and `--subject-url <url>` (the subject of a folder or an MSI, decision D74),
-  `--decoration <file>` (repeatable) with
-  `--variable k=v` and `--variable-file <json>` (repeatable),
-  `--input-sbom <file>[;role=<role>][;scope=<scope>]`
-  (repeatable), `--conclude-license "id=<id>[&version=<v or range>][&declared=<spdx>]&license=<spdx>&reason=<text>"`
-  (repeatable, percent-encoded
-  values, decisions D54 and D55), `--format cyclonedx|spdx|all`, `--output <dir>`, `--output-name <pattern>` (decision
-  D79), `--embed`, `--timestamp`,
-  `--deterministic-timestamp`,
-  `--namespace-base`, `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
+  `--decoration <file>` (repeatable) with `--variable k=v` and `--variable-file <json>` (repeatable),
+  `--input-sbom <file>[;role=<role>][;scope=<scope>]` (repeatable),
+  `--conclude-license "id=<id>[&version=<v or range>][&declared=<spdx>]&license=<spdx>&reason=<text>"` (repeatable,
+  percent-encoded values, decisions D54 and D55),
+  `--waive "rule=<SBMnnnn>&component=<component>&reason=<text>[&reviewed-by=<name>][&until=<yyyy-MM-dd>]"` (repeatable,
+  percent-encoded values, decision D82; `check` takes it too), `--format cyclonedx|spdx|all`, `--output <dir>`,
+  `--output-name <pattern>` (decision D79), `--embed`, `--timestamp`, `--deterministic-timestamp`, `--namespace-base`,
+  `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--verbose`, `--conformance-report <file>` and
   `--conformance-fail-on none|warning|error` (decision D80: a summary line for each profile, the findings with
   `--verbose`, the JSON report, and the opt-in gate SBM7311), `--embed-notices`, `--report-file <md>` and
@@ -82,7 +81,9 @@ holds only the Markdown. A command prints no banner.
   `/` or `\`, not exactly `.` or `..`, no invalid character), and a literal name for two formats is an error. The
   conformance findings are summarized by one line for each profile on the standard output unless `--verbose` is given,
   the JSON report is written to `--conformance-report`, and a finding at or above `--conformance-fail-on` exits with 1
-  and the code SBM7311; the default exit code is unchanged (an error finding still exits with 1). See *GenerateCommand*.
+  and the code SBM7311; the default exit code is unchanged (an error finding still exits with 1). A finding that a
+  waiver accepts (decision D82) is counted as `waived` in the summary line, printed as a `waived` line with `--verbose`,
+  listed in the report under `waivedFindings`, and never counts toward the gate. See *GenerateCommand*.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 
@@ -133,7 +134,8 @@ holds only the Markdown. A command prints no banner.
 **check**: evaluates profiles and policy (PR 8).
 
 - *Synopsis*: `sbommark check <sbom|nupkg> [--profile ntia-2021|cisa-2025|bsi-tr-03183-2]... [--policy <file>]
-  [--report <md>] [--fail-on error|warning] [--include-excluded] [--upstream-conformance warn|error|ignore]`.
+  [--report <md>] [--fail-on error|warning] [--include-excluded] [--upstream-conformance warn|error|ignore]
+  [--waive <spec>]... [--decoration <file>]... [--variable <k=v>]... [--variable-file <json>]...`.
 - *Input*: an SBOM file, or a `.nupkg` whose embedded CycloneDX SBOM is checked (the CycloneDX SBOM is the one that
   BSI TR-03183-2 applies to).
 - *Profiles*: `--profile` repeats, and one value may hold several names separated by `;` or `,`. Without `--profile`
@@ -150,6 +152,18 @@ holds only the Markdown. A command prints no banner.
   describes is one `warning SBM7308` line by default, which the exit code does not count (the summary names these
   warnings apart), `error SBM7309` with `--upstream-conformance error`, which fails the run, or one `info SBM7310` line
   with `ignore`. A gap in any other component keeps its rule code and fails as before. `generate` takes the same option.
+- *Waivers* (decision D82): `check` applies only the waivers that its caller gives it: `--waive` (repeatable, the syntax
+  of `generate`) and the `waivers` of `--decoration` files (repeatable, with `--variable` and `--variable-file`; the
+  rest of a decoration file is validated and ignored, so the file that generated the SBOM can be passed unchanged). A
+  finding that such a waiver accepts is not a finding: `check` prints one `waived` line for it, counts it in the summary
+  (`..., 1 waived`), lists it in the Markdown report, and does not fail the run because of it. A supplied waiver that
+  matches no finding is one `warning SBM7312` line and an expired one is one `warning SBM7313` line (the finding is
+  reported again); both count and fail like any warning. The expiry is compared with the creation time recorded in the
+  SBOM, never with the wall clock. A waiver that the SBOM records is the statement of whoever produced it, so `check`
+  only shows it: one `recorded waiver, not applied` line, counted apart in the summary
+  (`..., 2 recorded waiver(s) not applied.`) and in a table of the Markdown report. It changes no finding, is never
+  stale or expired and does not affect the exit code. To get the result of the `generate` run that wrote the SBOM, give
+  `check` the same decoration and `--waive` options.
 
 ### Design
 

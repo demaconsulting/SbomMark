@@ -58,7 +58,11 @@ internal enum ConformanceFailOn
 ///     </para>
 ///     <para>
 ///         The report is deterministic: no time stamp, the members in a fixed order, the arrays in the order of the
-///         library, two-space indentation, LF line ends and UTF-8 without a byte order mark. It is written with
+///         library, two-space indentation, LF line ends and UTF-8 without a byte order mark. The findings that waivers
+///         accept are listed apart (<c>waivedFindings</c>, <c>waived</c>) and never count in a gate (issue 101); the
+///         waivers that the SBOM records without the run applying them are listed apart as well
+///         (<c>recordedWaivers</c>) and change nothing.
+///         It is written with
 ///         <see cref="Utf8JsonWriter"/>, so no reflection is involved. Its JSON Schema is the embedded resource
 ///         <c>sbommark-conformance-report-1.schema.json</c>.
 ///     </para>
@@ -80,7 +84,10 @@ internal static class ConformanceReport
     ///     Counts the findings of a profile the way the summary and the gate do.
     /// </summary>
     /// <param name="profile">The result of the profile.</param>
-    /// <returns>The errors, the warnings without the upstream warnings, and the upstream warnings.</returns>
+    /// <returns>
+    ///     The errors, the warnings without the upstream warnings, and the upstream warnings. The waived findings
+    ///     (<see cref="SbomProfileResult.Waived"/>) are not findings and are counted by the caller where it names them.
+    /// </returns>
     internal static (int Errors, int Warnings, int UpstreamWarnings) Count(SbomProfileResult profile)
     {
         var upstream = profile.Findings.Count(f => f.Code == UpstreamWarningCode && f.Severity == SbomSeverity.Warning);
@@ -92,7 +99,11 @@ internal static class ConformanceReport
     /// </summary>
     /// <param name="summary">The conformance findings of the run.</param>
     /// <param name="failOn">The severity of the gate.</param>
-    /// <returns>The number of findings at or above the severity, the upstream warnings excluded; 0 when the gate is off.</returns>
+    /// <returns>
+    ///     The number of findings at or above the severity, the upstream warnings excluded; 0 when the gate is off. A
+    ///     waived finding is not a finding, so it never fails the gate; a stale or expired waiver (SBM7312, SBM7313) is a
+    ///     warning and does.
+    /// </returns>
     internal static int Failing(SbomConformanceSummary summary, ConformanceFailOn failOn)
     {
         if (failOn == ConformanceFailOn.None)
@@ -111,25 +122,20 @@ internal static class ConformanceReport
     ///     Builds the summary line of one profile.
     /// </summary>
     /// <param name="profile">The result of the profile.</param>
-    /// <param name="hint">The sentence that says where the findings are, or empty; it is added only when there are findings.</param>
-    /// <returns>The line, for example <c>Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6 warning(s).</c>.</returns>
+    /// <param name="hint">
+    ///     The sentence that says where the findings are, or empty; it is added only when there are findings or waived
+    ///     findings.
+    /// </param>
+    /// <returns>
+    ///     The line, for example <c>Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6 warning(s).</c>, or with a
+    ///     waived finding <c>Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6 warning(s), 1 waived.</c>.
+    /// </returns>
     internal static string Line(SbomProfileResult profile, string hint)
     {
         var (errors, warnings, upstream) = Count(profile);
+        var waived = profile.Waived.Count;
         var text = new StringBuilder("Conformance ").Append(profile.Profile).Append(": ");
-        if (errors + warnings == 0)
-        {
-            text.Append("No findings.");
-        }
-        else
-        {
-            text.Append(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0} finding(s): {1} error(s), {2} warning(s).",
-                errors + warnings,
-                errors,
-                warnings));
-        }
+        text.Append(Counts(errors, warnings, waived));
 
         if (upstream > 0)
         {
@@ -140,9 +146,92 @@ internal static class ConformanceReport
                 UpstreamWarningCode));
         }
 
-        if (errors + warnings + upstream > 0)
+        if (errors + warnings + upstream + waived > 0)
         {
             text.Append(hint);
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///     Builds the counts of a summary line, which the <c>check</c> command shares.
+    /// </summary>
+    /// <param name="errors">The number of errors.</param>
+    /// <param name="warnings">The number of warnings that count.</param>
+    /// <param name="waived">The number of findings that the caller's waivers accept.</param>
+    /// <param name="recorded">The number of waivers that the SBOM records and that were not applied.</param>
+    /// <returns>
+    ///     For example <c>No findings.</c>, <c>3 finding(s): 0 error(s), 3 warning(s).</c>, <c>No findings, 2 waived.</c>,
+    ///     <c>3 finding(s): 0 error(s), 3 warning(s), 1 waived.</c> or <c>3 finding(s): 0 error(s), 3 warning(s), 1 waived,
+    ///     2 recorded waiver(s) not applied.</c>; a part is present only when its count is not zero, so the text of a run
+    ///     without waivers is the text that it always had.
+    /// </returns>
+    internal static string Counts(int errors, int warnings, int waived, int recorded = 0)
+    {
+        var text = new StringBuilder(errors + warnings == 0
+            ? "No findings"
+            : string.Format(CultureInfo.InvariantCulture, "{0} finding(s): {1} error(s), {2} warning(s)", errors + warnings, errors, warnings));
+        if (waived > 0)
+        {
+            text.Append(string.Format(CultureInfo.InvariantCulture, ", {0} waived", waived));
+        }
+
+        if (recorded > 0)
+        {
+            text.Append(string.Format(CultureInfo.InvariantCulture, ", {0} recorded waiver(s) not applied", recorded));
+        }
+
+        return text.Append('.').ToString();
+    }
+
+    /// <summary>
+    ///     Builds the line that names a waived finding.
+    /// </summary>
+    /// <param name="waived">The waived finding.</param>
+    /// <returns>
+    ///     For example <c>waived SBM7001: Components have no supplier: native; reason: System library; reviewed by
+    ///     build-team; until 2027-06-30</c>; the reviewer and the expiry are left out when the waiver has none.
+    /// </returns>
+    internal static string WaivedLine(SbomWaivedFinding waived)
+    {
+        var text = new StringBuilder("waived ")
+            .Append(waived.Code).Append(": ").Append(waived.Message).Append(": ").Append(waived.Component)
+            .Append("; reason: ").Append(waived.Reason);
+        if (waived.ReviewedBy != null)
+        {
+            text.Append("; reviewed by ").Append(waived.ReviewedBy);
+        }
+
+        if (waived.Until != null)
+        {
+            text.Append("; until ").Append(waived.Until);
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///     Builds the line that names a waiver that the SBOM records and that was not applied.
+    /// </summary>
+    /// <param name="recorded">The recorded waiver.</param>
+    /// <returns>
+    ///     For example <c>recorded waiver, not applied, SBM7001: native; reason: System library; reviewed by build-team;
+    ///     until 2027-06-30</c>; the reviewer and the expiry are left out when the record has none.
+    /// </returns>
+    internal static string RecordedLine(SbomRecordedWaiver recorded)
+    {
+        var text = new StringBuilder("recorded waiver, not applied, ")
+            .Append(recorded.Rule).Append(": ").Append(recorded.Component)
+            .Append("; reason: ").Append(recorded.Reason);
+        if (recorded.ReviewedBy != null)
+        {
+            text.Append("; reviewed by ").Append(recorded.ReviewedBy);
+        }
+
+        if (recorded.Until != null)
+        {
+            text.Append("; until ").Append(recorded.Until);
         }
 
         return text.ToString();
@@ -211,6 +300,13 @@ internal static class ConformanceReport
             }
 
             json.WriteEndArray();
+            json.WriteStartArray("recordedWaivers");
+            foreach (var recorded in summary.RecordedWaivers)
+            {
+                WriteRecordedWaiver(json, recorded);
+            }
+
+            json.WriteEndArray();
             WriteSummary(json, summary, failOn);
             json.WriteEndObject();
         }
@@ -259,8 +355,65 @@ internal static class ConformanceReport
         }
 
         json.WriteEndArray();
+        json.WriteNumber("waived", profile.Waived.Count);
+        json.WriteStartArray("waivedFindings");
+        foreach (var waived in profile.Waived)
+        {
+            WriteWaivedFinding(json, waived);
+        }
+
+        json.WriteEndArray();
         json.WriteEndObject();
     }
+
+    /// <summary>
+    ///     Writes one waived finding: the code, the severity it would have had, the title of the rule, the clause (null
+    ///     when it has none), the component, the reason, and the reviewer and expiry date (null when the waiver has none).
+    /// </summary>
+    /// <param name="json">The writer.</param>
+    /// <param name="waived">The waived finding.</param>
+    private static void WriteWaivedFinding(Utf8JsonWriter json, SbomWaivedFinding waived)
+    {
+        json.WriteStartObject();
+        json.WriteString("code", waived.Code);
+        json.WriteString("severity", SeverityName(waived.Severity));
+        json.WriteString("message", waived.Message);
+        json.WriteString("clause", waived.Clause);
+        json.WriteString("component", waived.Component);
+        json.WriteString("reason", waived.Reason);
+        json.WriteString("reviewedBy", waived.ReviewedBy);
+        json.WriteString("until", waived.Until);
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    ///     Writes one recorded waiver that was not applied: the rule, the component, the reason, and the reviewer and
+    ///     expiry date (null when the record has none).
+    /// </summary>
+    /// <param name="json">The writer.</param>
+    /// <param name="recorded">The recorded waiver.</param>
+    private static void WriteRecordedWaiver(Utf8JsonWriter json, SbomRecordedWaiver recorded)
+    {
+        json.WriteStartObject();
+        json.WriteString("rule", recorded.Rule);
+        json.WriteString("component", recorded.Component);
+        json.WriteString("reason", recorded.Reason);
+        json.WriteString("reviewedBy", recorded.ReviewedBy);
+        json.WriteString("until", recorded.Until);
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    ///     Gets the name of a severity as the report writes it.
+    /// </summary>
+    /// <param name="severity">The severity.</param>
+    /// <returns><c>error</c>, <c>warning</c> or <c>info</c>.</returns>
+    private static string SeverityName(SbomSeverity severity) => severity switch
+    {
+        SbomSeverity.Error => "error",
+        SbomSeverity.Warning => "warning",
+        _ => "info",
+    };
 
     /// <summary>
     ///     Writes one finding: the code, the severity, the message and the clause (null when it has none).
@@ -271,12 +424,7 @@ internal static class ConformanceReport
     {
         json.WriteStartObject();
         json.WriteString("code", finding.Code);
-        json.WriteString("severity", finding.Severity switch
-        {
-            SbomSeverity.Error => "error",
-            SbomSeverity.Warning => "warning",
-            _ => "info",
-        });
+        json.WriteString("severity", SeverityName(finding.Severity));
         json.WriteString("message", finding.Message);
         json.WriteString("clause", finding.Clause);
         json.WriteEndObject();
@@ -295,6 +443,8 @@ internal static class ConformanceReport
         json.WriteNumber("errors", counts.Sum(c => c.Errors));
         json.WriteNumber("warnings", counts.Sum(c => c.Warnings));
         json.WriteNumber("upstreamWarnings", counts.Sum(c => c.UpstreamWarnings));
+        json.WriteNumber("waived", summary.Profiles.Sum(p => p.Waived.Count));
+        json.WriteNumber("recordedWaivers", summary.RecordedWaivers.Count);
         json.WriteBoolean("failed", Failing(summary, failOn) > 0);
         json.WriteEndObject();
     }

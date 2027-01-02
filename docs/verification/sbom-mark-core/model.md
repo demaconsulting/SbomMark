@@ -32,6 +32,8 @@ from affecting other tests.
   that remain.
 - The revision digest changes when an extension member changes, and does not change when only the identity changes.
 - The types of the subsystem reference only the core library and the .NET framework, never a third-party library.
+- The properties that record a conformance waiver are carried by the model like any other property (decision D82; the
+  scenarios are those of *SbomModel Verification*).
 
 ### Test Scenarios
 

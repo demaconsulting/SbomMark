@@ -65,6 +65,7 @@ includes:
   - docs/reqstream/sbom-mark-core/decoration/yaml-loader.yaml
   - docs/reqstream/sbom-mark-core/conformance.yaml
   - docs/reqstream/sbom-mark-core/conformance/rule-engine.yaml
+  - docs/reqstream/sbom-mark-core/conformance/waiver-engine.yaml
   - docs/reqstream/sbom-mark-core/conformance/ntia-profile.yaml
   - docs/reqstream/sbom-mark-core/conformance/cisa-profile.yaml
   - docs/reqstream/sbom-mark-core/conformance/bsi-profile.yaml

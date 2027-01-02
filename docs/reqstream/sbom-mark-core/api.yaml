@@ -83,6 +83,32 @@ sections:
             tests:
               - ApiSubsystem_Generate_ConformanceSummary_GroupsDiagnosticsByProfile
 
+          - id: SbomMarkCore-Api-Waivers
+            title: >-
+              The Api subsystem shall let a caller give conformance waivers to a generation run (`SbomWaiver` items in
+              `SbomGenerationOptions.Waivers`, validated before any input is read) and to a check
+              (`SbomCheckOptions.Waivers` and `SbomCheckOptions.Decorations`), return the waived findings with the
+              result of each profile and of a check (`SbomProfileResult.Waived`, `SbomCheckResult` of
+              `SbomDocument.CheckDetailed`, as `SbomWaivedFinding` items) apart from the findings and their counts,
+              report a stale and an expired waiver as the warnings SBM7312 and SBM7313, list the waivers that an SBOM
+              records without applying them (`SbomCheckResult.RecordedWaivers`), and give the same waived findings for
+              a check of the SBOM that the run wrote as for the run when the check is given the waivers of the run.
+            justification: |
+              The tool, the MSBuild extension and other callers report and gate on the findings of a profile, and must
+              be able to tell an accepted finding from an open one and from a claim of the SBOM, whether they generate
+              an SBOM or check one later (issue 101, decision D82, see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomGenerator-Waivers
+              - SbomMarkCore-SbomDocument-CheckDetailed
+              - SbomMarkCore-SbomDiagnostic-WaiverCodes
+              - SbomMarkCore-WaiverEngine-Resolve
+            tests:
+              - ApiSubsystem_Generate_WaiversOption_WaivedFindingsListedAndNotCounted
+              - ApiSubsystem_Generate_WaiverUntil_ComparedWithTheSbomTimestamp
+              - ApiSubsystem_Generate_WaiverWithoutFinding_Sbm7312
+              - ApiSubsystem_Generate_InvalidWaiver_ThrownBeforeAnythingIsRead
+              - ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_RecordedNotAppliedAndSameWaiversAgree
+
           - id: SbomMarkCore-Api-PackageFacade
             title: >-
               The Api subsystem shall let a caller embed the SBOMs of a document into a NuGet package.

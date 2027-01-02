@@ -215,3 +215,26 @@ sections:
                   - DecorationFileReader_Read_LicenseTextFileOneIdentifier_Accepted
                   - DecorationFileReader_Read_CopyrightPatternLength_LimitedTo256
                   - DecorationFileReader_Schema_TextFiles_DescribedAndExclusive
+
+              - id: SbomMarkCore-DecorationFileReader-Waivers
+                title: >-
+                  The DecorationFileReader class shall accept the key waivers as a list of entries with the keys rule,
+                  component, reason, reviewed-by and until (the first three required), substitute the variables in every
+                  value, read the component as the subject, the id of a component of the file or `purl:` and a package
+                  URL, and report an unknown key (SBM4003), a strict YAML feature such as an anchor, an alias or a tag
+                  (SBM4003), a value that is not a list of entries, a rule that is not a waivable rule code, a blank
+                  reason or reviewer, a date that is not yyyy-MM-dd or not a real date, and a reference to a component
+                  that the file does not define as SBM4009 or SBM4005 at the position of the value, and the same rule for
+                  the same reference twice as SBM4006.
+                justification: |
+                  A waiver hides a finding, so a mistake in it must fail at the position where it is written, and an
+                  unquoted date must not be read as anything but the text that the person wrote (decisions D3 and D82,
+                  see the Design Decisions document).
+                tests:
+                  - DecorationFileReader_Read_WaiverAllKeys_ReadAsWritten
+                  - DecorationFileReader_Read_WaiverMinimalAndReferenceForms_Accepted
+                  - DecorationFileReader_Read_InvalidWaiver_ReportedAtItsPosition
+                  - DecorationFileReader_Read_MissingReason_PositionIsTheEntry
+                  - DecorationFileReader_Read_DuplicateWaiver_Sbm4006
+                  - DecorationFileReader_Read_WaiversNotAList_Sbm4009
+                  - DecorationFileReader_Read_WaiverWithAnchorAliasOrTag_Sbm4003

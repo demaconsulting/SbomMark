@@ -23,8 +23,14 @@ N/A - standard test environment.
   constructors create an exception without diagnostics.
 - `ToString` gives `CODE: message`, followed by the location in parentheses when there is one.
 - A conformance finding carries the clause of its rule, and any other diagnostic has none.
+- SBM7312 and SBM7313 are warnings with the titles that name a stale and an expired waiver (decision D82).
+- SBM1108 is a load warning that names conflicting recorded waivers (decision D82).
 
 #### Test Scenarios
+
+**SbomDiagnostic_Catalog_UpstreamAndDeliveryCodes_HaveFixedSeverities**: Besides the upstream and delivery codes,
+SBM7312 and SBM7313 are warnings whose titles say `stale` and `expired`. This scenario is tested by the test of the same
+name.
 
 **SbomDiagnostic_Catalog_EveryCode_FormattedWithFixedSeverity**: A diagnostic with the detail `detail` and the location
 `location` is created for every catalog code; each code matches `^SBM[0-9]{4}$`, has the catalog severity, has a

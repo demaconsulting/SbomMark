@@ -29,8 +29,28 @@ N/A - standard test environment. The test project references `Microsoft.Build.Fr
   and a value that starts with `#` or holds a line break reaches the tool on the command line.
 - An entry of the decoration variables property with an empty value is not passed, so the default of the decoration
   file applies, while a variable item with an empty value is (decision D76).
+- Each `SbomMarkWaive` item is one `--waive` argument with percent-encoded values (the component is the `Component`
+  metadata, else the item; the reviewer and the last day are left out when empty), an item without a rule or a reason is
+  passed on, a changed item changes the settings content, and a line about a waiver is a message of the build, while
+  SBM7312 and SBM7313 stay warnings that `TreatWarningsAsErrors` does not promote (decision D82).
 
 ### Test Scenarios
+
+**SbomMarkWriteSettings_BuildArguments_WaiveItems_OneEncodedArgumentEach**: Each waiver item becomes one `--waive`
+argument whose values are percent-encoded, so that a reason with `;`, `&`, `=`, `%` and a line break reaches the tool
+unchanged; the item is the component, the `Component` metadata wins, and the reviewer and the last day are left out
+when not set. This scenario is tested by the test of the same name.
+
+**SbomMarkWriteSettings_BuildArguments_WaiveItemWithoutMetadata_PassedOnAndNoItemsNoArgument**: An item without a rule
+or a reason is still passed on, so that the library reports the one error, and no item gives no argument. This scenario
+is tested by the test of the same name.
+
+**SbomMarkWriteSettings_BuildContent_WaiveItemChanged_ContentDiffers**: A changed or added waiver changes the settings
+content, the input of the incremental build. This scenario is tested by the test of the same name.
+
+**SbomMarkTask_RelayToolLine_WaivedLine_IsMessageAndStaleWaiverStaysWarning**: A `waived` line is logged as a message,
+also when `TreatWarningsAsErrors` is set, and the SBM7312 and SBM7313 warnings stay warnings. This scenario is tested by
+the test of the same name.
 
 **SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand**: With every input set, the arguments are
 `generate --nupkg ... --embed --msbuild-diagnostics`, one `--assets` per file with its frameworks and runtime

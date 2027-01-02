@@ -50,7 +50,8 @@ document.
   See *Decoration Design*.
 - **Packaging** (implemented): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
   Design*.
-- **Conformance** (implemented): the rule engine, the NTIA, CISA and BSI profiles, and the license policy; generation
+- **Conformance** (implemented): the rule engine, the NTIA, CISA and BSI profiles, the waiver engine, and the license
+  policy; generation
   calls it at the end of the pipeline. See *Conformance Design*.
 - **Reporting** (implemented): the Markdown dependency report and the third-party notices, with the escaping of
   untrusted text (`MarkdownText`). See *Reporting Design*.
@@ -162,7 +163,7 @@ Units (each with its own unit design document):
 - **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and VariableFileReader),
   DecorationEngine (with DecorationGlob, PackageTextFiles and RtfText) and YamlLoader (with YamlNodes).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.
-- **Conformance**: RuleEngine, NtiaProfile, CisaProfile, BsiProfile and LicensePolicy.
+- **Conformance**: RuleEngine, NtiaProfile, CisaProfile, BsiProfile, WaiverEngine and LicensePolicy.
 - **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts) and MarkdownText.
 - **SbomMarkLibrary**: the library version unit.
 
@@ -311,9 +312,11 @@ The main flow is generation; the other flows are variations that reuse the same 
    payload files under the package.
 6. **Subject and creation**: the subject component, the creator organization, the tool and the generation context are
    set.
-7. **Decoration** (when given): decoration components and overrides are applied.
+7. **Decoration** (when given): decoration components and overrides are applied, and the waivers of the decoration and
+   of the options are applied and recorded on the components [D82].
 8. **Canonicalize, identify, check**: the model is put in canonical order, the identity is derived, and the
-   conformance profiles run; aggregated findings return as warnings [D22].
+   conformance profiles run; aggregated findings return as warnings [D22], and the findings that the waivers of the run
+   accept are returned apart. A waiver that the model records and the run did not apply is never evaluated.
 9. **Result**: the `SbomDocument` and the diagnostics return to the caller. The caller saves the document (Formats
    writes CycloneDX 1.6 and SPDX 2.3) and, when asked, embeds the files into the package (Packaging).
 

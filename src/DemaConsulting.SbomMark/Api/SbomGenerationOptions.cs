@@ -496,6 +496,31 @@ public sealed class SbomGenerationOptions
     private IReadOnlyList<SbomLicenseConclusion> _licenseConclusions = [];
 
     /// <summary>
+    ///     Gets the conformance waivers of the run (issue 101); the default is none. Each accepts the finding of one
+    ///     component-level conformance rule for one component, with a reason, and optionally a reviewer and an expiry date.
+    ///     The waivers are recorded on the components after the decorations are applied (a decoration can state the same
+    ///     waivers in its <c>waivers</c> list), and are written into the SBOM (CycloneDX component properties, an SPDX
+    ///     package annotation) as a record; <see cref="SbomDocument.CheckDetailed"/> shows such a record and never applies
+    ///     it, so a check of the written SBOM applies a waiver only when its caller gives it again
+    ///     (<see cref="SbomCheckOptions.Waivers"/> or <see cref="SbomCheckOptions.Decorations"/>). A waived finding is listed in
+    ///     <see cref="SbomProfileResult.Waived"/> and does not count; a waiver that matches no finding is the warning
+    ///     SBM7312 and one that has expired the warning SBM7313. An invalid waiver is the error SBM4009 (or SBM4006 for a
+    ///     duplicate, SBM4005 for a component that is not found), thrown before anything is generated, or after the
+    ///     decorations for a component that is not found. See <see cref="SbomWaiver"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomWaiver> Waivers
+    {
+        get => _waivers;
+        init => _waivers = Snapshot(value, nameof(Waivers));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="Waivers"/>.
+    /// </summary>
+    private IReadOnlyList<SbomWaiver> _waivers = [];
+
+    /// <summary>
     ///     Gets the licenses of the projects of the same build that the subject references (decision D68); the default is
     ///     none. A project that is published in the same release (a package that the subject depends on, or a project of
     ///     <see cref="PublishedProjects"/> that the subject bundles) has the license that its entry states; with no entry

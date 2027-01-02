@@ -682,6 +682,56 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the built tool honors a waiver of a decoration end to end: without the waiver the finding fails the
+    ///     gate, with it the run passes the gate and names the waived finding in the summary; the check of both written
+    ///     SBOMs shows the waiver as recorded and not applied (exit code 1) and gives the same result as generate (the
+    ///     waived line, no finding and exit code 0) when it is given the decoration.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckNeedsTheDecoration()
+    {
+        // Arrange: a decoration that makes the supplier of Fixture.Dep unknown (SBM7001), with and without a waiver
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        const string unknownSupplier =
+            "schema: sbommark-decoration/1\noverrides:\n  - match: { name: Fixture.Dep }\n    supplier: unknown\n";
+        const string waiver =
+            "waivers:\n  - rule: SBM7001\n    component: \"purl:pkg:nuget/Fixture.Dep@1.2.3\"\n" +
+            "    reason: Supplier of the vendored library cannot be identified.\n    reviewed-by: build-team\n    until: 2027-06-30\n";
+        var plain = folder.Combine("plain.decoration.yaml");
+        var waived = folder.Combine("waived.decoration.yaml");
+        File.WriteAllText(plain, unknownSupplier);
+        File.WriteAllText(waived, unknownSupplier + waiver);
+        string[] gate = ["--conformance", "ntia-2021", "--conformance-fail-on", "warning"];
+        var output = folder.Combine("waived");
+
+        // Act: generate without the waiver, then with it, then check both written SBOMs as they are and with the decoration
+        var plainExit = Runner.Run(out var plainText, "dotnet", [_dllPath, .. fixture.GenerateArguments(folder.Combine("plain"), ["--decoration", plain, .. gate])]);
+        var waivedExit = Runner.Run(out var waivedText, "dotnet", [_dllPath, .. fixture.GenerateArguments(output, ["--decoration", waived, .. gate])]);
+        var cdxExit = Runner.Run(out var cdxText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".cdx.json"), "--profile", "ntia-2021", "--decoration", waived);
+        var spdxExit = Runner.Run(out var spdxText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".spdx.json"), "--profile", "ntia-2021", "--decoration", waived);
+        var asRecordedExit = Runner.Run(out var asRecordedText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".cdx.json"), "--profile", "ntia-2021");
+
+        // Assert: the finding fails the gate without the waiver, and the waived run passes and says so
+        Assert.Equal(1, plainExit);
+        Assert.Contains("error SBM7311: Conformance failed:", plainText, StringComparison.Ordinal);
+        Assert.True(waivedExit == 0, waivedText);
+        Assert.Contains("Conformance ntia-2021: No findings, 1 waived.", waivedText, StringComparison.Ordinal);
+
+        // Assert: the check of each format that is given the decoration gives the waived line and no finding
+        foreach (var (exit, text) in new[] { (cdxExit, cdxText), (spdxExit, spdxText) })
+        {
+            Assert.True(exit == 0, text);
+            Assert.Contains("waived SBM7001: Components have no supplier: Fixture.Dep; reason: ", text, StringComparison.Ordinal);
+            Assert.Contains("No findings, 1 waived.", text, StringComparison.Ordinal);
+        }
+
+        // Assert: the check that is not given the decoration applies nothing and fails on the finding
+        Assert.Equal(1, asRecordedExit);
+        Assert.Contains("recorded waiver, not applied, SBM7001: Fixture.Dep", asRecordedText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the built tool names the SBOM files with --output-name: a CI name with the version and the format,
     ///     and a path in the name exits 1 with a message.
     /// </summary>

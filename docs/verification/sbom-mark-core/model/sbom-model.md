@@ -20,8 +20,29 @@ N/A - standard test environment.
 - `Validate` returns no problem for a valid model with relationships of every kind and scope.
 - `Validate` reports a *depends-on* relationship that touches a file, every unresolved relationship endpoint and
   described key, and a concluded license expression without a provenance.
+- A waiver is recorded and read as component properties with one-line values, read tolerantly (an invalid waiver is
+  not a waiver), and is part of the revision digest (decision D82).
 
 #### Test Scenarios
+
+**WaiverProperties_WriteRead_AllFields_RoundTripAndPropertyNames**,
+**WaiverProperties_Write_OptionalFieldsOmittedAndReplaced**, **WaiverProperties_Read_SeveralRules_OrderedByRule**:
+A waiver is written and read back with every field under the exact property names, a waiver without a reviewer and an
+expiry writes one property, writing again replaces the optional properties, and several waivers are read in rule
+order. These scenarios are tested by the tests of the same names (in `Model/WaiverPropertiesTests.cs`).
+
+**WaiverProperties_OneLine_WhiteSpaceAndControlCharacters_BecomeOneSpace** and
+**WaiverProperties_Read_MultiLineValues_OneLine**: Line breaks, control characters and runs of white space become one
+space, a value of nothing else is empty, and reading puts the reason and the reviewer on one line. These scenarios are
+tested by the tests of the same names.
+
+**WaiverProperties_Read_InvalidWaiver_Ignored** and **WaiverProperties_TryParseDateAndIsRuleCode_StrictForms**: A
+property set that is not a valid waiver (an unreadable date, a rule that is not a code, an empty reason, a reviewer or
+an expiry alone) is not a waiver, and the date and the rule code are read strictly. These scenarios are tested by the
+tests of the same names.
+
+**WaiverRoundTrip_RevisionDigest_WaiverAdded_DigestChanges**: The revision digest changes when a waiver is added to a
+loaded document. This scenario is tested by the test of the same name.
 
 **SbomModel_Subject_FirstDescribedComponent_Returned**: A model holds the components `a` and `b` and describes `b`
 first and `a` second; `Subject` returns the same instance as component `b`. This scenario is tested by

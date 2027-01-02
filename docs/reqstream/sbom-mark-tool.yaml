@@ -351,6 +351,39 @@ sections:
         tests:
           - SbomMarkTool_Generate_ConformanceReportAndGate_WritesValidReportAndFailsOnRequest
 
+      - id: SbomMarkTool-System-GenerateWaivers
+        title: >-
+          The tool shall let the generate command take the conformance waivers of a decoration file and of `--waive`
+          options, leave a waived finding out of the findings, the summary counts and the `--conformance-fail-on` gate,
+          name it in the summary, the verbose output and the JSON report, record it in the SBOMs that it writes, and fail
+          with the code of the library for an invalid waiver.
+        tags: [system]
+        justification: |
+          A build that carries a reviewed, unavoidable conformance gap, such as a bundled system library whose supplier
+          cannot be identified, must still be able to fail on every other finding, and the MSBuild extension passes the
+          waivers of a project through the same options (issue 101, decision D82, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-GenerateWaivers
+        tests:
+          - SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckNeedsTheDecoration
+
+      - id: SbomMarkTool-System-CheckWaivers
+        title: >-
+          The tool shall let the check command apply only the waivers that its caller gives it (`--waive` and the
+          waivers of `--decoration` files), in a CycloneDX and an SPDX file, as waived findings that do not fail the
+          command, report a stale or an expired waiver of the caller as a warning, and show the waivers that the SBOM
+          records as recorded and not applied, without changing any finding.
+        tags: [system]
+        justification: |
+          The SBOM that travels with a package is checked later by others; a waiver recorded in it is the statement of
+          whoever produced it, so the check must give the answer of the waivers of the party that runs it, while
+          showing what the SBOM claims, and a check that is given the decoration of the build must give the answer of
+          the build that wrote the SBOM (issue 101, decision D82, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-CheckWaivers
+        tests:
+          - SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckNeedsTheDecoration
+
       - id: SbomMarkTool-System-GenerateEmbed
         title: >-
           The tool shall embed the SBOMs of a .nupkg package into the package when the generate command is given with

@@ -120,7 +120,11 @@ Each item names the CycloneDX data and the model field that receives it:
   that only a contains relationship reaches (a contained component ships with its container), cannot carry the scope:
   it is counted as `component scope` (unrestored). A component that a depends-on relationship reaches is not touched,
   and neither is the subject.
-- Other properties: `Properties`; a repeated name keeps the first value and counts as `repeated properties`.
+- Other properties: `Properties`; a repeated name keeps the first value and counts as `repeated properties`. The
+  properties `sbommark:waiver:*`, which record the conformance waivers of a component (decision D82), are other
+  properties: they are read into `Properties`, where `WaiverEngine.Recorded` lists them for a check, which shows them
+  and never applies them. A repeated waiver property whose value differs from the first is the load warning SBM1108; an
+  identical repeat is silent. The repeated property is kept as unmapped data as for every repeated property.
 
 `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `cryptoProperties`, `data`, `swid`, `signature` and `publisher`
 are counted per category.
@@ -217,7 +221,8 @@ save reports it.
 - A list of licenses is joined with `LicenseExpression.Join`, a balanced conjunction, so a component with thousands of
   licenses is read and written without deep recursion (decision D73).
 - Mapping problems never fail the read: dangling references give SBM1101, duplicate `bom-ref` values SBM1102 and invalid
-  license expressions SBM1104 and a licenses array of mixed form SBM1107, all warnings; unmapped data is counted.
+  license expressions SBM1104, a licenses array of mixed form SBM1107 and conflicting repeated waiver properties
+  SBM1108, all warnings; unmapped data is counted.
 
 #### Dependencies
 

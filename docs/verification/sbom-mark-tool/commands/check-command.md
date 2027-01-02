@@ -32,8 +32,46 @@ The tests belong to the `Sequential` collection, because they replace the consol
   the default gate and with `--fail-on error`; `--upstream-conformance error` makes it SBM7309 and fails the check,
   `ignore` prints one SBM7310 information; a gap in another component still fails with its rule code, and another value
   of the option exits with 1 and the reason (decision D69).
+- A check applies only the waivers that its caller gives it with `--waive` and `--decoration` (the `waivers` of the
+  file, the rest of it being ignored). A waiver that the SBOM records is named on a `recorded waiver, not applied` line
+  and counted apart in the summary, and it changes no finding: a foreign SBOM that records a waiver of its own gap
+  still fails. A check that is given the decoration or the waiver of the `generate` run that wrote the SBOM agrees
+  with that run: the waived finding is named on a `waived` line and counted, and it never fails `--fail-on`; a stale
+  waiver of the caller (SBM7312) does, and an expired one (SBM7313) returns the finding, the creation time of the SBOM
+  and not the time of the check being the date that it is compared with; a waiver that cannot be applied is its error
+  (SBM4005, SBM4006, SBM4009) and exits with 1; the Markdown report has a second table for the waived findings and a
+  third for the recorded waivers (decision D82).
 
 #### Test Scenarios
+
+**CheckCommand_Run_SbomWithWaiver_RecordedWaiverShownNotApplied**: The check of the SBOM that a run wrote, in both
+formats, names the recorded waiver on a `recorded waiver, not applied` line, counts it apart, keeps the finding, prints
+no `waived` line and exits with 1. This scenario is tested by the test of the same name (a theory, in
+`Commands/CheckCommandWaiverTests.cs`).
+
+**CheckCommand_Run_SbomWithWaiver_SameWaiverGivenToCheck_WaivedLineAndSummaryAgreeWithGenerate**: The check that is
+given the decoration of the run, or the same `--waive`, names the waived finding, prints the summary that the run
+printed, lists no record and exits with 0. This scenario is tested by the test of the same name (a theory).
+
+**CheckCommand_Run_ForeignSbomWithWaiverOfItsOwnGap_StillFailsTheGate**: A hand-written CycloneDX SBOM that records a
+waiver of its own gap is checked: the finding is reported, the record is named as not applied and the exit code is 1.
+This scenario is tested by the test of the same name.
+
+**CheckCommand_Run_WaiverThatCannotBeApplied_ErrorWithItsCode**: An unknown component of `--waive` and a decoration id
+that the SBOM does not record are SBM4005, an invalid waiver is SBM4009, each exits with 1 and prints no finding. This
+scenario is tested by the test of the same name.
+
+**CheckCommand_Run_ReportOption_WaivedAndRecordedTables**: The Markdown report lists the waived findings in a second
+table and the recorded waivers in a third, and a report without either has none. This scenario is tested by the test of
+the same name.
+
+**CheckCommand_Run_StaleWaiver_RecordOnlyUnlessGivenToCheck**: A recorded waiver that matches no finding is only named
+as not applied and the check passes; the decoration of the run makes it the warning SBM7312, which is a finding and
+fails the default gate but not `--fail-on error`. This scenario is tested by the test of the same name.
+
+**CheckCommand_Run_ExpiredWaiver_RecordOnlyUnlessGivenToCheck**: An expired recorded waiver returns no SBM7313 and the
+finding stays; the decoration of the run makes it expired, so the finding returns and SBM7313 is added, judged by the
+creation time of the SBOM and not the time of the check. This scenario is tested by the test of the same name.
 
 **CheckCommand_Run_ConformantSbom_NoFindingsExitsZero**: The conformant sample is checked with the three profiles named
 in two ways (repeated, and separated by `;`); the output holds `No findings.`, the exit code is 0 and nothing is written

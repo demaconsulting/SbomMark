@@ -56,7 +56,10 @@ information diagnostics (SBM1103, SBM1105) (see *Api Design*).
 values that they exchange (`PropertyNames`), the text conversions and the reporting of unmapped data (`FormatText`), the
 mapping of the SPDX relationship types (`SpdxRelationshipTypes`), the allocation of unique element keys
 (`KeyAllocator`), the converter bases of the enumerated values (`EnumeratedStringConverter` and
-`EnumeratedStringListConverter`) and the JSON helpers of the extension bags (`BagJson`). They are the unit
+`EnumeratedStringListConverter`) and the JSON helpers of the extension bags (`BagJson`). `WaiverAnnotations` (file
+`WaiverAnnotations.cs`, decision D82) is also part of the unit: it moves the conformance waivers of a component to and
+from the annotations of an SPDX package; it reads only the annotations of the recorded form and reports conflicting
+records (SBM1108). They are the unit
 `FormatShared` (see *FormatShared Design*), which the six units that use them (CycloneDxWriter, CycloneDxReader,
 SpdxWriter, SpdxReader, CycloneDxJsonModel and SpdxJsonModel) depend on.
 
@@ -275,8 +278,16 @@ SBM1004 (see *FormatDetector Design*).
   the report is the information SBM2019, because SPDX 2.3 has no data purpose (`FILE` is a single independently
   distributable file and `ARCHIVE` a bundle of files, and an embedded resource is neither), the kind survives in the
   comment, and the reader restores it, so nothing is lost.
-- **Properties, Classification and SourceRepository** map to `comment` as sorted `name=value` lines. **NoticeText**
+- **Properties, Classification and SourceRepository** map to `comment` as sorted `name=value` lines, except the
+  `sbommark:waiver:*` properties, which are not written to the comment (see the next item). **NoticeText**
   maps to `attributionTexts` [D25].
+- **Waivers** (the `sbommark:waiver:*` properties, decision D82) map to `annotations[]` of the package, one annotation
+  for each waived rule: `annotationType` `REVIEW`; `annotator` `Person: {reviewed-by}` when a reviewer is recorded and
+  `Tool: SbomMark` otherwise; `annotationDate` the creation time of the document in whole seconds UTC
+  (`1970-01-01T00:00:00Z` when the model has none); and `comment` the `name=value` lines of the waiver (the reason, the
+  reviewer and the expiry), sorted, joined by a line feed. The annotations are appended after the annotations that a
+  same-family save restored from the extension bag, in rule order. SPDX has no component property, and an annotation
+  records who reviewed a package and when.
 - **contains (C to files)** maps to `hasFiles`, `filesAnalyzed: true` and a `packageVerificationCode` (optional in 2.3;
   emitted). A file without SHA-1 is dropped (SBM2011); its package gets `filesAnalyzed: false` without its file
   relationships, because the validator forbids `CONTAINS` to files when `filesAnalyzed` is false (SBM2012).
@@ -354,11 +365,27 @@ The `spdxVersion` is probed in the raw JSON first.
 - **`licenseComments`, `originator`, `supplier`, `downloadLocation` and `creationInfo`** map as in the writer. The
   `comment` lines and the provenance line are parsed only for names with the `sbommark:` or `bsi:` prefix, so that
   foreign free-text comments are not mistaken for properties.
-- **Annotations, snippets, `externalDocumentRefs`, reviews and the document comment** are unmapped: counted, and kept
-  in the document bag. The package and file members that the model has no field for (annotations, dates, summary,
-  source information, attribution texts, `licenseInfoFromFiles`, `licenseInfoInFiles`, comment lines that are no
-  property, `downloadLocation` and `homepage` of `NONE`, checksums of other algorithms, external references other than
-  purl and CPE, and unknown members) are kept in the bag of the package or file.
+- **Waiver annotations** (decision D82): an annotation of a package is a recorded waiver only in the form that the
+  writer emits: `annotationType` `REVIEW`, an `annotator` that is a `Tool:`, `Person:` or `Organization:` with a name,
+  an `annotationDate` of the SPDX form `yyyy-MM-ddTHH:mm:ssZ`, and a `comment` that is one complete waiver (only
+  waiver lines of one rule, including the reason line `sbommark:waiver:SBMnnnn=` with a reason that is not empty). It
+  is read as the waiver properties of the component, one `name=value` line each (the annotator and the date are
+  validated but not otherwise read, so the round trip is exact). It is taken out of the annotations before they are
+  counted as unmapped data and kept in the bag, so the other annotations are counted, kept and restored as before. Any
+  other annotation is foreign, including an `OTHER` annotation whose comment starts with the waiver prefix, one with
+  an invalid annotator or date, an incomplete waiver (for example an expiry date without a reason) and one whose
+  comment mixes waiver lines with other lines: it is kept exactly as every foreign annotation is, and it is not a
+  waiver. The writer puts each waiver property value on one line (line breaks and other white space become one space),
+  so a value that was edited by hand cannot split the comment. A second
+  annotation for a rule that the component already records is ignored when it says the same, and otherwise is the load
+  warning SBM1108 and is kept as a foreign annotation, while the first stays the recorded waiver. A waiver line in a
+  package `comment` is not a recorded waiver: the reader leaves it as an unmapped comment line. A recorded waiver is
+  only shown by a check and never applied (see *Conformance Design*).
+- **Annotations, snippets, `externalDocumentRefs`, reviews and the document comment** are unmapped: counted, and kept in
+  the document bag. The package and file members that the model has no field for (annotations that are not waivers,
+  dates, summary, source information, attribution texts, `licenseInfoFromFiles`, `licenseInfoInFiles`, comment lines
+  that are no property, `downloadLocation` and `homepage` of `NONE`, checksums of other algorithms, external references
+  other than purl and CPE, and unknown members) are kept in the bag of the package or file.
 - A duplicate SPDXID is renamed with the suffix `-n` (SBM1102); a dangling reference is dropped (SBM1101); an SPDX 2.2
   source that is later written as 2.3 gives SBM1103.
 
@@ -393,6 +420,11 @@ set.
 - An other-family writer ignores the bags and reports one SBM2006 per non-empty unmapped category, with counts.
 - CycloneDX 1.7-only data cannot be written to 1.6 (SBM2006) [D24].
 - A hash algorithm that the target format does not support is reported (SBM2009).
+- A recorded waiver crosses the formats unchanged (decision D82): CycloneDX carries the `sbommark:waiver:*` properties
+  of a component as component properties (`CycloneDxWriter` and `CycloneDxReader` need no special code beyond the report
+  of conflicting repeats, SBM1108), and SPDX carries them as the `REVIEW` annotations above, so a waiver that one format
+  wrote is read from the other after a conversion. Whichever format it is read from, a check shows it and does not apply
+  it.
 
 #### Units
 

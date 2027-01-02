@@ -32,14 +32,20 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         A thin caller of <see cref="SbomDocument.Check(SbomCheckOptions)"/>: it loads the SBOM (a file, or the
+///         A thin caller of <see cref="SbomDocument.CheckDetailed(SbomCheckOptions)"/>: it loads the SBOM (a file, or the
 ///         SBOM embedded in a <c>.nupkg</c>), builds the options from the <see cref="Context"/>, prints one line per
 ///         finding and optionally writes a Markdown report. Without <c>--profile</c> and <c>--policy</c> it checks
 ///         the <c>bsi-tr-03183-2</c> profile. The component rules examine the components that ship only, and an
 ///         SBM7307 information reports the skipped ones; <c>--include-excluded</c> evaluates them as well (decision
 ///         D54). The summary counts warnings and errors, not information; the upstream data-quality warnings (SBM7308,
 ///         decision D69) are named apart and do not fail the check. <c>--upstream-conformance error</c> makes them
-///         SBM7309 errors, and <c>ignore</c> reports one SBM7310 information instead.
+///         SBM7309 errors, and <c>ignore</c> reports one SBM7310 information instead. A check applies only the waivers
+///         that its caller supplies (issue 101): <c>--waive</c> and the <c>waivers</c> of <c>--decoration</c> files (with
+///         <c>--variable</c> and <c>--variable-file</c>), parsed like those of <c>generate</c>. A finding that such a waiver
+///         accepts is listed on a <c>waived</c> line and counted as waived; it does not fail the check, while a stale or
+///         expired waiver (SBM7312, SBM7313) is a warning that does. A waiver that the SBOM itself records is named on a
+///         <c>recorded waiver, not applied</c> line and counted apart; it changes no finding, because a record in an SBOM is
+///         the statement of whoever produced it.
 ///     </para>
 ///     <para>
 ///         The exit code follows decision D18: 0 when no finding reaches the severity of <c>--fail-on</c>
@@ -100,10 +106,15 @@ internal static class CheckCommand
             profiles = [DefaultProfile];
         }
 
-        // Load and check; a bad input, profile name or policy file is an error with its code
-        IReadOnlyList<SbomDiagnostic> findings;
+        // The waivers that this check applies are the caller's: --waive and the waivers of --decoration files, nothing that
+        // the SBOM records (issue 101)
+        var waivers = context.GetOptions("--waive").Select(CommandOptions.ParseWaiver).ToList();
+
+        // Load and check; a bad input, profile name, decoration or policy file is an error with its code
+        SbomCheckResult checkResult;
         try
         {
+            var decorations = CommandOptions.LoadDecorations(context);
             var document = Load(input);
             if (document == null)
             {
@@ -112,12 +123,14 @@ internal static class CheckCommand
                 return;
             }
 
-            findings = document.Check(new SbomCheckOptions
+            checkResult = document.CheckDetailed(new SbomCheckOptions
             {
                 Profiles = profiles,
                 LicensePolicyPath = policy,
                 IncludeExcluded = includeExcluded,
                 UpstreamConformance = upstream,
+                Waivers = waivers,
+                Decorations = decorations,
             });
         }
         catch (SbomException ex)
@@ -130,10 +143,26 @@ internal static class CheckCommand
             return;
         }
 
+        var findings = checkResult.Findings;
+        var waived = checkResult.Waived;
+        var recorded = checkResult.RecordedWaivers;
+
         // One line per finding; the findings are the result of the command, so they go to standard output
         foreach (var finding in findings)
         {
             context.WriteLine(Context.FormatDiagnostic(finding));
+        }
+
+        // A finding that a waiver of the caller accepts is named, so that an accepted gap is never silent (issue 101)
+        foreach (var accepted in waived)
+        {
+            context.WriteLine(ConformanceReport.WaivedLine(accepted));
+        }
+
+        // A waiver that the SBOM records is named too, and is marked as not applied: it changes no finding
+        foreach (var record in recorded)
+        {
+            context.WriteLine(ConformanceReport.RecordedLine(record));
         }
 
         // SBM7308 is the warning of the upstream data-quality findings, which the default upstream setting reports without
@@ -142,10 +171,9 @@ internal static class CheckCommand
         var upstreamWarnings = findings.Count(f => f.Code == UpstreamWarningCode);
         var warnings = findings.Count(f => f.Severity == SbomSeverity.Warning) - upstreamWarnings;
 
-        // The summary counts warnings and errors only; an information such as SBM7307 is not a finding that fails
-        var summary = errors + warnings == 0
-            ? "No findings."
-            : string.Format(CultureInfo.InvariantCulture, "{0} finding(s): {1} error(s), {2} warning(s).", errors + warnings, errors, warnings);
+        // The summary counts warnings and errors only; an information such as SBM7307 is not a finding that fails, and a
+        // waived finding and a recorded waiver are counted apart
+        var summary = ConformanceReport.Counts(errors, warnings, waived.Count, recorded.Count);
         if (upstreamWarnings > 0)
         {
             summary += string.Format(
@@ -163,7 +191,7 @@ internal static class CheckCommand
             PathHelpers.CreateParentDirectory(report);
             File.WriteAllText(
                 report,
-                BuildReport(input, profiles, policy, findings, context.HeadingDepth, includeExcluded),
+                BuildReport(input, profiles, policy, findings, context.HeadingDepth, includeExcluded, waived, recorded),
                 new UTF8Encoding(false));
             context.WriteLine($"Wrote {report}");
         }
@@ -189,6 +217,8 @@ internal static class CheckCommand
     /// <param name="findings">The findings.</param>
     /// <param name="depth">The heading depth of the title.</param>
     /// <param name="includeExcluded">Whether the components that do not ship were evaluated.</param>
+    /// <param name="waived">The findings that the caller's waivers accept, or null for none; they get a second table.</param>
+    /// <param name="recorded">The waivers that the SBOM records and that were not applied, or null for none; they get a third table.</param>
     /// <returns>The Markdown text, with LF line endings.</returns>
     internal static string BuildReport(
         string input,
@@ -196,7 +226,9 @@ internal static class CheckCommand
         string? policy,
         IReadOnlyList<SbomDiagnostic> findings,
         int depth,
-        bool includeExcluded = false)
+        bool includeExcluded = false,
+        IReadOnlyList<SbomWaivedFinding>? waived = null,
+        IReadOnlyList<SbomRecordedWaiver>? recorded = null)
     {
         var text = new StringBuilder();
         text.Append('#', depth).Append(" SBOM check report\n\n");
@@ -215,6 +247,8 @@ internal static class CheckCommand
             text.Append("No findings.\n");
             if (findings.Count == 0)
             {
+                AppendWaived(text, waived, depth);
+                AppendRecorded(text, recorded, depth);
                 return text.ToString();
             }
 
@@ -231,7 +265,63 @@ internal static class CheckCommand
                 .Append(" |\n");
         }
 
+        AppendWaived(text, waived, depth);
+        AppendRecorded(text, recorded, depth);
         return text.ToString();
+    }
+
+    /// <summary>
+    ///     Appends the table of the recorded waivers that were not applied to a Markdown report.
+    /// </summary>
+    /// <param name="text">The report.</param>
+    /// <param name="recorded">The recorded waivers, or null or empty for none (nothing is appended).</param>
+    /// <param name="depth">The heading depth of the title; the table has a heading one level deeper.</param>
+    private static void AppendRecorded(StringBuilder text, IReadOnlyList<SbomRecordedWaiver>? recorded, int depth)
+    {
+        if (recorded == null || recorded.Count == 0)
+        {
+            return;
+        }
+
+        text.Append('\n').Append('#', depth + 1).Append(" Recorded waivers, not applied\n\n");
+        text.Append("The SBOM records these waivers. A recorded waiver is the statement of whoever produced the SBOM: it is shown and changes no finding.\n\n");
+        text.Append("| Rule | Component | Reason | Reviewed by | Until |\n| --- | --- | --- | --- | --- |\n");
+        foreach (var record in recorded)
+        {
+            text.Append("| ").Append(Cell(record.Rule))
+                .Append(" | ").Append(Cell(record.Component))
+                .Append(" | ").Append(Cell(record.Reason))
+                .Append(" | ").Append(Cell(record.ReviewedBy))
+                .Append(" | ").Append(Cell(record.Until))
+                .Append(" |\n");
+        }
+    }
+
+    /// <summary>
+    ///     Appends the table of the waived findings to a Markdown report.
+    /// </summary>
+    /// <param name="text">The report.</param>
+    /// <param name="waived">The waived findings, or null or empty for none (nothing is appended).</param>
+    /// <param name="depth">The heading depth of the title; the table has a heading one level deeper.</param>
+    private static void AppendWaived(StringBuilder text, IReadOnlyList<SbomWaivedFinding>? waived, int depth)
+    {
+        if (waived == null || waived.Count == 0)
+        {
+            return;
+        }
+
+        text.Append('\n').Append('#', depth + 1).Append(" Waived findings\n\n");
+        text.Append("| Code | Finding | Component | Reason | Reviewed by | Until |\n| --- | --- | --- | --- | --- | --- |\n");
+        foreach (var accepted in waived)
+        {
+            text.Append("| ").Append(Cell(accepted.Code))
+                .Append(" | ").Append(Cell(accepted.Message))
+                .Append(" | ").Append(Cell(accepted.Component))
+                .Append(" | ").Append(Cell(accepted.Reason))
+                .Append(" | ").Append(Cell(accepted.ReviewedBy))
+                .Append(" | ").Append(Cell(accepted.Until))
+                .Append(" |\n");
+        }
     }
 
     /// <summary>

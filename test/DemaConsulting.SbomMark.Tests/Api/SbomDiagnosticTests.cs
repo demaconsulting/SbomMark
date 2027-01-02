@@ -66,6 +66,10 @@ public class SbomDiagnosticTests
         Assert.Equal(SbomSeverity.Warning, DiagnosticCatalog.SeverityOf("SBM7308"));
         Assert.Equal(SbomSeverity.Error, DiagnosticCatalog.SeverityOf("SBM7309"));
         Assert.Equal(SbomSeverity.Info, DiagnosticCatalog.SeverityOf("SBM7310"));
+        Assert.Equal(SbomSeverity.Warning, DiagnosticCatalog.SeverityOf("SBM7312"));
+        Assert.Equal(SbomSeverity.Warning, DiagnosticCatalog.SeverityOf("SBM7313"));
+        Assert.Contains("stale", DiagnosticCatalog.TitleOf("SBM7312"), StringComparison.Ordinal);
+        Assert.Contains("expired", DiagnosticCatalog.TitleOf("SBM7313"), StringComparison.Ordinal);
         Assert.Equal(SbomSeverity.Info, DiagnosticCatalog.SeverityOf("SBM3031"));
         Assert.Contains("the root of the SBOM does not reach", DiagnosticCatalog.TitleOf("SBM3031"), StringComparison.Ordinal);
     }

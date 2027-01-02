@@ -862,6 +862,216 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
+    ///     A fixed SBOM creation time, so that the expiry of a waiver does not depend on the day of the run.
+    /// </summary>
+    private const string FixedTimestamp = "-p:SbomMarkTimestamp=2026-01-02T03:04:05Z";
+
+    /// <summary>
+    ///     Reads the conformance report of a pack.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="file">The report file, relative to the project folder.</param>
+    /// <returns>The parsed report.</returns>
+    private static JsonDocument ReadReport(FixtureWorkspace workspace, string file) => JsonDocument.Parse(File.ReadAllText(workspace.PathOf(file)));
+
+    /// <summary>
+    ///     Finds a finding of a component rule that names the package under test, by packing once with the strict option
+    ///     (which evaluates the build-only package) and reading the report.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <returns>The code of the rule and the name of the component.</returns>
+    private static (string Code, string Component) DiscoverFinding(FixtureWorkspace workspace)
+    {
+        workspace.Pack("SampleLib.csproj", FixedTimestamp, "-p:SbomMarkConformanceIncludeExcluded=true", "-p:SbomMarkConformanceReportFile=discover.json").Succeeded();
+        using var report = ReadReport(workspace, "discover.json");
+        foreach (var finding in report.RootElement.GetProperty("profiles")[0].GetProperty("findings").EnumerateArray())
+        {
+            var code = SbomJson.Text(finding, "code")!;
+            var match = AffectedList().Match(SbomJson.Text(finding, "message")!);
+            if (!code.StartsWith("SBM73", StringComparison.Ordinal) && match.Success &&
+                match.Groups["list"].Value.Split(", ").Contains(PackageTestHarness.PackageId))
+            {
+                return (code, PackageTestHarness.PackageId);
+            }
+        }
+
+        Assert.Fail("The build-only package has no component finding to waive.");
+        return default;
+    }
+
+    /// <summary>
+    ///     Finds the list of the affected components in the message of a finding.
+    /// </summary>
+    [GeneratedRegex(@"\d+ affected \((?<list>[^)]*)\)")]
+    private static partial Regex AffectedList();
+
+    /// <summary>
+    ///     Creates the XML of one <c>SbomMarkWaive</c> item.
+    /// </summary>
+    /// <param name="component">The component, which is the item.</param>
+    /// <param name="rule">The <c>Rule</c> metadata.</param>
+    /// <param name="reason">The <c>Reason</c> metadata, XML-escaped by the caller.</param>
+    /// <param name="until">The <c>Until</c> metadata, or null.</param>
+    /// <returns>The XML.</returns>
+    private static string WaiveItem(string component, string rule, string reason, string? until = null) =>
+        $"<SbomMarkWaive Include=\"{component}\" Rule=\"{rule}\" Reason=\"{reason}\" ReviewedBy=\"build-team\"" +
+        (until == null ? string.Empty : $" Until=\"{until}\"") + " />";
+
+    /// <summary>
+    ///     Proves that a <c>SbomMarkWaive</c> item waives a component finding: the pack passes the gate of that finding,
+    ///     the report lists it under <c>waivedFindings</c> with the reason, the reviewer and the last day and no longer
+    ///     under <c>findings</c>, and both embedded SBOMs record the waiver (CycloneDX component properties, one SPDX
+    ///     annotation).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_WaiveItem_WaivesFindingAndRecordsItInBothFormats()
+    {
+        // Arrange: the finding of the build-only package, which the strict option evaluates; the reason holds a
+        // semicolon, an ampersand, an equals sign and a percent sign
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var (code, component) = DiscoverFinding(workspace);
+        WriteConcludeItems(workspace, WaiveItem(component, code, "Reviewed a;b &amp; c=d at 100%.", "2099-12-31"));
+
+        // Act
+        var result = workspace.Pack(
+            "SampleLib.csproj", FixedTimestamp, "-p:SbomMarkConformanceIncludeExcluded=true", "-p:SbomMarkConformanceReportFile=waived.json").Succeeded();
+
+        // Assert: the report has the waived finding and no active finding of that rule for the component
+        using var report = ReadReport(workspace, "waived.json");
+        var profile = report.RootElement.GetProperty("profiles")[0];
+        var waived = Assert.Single(profile.GetProperty("waivedFindings").EnumerateArray());
+        Assert.Equal(code, SbomJson.Text(waived, "code"));
+        Assert.Equal(component, SbomJson.Text(waived, "component"));
+        Assert.Equal("Reviewed a;b & c=d at 100%.", SbomJson.Text(waived, "reason"));
+        Assert.Equal("build-team", SbomJson.Text(waived, "reviewedBy"));
+        Assert.Equal("2099-12-31", SbomJson.Text(waived, "until"));
+        Assert.Equal(1, profile.GetProperty("waived").GetInt32());
+        Assert.DoesNotContain(
+            profile.GetProperty("findings").EnumerateArray(),
+            f => SbomJson.Text(f, "code") == code && AffectedList().Match(SbomJson.Text(f, "message")!).Groups["list"].Value.Split(", ").Contains(component));
+        Assert.DoesNotMatch(@"warning SBM731[23]", result.Output);
+
+        // Assert: CycloneDX
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var cdxComponent = SbomJson.Find(cyclonedx, component)!.Value;
+        Assert.Equal(["Reviewed a;b & c=d at 100%."], Properties(cdxComponent, "sbommark:waiver:" + code));
+        Assert.Equal(["build-team"], Properties(cdxComponent, "sbommark:waiver:" + code + ":reviewed-by"));
+        Assert.Equal(["2099-12-31"], Properties(cdxComponent, "sbommark:waiver:" + code + ":until"));
+
+        // Assert: SPDX, one annotation of the package that names the reviewer
+        using var spdx = Spdx(package);
+        var spdxPackage = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => SbomJson.Text(p, "name") == component);
+        var annotation = Assert.Single(spdxPackage.GetProperty("annotations").EnumerateArray());
+        Assert.Equal("Person: build-team", SbomJson.Text(annotation, "annotator"));
+        Assert.Contains("sbommark:waiver:" + code + "=Reviewed a;b & c=d at 100%.", SbomJson.Text(annotation, "comment"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a waiver whose last day is before the creation time of the SBOM has expired: the pack still
+    ///     succeeds, the finding is reported again in the report and the build log has the warning SBM7313, and nothing
+    ///     is waived.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_WaiveItemExpired_FindingReturnsWithSbm7313()
+    {
+        // Arrange: a waiver that ended the day before the fixed creation time
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var (code, component) = DiscoverFinding(workspace);
+        WriteConcludeItems(workspace, WaiveItem(component, code, "Reviewed.", "2026-01-01"));
+
+        // Act
+        var result = workspace.Pack(
+            "SampleLib.csproj", FixedTimestamp, "-p:SbomMarkConformanceIncludeExcluded=true", "-p:SbomMarkConformanceReportFile=expired.json").Succeeded();
+
+        // Assert
+        Assert.Matches(@"warning SBM7313: .*" + Regex.Escape(code) + " for '" + Regex.Escape(component) + "' expired on 2026-01-01", result.Output);
+        using var report = ReadReport(workspace, "expired.json");
+        var profile = report.RootElement.GetProperty("profiles")[0];
+        Assert.Equal(0, profile.GetProperty("waived").GetInt32());
+        Assert.Contains(
+            profile.GetProperty("findings").EnumerateArray(),
+            f => SbomJson.Text(f, "code") == code && AffectedList().Match(SbomJson.Text(f, "message")!).Groups["list"].Value.Split(", ").Contains(component));
+        Assert.Contains(profile.GetProperty("findings").EnumerateArray(), f => SbomJson.Text(f, "code") == "SBM7313");
+    }
+
+    /// <summary>
+    ///     Proves that a waiver of a component that the conformance rules do not evaluate (the build-only package, by
+    ///     default) is stale: the pack succeeds with the warning SBM7312, which says why, and with the strict option the
+    ///     same item waives the finding.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_WaiveItemOnComponentThatDoesNotShip_StaleUnlessIncluded()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var (code, component) = DiscoverFinding(workspace);
+        WriteConcludeItems(workspace, WaiveItem(component, code, "Reviewed."));
+
+        // Act
+        var stale = workspace.Pack("SampleLib.csproj", FixedTimestamp).Succeeded();
+        var strict = workspace.Pack("SampleLib.csproj", FixedTimestamp, "-p:SbomMarkConformanceIncludeExcluded=true").Succeeded();
+
+        // Assert
+        Assert.Matches(@"warning SBM7312: .*" + Regex.Escape(code) + " for '" + Regex.Escape(component) + @"': the component is not evaluated \(it does not ship", stale.Output);
+        Assert.DoesNotMatch(@"warning SBM7312", strict.Output);
+    }
+
+    /// <summary>
+    ///     Proves that an invalid item (an unknown rule, a rule about the document, a missing reason or a last day that is
+    ///     not a date, a component that matches nothing, or the same rule and component twice) fails the pack with its
+    ///     code before the engine runs, and leaves no package.
+    /// </summary>
+    /// <param name="items">The XML of the items.</param>
+    /// <param name="code">The code of the error.</param>
+    /// <param name="expected">The text of the message.</param>
+    [Theory]
+    [InlineData("<SbomMarkWaive Include=\"DemaConsulting.SbomMark.MSBuild\" Rule=\"SBM9999\" Reason=\"Reviewed.\" />", "SBM4009", "SBM9999")]
+    [InlineData("<SbomMarkWaive Include=\"DemaConsulting.SbomMark.MSBuild\" Rule=\"SBM7201\" Reason=\"Reviewed.\" />", "SBM4009", "SBM7201")]
+    [InlineData("<SbomMarkWaive Include=\"DemaConsulting.SbomMark.MSBuild\" Rule=\"SBM7207\" />", "SBM4009", "reason")]
+    [InlineData("<SbomMarkWaive Include=\"DemaConsulting.SbomMark.MSBuild\" Reason=\"Reviewed.\" />", "SBM4009", "rule")]
+    [InlineData("<SbomMarkWaive Include=\"DemaConsulting.SbomMark.MSBuild\" Rule=\"SBM7207\" Reason=\"Reviewed.\" Until=\"soon\" />", "SBM4009", "expiry")]
+    [InlineData("<SbomMarkWaive Include=\"Example.Unused.Library\" Rule=\"SBM7207\" Reason=\"Reviewed.\" />", "SBM4005", "Example.Unused.Library")]
+    [InlineData("<SbomMarkWaive Include=\"DemaConsulting.SbomMark.MSBuild\" Rule=\"SBM7207\" Reason=\"One.\" /><SbomMarkWaive Include=\"x\" Component=\"demaconsulting.sbommark.msbuild\" Rule=\"SBM7207\" Reason=\"Two.\" />", "SBM4006", "SBM7207")]
+    public void SbomMarkMsbuild_Pack_WaiveItemInvalid_FailsWithItsCode(string items, string code, string expected)
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, items);
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj", FixedTimestamp);
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Matches("error " + code + @": .*" + Regex.Escape(expected), result.Output);
+        Assert.Empty(workspace.Packages("SampleLib.*.*pkg"));
+    }
+
+    /// <summary>
+    ///     Proves that a change of a waiver regenerates the SBOMs of an unchanged package (incremental build): the
+    ///     settings file is the input, so the new reason is in the SBOM after the second pack.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_WaiveItemChanged_Regenerates()
+    {
+        // Arrange: pack once with a reason
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var (code, component) = DiscoverFinding(workspace);
+        string[] arguments = [FixedTimestamp, "-p:SbomMarkConformanceIncludeExcluded=true"];
+        WriteConcludeItems(workspace, WaiveItem(component, code, "First review."));
+        workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+
+        // Act: change the reason, and pack again
+        WriteConcludeItems(workspace, WaiveItem(component, code, "Second review."));
+        workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        Assert.Equal(["Second review."], Properties(SbomJson.Find(cyclonedx, component)!.Value, "sbommark:waiver:" + code));
+    }
+
+    /// <summary>
     ///     Proves that a <c>SbomMarkInputSbom</c> item merges the SBOM of vendored code with its role (decision D38).
     /// </summary>
     [Fact]

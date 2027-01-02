@@ -49,8 +49,56 @@ N/A - standard test environment.
   left out without them (decision D75).
 - A real installer that the test writes with the Windows Installer API is described through its administrative image,
   and the SBOMs carry the hash of the installed bytes (Windows only).
+- A run without a waiver prints the summary line that it always did; a waived finding is counted as `waived`, is
+  printed with `--verbose`, is listed in the JSON report under `waivedFindings` with the documented members, never
+  fails `--conformance-fail-on`, while a stale and an expired waiver are warnings that do; the report is valid against
+  the embedded schema and is the same bytes on every run, and it has the member `recordedWaivers` (always empty for a
+  generation, whose recorded waivers are all applied) (decision D82).
+- `--waive` waives by package id, by package URL, by `subject` and by the id of a decoration component, with every
+  value percent-encoded, and is recorded in both written SBOMs; an invalid or malformed value, an ambiguous name or
+  package URL and a duplicate are errors before any file is written. The parsing of `--waive`, `--decoration` and
+  the variables is the code that `check` shares (`CommandOptions`).
 
 #### Test Scenarios
+
+**GenerateCommand_Run_NoWaiver_SummaryLineUnchanged**: A run without a waiver prints the summary line of earlier
+versions. This scenario is tested by the test of the same name (in `Commands/GenerateCommandWaiverTests.cs`).
+
+**GenerateCommand_Run_WaivedFinding_SummaryCountsWaivedAndVerbosePrintsTheWaivedLine**: A waived finding is not counted,
+the summary says `No findings, 1 waived.` with the hint, and `--verbose` prints the waived line before the summary. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_ConformanceFailOnWarning_IgnoresWaivedAndCountsStaleAndExpired**: With `--conformance-fail-on
+warning`, a waived finding does not fail the run, the same run without the waiver does, and a stale and an expired
+waiver are warnings that do. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_WaivedFinding_ReportHasWaivedMembersAndIsDeterministic** and
+**GenerateCommand_Run_WaiverWithoutOptionalKeys_ReportHasNullMembers**: The report lists the waived finding under
+`waivedFindings` and not under `findings`, with the members in the documented order, counts it in `waived` and
+`summary.waived`, is valid against the embedded schema and has the same bytes on every run; a waiver without a reviewer
+and an expiry has null members, and a run without waivers has empty waived members. These scenarios are tested by the
+tests of the same names.
+
+**GenerateCommand_Run_InvalidWaiver_ErrorWithCodeAndNoOutput**: An invalid waiver in a decoration is an error with its
+code and exit code 1 and no file is written. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_WaiveOption_WaivesByPackageIdAndRecordsInBothFormats** and
+**GenerateCommand_Run_WaiveOptionComponentForms_ResolveTheComponent** and
+**GenerateCommand_Run_WaiveOptionDecorationId_WaivesTheDecorationComponent**: `--waive` with a package id, a package
+URL, `subject` or the id of a decoration component waives the finding; a reason that holds `;`, `&`, `=` and `%` reaches
+the waived line unchanged, and the waiver is recorded in both written SBOMs. These scenarios are tested by the tests of
+the same names.
+
+**GenerateCommand_Run_WaiveOptionInvalid_ErrorWithCodeAndNoOutput**,
+**GenerateCommand_Run_WaiveOptionAmbiguousOrDuplicate_PurlResolvesAndDuplicateFails** and
+**GenerateCommand_Run_WaiveOptionMalformed_FailsWithArgumentError**: An invalid value is an error with its code and
+nothing is written; a package id of two versions is waived by a package URL, and the same rule and component twice with
+different reasons is SBM4006; a part that is empty, unknown or repeated is an argument error. These scenarios are tested
+by the tests of the same names.
+
+**ConformanceReport_Counts_AndWaivedLine_TextOfTheOutput**: The text of the counts, with and without waived findings and
+recorded waivers that were not applied, each part only when it is not zero. This scenario is tested by the test of the
+same name.
 
 **GenerateCommand_Run_UpstreamConformance_FollowsTheSetting**: `generate` is run on the fixture package whose dependency
 `Fixture.Dep` embeds an SBOM that lists an npm package without a supplier, with the NTIA profile and with no option,
