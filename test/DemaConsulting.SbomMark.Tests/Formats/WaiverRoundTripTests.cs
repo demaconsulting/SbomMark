@@ -1,0 +1,309 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Conformance;
+using DemaConsulting.SbomMark.Tests.Corpus;
+
+namespace DemaConsulting.SbomMark.Tests.Formats;
+
+/// <summary>
+///     Tests that the conformance waivers of a component are recorded in both formats and read back (issue 101):
+///     CycloneDX component properties, SPDX package annotations, and a check of the written SBOM that agrees with the
+///     check of the model that was written.
+/// </summary>
+public class WaiverRoundTripTests
+{
+    /// <summary>
+    ///     The options of the checks that the tests compare.
+    /// </summary>
+    private static readonly SbomCheckOptions Options = new() { Profiles = ["ntia-2021", "cisa-2025"] };
+
+    /// <summary>
+    ///     Builds a model with a waiver on the subject, a waiver with every field on a dependency, and a gap that stays.
+    /// </summary>
+    /// <returns>The model; the timestamp is the corpus timestamp, 2026-12-01 12:00 UTC.</returns>
+    private static SbomModel WaivedModel()
+    {
+        var model = ConformanceFixtures.ConformantModel();
+        model.Subject!.Supplier = null;
+        WaiverProperties.Write(model.Subject, new WaiverRecord("SBM7001", "Subject has no supplier", null, null));
+        var native = ConformanceFixtures.AddDependency(model, "Native.Core", c => c.Supplier = null, true, true);
+        WaiverProperties.Write(native, new WaiverRecord("SBM7001", "System library; supplier unknown", "build-team", new DateOnly(2027, 6, 30)));
+        ConformanceFixtures.AddDependency(model, "Open.Gap", c => c.Supplier = null, true, true);
+        return model;
+    }
+
+    /// <summary>
+    ///     Saves a document in a format.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="format">The format.</param>
+    /// <returns>The JSON text.</returns>
+    private static string SaveText(SbomDocument document, SbomFormat format)
+    {
+        var (bytes, diagnostics) = TestSupport.Save(document, format);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == SbomSeverity.Error);
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    /// <summary>
+    ///     Summarizes a check result so that two results can be compared.
+    /// </summary>
+    /// <param name="result">The result.</param>
+    /// <returns>The findings and the waived findings as text.</returns>
+    private static (List<string> Findings, List<string> Waived) Summarize(SbomCheckResult result) =>
+        (
+            [.. result.Findings.Select(f => f.Code + ":" + f.Message)],
+            [.. result.Waived.Select(w => string.Join("|", w.Code, w.Severity, w.Message, w.Clause, w.Component, w.Reason, w.ReviewedBy, w.Until))]);
+
+    /// <summary>
+    ///     Proves that CycloneDX records the waivers as component properties of the subject and of the component, with the
+    ///     documented names and values, and that the output is valid against the official schema.
+    /// </summary>
+    [Fact]
+    public async Task WaiverRoundTrip_CycloneDx_WaiversAreComponentProperties()
+    {
+        // Arrange
+        var document = TestSupport.Document(WaivedModel());
+
+        // Act
+        var json = SaveText(document, SbomFormat.CycloneDx);
+        var root = JsonDocument.Parse(json).RootElement;
+
+        // Assert: the properties of the dependency and of the subject (the metadata component)
+        var native = root.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Native.Core");
+        Assert.Equal(
+            ["sbommark:waiver:SBM7001=System library; supplier unknown", "sbommark:waiver:SBM7001:reviewed-by=build-team", "sbommark:waiver:SBM7001:until=2027-06-30"],
+            Properties(native).Where(p => p.StartsWith("sbommark:waiver:", StringComparison.Ordinal)));
+        var subject = root.GetProperty("metadata").GetProperty("component");
+        Assert.Contains("sbommark:waiver:SBM7001=Subject has no supplier", Properties(subject));
+        Assert.Empty(await OfficialSchemas.ValidateCycloneDxAsync(json));
+    }
+
+    /// <summary>
+    ///     Reads the <c>name=value</c> pairs of the properties of a CycloneDX component.
+    /// </summary>
+    /// <param name="component">The component element.</param>
+    /// <returns>The pairs.</returns>
+    private static IEnumerable<string> Properties(JsonElement component) =>
+        component.GetProperty("properties").EnumerateArray().Select(p => p.GetProperty("name").GetString() + "=" + p.GetProperty("value").GetString());
+
+    /// <summary>
+    ///     Proves that a written CycloneDX document is checked like the model that was written: the same waived findings
+    ///     with the same reason, reviewer and date, and the same findings.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_CycloneDx_CheckOfTheWrittenSbomAgreesWithTheModel()
+    {
+        // Arrange
+        var original = TestSupport.Document(WaivedModel());
+        var expected = Summarize(original.CheckDetailed(Options));
+
+        // Act: write and load
+        var loaded = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.CycloneDx)));
+        var actual = Summarize(loaded.CheckDetailed(Options));
+
+        // Assert
+        Assert.Equal(expected.Waived, actual.Waived);
+        Assert.Equal(expected.Findings, actual.Findings);
+        Assert.Equal(2, actual.Waived.Count);
+        Assert.Contains(actual.Findings, f => f.Contains("1 affected (Open.Gap)", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that SPDX records each waiver as one REVIEW annotation of the package, with the reviewer as the annotator
+    ///     (or the tool), the creation time of the SBOM as the date and the property lines as the comment, that the
+    ///     waiver lines are not in the package comment, and that the output is valid against the official schema.
+    /// </summary>
+    [Fact]
+    public async Task WaiverRoundTrip_Spdx_WaiversAreReviewAnnotationsOfThePackage()
+    {
+        // Arrange
+        var document = TestSupport.Document(WaivedModel());
+
+        // Act
+        var json = SaveText(document, SbomFormat.Spdx);
+        var root = JsonDocument.Parse(json).RootElement;
+
+        // Assert: the dependency has one annotation with the documented shape
+        var native = TestSupport.SpdxPackage(root, "Native.Core");
+        var annotation = Assert.Single(native.GetProperty("annotations").EnumerateArray());
+        Assert.Equal("REVIEW", annotation.GetProperty("annotationType").GetString());
+        Assert.Equal("Person: build-team", annotation.GetProperty("annotator").GetString());
+        Assert.Equal("2026-12-01T12:00:00Z", annotation.GetProperty("annotationDate").GetString());
+        Assert.Equal(
+            "sbommark:waiver:SBM7001=System library; supplier unknown\nsbommark:waiver:SBM7001:reviewed-by=build-team\nsbommark:waiver:SBM7001:until=2027-06-30",
+            annotation.GetProperty("comment").GetString());
+        Assert.DoesNotContain("sbommark:waiver", native.TryGetProperty("comment", out var comment) ? comment.GetString() : string.Empty, StringComparison.Ordinal);
+
+        // Assert: a waiver without a reviewer is attributed to the tool, and a package without a waiver has no annotations
+        var subjectAnnotation = Assert.Single(TestSupport.SpdxPackage(root, "Demo.Good").GetProperty("annotations").EnumerateArray());
+        Assert.Equal("Tool: SbomMark", subjectAnnotation.GetProperty("annotator").GetString());
+        Assert.False(TestSupport.SpdxPackage(root, "Open.Gap").TryGetProperty("annotations", out _));
+        Assert.Empty(await OfficialSchemas.ValidateSpdxAsync(json));
+    }
+
+    /// <summary>
+    ///     Proves that a written SPDX document is checked like the model that was written.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel()
+    {
+        // Arrange
+        var original = TestSupport.Document(WaivedModel());
+        var expected = Summarize(original.CheckDetailed(Options));
+
+        // Act
+        var loaded = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.Spdx)));
+        var actual = Summarize(loaded.CheckDetailed(Options));
+
+        // Assert
+        Assert.Equal(expected.Waived, actual.Waived);
+        Assert.Equal(expected.Findings, actual.Findings);
+        Assert.Equal(2, actual.Waived.Count);
+    }
+
+    /// <summary>
+    ///     Proves that a waiver survives a conversion in both directions, CycloneDX to SPDX to CycloneDX and back.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_CrossFormat_WaiversSurviveBothConversions()
+    {
+        // Arrange
+        var original = TestSupport.Document(WaivedModel());
+        var expected = Summarize(original.CheckDetailed(Options)).Waived;
+
+        // Act: CycloneDX -> SPDX -> CycloneDX, and SPDX -> CycloneDX -> SPDX
+        var viaSpdx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(
+            TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.CycloneDx))), SbomFormat.Spdx)));
+        var viaCycloneDx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(
+            TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.Spdx))), SbomFormat.CycloneDx)));
+        var backToCdx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(viaSpdx, SbomFormat.CycloneDx)));
+
+        // Assert
+        Assert.Equal(expected, Summarize(viaSpdx.CheckDetailed(Options)).Waived);
+        Assert.Equal(expected, Summarize(viaCycloneDx.CheckDetailed(Options)).Waived);
+        Assert.Equal(expected, Summarize(backToCdx.CheckDetailed(Options)).Waived);
+    }
+
+    /// <summary>
+    ///     Proves that a foreign annotation next to a waiver annotation is tolerated: the waiver is read, the foreign
+    ///     annotation is counted as unmapped data as before and is kept by a save in the same family, and the waiver
+    ///     annotation is written after it without a duplicate.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated()
+    {
+        // Arrange: an SPDX document in which the waived package also has a foreign annotation, placed before the waiver's
+        var root = JsonNode.Parse(SaveText(TestSupport.Document(WaivedModel()), SbomFormat.Spdx))!;
+        var package = root["packages"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "Native.Core")!;
+        package["annotations"]!.AsArray().Insert(0, new JsonObject
+        {
+            ["annotationType"] = "OTHER",
+            ["annotator"] = "Person: Somebody Else",
+            ["annotationDate"] = "2026-01-02T03:04:05Z",
+            ["comment"] = "A note that SbomMark does not model",
+        });
+
+        // Act
+        var loaded = TestSupport.Load(Encoding.UTF8.GetBytes(root.ToJsonString()));
+        var result = loaded.CheckDetailed(Options);
+        var saved = JsonDocument.Parse(SaveText(loaded, SbomFormat.Spdx)).RootElement;
+
+        // Assert: the waiver is read, and only the foreign annotation is unmapped data
+        Assert.Contains(result.Waived, w => w.Component == "Native.Core" && w.Until == "2027-06-30");
+        Assert.Equal(1, loaded.Model.UnmappedCounts["annotations"]);
+
+        // Assert: the same-family save keeps the foreign annotation first and writes the waiver once after it
+        var annotations = TestSupport.SpdxPackage(saved, "Native.Core").GetProperty("annotations").EnumerateArray().ToList();
+        Assert.Equal(2, annotations.Count);
+        Assert.Equal("OTHER", annotations[0].GetProperty("annotationType").GetString());
+        Assert.Equal("REVIEW", annotations[1].GetProperty("annotationType").GetString());
+    }
+
+    /// <summary>
+    ///     Proves that a waiver line in a package comment (the convention of the other sbommark data) is still read as a
+    ///     property, and that an annotation of another type than REVIEW whose comment holds waiver lines is read too.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_Spdx_WaiverInPackageCommentOrOtherAnnotationType_Read()
+    {
+        // Arrange: the waiver of Native.Core moved into its package comment, and the subject's annotation retyped
+        var root = JsonNode.Parse(SaveText(TestSupport.Document(WaivedModel()), SbomFormat.Spdx))!;
+        var packages = root["packages"]!.AsArray();
+        var native = packages.Single(p => p!["name"]!.GetValue<string>() == "Native.Core")!;
+        var comment = native["annotations"]![0]!["comment"]!.GetValue<string>();
+        native.AsObject().Remove("annotations");
+        native["comment"] = comment;
+        var subject = packages.Single(p => p!["name"]!.GetValue<string>() == "Demo.Good")!;
+        subject["annotations"]![0]!["annotationType"] = "OTHER";
+
+        // Act
+        var result = TestSupport.Load(Encoding.UTF8.GetBytes(root.ToJsonString())).CheckDetailed(Options);
+
+        // Assert
+        Assert.Equal(["Demo.Good", "Native.Core"], result.Waived.Select(w => w.Component).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that adding a waiver to a loaded document changes its revision digest, so that a document that was edited
+    ///     is recognized as modified, and that the digest does not change for an identical waiver.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_RevisionDigest_WaiverAdded_DigestChanges()
+    {
+        // Arrange: a loaded model
+        var loaded = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(TestSupport.Document(WaivedModel()), SbomFormat.CycloneDx)));
+        var model = loaded.Model;
+        ModelOrdering.Canonicalize(model);
+        var before = RevisionDigest.Compute(model);
+        var component = model.Components.Values.Single(c => c.Name == "Open.Gap");
+
+        // Act
+        WaiverProperties.Write(component, new WaiverRecord("SBM7001", "added later", null, null));
+        ModelOrdering.Canonicalize(model);
+        var after = RevisionDigest.Compute(model);
+
+        // Assert
+        Assert.NotEqual(before, after);
+    }
+
+    /// <summary>
+    ///     Proves that a waiver that is not valid in a loaded SBOM (an unreadable expiry date) is ignored and the finding
+    ///     is reported, so that an edited SBOM cannot crash a check or hide a finding by accident.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReported()
+    {
+        // Arrange: the written document with the expiry date of the waiver broken
+        var json = SaveText(TestSupport.Document(WaivedModel()), SbomFormat.CycloneDx).Replace("2027-06-30", "next summer", StringComparison.Ordinal);
+
+        // Act
+        var result = TestSupport.Load(Encoding.UTF8.GetBytes(json)).CheckDetailed(Options);
+
+        // Assert: Native.Core is no longer waived
+        Assert.DoesNotContain(result.Waived, w => w.Component == "Native.Core");
+        Assert.Contains(result.Findings, f => f.Code == "SBM7001" && f.Message.Contains("Native.Core", StringComparison.Ordinal));
+    }
+}

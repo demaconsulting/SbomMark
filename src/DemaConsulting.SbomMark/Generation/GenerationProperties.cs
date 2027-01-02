@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.Text;
-
 namespace DemaConsulting.SbomMark.Generation;
 
 /// <summary>
@@ -107,30 +105,7 @@ internal static class GenerationProperties
     ///     Every place that fills <see cref="LicenseReason"/> uses this, so that the SPDX license comment and package
     ///     comment, which are line-based, hold the same reason that the CycloneDX property does.
     /// </remarks>
-    public static string NormalizeLicenseReason(string reason)
-    {
-        var text = new StringBuilder(reason.Length);
-        var pendingSpace = false;
-        foreach (var c in reason)
-        {
-            if (char.IsWhiteSpace(c) || char.IsControl(c))
-            {
-                pendingSpace = text.Length > 0;
-            }
-            else
-            {
-                if (pendingSpace)
-                {
-                    text.Append(' ');
-                    pendingSpace = false;
-                }
-
-                text.Append(c);
-            }
-        }
-
-        return text.ToString();
-    }
+    public static string NormalizeLicenseReason(string reason) => Model.WaiverProperties.OneLine(reason);
 
     /// <summary>
     ///     Gets the value of a loaded component property as the model holds it: the reason of a license conclusion on

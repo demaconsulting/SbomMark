@@ -48,10 +48,10 @@ namespace DemaConsulting.SbomMark;
 ///         string; <c>${name}</c> in any scalar value outside <c>variables</c> is replaced by the value, the values
 ///         that the caller passes to <see cref="Load(string, IReadOnlyDictionary{string, string})"/> win over the
 ///         defaults in the file, an undefined name is SBM4004, and <c>$${</c> writes a literal <c>${</c>.
-///         <c>components</c>, <c>overrides</c> and <c>relationships</c> are optional lists. Every value is a string
+///         <c>components</c>, <c>overrides</c>, <c>relationships</c> and <c>waivers</c> are optional lists. Every value is a string
 ///         (write numbers such as versions as plain or quoted text), except <c>dependencies-complete</c>, which is
 ///         the unquoted word <c>true</c> or <c>false</c>. The operations run in a fixed order (components,
-///         <c>files</c> globs, overrides, relationships), and a failed check changes nothing.
+///         <c>files</c> globs, overrides, relationships, waivers), and a failed check changes nothing.
 ///     </para>
 ///     <para>
 ///         <c>components</c> ADD components that the build cannot see (a bundled tool, an SDK, vendored code). The
@@ -166,6 +166,29 @@ namespace DemaConsulting.SbomMark;
 ///         Edges that already exist are not repeated.
 ///     </para>
 ///     <para>
+///         <c>waivers</c> ACCEPT conformance findings that cannot be avoided, one rule for one component, and record the
+///         acceptance in the SBOM (decision D82, issue 101). The keys of an entry:
+///     </para>
+///     <list type="bullet">
+///         <item><description><c>rule</c> (required): the code of a component-level rule of a conformance profile, for
+///         example <c>SBM7001</c>. A rule about the document as a whole, a license policy finding or an unknown code is
+///         SBM4009. There are no wildcards.</description></item>
+///         <item><description><c>component</c> (required): <c>subject</c>, the <c>id</c> of a component of this file,
+///         or <c>purl:</c> followed by the purl of a component that the document has, as in a relationship. A reference
+///         that matches nothing is SBM4005.</description></item>
+///         <item><description><c>reason</c> (required): why the finding is accepted. A missing or blank reason is
+///         SBM4009.</description></item>
+///         <item><description><c>reviewed-by</c>: the person or team that reviewed the waiver.
+///         <c>until</c>: the last day on which the waiver holds, as <c>yyyy-MM-dd</c> (UTC, inclusive); it is compared
+///         with the creation date of the SBOM, never with the wall clock. A waiver that matches no finding is the
+///         warning SBM7312, and one that has expired the warning SBM7313; the finding is reported again.
+///         </description></item>
+///     </list>
+///     <para>
+///         A waived finding is listed in <see cref="SbomProfileResult.Waived"/> and does not count toward a gate. Two
+///         waivers of one rule for one component are SBM4006; an unknown key in an entry is SBM4003.
+///     </para>
+///     <para>
 ///         Which license a consumer sees: <see cref="ComponentInfo.License"/> reports the concluded license when
 ///         there is one and the declared license otherwise. An override that sets only <c>license</c> therefore
 ///         changes <see cref="ComponentInfo.License"/> only for a component that has no concluded license; set
@@ -219,6 +242,12 @@ namespace DemaConsulting.SbomMark;
 ///   - { from: subject, type: depends-on, to: pandoc, scope: build }
 ///   - { from: subject, type: depends-on, to: acme-sdk }
 ///   - { from: acme-sdk, type: depends-on, to: "purl:pkg:github/jgm/pandoc@${pandoc-version}", comment: Runs it }
+/// waivers:
+///   - rule: SBM7001
+///     component: acme-sdk
+///     reason: The supplier of the SDK cannot be identified.
+///     reviewed-by: build-team
+///     until: 2027-06-30
 /// </code>
 ///     Load a decoration with a variable value and apply it to a loaded document.
 ///     <code language="csharp">

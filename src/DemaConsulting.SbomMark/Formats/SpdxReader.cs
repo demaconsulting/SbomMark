@@ -501,6 +501,10 @@ internal static class SpdxReader
             };
             _model.Components[key] = component;
 
+            // The waiver annotations are the properties of the component, and the other annotations stay in the package
+            // for the unmapped count and the extension bag (issue 101)
+            WaiverAnnotations.Extract(source, component);
+
             if (ParseActor(source.Originator) is { } originator)
             {
                 component.Originators.Add(originator);

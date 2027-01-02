@@ -394,12 +394,15 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM4004</c> (error, thrown): a <c>${name}</c> variable is not defined.
     ///         </description></item>
     ///         <item><description><c>SBM4005</c> (error, thrown): a relationship reference matches nothing, or
-    ///         <c>subject</c> is used in a document without a subject.</description></item>
+    ///         <c>subject</c> is used in a document without a subject; the component of a waiver matches nothing.
+    ///         </description></item>
     ///         <item><description><c>SBM4006</c> (error, thrown): a duplicate component id, or a component that collides
-    ///         with an element of the document.</description></item>
+    ///         with an element of the document; a rule that is waived twice for one component.</description></item>
     ///         <item><description><c>SBM4007</c> (info): an override matched no component; a decoration file that several projects share matches in some only.</description></item>
     ///         <item><description><c>SBM4008</c> (warning): a <c>files</c> pattern matched no file.</description></item>
-    ///         <item><description><c>SBM4009</c> (error, thrown): an invalid value (the message names the key).
+    ///         <item><description><c>SBM4009</c> (error, thrown): an invalid value (the message names the key); a waiver
+    ///         with an unknown rule, a rule about the document as a whole or a license policy finding, a missing reason,
+    ///         a blank reviewer, an expiry that is not a date, or a name that several components share.
     ///         </description></item>
     ///         <item><description><c>SBM4010</c> (error, thrown): a variable file (<see cref="SbomDecoration.LoadVariables"/>)
     ///         is missing, too large, not valid JSON or not of one of its two shapes, or has an invalid name or a value that
@@ -578,6 +581,14 @@ public sealed class SbomDiagnostic
     ///         <c>generate</c> command and the MSBuild property <c>SbomMarkConformanceFailOn</c> ask for it with
     ///         <c>--conformance-fail-on</c>: a finding at or above the severity fails the run after the report file is
     ///         written. The message gives the number of findings. The library does not return it.</description></item>
+    ///         <item><description><c>SBM7312</c> (warning, returned): a conformance waiver matches no finding and is
+    ///         stale, for a rule of an evaluated profile. The waiver is recorded on a component that passes the rule, or
+    ///         that is not evaluated because it does not ship (the message says so). Remove the waiver; it is the
+    ///         pressure that keeps waivers from piling up.</description></item>
+    ///         <item><description><c>SBM7313</c> (warning, returned): a conformance waiver has expired: the UTC date of the
+    ///         creation time of the SBOM is after the <c>until</c> date (or the SBOM has no timestamp to compare). The
+    ///         finding it excused is reported again, so the same gap counts twice until the waiver is renewed or removed.
+    ///         </description></item>
     ///     </list>
     ///     <para>
     ///         8xxx, schema validation by the <c>validate</c> command of the tool (the command embeds the official JSON

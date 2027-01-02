@@ -297,3 +297,31 @@ DemaConsulting.SbomMark.SbomCheckOptions.UpstreamConformance.get -> DemaConsulti
 DemaConsulting.SbomMark.SbomCheckOptions.UpstreamConformance.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.UpstreamConformance.get -> DemaConsulting.SbomMark.SbomUpstreamConformance
 DemaConsulting.SbomMark.SbomGenerationOptions.UpstreamConformance.init -> void
+DemaConsulting.SbomMark.SbomCheckResult
+DemaConsulting.SbomMark.SbomCheckResult.Findings.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomCheckResult.Waived.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomWaivedFinding!>!
+DemaConsulting.SbomMark.SbomDocument.CheckDetailed(DemaConsulting.SbomMark.SbomCheckOptions! options) -> DemaConsulting.SbomMark.SbomCheckResult!
+DemaConsulting.SbomMark.SbomGenerationOptions.Waivers.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomWaiver!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.Waivers.init -> void
+DemaConsulting.SbomMark.SbomProfileResult.Waived.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomWaivedFinding!>!
+DemaConsulting.SbomMark.SbomWaivedFinding
+DemaConsulting.SbomMark.SbomWaivedFinding.Clause.get -> string?
+DemaConsulting.SbomMark.SbomWaivedFinding.Code.get -> string!
+DemaConsulting.SbomMark.SbomWaivedFinding.Component.get -> string!
+DemaConsulting.SbomMark.SbomWaivedFinding.Message.get -> string!
+DemaConsulting.SbomMark.SbomWaivedFinding.Reason.get -> string!
+DemaConsulting.SbomMark.SbomWaivedFinding.ReviewedBy.get -> string?
+DemaConsulting.SbomMark.SbomWaivedFinding.Severity.get -> DemaConsulting.SbomMark.SbomSeverity
+DemaConsulting.SbomMark.SbomWaivedFinding.Until.get -> string?
+DemaConsulting.SbomMark.SbomWaiver
+DemaConsulting.SbomMark.SbomWaiver.Component.get -> string!
+DemaConsulting.SbomMark.SbomWaiver.Component.init -> void
+DemaConsulting.SbomMark.SbomWaiver.Reason.get -> string!
+DemaConsulting.SbomMark.SbomWaiver.Reason.init -> void
+DemaConsulting.SbomMark.SbomWaiver.ReviewedBy.get -> string?
+DemaConsulting.SbomMark.SbomWaiver.ReviewedBy.init -> void
+DemaConsulting.SbomMark.SbomWaiver.Rule.get -> string!
+DemaConsulting.SbomMark.SbomWaiver.Rule.init -> void
+DemaConsulting.SbomMark.SbomWaiver.SbomWaiver() -> void
+DemaConsulting.SbomMark.SbomWaiver.Until.get -> string?
+DemaConsulting.SbomMark.SbomWaiver.Until.init -> void

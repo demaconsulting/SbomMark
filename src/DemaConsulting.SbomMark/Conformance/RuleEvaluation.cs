@@ -26,7 +26,10 @@ namespace DemaConsulting.SbomMark.Conformance;
 /// </summary>
 /// <param name="Profiles">The findings of each profile, in the order of the normalized profile names.</param>
 /// <param name="Notes">The information that belongs to no profile (SBM7307, SBM7310), ordered by code.</param>
-/// <param name="All">Every diagnostic, ordered by code; the same objects as in the other lists.</param>
+/// <param name="All">
+///     Every diagnostic, ordered by code; the same objects as in the other lists. The findings that waivers accept are
+///     not diagnostics and are not in it; the warnings about stale (SBM7312) and expired (SBM7313) waivers are.
+/// </param>
 internal sealed record RuleEvaluation(
     IReadOnlyList<RuleEvaluation.ProfileFindings> Profiles,
     IReadOnlyList<SbomDiagnostic> Notes,
@@ -37,5 +40,17 @@ internal sealed record RuleEvaluation(
     /// </summary>
     /// <param name="Profile">The normalized profile name.</param>
     /// <param name="Findings">The findings, ordered by code; empty when the profile passes.</param>
-    internal sealed record ProfileFindings(string Profile, IReadOnlyList<SbomDiagnostic> Findings);
+    /// <param name="Waived">The findings that recorded waivers accept, ordered by code and then by component name.</param>
+    internal sealed record ProfileFindings(
+        string Profile,
+        IReadOnlyList<SbomDiagnostic> Findings,
+        IReadOnlyList<SbomWaivedFinding> Waived);
+
+    /// <summary>
+    ///     Gets the waived findings of every profile, ordered by code and then by component name.
+    /// </summary>
+    public IReadOnlyList<SbomWaivedFinding> AllWaived() =>
+        [.. Profiles.SelectMany(p => p.Waived)
+            .OrderBy(w => w.Code, StringComparer.Ordinal)
+            .ThenBy(w => w.Component, StringComparer.Ordinal)];
 }

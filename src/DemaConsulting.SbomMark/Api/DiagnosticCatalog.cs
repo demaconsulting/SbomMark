@@ -218,9 +218,10 @@ internal static class DiagnosticCatalog
             ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),
             ["SBM4011"] = (SbomSeverity.Error, "A file that a decoration reads the hashes from is missing or cannot be read"),
             ["SBM4012"] = (SbomSeverity.Error, "A file that a decoration takes the license text or the copyright from is not in the package or cannot be used"),
-            // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy and conformance scope (73xx).
+            // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy, conformance scope and waivers (73xx).
             // Every rule finding is a warning; the license policy findings that a policy forbids are errors. The findings that
             // only an upstream SBOM causes (SBM7308 to SBM7310) replace the rule code and follow the upstream conformance setting.
+            // SBM7312 and SBM7313 report a conformance waiver that is stale or has expired.
             ["SBM7001"] = (SbomSeverity.Warning, "Components have no supplier"),
             ["SBM7002"] = (SbomSeverity.Warning, "Components have no name"),
             ["SBM7003"] = (SbomSeverity.Warning, "Components have no version"),
@@ -267,6 +268,8 @@ internal static class DiagnosticCatalog
                 "Upstream data-quality findings were not reported because the upstream conformance setting is ignore"),
             ["SBM7311"] = (SbomSeverity.Error,
                 "The conformance gate failed: findings at or above the severity of the conformance fail-on setting"),
+            ["SBM7312"] = (SbomSeverity.Warning, "A conformance waiver matches no finding and is stale"),
+            ["SBM7313"] = (SbomSeverity.Warning, "A conformance waiver has expired and its finding is reported again"),
 
             // MSBuild and packaging (5xxx)
             ["SBM5001"] = (SbomSeverity.Error, "The pack produced no .nupkg package"),

@@ -426,7 +426,7 @@ internal static class SpdxWriter
             comment.Add(PropertyNames.SourceRepository + "=" + component.SourceRepository);
         }
 
-        foreach (var property in component.Properties)
+        foreach (var property in component.Properties.Where(p => !Model.WaiverProperties.IsWaiverProperty(p.Key)))
         {
             comment.Add(property.Key + "=" + property.Value);
         }
@@ -442,6 +442,9 @@ internal static class SpdxWriter
         {
             ApplyPackageBag(package, component, component.Extensions, comment);
         }
+
+        // The waivers are annotations of the package; the restored annotations come first (issue 101)
+        WaiverAnnotations.Append(package, component, model.Timestamp);
 
         package.Comment = comment.Count > 0 ? string.Join("\n", comment) : null;
         return package;

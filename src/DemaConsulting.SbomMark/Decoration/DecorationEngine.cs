@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using DemaConsulting.SbomMark.Conformance;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Decoration;
@@ -29,13 +30,15 @@ namespace DemaConsulting.SbomMark.Decoration;
 /// <remarks>
 ///     <para>
 ///         The operations run in a fixed order: add the components, apply the <c>files</c> globs, apply the overrides,
-///         add the relationships. The checks that can fail (a component that collides with an existing one, a
-///         reference that resolves to nothing, an override license without text) run first and leave the model
+///         add the relationships, record the waivers. The checks that can fail (a component that collides with an existing one, a
+///         reference that resolves to nothing, an override license without text, a waiver that differs from the one the
+///         component already records) run first and leave the model
 ///         untouched when they fail, so a rejected decoration changes nothing.
 ///     </para>
 ///     <para>
 ///         The operation is idempotent: a component that a decoration added is recognized by the property
-///         <see cref="IdProperty"/> and replaced in place, and relationships are added only when absent. The
+///         <see cref="IdProperty"/> and replaced in place, relationships are added only when absent, and a waiver that
+///         the component already records in the same form is recorded again without change. The
 ///         provenance of a concluded license that a decoration sets is <see cref="LicenseProvenance.Decoration"/>
 ///         (decision D23). Stateless and thread-safe; the model is not.
 ///     </para>
@@ -84,6 +87,7 @@ internal static class DecorationEngine
         var errors = new List<SbomDiagnostic>();
         CheckCollisions(model, data, keys, sourceName, errors);
         CheckReferences(model, data, keys, sourceName, errors);
+        CheckWaivers(model, data, keys, sourceName, errors);
         CheckOverrideLicenses(model, data, sourceName, errors);
         var fileHashes = ComputeFileHashes(data, sourceName, errors);
         var fileTexts = ReadTextFiles(model, data, files, runTexts ?? new Dictionary<string, string>(StringComparer.Ordinal), sourceName, errors);
@@ -112,6 +116,15 @@ internal static class DecorationEngine
         foreach (var relationship in data.Relationships)
         {
             AddRelationship(model, data, relationship, keys);
+        }
+
+        // The waivers go last, so that one can name a component that this decoration added (issue 101)
+        foreach (var waiver in data.Waivers)
+        {
+            WaiverEngine.Attach(
+                model,
+                Resolve(model, data, keys, waiver.Component)!,
+                new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until));
         }
 
         return diagnostics.ToList();
@@ -269,6 +282,7 @@ internal static class DecorationEngine
         List<SbomDiagnostic> errors)
     {
         foreach (var reference in data.Relationships.SelectMany(r => new[] { r.From, r.To })
+                     .Concat(data.Waivers.Select(w => w.Component))
                      .Where(reference => Resolve(model, data, keys, reference) == null))
         {
             errors.Add(DiagnosticCatalog.Create(
@@ -277,6 +291,43 @@ internal static class DecorationEngine
                     ? "'subject' is used but the document has no subject"
                     : $"'{reference}' matches no component of the document",
                 sourceName));
+        }
+    }
+
+    /// <summary>
+    ///     Reports the waivers that would record a rule twice for one component: two references of the file that resolve
+    ///     to the same component, or a component of the document that already records the waiver (another decoration of
+    ///     the run, or an SBOM that was loaded).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    private static void CheckWaivers(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        string sourceName,
+        List<SbomDiagnostic> errors)
+    {
+        var seen = new HashSet<(string Key, string Rule)>();
+        foreach (var waiver in data.Waivers)
+        {
+            // An unresolved reference is SBM4005 already (CheckReferences)
+            if (Resolve(model, data, keys, waiver.Component) is not { } key)
+            {
+                continue;
+            }
+
+            var record = new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until);
+            if (WaiverEngine.Conflicts(model, key, record) || !seen.Add((key, waiver.Rule)))
+            {
+                errors.Add(DiagnosticCatalog.Create(
+                    "SBM4006",
+                    $"{waiver.Rule} is already waived for '{waiver.Component}'",
+                    sourceName));
+            }
         }
     }
 
@@ -327,17 +378,7 @@ internal static class DecorationEngine
     /// <param name="left">The first purl, or null.</param>
     /// <param name="right">The second purl, or null.</param>
     /// <returns>True when both parse and their identity keys are equal.</returns>
-    private static bool SamePurl(string? left, string? right) =>
-        PackageUrl.TryParse(left, out var a) && PackageUrl.TryParse(right, out var b) &&
-        string.Equals(IdentityOf(a!), IdentityOf(b!), StringComparison.Ordinal);
-
-    /// <summary>
-    ///     Gets the identity of a purl without its qualifiers and subpath, so that a purl written without the
-    ///     <c>repository_url</c> qualifier that generation adds still names the package.
-    /// </summary>
-    /// <param name="purl">The purl.</param>
-    /// <returns>The identity text.</returns>
-    private static string IdentityOf(PackageUrl purl) => purl.Key.Split('?')[0].Split('#')[0];
+    private static bool SamePurl(string? left, string? right) => PackageUrl.SameIdentity(left, right);
 
     /// <summary>
     ///     Resolves a reference to an element key.

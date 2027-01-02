@@ -110,6 +110,17 @@ internal sealed class PackageUrl
         : ToString();
 
     /// <summary>
+    ///     Checks whether two purl texts name the same package, ignoring the qualifiers and the subpath, so that a purl
+    ///     written without the <c>repository_url</c> qualifier that generation adds still names the package.
+    /// </summary>
+    /// <param name="left">The first purl text, or null.</param>
+    /// <param name="right">The second purl text, or null.</param>
+    /// <returns>True when both parse and their identity keys are equal.</returns>
+    public static bool SameIdentity(string? left, string? right) =>
+        TryParse(left, out var a) && TryParse(right, out var b) &&
+        string.Equals(a!.Key.Split('?')[0].Split('#')[0], b!.Key.Split('?')[0].Split('#')[0], StringComparison.Ordinal);
+
+    /// <summary>
     ///     Normalizes a NuGet version the way NuGet does for identity comparison, in lowercase.
     /// </summary>
     /// <param name="version">The version text, or null.</param>

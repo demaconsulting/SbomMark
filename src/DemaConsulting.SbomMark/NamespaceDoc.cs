@@ -38,7 +38,8 @@ namespace DemaConsulting.SbomMark;
 ///     <para>
 ///         A document is viewed through <see cref="SbomDocument.Subject"/>, <see cref="SbomDocument.Components"/> and
 ///         <see cref="ComponentInfo.DependsOn"/>; checked with <see cref="SbomDocument.Check"/> and
-///         <see cref="SbomCheckOptions"/> (conformance profiles and a license policy); changed with
+///         <see cref="SbomCheckOptions"/> (conformance profiles and a license policy; <see cref="SbomDocument.CheckDetailed"/>
+///         also lists the findings that recorded <see cref="SbomWaiver"/>s accept); changed with
 ///         <see cref="SbomDocument.Apply"/> and an <see cref="SbomDecoration"/>; written with
 ///         <see cref="SbomDocument.Save(string, SbomFormat)"/> in an <see cref="SbomFormat"/>; and reported on with
 ///         <see cref="SbomDocument.WriteDependencyReport"/> (<see cref="SbomReportOptions"/>) and

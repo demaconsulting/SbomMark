@@ -47,6 +47,14 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         (decision D69).
 ///     </para>
 ///     <para>
+///         A component-level finding for a component that records a valid waiver of the rule (issue 101) is not reported:
+///         the component leaves the finding, so the count of affected components is the active ones, and the waived
+///         finding is listed in <see cref="RuleEvaluation.ProfileFindings.Waived"/>. A waiver that has expired leaves the
+///         finding in place and adds SBM7313; a waiver of an evaluated rule that met no finding is SBM7312. Both are
+///         ordinary warnings. The expiry is compared with the UTC date of the creation time of the model, never with the
+///         wall clock.
+///     </para>
+///     <para>
 ///         Stateless and thread-safe.
 ///     </para>
 /// </remarks>
@@ -180,6 +188,7 @@ internal static class RuleEngine
         // them before the sort by code
         var entries = new List<(string? Profile, SbomDiagnostic Diagnostic)>();
         var upstreamFindings = new List<(string Profile, ConformanceRule Rule, IReadOnlyList<string> Failures)>();
+        var ledger = new WaiverLedger(WaiverEngine.AsOf(model));
         var componentRules = false;
         var names = NormalizeProfiles(profiles);
         foreach (var profile in names)
@@ -187,13 +196,16 @@ internal static class RuleEngine
             foreach (var rule in RulesOf(profile, model))
             {
                 componentRules |= rule.ComponentLevel;
-                var failures = rule.Evaluate(model, firstPartySkip);
+                var failures = rule.ComponentLevel
+                    ? ledger.Screen(profile, rule, rule.FailingComponents(model, firstPartySkip), entries)
+                    : rule.Evaluate(model, firstPartySkip);
                 if (failures.Count > 0)
                 {
                     entries.Add((profile, Aggregate(rule.Code, rule.Clause, rule.DocumentLevel, failures, maxExamples)));
                 }
 
-                if (rule.ComponentLevel && upstreamKeys.Count > 0 && rule.Evaluate(model, upstreamSkip) is { Count: > 0 } found)
+                if (rule.ComponentLevel && upstreamKeys.Count > 0 &&
+                    ledger.Screen(profile, rule, rule.FailingComponents(model, upstreamSkip), entries) is { Count: > 0 } found)
                 {
                     upstreamFindings.Add((profile, rule, found));
                 }
@@ -201,6 +213,7 @@ internal static class RuleEngine
         }
 
         entries.AddRange(ReportUpstream(model, upstreamFindings, upstreamKeys, upstream, maxExamples));
+        entries.AddRange(ledger.ReportStale(model, skipKeys));
 
         // Make the skip visible: one information with the count and the first names (decision D54)
         if (componentRules && skipKeys.Count > 0)
@@ -211,9 +224,108 @@ internal static class RuleEngine
         // The sort is stable, so that the order within a code is the order of the evaluation
         var ordered = entries.OrderBy(e => e.Diagnostic.Code, StringComparer.Ordinal).ToList();
         return new RuleEvaluation(
-            [.. names.Select(name => new RuleEvaluation.ProfileFindings(name, [.. ordered.Where(e => e.Profile == name).Select(e => e.Diagnostic)]))],
+            [.. names.Select(name => new RuleEvaluation.ProfileFindings(
+                name,
+                [.. ordered.Where(e => e.Profile == name).Select(e => e.Diagnostic)],
+                ledger.WaivedOf(name)))],
             [.. ordered.Where(e => e.Profile == null).Select(e => e.Diagnostic)],
             [.. ordered.Select(e => e.Diagnostic)]);
+    }
+
+    /// <summary>
+    ///     Keeps track of the recorded waivers while the rules of the profiles are evaluated (issue 101): which findings
+    ///     they accept, which of them have expired, and which match nothing.
+    /// </summary>
+    /// <remarks>
+    ///     One instance serves one evaluation. The waivers are read from the components of the model, so a waiver that the
+    ///     run stated and one that a loaded SBOM carries are the same thing. Not thread-safe.
+    /// </remarks>
+    /// <param name="asOf">The UTC date of the creation time of the SBOM, or null when it has none.</param>
+    private sealed class WaiverLedger(DateOnly? asOf)
+    {
+        /// <summary>
+        ///     The waived findings with the profile of their rule.
+        /// </summary>
+        private readonly List<(string Profile, SbomWaivedFinding Finding)> _waived = [];
+
+        /// <summary>
+        ///     The component and rule of every waiver that met a finding, valid or expired.
+        /// </summary>
+        private readonly HashSet<(string Key, string Rule)> _met = [];
+
+        /// <summary>
+        ///     The profile of every component-level rule that the evaluation ran.
+        /// </summary>
+        private readonly Dictionary<string, string> _evaluated = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     Applies the recorded waivers to the components that fail a rule.
+        /// </summary>
+        /// <param name="profile">The profile of the rule.</param>
+        /// <param name="rule">The component-level rule.</param>
+        /// <param name="failing">The components that fail the rule.</param>
+        /// <param name="entries">Receives an SBM7313 warning for each waiver that has expired.</param>
+        /// <returns>The names of the components whose finding stays; a waived component is not among them.</returns>
+        public List<string> Screen(
+            string profile,
+            ConformanceRule rule,
+            IReadOnlyList<Component> failing,
+            List<(string? Profile, SbomDiagnostic Diagnostic)> entries)
+        {
+            _evaluated[rule.Code] = profile;
+            var split = WaiverEngine.Split(rule, failing, asOf);
+            foreach (var match in split.Waived)
+            {
+                _met.Add((match.Component.Key, rule.Code));
+                _waived.Add((profile, WaiverEngine.ToFinding(rule, match)));
+            }
+
+            foreach (var match in split.Expired)
+            {
+                _met.Add((match.Component.Key, rule.Code));
+                entries.Add((profile, WaiverEngine.Expired(match, rule.Clause, asOf)));
+            }
+
+            return [.. split.Active.Select(ConformanceRule.Describe)];
+        }
+
+        /// <summary>
+        ///     Creates the SBM7312 warning of every recorded waiver that matched no finding of a rule that was evaluated.
+        /// </summary>
+        /// <param name="model">The model.</param>
+        /// <param name="skipKeys">The keys of the components that the component rules did not examine.</param>
+        /// <returns>
+        ///     The warnings with the profile of the rule. A waiver of a rule that no evaluated profile ran is not
+        ///     considered, so that one decoration can serve several profiles without noise.
+        /// </returns>
+        public IEnumerable<(string? Profile, SbomDiagnostic Diagnostic)> ReportStale(SbomModel model, IReadOnlySet<string> skipKeys)
+        {
+            foreach (var component in model.Components.Values)
+            {
+                foreach (var waiver in WaiverProperties.Read(component))
+                {
+                    if (_evaluated.TryGetValue(waiver.Rule, out var profile) && !_met.Contains((component.Key, waiver.Rule)))
+                    {
+                        yield return (profile, WaiverEngine.Stale(
+                            component,
+                            waiver,
+                            WaiverEngine.RuleOf(waiver.Rule)?.Clause,
+                            skipKeys.Contains(component.Key)));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Gets the waived findings of a profile.
+        /// </summary>
+        /// <param name="profile">The profile name.</param>
+        /// <returns>The findings, ordered by code and then by component name.</returns>
+        public IReadOnlyList<SbomWaivedFinding> WaivedOf(string profile) =>
+            [.. _waived.Where(w => w.Profile == profile)
+                .Select(w => w.Finding)
+                .OrderBy(w => w.Code, StringComparer.Ordinal)
+                .ThenBy(w => w.Component, StringComparer.Ordinal)];
     }
 
     /// <summary>

@@ -52,6 +52,11 @@ internal sealed class DecorationData
     ///     Gets the relationships to add, in file order.
     /// </summary>
     public List<DecorationRelationship> Relationships { get; } = [];
+
+    /// <summary>
+    ///     Gets the conformance waivers to record, in file order (issue 101).
+    /// </summary>
+    public List<DecorationWaiver> Waivers { get; } = [];
 }
 
 /// <summary>
@@ -338,3 +343,18 @@ internal sealed record DecorationRelationship(
     DependencyScope? Scope,
     DecorationRef To,
     string? Comment);
+
+/// <summary>
+///     A conformance waiver that a decoration states (issue 101): one rule, for one component, with its reason.
+/// </summary>
+/// <param name="Rule">The code of the waived rule; a component-level rule of a conformance profile.</param>
+/// <param name="Component">The component: <c>subject</c>, a local id of the file, or a purl of the document.</param>
+/// <param name="Reason">Why the finding is accepted, on one line; never empty.</param>
+/// <param name="ReviewedBy">The reviewer, on one line, or null.</param>
+/// <param name="Until">The last day (UTC, inclusive) on which the waiver holds, or null.</param>
+internal sealed record DecorationWaiver(
+    string Rule,
+    DecorationRef Component,
+    string Reason,
+    string? ReviewedBy,
+    DateOnly? Until);
