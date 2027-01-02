@@ -123,7 +123,7 @@ internal static class DecorationEngine
         {
             WaiverEngine.Attach(
                 model,
-                Resolve(model, data, keys, waiver.Component)!,
+                ResolveWaiver(model, data, keys, waiver.Component, out _)!,
                 new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until));
         }
 
@@ -282,7 +282,6 @@ internal static class DecorationEngine
         List<SbomDiagnostic> errors)
     {
         foreach (var reference in data.Relationships.SelectMany(r => new[] { r.From, r.To })
-                     .Concat(data.Waivers.Select(w => w.Component))
                      .Where(reference => Resolve(model, data, keys, reference) == null))
         {
             errors.Add(DiagnosticCatalog.Create(
@@ -295,9 +294,9 @@ internal static class DecorationEngine
     }
 
     /// <summary>
-    ///     Reports the waivers that would record a rule twice for one component: two references of the file that resolve
-    ///     to the same component, or a component of the document that already records the waiver (another decoration of
-    ///     the run, or an SBOM that was loaded).
+    ///     Reports the waivers that name no component, several components, or would record a rule twice for one
+    ///     component: two references of the file that resolve to the same component, or a component of the document that
+    ///     already records the waiver (another decoration of the run, or an SBOM that was loaded).
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="data">The decoration.</param>
@@ -314,12 +313,17 @@ internal static class DecorationEngine
         var seen = new HashSet<(string Key, string Rule)>();
         foreach (var waiver in data.Waivers)
         {
-            // An unresolved reference is SBM4005 already (CheckReferences)
-            if (Resolve(model, data, keys, waiver.Component) is not { } key)
+            var key = ResolveWaiver(model, data, keys, waiver.Component, out var candidates);
+            if (key == null)
             {
+                errors.Add(candidates.Count > 0
+                    ? DiagnosticCatalog.Create(
+                        DiagnosticCatalog.InvalidDecorationValue,
+                        WaiverEngine.AmbiguousPurl(waiver.Component.ToString(), candidates),
+                        sourceName)
+                    : DiagnosticCatalog.Create("SBM4005", NoComponentText(model, waiver.Component), sourceName));
                 continue;
             }
-
             var record = new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until);
             if (WaiverEngine.Conflicts(model, key, record) || !seen.Add((key, waiver.Rule)))
             {
@@ -379,6 +383,52 @@ internal static class DecorationEngine
     /// <param name="right">The second purl, or null.</param>
     /// <returns>True when both parse and their identity keys are equal.</returns>
     private static bool SamePurl(string? left, string? right) => PackageUrl.SameIdentity(left, right);
+
+    /// <summary>
+    ///     Creates the text of the SBM4005 error for a reference that matches no component.
+    /// </summary>
+    /// <param name="model">The model, which tells whether a document without a subject is the reason.</param>
+    /// <param name="reference">The reference.</param>
+    /// <returns>The text.</returns>
+    private static string NoComponentText(SbomModel model, DecorationRef reference) =>
+        reference.Subject && model.Subject == null
+            ? "'subject' is used but the document has no subject"
+            : $"'{reference}' matches no component of the document";
+
+    /// <summary>
+    ///     Resolves the component reference of a waiver to an element key.
+    /// </summary>
+    /// <remarks>
+    ///     <c>subject</c> and a local id resolve as in <see cref="Resolve"/>. A <c>purl:</c> reference is compared with the
+    ///     full package URL of the components of the document and of the components that the file adds, and is refused when
+    ///     it leaves out qualifiers or a subpath that several components differ in (see
+    ///     <see cref="WaiverEngine.FindByPurl"/>): a waiver must not excuse a component that it did not name.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="reference">The reference.</param>
+    /// <param name="candidates">Receives the package URLs of the components that an ambiguous reference matches, else empty.</param>
+    /// <returns>The key, or null when the reference matches nothing or several components.</returns>
+    private static string? ResolveWaiver(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        DecorationRef reference,
+        out IReadOnlyList<string> candidates)
+    {
+        candidates = [];
+        if (reference.Purl == null)
+        {
+            return Resolve(model, data, keys, reference);
+        }
+
+        var elements = data.Components.Select(c => (keys[c.Id], c.Purl))
+            .Concat(model.Components.Values.Select(c => (c.Key, c.Purl)));
+        var (key, found) = WaiverEngine.FindByPurl(elements, reference.Purl);
+        candidates = found;
+        return key;
+    }
 
     /// <summary>
     ///     Resolves a reference to an element key.

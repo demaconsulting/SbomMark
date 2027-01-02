@@ -280,6 +280,61 @@ public class DecorationWaiverTests
     }
 
     /// <summary>
+    ///     Adds a component whose package URL carries qualifiers, keyed by the key of the canonical purl.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="purl">The package URL text.</param>
+    /// <returns>The component.</returns>
+    private static SbomMark.Model.Component AddQualified(SbomModel model, string purl)
+    {
+        var parsed = PackageUrl.Parse(purl);
+        var component = new SbomMark.Model.Component
+        {
+            Key = parsed.Key,
+            Name = parsed.Name,
+            Version = parsed.Version,
+            Purl = purl,
+            Supplier = new Party { Name = "Acme" },
+        };
+        model.Components[component.Key] = component;
+        return component;
+    }
+
+    /// <summary>
+    ///     Proves that a waiver whose package URL leaves out the qualifiers of several components is SBM4009 with the
+    ///     candidates, that a full package URL names exactly one of them, and that a model is unchanged by the refusal.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_WaiverPurlAmbiguousOrFull_RefusedOrExact()
+    {
+        // Arrange: two components that differ in a qualifier
+        var model = DecorationEngineTests.Package();
+        var linux = AddQualified(model, "pkg:nuget/Qual.Package@1.0.0?os=linux");
+        var windows = AddQualified(model, "pkg:nuget/Qual.Package@1.0.0?os=windows");
+
+        // Act / Assert: the reference without the qualifier is refused and nothing is recorded
+        var exception = Assert.Throws<SbomException>(() => DecorationEngineTests.Apply(model, """
+            waivers:
+              - { rule: SBM7001, component: "purl:pkg:nuget/Qual.Package@1.0.0", reason: which }
+            """));
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains("(pkg:nuget/Qual.Package@1.0.0?os=linux, pkg:nuget/Qual.Package@1.0.0?os=windows)", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Empty(WaiverProperties.Read(linux));
+        Assert.Empty(WaiverProperties.Read(windows));
+
+        // Act: the full package URL names one
+        DecorationEngineTests.Apply(model, """
+            waivers:
+              - { rule: SBM7001, component: "purl:pkg:nuget/Qual.Package@1.0.0?os=windows", reason: exact }
+            """);
+
+        // Assert
+        Assert.Empty(WaiverProperties.Read(linux));
+        Assert.Equal("exact", Assert.Single(WaiverProperties.Read(windows)).Reason);
+    }
+
+    /// <summary>
     ///     Proves that a waiver whose package URL matches no component is SBM4005 when the decoration is applied, and that the
     ///     model is then unchanged (the components of the decoration are not added either).
     /// </summary>

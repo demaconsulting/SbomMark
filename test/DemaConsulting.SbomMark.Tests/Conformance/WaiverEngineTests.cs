@@ -204,7 +204,8 @@ public class WaiverEngineTests
 
         // Assert: four errors, a hint for the ambiguity, and nothing recorded
         Assert.Equal(["SBM4005", "SBM4005", "SBM4009", "SBM4009"], diagnostics.Select(d => d.Code));
-        Assert.Contains("names 2 components; name one of them with purl:", diagnostics[3].Message, StringComparison.Ordinal);
+        Assert.Contains("names 2 components (pkg:nuget/Twice.Package@1.0.0, pkg:nuget/Twice.Package@2.0.0)", diagnostics[3].Message, StringComparison.Ordinal);
+        Assert.Contains("full purl: reference", diagnostics[3].Message, StringComparison.Ordinal);
         Assert.Equal(before, model.Components.Values.Sum(c => c.Properties.Count));
     }
 
@@ -232,6 +233,158 @@ public class WaiverEngineTests
             new SbomWaiver { Rule = "SBM7101", Component = component.Purl!.Replace("pkg:", "purl:pkg:"), Reason = "x" },
         ]));
         Assert.Equal("SBM4006", Assert.Single(twice.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Adds a component with a package URL, keyed like a loaded or generated one (the key of the canonical purl).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="purl">The package URL text, which may carry qualifiers and a subpath.</param>
+    /// <returns>The component.</returns>
+    private static SbomMark.Model.Component AddPurl(SbomModel model, string purl)
+    {
+        var parsed = PackageUrl.Parse(purl);
+        var component = new SbomMark.Model.Component
+        {
+            Key = parsed.Key,
+            Name = parsed.Name,
+            Version = parsed.Version,
+            Purl = purl,
+            Supplier = new Party { Name = "Acme" },
+        };
+        model.Components[component.Key] = component;
+        return component;
+    }
+
+    /// <summary>
+    ///     Applies one waiver for a component text and returns the diagnostics of its failure.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The component text.</param>
+    /// <returns>The single diagnostic.</returns>
+    private static SbomDiagnostic Refuse(SbomModel model, string component) =>
+        Assert.Single(Assert.Throws<SbomException>(() => WaiverEngine.ApplyOptions(
+            model,
+            [new SbomWaiver { Rule = "SBM7001", Component = component, Reason = "r" }])).Diagnostics);
+
+    /// <summary>
+    ///     Proves that a full purl reference names exactly the component with that qualifiers and subpath, even when other
+    ///     components share the name and the version.
+    /// </summary>
+    [Fact]
+    public void WaiverEngine_ApplyOptions_FullPurlWithQualifiers_NamesTheExactComponent()
+    {
+        // Arrange: three components that differ only in a qualifier or the subpath
+        var model = ConformanceFixtures.ConformantModel();
+        var linux = AddPurl(model, "pkg:nuget/Qual.Pkg@1.0.0?os=linux");
+        var windows = AddPurl(model, "pkg:nuget/Qual.Pkg@1.0.0?os=windows");
+        var sub = AddPurl(model, "pkg:generic/tool@2.0#bin/x64");
+        AddPurl(model, "pkg:generic/tool@2.0#bin/arm64");
+
+        // Act
+        WaiverEngine.ApplyOptions(model, [
+            new SbomWaiver { Rule = "SBM7001", Component = "purl:pkg:nuget/Qual.Pkg@1.0.0?os=windows", Reason = "win" },
+            new SbomWaiver { Rule = "SBM7001", Component = "purl:pkg:generic/tool@2.0#bin/x64", Reason = "sub" },
+        ]);
+
+        // Assert: only the named components record a waiver
+        Assert.Empty(WaiverProperties.Read(linux));
+        Assert.Equal("win", Assert.Single(WaiverProperties.Read(windows)).Reason);
+        Assert.Equal("sub", Assert.Single(WaiverProperties.Read(sub)).Reason);
+        Assert.Equal(2, model.Components.Values.Count(c => WaiverProperties.Read(c).Count > 0));
+    }
+
+    /// <summary>
+    ///     Proves that a purl that leaves out the qualifiers of several components is refused as ambiguous, with the
+    ///     candidates and the remedy, and that the model stays unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("purl:pkg:nuget/Qual.Pkg@1.0.0")]
+    [InlineData("purl:pkg:nuget/qual.pkg@1.0.0")]
+    public void WaiverEngine_ApplyOptions_PurlWithoutQualifiersOfSeveral_Sbm4009WithCandidates(string reference)
+    {
+        // Arrange: two components with the same base identity
+        var model = ConformanceFixtures.ConformantModel();
+        AddPurl(model, "pkg:nuget/Qual.Pkg@1.0.0?os=linux");
+        AddPurl(model, "pkg:nuget/Qual.Pkg@1.0.0?os=windows");
+
+        // Act
+        var diagnostic = Refuse(model, reference);
+
+        // Assert
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains("matches 2 components (pkg:nuget/Qual.Pkg@1.0.0?os=linux, pkg:nuget/Qual.Pkg@1.0.0?os=windows)", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("full package URL with its qualifiers and subpath, or the decoration id", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(model.Components.Values, c => WaiverProperties.Read(c).Count > 0);
+    }
+
+    /// <summary>
+    ///     Proves that the qualifiers and the subpath may be left out when exactly one component has the base identity,
+    ///     that the exact component wins when it is one of several, and that a qualifier that no component has matches
+    ///     nothing instead of falling back to the base identity.
+    /// </summary>
+    [Fact]
+    public void WaiverEngine_ApplyOptions_PurlOmittingQualifiers_AcceptedOnlyWhenUnique()
+    {
+        // Arrange: one component with a qualifier, and a pair of which one has none
+        var model = ConformanceFixtures.ConformantModel();
+        var single = AddPurl(model, "pkg:nuget/Single.Pkg@1.0.0?repository_url=https%3A%2F%2Ffeed.example%2Fv3");
+        var plain = AddPurl(model, "pkg:nuget/Pair.Pkg@1.0.0");
+        AddPurl(model, "pkg:nuget/Pair.Pkg@1.0.0?os=linux");
+
+        // Act
+        WaiverEngine.ApplyOptions(model, [
+            new SbomWaiver { Rule = "SBM7001", Component = "purl:pkg:nuget/Single.Pkg@1.0.0", Reason = "unique" },
+            new SbomWaiver { Rule = "SBM7001", Component = "purl:pkg:nuget/Pair.Pkg@1.0.0", Reason = "exact" },
+        ]);
+
+        // Assert
+        Assert.Equal("unique", Assert.Single(WaiverProperties.Read(single)).Reason);
+        Assert.Equal("exact", Assert.Single(WaiverProperties.Read(plain)).Reason);
+        Assert.Equal("SBM4005", Refuse(model, "purl:pkg:nuget/Single.Pkg@1.0.0?os=linux").Code);
+        Assert.Equal("SBM4005", Refuse(model, "purl:pkg:nuget/Pair.Pkg@1.0.0#sub").Code);
+    }
+
+    /// <summary>
+    ///     Proves that a purl reference is normalized like a component purl (type, case rules of the type, qualifier order
+    ///     and the subpath) before it is compared.
+    /// </summary>
+    [Theory]
+    [InlineData("purl:PKG:GitHub/Some-Org/Repo@1.0?b=2&a=1#src/x", "pkg:github/some-org/repo@1.0?a=1&b=2#src/x")]
+    [InlineData("purl:pkg:nuget/NORM.pkg@1.0.0.0?os=linux", "pkg:nuget/Norm.Pkg@1.0.0?os=linux")]
+    [InlineData("purl:pkg:pypi/My_Module@2.0", "pkg:pypi/my-module@2.0")]
+    public void WaiverEngine_ApplyOptions_PurlReference_NormalizedBeforeMatching(string reference, string purl)
+    {
+        // Arrange: a component whose purl is in canonical form, beside one that differs in a qualifier
+        var model = ConformanceFixtures.ConformantModel();
+        var component = AddPurl(model, purl);
+        AddPurl(model, purl + (purl.Contains('?', StringComparison.Ordinal) ? "&z=9" : "?z=9"));
+
+        // Act
+        WaiverEngine.ApplyOptions(model, [new SbomWaiver { Rule = "SBM7001", Component = reference, Reason = "n" }]);
+
+        // Assert
+        Assert.Equal("n", Assert.Single(WaiverProperties.Read(component)).Reason);
+    }
+
+    /// <summary>
+    ///     Proves that a component name that several components share is refused with the candidates, whatever the letter
+    ///     case.
+    /// </summary>
+    [Fact]
+    public void WaiverEngine_ApplyOptions_NameOfSeveralComponents_Sbm4009WithCandidates()
+    {
+        // Arrange: two components with one name and different purls
+        var model = ConformanceFixtures.ConformantModel();
+        AddPurl(model, "pkg:nuget/Shared@1.0.0?os=linux");
+        AddPurl(model, "pkg:nuget/Shared@1.0.0?os=windows");
+
+        // Act
+        var diagnostic = Refuse(model, "SHARED");
+
+        // Assert
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains("(pkg:nuget/Shared@1.0.0?os=linux, pkg:nuget/Shared@1.0.0?os=windows)", diagnostic.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
