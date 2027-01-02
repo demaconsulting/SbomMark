@@ -119,16 +119,22 @@ sections:
 
               - id: SbomMarkCore-SpdxReader-ListedLicenseText
                 title: >-
-                  The SpdxReader class shall read an extracted-licensing entry named LicenseRef-sbommark-text- and a
-                  listed license identifier as the text of that identifier, and shall leave every other entry under its
-                  own identifier.
+                  The SpdxReader class shall read an extracted-licensing entry named LicenseRef-sbommark-text-, a
+                  listed license identifier and the first 12 hexadecimal digits of the SHA-256 of its text as the text
+                  of the packages that name it, shall read an entry named LicenseRef-sbommark-text- and a listed
+                  license identifier alone (the shape of SbomMark 0.4.0) under the identifier, attributed to no
+                  component and counted as data without a component, and shall leave every other entry under its own
+                  identifier.
                 justification: |
-                  The text that the writer carries for a listed identifier must come back on the next revision, while
-                  the entries of other tools must not change meaning (decision D77, see the Design Decisions
-                  document).
+                  The text that the writer carries for a component must come back on the next revision with that
+                  component, a text of an earlier version that does not say whose it is must not be given to any
+                  component, and the entries of other tools must not change meaning (decisions D77 and D84, see the
+                  Design Decisions document).
                 tests:
-                  - SpdxReader_Read_ListedLicenseTextCarrier_ReadUnderTheListedIdentifier
-                  - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+                  - SpdxReader_Read_OldShapeListedLicenseText_ReadUnderTheIdentifierAndAttributedToNoComponent
+                  - SpdxReader_Read_ListedLicenseTextEntry_TextOfTheNamingPackageOnly
+                  - FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats
+                  - FormatsSubsystem_RoundTrip_OldShapeListedLicenseText_AttributedToNoComponentAndReported
 
               - id: SbomMarkCore-SpdxReader-WaiverAnnotations
                 title: >-

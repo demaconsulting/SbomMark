@@ -18,6 +18,8 @@ N/A - standard test environment.
 - A value with the wrong length or with non-hexadecimal digits is rejected (`Add` throws `ArgumentException`,
   `TryAdd` returns false) and is not stored.
 - The hashes enumerate in the canonical algorithm order whatever the insertion order, with lowercase values.
+- The digest that names a license text is the first 12 lowercase hexadecimal digits of the SHA-256 of its UTF-8 bytes
+  (decision D84).
 
 #### Test Scenarios
 
@@ -32,3 +34,7 @@ stays empty. This scenario is tested by `ContentHashes_Add_WrongLength_Rejected`
 **ContentHashes_Enumerate_AnyInsertOrder_CanonicalAlgorithmOrderLowercase**: A SHA-512 value and then a SHA-1 value
 are added in uppercase digits; the enumeration yields SHA-1 before SHA-512, and the SHA-1 value is in lowercase. This
 scenario is tested by `ContentHashes_Enumerate_AnyInsertOrder_CanonicalAlgorithmOrderLowercase`.
+
+**ContentHashes_TextDigest_KnownText_First12DigitsOfSha256**: `TextDigest` of the text `abc` is `ba7816bf8f01`, the
+first 12 digits of the FIPS 180 reference SHA-256; the same text gives the same digest and a different text another.
+This scenario is tested by `ContentHashes_TextDigest_KnownText_First12DigitsOfSha256` (decision D84).

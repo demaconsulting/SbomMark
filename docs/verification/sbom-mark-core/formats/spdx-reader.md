@@ -27,8 +27,10 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   including the relationships that the model cannot hold, and a relationship keeps its source type when it differs
   from the derived type.
 - All unit tests pass with zero failures.
-- An entry `LicenseRef-sbommark-text-` and a listed identifier is read as the text of that identifier, and other entries
-  keep their identifiers (decision D77).
+- An entry `LicenseRef-sbommark-text-`, a listed identifier and the 12 digits of the hash of its text is the text of the
+  packages that name it, an entry of the old shape (the prefix and only a listed identifier) is read under the
+  identifier, attributed to no component and counted, and other entries (including one whose hash does not match) keep
+  their identifiers (decisions D77 and D84).
 - The described elements are the union of `documentDescribes`, `DESCRIBES` and `DESCRIBED_BY`.
 - Packages, files, creators, actors, purls, download locations, purposes, file types, file lists and extracted
   licenses are mapped.
@@ -191,7 +193,15 @@ and `App DYNAMIC_LINK Shared` is read; both are runtime dependencies, `Lib` has 
 `dynamic`, no relationship type is counted as unmapped, and a save writes `STATIC_LINK` and `DYNAMIC_LINK` again. This
 scenario is tested by the test of the same name.
 
-**SpdxReader_Read_ListedLicenseTextCarrier_ReadUnderTheListedIdentifier**: A document with the entries
-`LicenseRef-sbommark-text-GPL-2.0-or-later`, `LicenseRef-Foreign` and `LicenseRef-sbommark-text-` is read. The first is
-the text of `GPL-2.0-or-later` without a name; the other two keep their own identifiers and the name of the second. This
-scenario is tested by the test of the same name (decision D77).
+**SpdxReader_Read_OldShapeListedLicenseText_ReadUnderTheIdentifierAndAttributedToNoComponent**: A document of SbomMark
+0.4.0 with three MIT packages and the entries `LicenseRef-sbommark-text-MIT`, `LicenseRef-Foreign` and
+`LicenseRef-sbommark-text-` is read. The first is the text of `MIT` without a name and no component has it (neither by
+`GetLicenseText` nor by the property), it is counted as `license texts without a component`; the other two keep their
+own identifiers and the name of the second. This scenario is tested by the test of the same name (decisions D77 and
+D84).
+
+**SpdxReader_Read_ListedLicenseTextEntry_TextOfTheNamingPackageOnly**: A document in which package A names the entry
+of its text in its comment line, package B has the same license and names none, and a second entry has the right form
+with a hash that does not match its text. A has the text, B has none, nothing is counted as unattributed, the entry is
+stored under its own name without a name of the license, and the entry with the wrong hash keeps its identifier as a
+foreign entry. This scenario is tested by the test of the same name (decision D84).

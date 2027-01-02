@@ -26,8 +26,9 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 - The data that the model has no field for is kept in the extension bags of the document, the component and the file,
   and the data that exists only in CycloneDX 1.7 is counted and not kept.
 - All unit tests pass with zero failures.
-- The plain text attached to a license with a listed identifier is kept as the text of that identifier, a text of
-  another content type is not (decision D77).
+- The plain text attached to a license with a listed identifier is the text of the component that carries it (its own
+  entry, no other component with the identifier has it), a text of another content type is not (decisions D77 and
+  D84).
 - The CycloneDX 1.4 legacy tools, the deprecated manufacture and author text, the timestamp and the source identity
   are read.
 - Nested files become files contained by the subject.
@@ -254,6 +255,12 @@ its license renders as one conjunction of the 20,000 identifiers, without overfl
 by `CycloneDxReader_Read_ManyLicenses_ReadsWholeConjunction`.
 
 **CycloneDxReader_Read_ListedLicenseWithPlainText_KeptUnderTheIdentifier**: A document with four components, whose
-licenses are listed identifiers with a plain text, an HTML text, a base64 plain text and no text, is read. The license
-texts of the model hold the plain text under `MIT` and the decoded text under `BSD-3-Clause` and nothing else. This
-scenario is tested by the test of the same name (decision D77).
+licenses are listed identifiers with a plain text, an HTML text, a base64 plain text and no text, is read. Each plain
+text, and the decoded one, is the text of the component that carries it (read with `GetLicenseText`), the other two
+components have none, and the model holds the two entries named by the identifier and the hash of their texts and
+nothing else. This scenario is tested by the test of the same name (decisions D77 and D84).
+
+**CycloneDxReader_Read_SameListedLicenseOnSeveralComponents_EachKeepsItsOwnText**: Two MIT components carry different
+plain texts, a third carries none, and a fourth carries a foreign `sbommark:licenseText` property. Each of the first two
+has its own text, the others have none, the model holds two entries, and the foreign property is not read. This
+scenario is tested by the test of the same name (decision D84).

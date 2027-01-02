@@ -172,8 +172,10 @@ public partial class CycloneDxWriterTests
         var without = Array(plain.GetProperty("metadata").GetProperty("component"), "licenses").Select(l => l.GetProperty("license")).ToList();
         Assert.All(without, l => Assert.False(l.TryGetProperty("text", out _)));
 
-        // Act: the document now holds a text for the identifier
-        model.ExtractedLicenses[subjectId] = new ExtractedLicense { Id = subjectId, Text = "The text of the license." };
+        // Act: the subject now has a text for the identifier, and another component has the same license without one
+        var other = CorpusModels.AddPackage(model, "Other.Library", "1.0.0", "Other Supplier");
+        other.DeclaredLicense = LicenseValue.Parse(subjectId);
+        model.SetLicenseText(model.Subject, subjectId, "The text of the license.");
         var written = WriteCycloneDx(model).Root;
         var licenses = Array(written.GetProperty("metadata").GetProperty("component"), "licenses").Select(l => l.GetProperty("license")).ToList();
 
@@ -183,6 +185,11 @@ public partial class CycloneDxWriterTests
         Assert.Equal("The text of the license.", Text(licenses[0].GetProperty("text"), "content"));
         Assert.Equal("text/plain", Text(licenses[0].GetProperty("text"), "contentType"));
         Assert.False(licenses[1].TryGetProperty("text", out _));
+
+        // Assert: the other component with the same identifier has no text, and the link is not written as a property
+        var otherLicenses = Array(Array(written, "components").Single(c => Text(c, "name") == "Other.Library"), "licenses").Select(l => l.GetProperty("license"));
+        Assert.All(otherLicenses, l => Assert.False(l.TryGetProperty("text", out _)));
+        Assert.Empty(Properties(written.GetProperty("metadata").GetProperty("component"), "sbommark:licenseText"));
         Assert.Empty(await OfficialSchemas.ValidateCycloneDxAsync(written.GetRawText()));
     }
 

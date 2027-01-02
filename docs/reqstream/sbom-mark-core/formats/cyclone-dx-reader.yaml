@@ -161,15 +161,19 @@ sections:
 
               - id: SbomMarkCore-CycloneDxReader-ListedLicenseText
                 title: >-
-                  The CycloneDxReader class shall keep the text that is attached to a license object with a listed
-                  identifier, when its content type is plain text or absent (base64 decoded), as the text of that
-                  identifier, and shall ignore an attached text of another content type.
+                  The CycloneDxReader class shall read the text that is attached to a license object with a listed
+                  identifier, when its content type is plain text or absent (base64 decoded), as the text of the
+                  component that carries it and of no other component (the first text of a component wins), and shall
+                  ignore an attached text of another content type and a sbommark:licenseText property of the
+                  document.
                 justification: |
-                  The text that the writer attaches to a listed identifier must come back on the next revision, so that
-                  the notices of an embedded SBOM carry it (decision D77, see the Design Decisions document).
+                  The text that the writer attaches to a listed identifier must come back on the next revision with the
+                  component that has it, so that the notices of an embedded SBOM carry it and a conversion to SPDX names
+                  the right package (decisions D77 and D84, see the Design Decisions document).
                 tests:
                   - CycloneDxReader_Read_ListedLicenseWithPlainText_KeptUnderTheIdentifier
-                  - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+                  - CycloneDxReader_Read_SameListedLicenseOnSeveralComponents_EachKeepsItsOwnText
+                  - FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats
 
               - id: SbomMarkCore-CycloneDxReader-WaiverProperties
                 title: >-

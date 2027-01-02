@@ -92,10 +92,13 @@ complete catalog.
 - SBM4004: undefined variable (error).
 - SBM4005: unknown reference (error): a relationship end that names an id the file does not define, or a `purl:` or
   `subject` reference that matches nothing in the document.
-- SBM4006: duplicate, including a component id collision (error).
+- SBM4006: duplicate, including a component id collision, a component whose full package URL (with qualifiers and
+  subpath) is that of an existing component, and two different texts for one `LicenseRef-` license (error; a listed
+  license identifier may have a different text for each component, D84).
 - SBM4007: override that matches nothing (information: a file that several projects share matches in some only, D51).
 - SBM4008: glob that matches nothing (warning).
-- SBM4009: invalid value, including an invalid purl (error).
+- SBM4009: invalid value, including an invalid purl, and a `purl:` reference of a relationship end, an override
+  `match.purl` or a waiver that several components match, which names the candidates (error, D83).
 - SBM4010: a variable file is missing, too large, not valid JSON or not of one of its two shapes (error).
 - SBM4011: a file that a component reads its hashes from (`hashes.sha512-file`) is missing, is a folder or cannot be
   read when the decoration is applied (error, D76).
@@ -194,21 +197,27 @@ form `yyyy-MM-dd` (SBM4009), and the same rule for the same reference twice in a
    it is not a payload file and nothing of it is added to the document. A component that declares
    `license-text-file` or `copyright-file` gets the text of that payload file of the package (or payload folder), read
    in the same checks, verified against the SHA-256 that the document records for the file, with RTF stripped to text;
-   the license text is stored under the one `LicenseRef-` or listed license identifier of the component, and the
+   the license text is stored under the one `LicenseRef-` identifier of the component, or given to that component alone
+   when the identifier is a listed one (so the text of one MIT component is not stated for another, and two MIT
+   components may have different texts, D84), and the
    copyright is the line that `copyright-pattern` or `copyright-line` selects, or the whole file. A file that cannot be
    used is SBM4012, and the model is unchanged [D77].
 3. Apply the `files` globs. The globs are case-sensitive, and the matched payload files move from the subject to the
    component. A component with `files` also gets *contains* from the subject. A glob that matches no file gives
    SBM4008.
-4. Apply the overrides. An override that matches nothing gives SBM4007. A `purl` match also matches build-only
-   components, and an override can reclassify a component, so a decoration can promote a source generator or weaver
-   that SbomMark cannot detect to shipped [D6]. When `IncludeBuildDependencies` is off, generation keeps the left-out
+4. Apply the overrides. An override that matches nothing gives SBM4007; a `purl` match names one component by its full
+   package URL (SBM4009 when it is ambiguous, see *DecorationEngine Design*). A `purl` match also matches build-only
+   components, and an override can reclassify a component, so a decoration can promote a source generator or weaver that
+   SbomMark cannot detect to shipped [D6]. When `IncludeBuildDependencies` is off, generation keeps the left-out
    packages that the decoration names: an override with a `purl` match, an override that matches by name and sets a
-   `scope`, or a relationship end `purl:`. An override that matches by name pattern without a `scope` keeps nothing,
-   so a broad pattern cannot undo the exclusion. A purl written without qualifiers names the package whatever its
-   `repository_url` qualifier. An override `source` and an override `description` replace the source repository and
+   `scope`, or a relationship end `purl:`. An override that matches by name pattern without a `scope` keeps nothing, so
+   a broad pattern cannot undo the exclusion. The build-only decision compares a purl by its identity, so a purl written
+   without qualifiers keeps the package whatever its `repository_url` qualifier; the reference itself is then resolved
+   by its full package URL (D83). An override `source` and an override `description` replace the source repository and
    the description of the component, whether they were detected or came from an earlier decoration [D65].
-5. Add the relationships.
+5. Add the relationships. A `purl:` end names a component by its full package URL, like a waiver: the qualifiers and
+   the subpath are part of the name, a reference without them names the one component with that identity, and one that
+   several components match is SBM4009 (D83).
 6. Record the waivers (decision D82). Each `component` reference resolves to a component (`subject`, a local
    id of the file, or `purl:` and the full purl of a component of the document: a reference that leaves out qualifiers
    that several components differ in is SBM4009, see *DecorationEngine Design*) and the waiver is recorded on that

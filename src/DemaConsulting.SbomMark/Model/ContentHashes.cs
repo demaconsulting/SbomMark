@@ -146,6 +146,26 @@ internal sealed class ContentHashes : IEnumerable<KeyValuePair<HashAlgorithmId, 
     }
 
     /// <summary>
+    ///     The number of hexadecimal digits of the SHA-256 of a text that name a license text (see <see cref="TextDigest"/>).
+    /// </summary>
+    public const int TextDigestLength = 12;
+
+    /// <summary>
+    ///     Computes the short digest that names a license text: the first 12 lowercase hexadecimal digits of the SHA-256
+    ///     of the UTF-8 bytes of the text.
+    /// </summary>
+    /// <remarks>
+    ///     The one convention for the names of license texts, shared by the license file of a package
+    ///     (<c>LicenseRef-sbommark-{id}-{digest}</c>) and the text that a decoration gives to one component
+    ///     (<c>LicenseRef-sbommark-text-{id}-{digest}</c>), so that equal text always has the same name and a name can be
+    ///     checked against its text. The digest names content, it is not a security control.
+    /// </remarks>
+    /// <param name="text">The text, in the form the document holds it. Must not be null.</param>
+    /// <returns>The 12 digits.</returns>
+    public static string TextDigest(string text) =>
+        ToHex(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..TextDigestLength];
+
+    /// <summary>
     ///     Converts bytes to lowercase hexadecimal text.
     /// </summary>
     /// <param name="bytes">The bytes to convert. Must not be null.</param>

@@ -271,7 +271,12 @@ internal static class CycloneDxWriter
             ? ancestors.Select(a => Prop(PropertyNames.DerivedFrom, a))
             : []);
         AddRelationshipComments(properties, component.Key, model);
-        properties.AddRange(component.Properties.Select(p => Prop(p.Key, p.Value)));
+
+        // The link of the license text is not written: the text itself is on the license object of the component, and
+        // the reader links it again (decision D84)
+        properties.AddRange(component.Properties
+            .Where(p => !string.Equals(p.Key, SbomModel.LicenseTextProperty, StringComparison.Ordinal))
+            .Select(p => Prop(p.Key, p.Value)));
         result.Properties = SortProperties(properties);
 
         // Files contained by this component are nested in it (decision D14)
@@ -361,19 +366,20 @@ internal static class CycloneDxWriter
             (declaredIds.Count > 1 || concludedIds.Count > 1))
         {
             return declaredIds
-                .Select(id => LicenseEntry(model, LicenseValue.Of(id), Declared, null, diagnostics, written)!)
-                .Concat(concludedIds.Select(id => LicenseEntry(model, LicenseValue.Of(id), Concluded, component.ConcludedProvenance, diagnostics, written)!))
+                .Select(id => LicenseEntry(model, LicenseValue.Of(id), Declared, null, diagnostics, written, component)!)
+                .Concat(concludedIds.Select(id => LicenseEntry(model, LicenseValue.Of(id), Concluded, component.ConcludedProvenance, diagnostics, written, component)!))
                 .ToList();
         }
 
-        var declared = LicenseEntry(model, component.DeclaredLicense, Declared, null, diagnostics, written);
+        var declared = LicenseEntry(model, component.DeclaredLicense, Declared, null, diagnostics, written, component);
         var concluded = LicenseEntry(
             model,
             component.ConcludedLicense,
             Concluded,
             component.ConcludedProvenance,
             diagnostics,
-            written);
+            written,
+            component);
 
         // The provenance of a concluded expression has no place on the expression in 1.6 (decision D23)
         if (concluded?.Expression != null && component.ConcludedProvenance is { } provenance)
@@ -440,8 +446,10 @@ internal static class CycloneDxWriter
     /// <param name="diagnostics">The diagnostics.</param>
     /// <param name="written">
     ///     The listed identifiers whose text an earlier entry of the component carries; the entry adds its own when it
-    ///     names a listed identifier with a text. Null for an entry that never carries a text (a file's).
+    ///     names a listed identifier of which the component has a text. Null for an entry that never carries a text (a
+    ///     file's).
     /// </param>
+    /// <param name="owner">The component that carries the entry; only its own text is ever attached (decision D84).</param>
     /// <returns>The entry, or null for NOASSERTION.</returns>
     private static CdxLicenseChoice? LicenseEntry(
         SbomModel model,
@@ -449,7 +457,8 @@ internal static class CycloneDxWriter
         string acknowledgement,
         LicenseProvenance? provenance,
         DiagnosticList diagnostics,
-        ISet<string>? written = null)
+        ISet<string>? written = null,
+        ModelComponent? owner = null)
     {
         var provenanceProperties = provenance is { } p
             ? new List<CdxProperty> { Prop(PropertyNames.LicenseProvenance, FormatText.Provenance(p)) }
@@ -474,14 +483,14 @@ internal static class CycloneDxWriter
         var expression = value.Expression!;
         if (expression.IsSingleListedId)
         {
-            // A listed identifier carries the text that the document holds for it, for example one a decoration took
-            // from a license file of the package (decision D77)
+            // A listed identifier carries the text that its component has for it, for example one a decoration took
+            // from a license file of the package. The text belongs to that component only: another component with the
+            // same identifier gets none (decisions D77 and D84)
             var id = expression.ToString();
-            var listedText = written != null &&
-                             model.ExtractedLicenses.TryGetValue(id, out var listed) &&
-                             !string.IsNullOrWhiteSpace(listed.Text) &&
+            var listedText = written != null && owner != null &&
+                             model.GetLicenseText(owner, id) is { } own &&
                              written.Add(id)
-                ? listed.Text
+                ? own
                 : null;
             return new CdxLicenseChoice
             {

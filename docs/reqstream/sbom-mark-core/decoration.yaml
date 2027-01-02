@@ -111,15 +111,17 @@ sections:
           - id: SbomMarkCore-Decoration-Atomic
             title: >-
               The Decoration subsystem shall reject a decoration that collides with an existing component, that has a
-              reference which matches nothing, or whose override license has no text, and shall leave the document
-              unchanged.
+              reference which matches nothing or a package URL reference that several components match, or whose
+              override license has no text, and shall leave the document unchanged.
             justification: |
               A decoration that cannot be applied must not leave a half-decorated SBOM behind, and the caller must
               learn which entry is wrong.
             children:
               - SbomMarkCore-DecorationEngine-Atomic
+              - SbomMarkCore-DecorationEngine-PurlReferences
             tests:
               - DecorationSubsystem_CollidingDecoration_RejectedDocumentUnchanged
+              - DecorationSubsystem_AmbiguousPurlReference_Sbm4009DocumentUnchanged
 
           - id: SbomMarkCore-Decoration-Reclassify
             title: >-
@@ -237,21 +239,29 @@ sections:
               The Decoration subsystem shall let a component take its license text and its copyright from files that
               ship in the package (or the payload folder): the files are read after the package, used only when their
               SHA-256 is the recorded one, and RTF is stripped to text; the copyright is the line that a pattern or a
-              line number selects, or the whole file; the text of a LicenseRef or listed license identifier reaches the
+              line number selects, or the whole file; the text of a LicenseRef license, or of a listed license identifier
+              for the component that names the file only, reaches the
               notices through both formats; and a file that cannot be used, or a decoration applied to a document that
               has no package, is reported as SBM4012.
             justification: |
               A package that redistributes a GPL program must carry the license text, and a copyright that is typed by
               hand goes stale when the upstream file changes; reading the shipped files, verified against their
-              hashes, makes the notices carry the real text (decision D77, see the Design Decisions document).
+              hashes, makes the notices carry the real text (decision D77, see the Design Decisions document). The text
+              belongs to the component that names the file, not to every component with the same identifier (decision
+              D84).
             children:
               - SbomMarkCore-DecorationFileReader-TextFiles
               - SbomMarkCore-DecorationEngine-PackageTextFiles
+              - SbomMarkCore-DecorationEngine-LicenseTextPerComponent
               - SbomMarkCore-DecorationEngine-Rtf
             tests:
               - DecorationGeneration_Generate_TextFiles_NoticesAndBothFormatsCarryTheTexts
               - DecorationGeneration_Generate_TextFilesFromFolder_ReadOrSbm4012
               - DecorationGeneration_DocumentApply_TextFiles_Sbm4012WithoutAPackage
+              - DecorationGeneration_Generate_LicenseTextOfOneComponent_BelongsToThatComponentOnly
+              - DecorationGeneration_Generate_DifferentTextsOfOneLicense_EachComponentKeepsItsOwn
+              - DecorationGeneration_Generate_IdenticalTextsOfOneLicense_ShareOneEntryAndOneNotice
+              - DecorationGeneration_Generate_DifferentTextsOfOneLicenseRef_Sbm4006
 
           - id: SbomMarkCore-Decoration-HostileInput
             title: >-

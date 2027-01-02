@@ -191,4 +191,108 @@ public class SbomModelTests
         Assert.Equal("{\"x\":true}", clone.Members["a"]);
         Assert.False(clone.IsEmpty);
     }
+
+    /// <summary>
+    ///     Proves that the entry of a license text is named by the listed identifier and the first 12 hexadecimal digits
+    ///     of the SHA-256 of the text (the SHA-256 of "abc" starts with <c>ba7816bf8f01</c>), as the license
+    ///     files of packages are, and that the identifier is parsed back from such a name and from no other.
+    /// </summary>
+    [Fact]
+    public void SbomModel_LicenseTextEntryId_NamedByIdentifierAndHash_ParsedBack()
+    {
+        // Act
+        var id = SbomModel.LicenseTextEntryId("GPL-2.0-or-later", "abc");
+
+        // Assert: the name, and the identifier parsed back
+        Assert.Equal("LicenseRef-sbommark-text-GPL-2.0-or-later-ba7816bf8f01", id);
+        Assert.True(SbomModel.TryGetListedTextId(id, out var listed));
+        Assert.Equal("GPL-2.0-or-later", listed);
+
+        // Assert: the identifier of the old shape, a short or upper-case hash, and foreign names are not such names
+        Assert.False(SbomModel.TryGetListedTextId("LicenseRef-sbommark-text-MIT", out _));
+        Assert.False(SbomModel.TryGetListedTextId("LicenseRef-sbommark-text-MIT-ba7816bf8f0", out _));
+        Assert.False(SbomModel.TryGetListedTextId("LicenseRef-sbommark-text-MIT-BA7816BF8F01", out _));
+        Assert.False(SbomModel.TryGetListedTextId("LicenseRef-sbommark-text--ba7816bf8f01", out _));
+        Assert.False(SbomModel.TryGetListedTextId("LicenseRef-Foreign-ba7816bf8f01", out _));
+    }
+
+    /// <summary>
+    ///     Proves that the text of a listed license belongs to the component that it is set for: another component
+    ///     with the same identifier has none, and a text for another identifier is not returned.
+    /// </summary>
+    [Fact]
+    public void SbomModel_SetLicenseText_TextBelongsToThatComponentOnly()
+    {
+        // Arrange: two components with the same license
+        var model = new SbomModel();
+        var alpha = new Component { Key = "alpha", Name = "Alpha" };
+        var beta = new Component { Key = "beta", Name = "Beta" };
+        model.Components["alpha"] = alpha;
+        model.Components["beta"] = beta;
+
+        // Act
+        model.SetLicenseText(alpha, "MIT", "Copyright (c) Alice");
+
+        // Assert: Alpha has the text, Beta and another identifier have none, and the entry is the hashed one
+        Assert.Equal("Copyright (c) Alice", model.GetLicenseText(alpha, "MIT"));
+        Assert.Null(model.GetLicenseText(beta, "MIT"));
+        Assert.Null(model.GetLicenseText(alpha, "BSD-3-Clause"));
+        var entryId = SbomModel.LicenseTextEntryId("MIT", "Copyright (c) Alice");
+        Assert.Equal(entryId, alpha.Properties["sbommark:licenseText"]);
+        Assert.Equal(entryId, Assert.Single(model.ExtractedLicenses).Key);
+        Assert.False(beta.Properties.ContainsKey("sbommark:licenseText"));
+    }
+
+    /// <summary>
+    ///     Proves that components with an identical text share one entry and components with different texts have one
+    ///     each, and that a text of the old shape (an entry under the bare identifier) is attributed to nobody.
+    /// </summary>
+    [Fact]
+    public void SbomModel_SetLicenseText_SharedOrDifferentTexts_EntriesAndUnattributedOldShape()
+    {
+        // Arrange: three components, and an entry of the old shape for the identifier
+        var model = new SbomModel();
+        var components = new[] { "a", "b", "c" }.Select(k => new Component { Key = k, Name = k }).ToList();
+        components.ForEach(c => model.Components[c.Key] = c);
+        model.ExtractedLicenses["MIT"] = new ExtractedLicense { Id = "MIT", Text = "Old text" };
+
+        // Act
+        model.SetLicenseText(components[0], "MIT", "Same text");
+        model.SetLicenseText(components[1], "MIT", "Same text");
+        model.SetLicenseText(components[2], "MIT", "Other text");
+
+        // Assert: two entries for the new texts besides the old one, and each component reads its own text
+        Assert.Equal(3, model.ExtractedLicenses.Count);
+        Assert.Equal(components[0].Properties["sbommark:licenseText"], components[1].Properties["sbommark:licenseText"]);
+        Assert.NotEqual(components[0].Properties["sbommark:licenseText"], components[2].Properties["sbommark:licenseText"]);
+        Assert.Equal("Same text", model.GetLicenseText(components[1], "MIT"));
+        Assert.Equal("Other text", model.GetLicenseText(components[2], "MIT"));
+
+        // Assert: a component without a link never gets the text of the old shape
+        Assert.Null(model.GetLicenseText(new Component { Key = "d", Name = "d" }, "MIT"));
+    }
+
+    /// <summary>
+    ///     Proves that releasing the text of a replaced component removes its entry when no other component uses it, and
+    ///     keeps an entry that another component still uses.
+    /// </summary>
+    [Fact]
+    public void SbomModel_ReleaseLicenseText_RemovesOnlyTheEntryNoOneUses()
+    {
+        // Arrange: a and b share a text, c has its own
+        var model = new SbomModel();
+        var components = new[] { "a", "b", "c" }.Select(k => new Component { Key = k, Name = k }).ToList();
+        components.ForEach(c => model.Components[c.Key] = c);
+        model.SetLicenseText(components[0], "MIT", "Shared");
+        model.SetLicenseText(components[1], "MIT", "Shared");
+        model.SetLicenseText(components[2], "MIT", "Own");
+
+        // Act / Assert: the shared entry stays while b uses it, and goes when the last user is released
+        model.Components.Remove("a");
+        model.ReleaseLicenseText(components[0]);
+        Assert.Equal(2, model.ExtractedLicenses.Count);
+        model.Components.Remove("b");
+        model.ReleaseLicenseText(components[1]);
+        Assert.Equal(SbomModel.LicenseTextEntryId("MIT", "Own"), Assert.Single(model.ExtractedLicenses).Key);
+    }
 }

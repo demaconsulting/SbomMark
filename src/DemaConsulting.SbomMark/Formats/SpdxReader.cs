@@ -211,6 +211,15 @@ internal static class SpdxReader
     /// <summary>
     ///     Reads an extracted-licensing entry.
     /// </summary>
+    /// <remarks>
+    ///     An entry that SbomMark wrote for the text of a listed license has one of two shapes (decisions D77 and D84).
+    ///     The entry named by the identifier and the hash of its text is the text of the packages that name it in a
+    ///     comment line; it is stored under its own name and linked to nobody here. It is recognized only when the hash
+    ///     matches the text, so a foreign entry that merely looks like one stays a foreign entry. The entry named by the
+    ///     identifier alone is the shape of SbomMark 0.4.0, a text for the whole identifier that says nothing about the
+    ///     component it belongs to: it is stored under the identifier, given to no component, and counted as data
+    ///     without a component, so that a save as CycloneDX, where the text is on a component, reports it.
+    /// </remarks>
     /// <param name="license">The entry.</param>
     /// <param name="model">The model.</param>
     private static void ReadExtractedLicense(SpdxJsonExtractedLicense license, SbomModel model)
@@ -220,14 +229,22 @@ internal static class SpdxReader
             return;
         }
 
-        // The entry that carries the text of a listed license identifier maps back to that identifier (decision D77)
         var listed = false;
-        if (id.StartsWith(FormatText.ListedLicenseTextPrefix, StringComparison.Ordinal) &&
-            LicenseExpression.TryParse(id[FormatText.ListedLicenseTextPrefix.Length..], out var expression, out _) &&
-            expression!.IsSingleListedId)
+        var unattributed = false;
+        if (id.StartsWith(FormatText.ListedLicenseTextPrefix, StringComparison.Ordinal))
         {
-            id = expression.ToString();
-            listed = true;
+            if (SbomModel.TryGetListedTextId(id, out var listedId))
+            {
+                listed = license.ExtractedText != null &&
+                         string.Equals(id, SbomModel.LicenseTextEntryId(listedId, license.ExtractedText), StringComparison.Ordinal);
+            }
+            else if (LicenseExpression.TryParse(id[FormatText.ListedLicenseTextPrefix.Length..], out var expression, out _) &&
+                     expression!.IsSingleListedId)
+            {
+                id = expression.ToString();
+                listed = true;
+                unattributed = true;
+            }
         }
 
         if (model.ExtractedLicenses.ContainsKey(id))
@@ -244,6 +261,10 @@ internal static class SpdxReader
         extracted.SeeAlso.AddRange(license.SeeAlsos ?? []);
         extracted.Extensions = KeepMembers(license.Extensions, null);
         model.ExtractedLicenses[id] = extracted;
+        if (unattributed)
+        {
+            model.CountUnmapped(FormatText.UnattributedLicenseTexts);
+        }
     }
 
     /// <summary>

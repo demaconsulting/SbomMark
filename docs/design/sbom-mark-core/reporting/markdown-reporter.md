@@ -72,11 +72,17 @@ every text of the model is rendered through `MarkdownText` (see *Untrusted Text*
 The notices cover every redistributed component that is not first-party, whatever the report options say; a model with
 none gets one sentence that says so. Otherwise the document names the embedded SBOMs for the exact versions and holds:
 the section *Components* with one entry per component (name, license and copyright statement, **no version**); the
-section *License Texts* with one subsection per license identifier of the licenses (identifiers of compound expressions
-are split, operators dropped), whose body is the text that the SBOM holds for the identifier (the
-extracted `LicenseRef` license, or the text of a listed license that a decoration took from a license file of the
-package [D77]) when it has one, else the standard text for the five embedded licenses, else a link to the SPDX License
-List page, followed by the components that use it, and then one subsection per license exception of a `WITH`
+section *License Texts* with one subsection per distinct text of each license identifier of the licenses (identifiers of
+compound expressions are split, operators dropped). The components of an identifier are grouped by the text that they
+use, and the body of a group is the text that the SBOM holds for its components: the extracted `LicenseRef` license, or
+the text that a component has of its own for a listed license (a decoration took it from a license file of the package
+[D77, D84]), else the standard text for the five embedded licenses, else a link to the SPDX License List page. Each
+distinct text is written once, followed by the components that use it, so a text that a component names belongs to that
+component only. The heading is the identifier when it has one group and `{identifier} ({components})` when it has
+several; a text of the old shape (an entry under the bare identifier, of SbomMark 0.4.0) belongs to no component, so it
+is written last as `{identifier} (text not attributed to a component)` without a list of components, and the components
+of the identifier keep the standard text. Groups are ordered by their first component name in ordinal order. Then
+follows one subsection per license exception of a `WITH`
 expression, in the same way, whose body is the embedded standard text of the exception (else the link to its page),
 followed by the components whose expression uses that exception (GitHub issue #98); and the section *Upstream
 Notices* with the `NOTICE` text of each

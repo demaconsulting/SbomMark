@@ -37,7 +37,9 @@ operating system of the CI build. No other setup is required.
 ### Acceptance Criteria
 
 - All integration tests pass with zero failures.
-- The text of a listed license identifier survives both formats and a second save in each (decision D77).
+- The text that a component has for a listed license identifier survives both formats in both directions and a second
+  save in each, stays with that component, and a text of SbomMark 0.4.0 that belongs to no component is kept in SPDX and
+  reported on a save as CycloneDX (decisions D77 and D84).
 - A CycloneDX component with mixed license forms is reported and keeps every license, and a CycloneDX component with
   `scope: excluded` and no dependency entry is written as excluded in CycloneDX and as `BUILD_TOOL_OF` in SPDX.
 - CycloneDX output nests files under their container, keeps bundled components at top level with the container's
@@ -282,11 +284,18 @@ and it reads again with the document member in the bag. This scenario is tested 
 as CycloneDX reads back to the same license. This scenario is tested by
 `FormatsSubsystem_ReadCycloneDx_ManyLicenses_WrittenWhole`.
 
-**FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats**: The full-package model gets a text for the license
-that its subject names. It is written as CycloneDX and as SPDX, each is read back and written again. Both read-back
-models hold the text under the listed identifier (and none under the carrier name), and the second CycloneDX document
-has the text and the second SPDX document has the carrier entry with it. This scenario is tested by the test of the same
-name (decision D77).
+**FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats**: The full-package model gets four
+components with the identifier of its subject: two with different texts, a third with the text of the first, and a
+fourth with none. The model is written as CycloneDX and as SPDX, and each is read back and written in the other format
+and back (CycloneDX to SPDX to CycloneDX, SPDX to CycloneDX to SPDX). Every read-back model gives each component its own
+text or none, gives the subject none, and holds exactly two text entries; the SPDX text has the two entries named by the
+identifier and the hash of each text. This scenario is tested by the test of the same name (decisions D77 and D84).
+
+**FormatsSubsystem_RoundTrip_OldShapeListedLicenseText_AttributedToNoComponentAndReported**: A model with a text under
+the bare identifier is written as SPDX, as SbomMark 0.4.0 did, and read back. The text is under the identifier and no
+component has it; an SPDX save writes the entry `LicenseRef-sbommark-text-{identifier}` again, and a CycloneDX save has
+the text nowhere and reports SBM2006 for `license texts without a component`. This scenario is tested by the test of
+the same name (decision D84).
 
 **FormatsSubsystem_NJsonSchema_NotReferencedByTheCoreLibrary**: The library assembly is examined for a reference to
 NJsonSchema, NJsonSchema.Annotations, Newtonsoft.Json or Namotion.Reflection, in its list of referenced assemblies and,

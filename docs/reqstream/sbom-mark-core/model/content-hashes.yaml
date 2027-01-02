@@ -28,3 +28,13 @@ sections:
                 tests:
                   - ContentHashes_Add_WrongLength_Rejected
                   - ContentHashes_Enumerate_AnyInsertOrder_CanonicalAlgorithmOrderLowercase
+
+              - id: SbomMarkCore-ContentHashes-TextDigest
+                title: >-
+                  The ContentHashes class shall compute the short digest that names a license text as the first 12
+                  lowercase hexadecimal digits of the SHA-256 of the UTF-8 bytes of the text.
+                justification: |
+                  One convention names the license files of packages and the license texts of components, so equal
+                  text always has the same name and a name can be checked against its text (decision D84).
+                tests:
+                  - ContentHashes_TextDigest_KnownText_First12DigitsOfSha256

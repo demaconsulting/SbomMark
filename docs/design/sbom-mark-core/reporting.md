@@ -97,12 +97,14 @@ and first-party components are not listed. A package that redistributes nothing 
 - one entry per component, by name, with its license expression and its copyright statement when the SBOM has one,
   and **no version** (a Dependabot update does not change the document);
 - one section per license identifier, with the license identifiers of compound expressions split. A license text is the
-  extracted text of a `LicenseRef-` license (a license file that the package carried), or the standard text of an
+  extracted text of a `LicenseRef-` license (a license file that the package carried), the text that a component has
+  of its own for a listed license (a decoration took it from a license file of the package, and it belongs to that
+  component alone [D84]), or the standard text of an
   SPDX-listed license when the SBOM holds no package text: the library embeds the standard texts of MIT, Apache-2.0,
   BSD-2-Clause, BSD-3-Clause and ISC (SPDX License List data, published under CC-BY-3.0 and attributed in
   `THIRD-PARTY-NOTICES.md`, without the copyright line), and any
-  other license is a link to its SPDX License List page. Each text is written once, followed by the list of components
-  that use it;
+  other license is a link to its SPDX License List page. Each distinct text is written once, followed by the list of
+  components that use it;
 - one subsection per license exception of a `WITH` expression (for example `LLVM-exception` of
   `Apache-2.0 WITH LLVM-exception`), after the licenses, because the exception is part of the terms under which the
   component is redistributed: the standard text of the exception, which the library embeds for every exception of

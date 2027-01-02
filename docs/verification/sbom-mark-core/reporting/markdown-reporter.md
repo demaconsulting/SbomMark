@@ -19,8 +19,10 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- The notices print the text that the document holds for a license identifier instead of the embedded standard text and
-  the link (decision D77).
+- The notices print the text that a component has of its own for a license identifier instead of the embedded standard
+  text and the link, for that component and the components with the same text only, print each distinct text once
+  with its components, and print a text of SbomMark 0.4.0 that belongs to no component once under its identifier,
+  marked as not attributed (decisions D77 and D84).
 - The notices print the standard text of each license exception of a `WITH` expression under its own heading with its
   own users, for every notices path; an exception that is not on the SPDX License List is an invalid expression
   (SBM1104); the embedded exception texts are exactly those of the embedded SPDX License List (GitHub issue #98).
@@ -107,11 +109,17 @@ are tested by `MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown`,
 `MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown` and
 `MarkdownReporter_Report_HostileTitle_OneHeadingLine`.
 
-**MarkdownReporter_Notices_ListedLicenseTextInTheDocument_PrintedInsteadOfLinkAndStandardText**: A generated package
+**MarkdownReporter_Notices_ListedLicenseTextOfTheComponent_PrintedInsteadOfLinkAndStandardText**: A generated package
 that redistributes a GPL package and an MIT package gets notices with the link to the license list for the GPL license
-and the embedded standard text for MIT. After the document holds a text for each identifier, the notices print those
+and the embedded standard text for MIT. After each of the two components has a text of its own, the notices print those
 texts, the link and the standard text are gone, and the entry of the GPL license names `Gpl.Pkg` as its user. This
-scenario is tested by the test of the same name (decision D77).
+scenario is tested by the test of the same name (decisions D77 and D84).
+
+**MarkdownReporter_Notices_OldShapeListedLicenseText_PrintedOnceAndNotAttributedToAComponent**: The same document holds
+a text under the bare identifier `MIT` (the old shape) and gives the GPL package a text of its own. The old text is
+printed once under the heading `MIT (text not attributed to a component)` without a list of components, the standard
+MIT text is printed under `MIT (Mit.Pkg)` with its one user, and the text of the GPL package is printed once with it.
+This scenario is tested by the test of the same name (decision D84).
 
 **MarkdownReporter_Notices_ApacheWithLlvmException_ExceptionTextUnderItsOwnHeading**: A loaded SBOM whose bundled
 component `Native` is under `Apache-2.0 WITH LLVM-exception` (the example of GitHub issue #98) gives notices with the

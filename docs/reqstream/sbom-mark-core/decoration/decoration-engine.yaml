@@ -71,15 +71,44 @@ sections:
 
               - id: SbomMarkCore-DecorationEngine-Atomic
                 title: >-
-                  The DecorationEngine class shall reject a component that collides with an existing element (SBM4006),
-                  a reference that matches nothing (SBM4005) and an override license without text (SBM4009) before it
-                  changes the model, and shall match globs with the documented semantics.
+                  The DecorationEngine class shall reject a component that collides with an existing element by its key
+                  or its full package URL (SBM4006), a reference that matches nothing (SBM4005), a purl reference or
+                  override purl match that several components match (SBM4009) and an override license without text
+                  (SBM4009) before it changes the model, and shall match globs with the documented semantics.
                 justification: |
-                  A decoration that cannot be applied must not leave a half-decorated SBOM behind.
+                  A decoration that cannot be applied must not leave a half-decorated SBOM behind. Two packages that
+                  differ only in a qualifier or the subpath are two packages, so they do not collide (decision D83).
                 tests:
                   - DecorationEngine_Apply_Errors_LeaveModelUnchanged
                   - DecorationEngine_Apply_SameIdentityTwice_Sbm4006
+                  - DecorationEngine_Apply_ComponentCollision_ByFullPackageUrl
                   - DecorationGlob_IsMatch_Semantics
+
+              - id: SbomMarkCore-DecorationEngine-PurlReferences
+                title: >-
+                  The DecorationEngine class shall resolve every purl: reference of a relationship end and the purl
+                  match of an override by the full package URL (the qualifiers and the subpath included), so that the
+                  component with exactly that package URL is the one named, shall accept a reference without qualifiers
+                  and subpath for the one component that has that identity, shall refuse a reference that several
+                  components match with SBM4009 that names the candidates, shall report a reference that no component
+                  has as SBM4005 (a relationship end) or SBM4007 (an override), and shall never choose a component by
+                  its position.
+                justification: |
+                  A relationship or override that lands on the first component of the same name and version puts a
+                  library into the wrong archive, with no message, in the SBOM that a customer reads. Waivers follow
+                  the same rule, and the user guide states it (decisions D82 and D83, issue 105).
+                tests:
+                  - DecorationEngine_Apply_RelationshipQualifiedPurl_EdgeOnTheComponentWithThatFullPurl
+                  - DecorationEngine_Apply_RelationshipUnqualifiedPurl_ExactComponentWinsOverQualifiedSiblings
+                  - DecorationEngine_Apply_RelationshipAmbiguousPurl_Sbm4009WithCandidatesAndModelUnchanged
+                  - DecorationEngine_Apply_RelationshipPurlWithoutMatch_Sbm4005ButUniqueIdentityStillResolves
+                  - DecorationEngine_Apply_RelationshipSubpathPurl_EdgeOnTheComponentWithThatSubpath
+                  - DecorationEngine_Apply_OverrideMatchPurl_OnlyTheComponentWithThatFullPurl
+                  - DecorationEngine_Apply_OverrideMatchPurlAmbiguous_Sbm4009WithCandidatesAndModelUnchanged
+                  - DecorationEngine_Apply_OverrideMatchPurl_NoMatchIsSbm4007AndUniqueIdentityApplies
+                  - DecorationEngine_FindConcluded_MatchPurl_FullPurlOrUnqualifiedIdentity
+                  - DecorationEngine_Names_QualifiedRelationshipReference_KeepsThePackageByIdentity
+                  - DecorationGeneration_Generate_QualifiedPurlRelationship_LibraryOnTheWindowsArchive
 
               - id: SbomMarkCore-DecorationEngine-MultipleDecorations
                 title: >-
@@ -173,20 +202,21 @@ sections:
                   the text of that payload file of the package or folder, read only when the file is listed by the
                   document and its SHA-256 equals the recorded one, decoded as UTF-8 or, when it starts with an RTF
                   signature, stripped from RTF; take the copyright from the first line that matches the pattern, the
-                  numbered line or the whole file; store the license text under the one LicenseRef or listed license
+                  numbered line or the whole file; store the license text of a LicenseRef license under that
                   identifier; and report a file that is not listed, differs from its hash, is too large, is not text or
                   has no text, a pattern without a match, a line that does not exist and a decoration applied without a
-                  package as SBM4012, and two different texts for one identifier as SBM4006, leaving the model
+                  package as SBM4012, and two different texts for one LicenseRef license as SBM4006, leaving the model
                   unchanged.
                 justification: |
                   The text that reaches the SBOM must be the text of the file that was hashed into it, and a rejected
                   decoration changes nothing, as for the other checks of the engine (decision D77, see the Design
-                  Decisions document).
+                  Decisions document). The text of a listed identifier is the component's own and has no such limit
+                  (decision D84, see the next requirement).
                 tests:
                   - DecorationEngine_Apply_TextFiles_LicenseTextAndCopyrightFromThePackage
                   - DecorationEngine_Apply_UnusableTextFiles_Sbm4012_ModelUnchanged
                   - DecorationEngine_Apply_TextFilesWithoutPackage_Sbm4012
-                  - DecorationEngine_ApplyAll_DifferentTextsForOneLicense_Sbm4006
+                  - DecorationEngine_ApplyAll_DifferentTextsForOneLicenseRef_Sbm4006
                   - PackageTextFiles_TryReadText_PlainTextFromPackageAndFolder_SameLfText
                   - PackageTextFiles_TryReadText_RtfDetectedBySignatureNotName
                   - PackageTextFiles_TryReadText_PathNotListedByTheDocument_Refused
@@ -199,6 +229,24 @@ sections:
                   - PackageTextFiles_TrySelectCopyright_LineNumber_SelectedOrRefused
                   - PackageTextFiles_TrySelectCopyright_NoMatchWholeFileAndLengthLimit
                   - PackageTextFiles_TrySelectCopyright_HostilePattern_ReturnsQuickly
+
+              - id: SbomMarkCore-DecorationEngine-LicenseTextPerComponent
+                title: >-
+                  The DecorationEngine class shall give the license text of a license text file, when the license is a
+                  listed SPDX identifier, to the component that names the file only, as its own entry (named by the
+                  identifier and the hash of the text, shared by components with an identical text) that the component
+                  names in its properties, shall keep the identifier as written, shall accept different texts of one
+                  identifier for different components, and shall release the entry of a component that a later
+                  application replaces.
+                justification: |
+                  The text of an MIT or BSD license carries the copyright line of one author, so a text that one
+                  component names must not be stated for the subject or for another component with the same identifier,
+                  and two components that ship their own texts must both be stated. The identifier stays, so the
+                  license policy still sees it (decision D84, issue 104, see the Design Decisions document).
+                tests:
+                  - DecorationEngine_Apply_TextFiles_LicenseTextAndCopyrightFromThePackage
+                  - DecorationEngine_ApplyAll_DifferentTextsForOneLicense_EachComponentOwnsItsText
+                  - DecorationEngine_Apply_ChangedLicenseTextFile_ReplacesTheEntryOfTheComponent
 
               - id: SbomMarkCore-DecorationEngine-Rtf
                 title: >-

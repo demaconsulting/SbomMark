@@ -30,7 +30,9 @@ other than `YamlLoader` and its nested types are checked for SharpYaml types.
 - Applying a decoration twice gives byte-identical CycloneDX and SPDX output to applying it once.
 - A glob that matches no file gives SBM4008, and an override that matches nothing gives SBM4007.
 - A build-only dependency promoted by an override changes from `excluded` to `required` in CycloneDX.
-- A decoration that collides with an existing component is rejected with SBM4006 and the document is unchanged.
+- A decoration that collides with an existing component is rejected with SBM4006 and the document is unchanged; so is a
+  decoration with a `purl:` reference that several components match (SBM4009, naming the candidates), while the full
+  package URL names one component (decision D83).
 - The embedded JSON Schema accepts a valid decoration and rejects an unknown key, another schema version and a
   boolean written as text.
 - Only the YamlLoader unit (with its nested types) references SharpYaml, and it does.
@@ -50,7 +52,9 @@ other than `YamlLoader` and its nested types are checked for SharpYaml types.
   saved formats and in the notices, the text that was read from the file of the package (an RTF file stripped to text)
   and the line of the copyright file that the pattern selects; the same works for a payload folder; a file that the
   package does not hold fails the generation with SBM4012, and a document that has no package cannot use the keys
-  (decision D77).
+  (decision D77). A license text belongs to the component that names the file: only its license in CycloneDX, and only
+  its package names the SPDX entry of the text, while the other components with the same identifier keep the identifier
+  and the standard text (decision D84).
 - A decoration with a waiver records it on the model and makes the generation apply it; a check of the written SBOM
   shows the record as not applied, and a check is given the decoration to apply its waivers; the embedded decoration
   schema accepts and rejects the same waivers as the reader (decision D82).
@@ -137,6 +141,12 @@ a component that collides with an existing package is rejected with SBM4006; the
 saved SPDX bytes are unchanged. This scenario is tested by
 `DecorationSubsystem_CollidingDecoration_RejectedDocumentUnchanged`.
 
+**DecorationSubsystem_AmbiguousPurlReference_Sbm4009DocumentUnchanged**: Through the public API, a relationship end
+`purl:pkg:generic/tool@3.0.0` over two archives that differ only in a qualifier is rejected with SBM4009 that lists both
+package URLs, and the saved SPDX bytes are unchanged; the end with the full package URL of the linux archive applies,
+and only that archive contains the library. This scenario is tested by
+`DecorationSubsystem_AmbiguousPurlReference_Sbm4009DocumentUnchanged` (decision D83).
+
 **DecorationGeneration_Generate_DecorationApplied_WarningsInResult**: A package from the tool-like fixture is generated
 with a decoration that adds Pandoc with a GitHub purl and a concluded license, relates the subject to it, corrects the
 supplier of Mono.Cecil, and has an override for an absent package; the document holds the component with the
@@ -198,12 +208,37 @@ throws one SBM4011 that names the file. This scenario is tested by the test of t
 
 **DecorationGeneration_Generate_TextFiles_NoticesAndBothFormatsCarryTheTexts**: A package with a native binary, an RTF
 license and a copyright file is generated with a decoration whose Pandoc component names the license text file, the
-copyright file and a pattern. The model has the copyright line of the file and the stripped RTF text under
-`GPL-2.0-or-later`; CycloneDX has the text in `license.text` and the copyright, SPDX has the carrier entry and the
-copyright text; both are valid under the official schemas and the SPDX semantic rules, and the document joins the
-exported corpus of the external validators; the notices have the text, the sentence of the file and the user of the
-license, and not the link; and each format loads back with the text under the listed identifier and saves it again. This
-scenario is tested by the test of the same name (decision D77).
+copyright file and a pattern. The model has the copyright line of the file and the stripped RTF text as the text of the
+Pandoc component for `GPL-2.0-or-later`; CycloneDX has the text in `license.text` and the copyright, SPDX has the entry
+named by the identifier and the hash of the text, the package comment line that names it, and the copyright text; both
+are valid under the official schemas and the SPDX semantic rules, and the document joins the exported corpus of the
+external validators; the notices have the text, the sentence of the file and the user of the license, and not the link;
+and each format loads back with the text on the component (and nothing under the bare identifier) and saves it again.
+This scenario is tested by the test of the same name (decisions D77 and D84).
+
+**DecorationGeneration_Generate_LicenseTextOfOneComponent_BelongsToThatComponentOnly**: The reproduction of issue 104:
+a payload folder with `alpha.dll`, `beta.dll`, `tool-win.exe`, `tool-linux` and `ALPHA-LICENSE.txt` (the MIT text with
+the copyright line of Alice Example), two decoration files, and a subject `Repro` under MIT. Only Alpha names the text
+file. Every MIT component (the subject, Alpha, Beta and a component of the second file) still declares `MIT`;
+CycloneDX has `license.text` on Alpha only; SPDX has one entry named `LicenseRef-sbommark-text-MIT-` and 12 hex digits
+with the text of Alice, and only the package of Alpha names it in its comment; the notices print the text of Alice once
+with Alpha and the standard MIT text for the other components; and each saved format, loaded and saved in both formats,
+keeps the text on Alpha only. This scenario is tested by the test of the same name (decision D84).
+
+**DecorationGeneration_Generate_DifferentTextsOfOneLicense_EachComponentKeepsItsOwn**: Two MIT components each name the
+license file of their author; the generation has no SBM4006. Each format has the own text of each component (two
+SPDX entries, each named by its package), the notices print each text once with its component under the headings
+`MIT (Alice Lib)` and `MIT (Bob Lib)`, and both formats loaded and saved in the other format keep both texts. This
+scenario is tested by the test of the same name (decision D84).
+
+**DecorationGeneration_Generate_IdenticalTextsOfOneLicense_ShareOneEntryAndOneNotice**: Two MIT components name files
+with the same text: CycloneDX has the text on both and not on the subject, SPDX has one entry that both packages name,
+and the notices print the text once with both components under the heading `MIT`. This scenario is tested by the test
+of the same name (decision D84).
+
+**DecorationGeneration_Generate_DifferentTextsOfOneLicenseRef_Sbm4006**: Two components name files with different texts
+for one `LicenseRef-` license: one SBM4006 names the license. This scenario is tested by the test of the same name
+(decision D84).
 
 **DecorationGeneration_Generate_TextFilesFromFolder_ReadOrSbm4012**: The payload of that package is written as a folder
 and described as a folder SBOM: the texts are the same. A license file that the folder does not hold is one SBM4012 from

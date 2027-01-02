@@ -18,9 +18,16 @@ N/A - standard test environment.
 - A decorated component holds its values, is contained by the subject, contains the files that match its globs, and the
   files no longer hang under the subject; the model stays valid.
 - A component without a purl is keyed `component:name@version`, and a local license text is stored.
-- Overrides match by purl and by name glob with an exact version, set or clear the supplier, and set licenses
-  (concluded with the provenance decoration) and completeness; a scope override reclassifies dependency edges.
+- Overrides match by the full package URL of `match.purl` (one component) and by name glob with an exact version, set or
+  clear the supplier, and set licenses (concluded with the provenance decoration) and completeness; a scope override
+  reclassifies dependency edges.
 - Relationships are added once, with their comment; a derived-from relationship is an edge without a scope.
+- A `purl:` reference of a relationship end and the `match.purl` of an override name the component with exactly that
+  full package URL, with its qualifiers and subpath, and never the first component of the same name and version; a
+  reference without qualifiers and subpath names the one component with that identity; one that several components
+  match is SBM4009 that names the candidates and leaves the model unchanged; one that no component has is SBM4005 (a
+  relationship end) or SBM4007 (an override) (decision D83, issue 105). Two components that differ only in a qualifier
+  do not collide, and the same full package URL under another key does.
 - Applying a decoration twice gives the same revision digest as once, with no warnings the second time.
 - An unmatched override gives SBM4007 and an unmatched glob SBM4008; collisions, unresolvable references and missing
   license texts give SBM4006, SBM4005 and SBM4009 and leave the model's digest unchanged.
@@ -28,10 +35,13 @@ N/A - standard test environment.
 - A component with `hashes.sha512-file` gets the SHA-256 and SHA-512 of the file, equal to an independent computation;
   a missing file or a folder is SBM4011 and the model's digest is unchanged.
 - A component with a license text file or a copyright file gets the text of that file of the package or folder, read
-  only when its SHA-256 is the recorded one: the license text is stored under the one `LicenseRef-` or listed
-  identifier, the copyright is the line that the pattern or the line number selects or the whole file, RTF is stripped
-  to text, a file that cannot be used or a decoration applied without a package is SBM4012, two texts for one identifier
-  are SBM4006, and the model's digest is unchanged (decision D77).
+  only when its SHA-256 is the recorded one: the license text of a `LicenseRef-` is stored under that identifier and
+  the text of a listed identifier belongs to that component alone (its own entry and the property
+  `sbommark:licenseText`, equal texts sharing the entry, and a replaced component releasing its old entry), the
+  copyright is the line that the pattern or the line number selects or the whole file, RTF is stripped
+  to text, a file that cannot be used or a decoration applied without a package is SBM4012, two texts for one
+  `LicenseRef-` are SBM4006 while two texts for one listed identifier are not, and the model's digest is unchanged
+  (decisions D77 and D84).
 - The RTF converter keeps the text, skips the groups that hold none, and rejects nesting beyond 64 groups, unbalanced
   and truncated documents with a message and no exception, with output never longer than the input.
 - A waiver is recorded on the subject, on a component that the decoration adds and on a component of the document by
@@ -102,6 +112,57 @@ model is unchanged. This scenario is tested by `DecorationEngine_Apply_Errors_Le
 **DecorationEngine_Apply_SameIdentityTwice_Sbm4006**: Two components with one purl are rejected with SBM4006. This
 scenario is tested by `DecorationEngine_Apply_SameIdentityTwice_Sbm4006`.
 
+**DecorationEngine_Apply_ComponentCollision_ByFullPackageUrl**: A component of a loaded document with another key and
+the purl `pkg:generic/tool@3.0.0?os=mac` exists beside a decorated `?os=windows` component; a decoration that adds the
+`?os=linux` and the unqualified tool is applied without a collision, and one that adds `?os=mac` is SBM4006. This
+scenario is tested by `DecorationEngine_Apply_ComponentCollision_ByFullPackageUrl`.
+
+**DecorationEngine_Apply_RelationshipQualifiedPurl_EdgeOnTheComponentWithThatFullPurl** (the reproduction of issue 105):
+the tool and its windows and linux archives exist; a library that a second decoration attaches by the full purl of the
+windows archive has one *contains* edge, from the windows archive, and none from the tool or the linux archive. This
+scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_RelationshipUnqualifiedPurl_ExactComponentWinsOverQualifiedSiblings**: The unqualified purl
+names the unqualified tool although the archives share its identity, and the `?os=linux` reference names the linux
+archive. This scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_RelationshipAmbiguousPurl_Sbm4009WithCandidatesAndModelUnchanged**: With only the two archives,
+the unqualified purl in the `from` end and in the `to` end is SBM4009 that lists both package URLs in ordinal order and
+the remedy, and the digest of the model is unchanged. This scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_RelationshipPurlWithoutMatch_Sbm4005ButUniqueIdentityStillResolves**: A NuGet component whose
+purl has a `repository_url` is named by the unqualified purl, and a reference with another qualifier or a subpath that
+no component has is SBM4005 although the identity is shared. This scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_RelationshipSubpathPurl_EdgeOnTheComponentWithThatSubpath**: A release and two dependencies
+that differ only in the subpath exist; a reference with the subpath of one attaches the edge to that dependency. This
+scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_OverrideMatchPurl_OnlyTheComponentWithThatFullPurl**: An override with the full purl of the
+windows archive changes that archive only, not the linux archive or the unqualified tool. This scenario is tested by the
+test of the same name.
+
+**DecorationEngine_Apply_OverrideMatchPurlAmbiguous_Sbm4009WithCandidatesAndModelUnchanged**: An override with the
+unqualified purl over the two archives is SBM4009 with the candidates, and the digest of the model is unchanged. This
+scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_OverrideMatchPurl_NoMatchIsSbm4007AndUniqueIdentityApplies**: An override with a qualifier that
+no component has is the information SBM4007 and changes nothing; an override with the unqualified purl of the one feed
+package whose purl has a `repository_url` applies to it. This scenario is tested by the test of the same name.
+
+**DecorationEngine_FindConcluded_MatchPurl_FullPurlOrUnqualifiedIdentity**: The concluded license of an override with
+`?os=linux` is not found for the windows candidate and is found for the linux one; an override with the unqualified
+purl is found for a qualified candidate. This scenario is tested by the test of the same name.
+
+**DecorationEngine_Names_QualifiedRelationshipReference_KeepsThePackageByIdentity**: A relationship end with a qualified
+NuGet purl makes `Names` true for that package id and version and false for another. This scenario is tested by the test
+of the same name.
+
+**DecorationGeneration_Generate_QualifiedPurlRelationship_LibraryOnTheWindowsArchive**: Two decoration files through the
+generator of a payload folder (the reproduction of issue 105 as reported): WinLib is contained by "Tool windows" in the
+model, in CycloneDX (`sbommark:containedBy`) and in SPDX (`CONTAINS`), and not by "Tool" or "Tool linux". This scenario
+is tested by the test of the same name.
+
 **DecorationGlob_IsMatch_Semantics**: Twelve patterns and texts check `**`, `*`, `?`, the folder boundary, the leading
 `**/`, letter case and regular-expression characters. This scenario is tested by `DecorationGlob_IsMatch_Semantics`.
 
@@ -171,9 +232,10 @@ tested by the test of the same name (decision D76).
 and a copyright file with CRLF line ends, and the model lists both with their SHA-256. One component with a listed
 license (GPL-2.0-or-later) takes the license text and the first line that matches `^Copyright`; one with a `LicenseRef-`
 license takes the text of the same RTF file (with a leading `./` in the path) and line 4; a third takes the whole
-copyright file. The copyrights are those lines, the license texts of the model hold the stripped RTF text under both
-identifiers, and applying the decoration again leaves the revision digest unchanged. This scenario is tested by the test
-of the same name (decision D77).
+copyright file. The copyrights are those lines, the text of the model for `LicenseRef-acme` is the stripped RTF text,
+the component with the listed license has the same text as its own (its entry and property, nothing under the bare
+identifier, and none for the other component), and applying the decoration again leaves the revision digest unchanged.
+This scenario is tested by the test of the same name (decisions D77 and D84).
 
 **DecorationEngine_Apply_UnusableTextFiles_Sbm4012_ModelUnchanged**: One decoration adds a valid component, a component
 whose license text file is not a file of the model and one whose copyright file changed after the model recorded its
@@ -186,10 +248,21 @@ document, with one component that names a license text file, one that names a co
 two SBM4012 errors that say that no package is available, and the model is unchanged. This scenario is tested by the
 test of the same name (decision D77).
 
-**DecorationEngine_ApplyAll_DifferentTextsForOneLicense_Sbm4006**: Two components take different license texts for one
-listed identifier, within one decoration and in two decorations of one run: each is one SBM4006 that names the
-identifier. Two files with the same text for one identifier are accepted. This scenario is tested by the test of the
-same name (decision D77).
+**DecorationEngine_ApplyAll_DifferentTextsForOneLicense_EachComponentOwnsItsText**: Components take different license
+texts for one listed identifier (GPL-2.0-only), within one decoration and in a second decoration of one run, with a
+component that names no file, and two components whose files hold the same text. Nothing is an error: each component
+has its own text, the components with the same text share one entry, the component without a file has none, nothing is
+stored under the bare identifier, and every component still declares the listed identifier. This scenario is tested by
+the test of the same name (decision D84).
+
+**DecorationEngine_ApplyAll_DifferentTextsForOneLicenseRef_Sbm4006**: Two components take different license texts for
+one `LicenseRef-` license, within one decoration and in two decorations of one run: each is one SBM4006 that names the
+license. Two files with the same text for it are accepted. This scenario is tested by the test of the same name
+(decisions D77 and D84).
+
+**DecorationEngine_Apply_ChangedLicenseTextFile_ReplacesTheEntryOfTheComponent**: A decoration whose component names
+one license text file is applied, then the same decoration with another file. The component has the text of the second
+file and the model holds only its entry. This scenario is tested by the test of the same name (decision D84).
 
 **PackageTextFiles_TryReadText_PlainTextFromPackageAndFolder_SameLfText**: A UTF-8 file with a byte order mark, CRLF
 line ends, a non-ASCII character and blank lines at both ends is read from a package and from a folder; both give the

@@ -50,7 +50,8 @@ thread-safe; `FormatId` and `Relationship` are immutable records. The model refe
 - `Relationships`: `List<Relationship>` — the *contains* and *depends-on* edges. The list is not a sorted set:
   `ModelOrdering` puts it in canonical order and removes exact duplicates (see *ModelOrdering Design*).
 - `ExtractedLicenses`: `SortedDictionary<string, ExtractedLicense>` — the licenses that are not on the SPDX License
-  List, by `LicenseRef-` identifier, in ordinal order.
+  List, by `LicenseRef-` identifier, and the texts of listed licenses (three shapes, see *ExtractedLicense* below), in
+  ordinal order.
 - `UnmappedCounts`: `SortedDictionary<string, int>` — the number of occurrences of source data that the model cannot
   represent, by category name (for example `services` or `hash algorithms`), in ordinal order. It is the counting side
   of the extension bag [D21]: the readers count unmapped data, and a save in the other family reports each non-empty
@@ -155,8 +156,15 @@ creator) and `Source` (`ValueSource`: `Declared`, `Inferred`, `Decorated`, `Call
 
 **DistributionRef**: `Url` (`string?`; null when it cannot be derived) and `Hashes` (`ContentHashes`).
 
-**ExtractedLicense**: `Id` (`string`, starting with `LicenseRef-`), `Name` (`string?`), `Text` (`string?`; null when
-the source did not provide it) and `SeeAlso` (`List<string>`).
+**ExtractedLicense**: `Id` (`string`), `Name` (`string?`), `Text` (`string?`; null when the source did not provide it)
+and `SeeAlso` (`List<string>`). An entry of `SbomModel.ExtractedLicenses` has one of three shapes:
+
+- a `LicenseRef-` id that a license expression names: a license that is not on the SPDX License List;
+- a text entry, `LicenseRef-sbommark-text-{identifier}-{12 hex}`: the license text that a component has of its own for
+  a listed SPDX license (the text of `license-text-file`, decision D84). The component names it in the property
+  `sbommark:licenseText`; the identifier is parsed out of the id and is not stored;
+- an entry whose key is a listed SPDX identifier (`MIT`): the text for a whole identifier that SbomMark 0.4.0 wrote to
+  SPDX and a reader keeps. It does not say which component it belongs to, so no component is given it.
 
 **FormatId** (immutable record): `Family` (`FormatFamily`: `CycloneDx`, `Spdx`) and `Version` (`string`, the version
 text that the document declares without the family prefix, for example `1.5` or `2.2`).
@@ -199,6 +207,28 @@ empty-to-null rule are applied by `ModelOrdering`.
 - *Preconditions*: `key` is not null.
 - *Postconditions*: The model is unchanged.
 
+**LicenseTextEntryId** and **TryGetListedTextId** (static): name the entry of a license text and read the identifier
+back (decision D84). `LicenseTextEntryId(listedId, text)` returns
+`LicenseRef-sbommark-text-{listedId}-{first 12 hex digits of the SHA-256 of the UTF-8 text}`
+(`ContentHashes.TextDigest`, the function that names the license files of packages), so equal texts of one identifier
+always have one name. It throws `ArgumentException` for an identifier that is not made of ASCII letters, digits, dots
+and hyphens. `TryGetListedTextId(entryId, out listedId)` is true only for that form: the prefix, a single listed
+identifier, a hyphen and 12 lowercase hex digits; the bare form of 0.4.0 (`LicenseRef-sbommark-text-MIT`) and every
+other id give false.
+
+**SetLicenseText**, **GetLicenseText** and **ReleaseLicenseText**: the text of a component (decision D84).
+
+- *Parameters*: `Component component`; `string listedId` and `string text` for `SetLicenseText` and for
+  `GetLicenseText` the identifier.
+- *Returns*: `SetLicenseText` and `ReleaseLicenseText` return nothing; `GetLicenseText` returns the text or null.
+- *Preconditions*: the identifier of `SetLicenseText` is a listed identifier (`LicenseTextEntryId`).
+- *Postconditions*: `SetLicenseText` creates the entry when the model has none for this identifier and text and shares
+  it when it has, sets the property `sbommark:licenseText` of the component to the entry id, and removes the entry
+  that the component had before when no other component names it. `GetLicenseText` returns the text of the entry that
+  the component names, only when the entry is of the same identifier; it never returns a text of the old shape, so a
+  text belongs to the component that names it and to no other component with the identifier. `ReleaseLicenseText`
+  removes the entry that a replaced component named unless another component of the model still names it.
+
 **Validate**: Checks the invariants listed under *Data Model*.
 
 - *Parameters*: None.
@@ -234,9 +264,9 @@ definition. `WaiverRecord` is the internal record of `Rule`, `Reason`, `Reviewed
 - **Write**: records a `WaiverRecord` on a component, replacing the waiver of the same rule, and removes the reviewer
   and expiry properties that the record does not have.
 
-`PackageUrl.SameIdentity(left, right)` (the *PackageUrl Design* unit) compares two purl texts by identity, ignoring the
-qualifiers and the subpath, and gives `DecorationEngine` and `WaiverEngine` (for a reference that leaves them out) one
-definition.
+`PackageUrl.FindByPurl` and `PackageUrl.AmbiguousReference` (the *PackageUrl Design* unit) resolve a `purl:` reference
+of a decoration or a waiver by its full package URL, and `PackageUrl.SameIdentity(left, right)` compares two purl texts
+by identity, ignoring the qualifiers and the subpath, for the reference that leaves them out.
 
 #### Error Handling
 
@@ -247,8 +277,10 @@ caller.
 
 #### Dependencies
 
-- **ContentHashes** — the type of `Component.Hashes`, `FileEntry.Hashes` and `DistributionRef.Hashes`.
-- **LicenseExpression** — `LicenseValue` is the type of the license fields.
+- **ContentHashes** — the type of `Component.Hashes`, `FileEntry.Hashes` and `DistributionRef.Hashes`, and the short
+  digest that names a license text (`TextDigest`).
+- **LicenseExpression** — `LicenseValue` is the type of the license fields, and `TryGetListedTextId` checks that the
+  identifier of a text entry is a single listed identifier.
 - **.NET BCL** — `List<T>`, `SortedDictionary<TKey, TValue>`, `SortedSet<T>` and `StringComparer.Ordinal`.
 
 The unit references no third-party library.

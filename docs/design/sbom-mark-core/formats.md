@@ -155,9 +155,10 @@ SBM1004 (see *FormatDetector Design*).
 - **Concluded** maps to a `licenses` entry with `acknowledgement: concluded` and the provenance
   `sbommark:licenseProvenance` [D23]: on a license object it is a `license.properties` entry; a concluded compound
   expression has no properties in CycloneDX 1.6, so its provenance is a component property instead.
-- **A single listed id** maps to `license{id}`; when the model holds a text for the identifier (a decoration took it
+- **A single listed id** maps to `license{id}`; when the component has a text for the identifier (a decoration took it
   from a license file of the package [D77]) the first license object of the component that names it also carries
-  `text{content, contentType: "text/plain"}`.
+  `text{content, contentType: "text/plain"}`. The text belongs to that component alone: another component with the same
+  identifier gets none, and the link property `sbommark:licenseText` is not written [D84].
 - **A single `LicenseRef-`** maps to `license{name: "LicenseRef-...", text{content, contentType: "text/plain"}}`; the
   text is kept.
 - **NONE** maps to a license named `NONE`; NOASSERTION gives no entry.
@@ -219,8 +220,10 @@ SBM1004 (see *FormatDetector Design*).
   back while it still describes the subject supplier.
 - **`licenses`** (id, name plus text, expression, acknowledgement, properties) map to Declared and Concluded (plus
   provenance); several entries of one acknowledgment are joined with AND; a named license without an id becomes a
-  `LicenseRef-` plus an ExtractedLicense with its text; the plain `text` of a license with a listed `id` is kept as the
-  text of that identifier [D77].
+  `LicenseRef-` plus an ExtractedLicense with its text; the plain `text` of a license with a listed `id` is the text of
+  the component that carries it [D77, D84]: it becomes an entry `LicenseRef-sbommark-text-{identifier}-{hash}` that the
+  component names in its property `sbommark:licenseText`, and no other component gets it (the first text of a component
+  wins). A foreign `sbommark:licenseText` property is not read.
 - **externalReferences `distribution`, `vcs` and `website`** map to Distribution, SourceRepository and Homepage; a
   `source-distribution` reference is the SourceRepository when the component has no `vcs` reference. Other references
   are unmapped.
@@ -298,8 +301,13 @@ SBM1004 (see *FormatDetector Design*).
 - **ExtractedLicenses** map to `hasExtractedLicensingInfos[]` with the actual `extractedText` [D5]; a reference whose
   source provided no text gets a placeholder text that says so, because the validator rejects undefined references. The
   text of a listed license identifier (a decoration took it from a license file of the package [D77]) has no place in
-  SPDX 2.3, so it is an entry `LicenseRef-sbommark-text-{identifier}` with the identifier as its `name`, which no
-  package refers to; the reader maps it back to the identifier.
+  SPDX 2.3, so it is an entry `LicenseRef-sbommark-text-{identifier}-{hash}` (the first 12 hex digits of the SHA-256 of
+  the text) with the identifier as its `name`, which no license expression refers to: the package of each component
+  that has the text records the entry in its comment line `sbommark:licenseText={entry}`, identical texts share one
+  entry, and an entry that no component names is not written [D84]. The reader takes an entry of that shape, whose hash
+  matches its text, as the text of the packages that name it. An entry `LicenseRef-sbommark-text-{identifier}` without a
+  hash, the shape of SbomMark 0.4.0, is a text that belongs to no component: it is read under the identifier, written
+  again unchanged, counted as `license texts without a component` and so reported as SBM2006 in a CycloneDX save.
 
 #### SPDX 2.3 writer: relationships
 

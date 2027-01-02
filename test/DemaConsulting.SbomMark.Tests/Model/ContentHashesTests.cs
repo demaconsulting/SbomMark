@@ -85,4 +85,21 @@ public class ContentHashesTests
         Assert.Equal([HashAlgorithmId.Sha1, HashAlgorithmId.Sha512], entries.Select(e => e.Key));
         Assert.Equal(new string('b', 40), entries[0].Value);
     }
+
+    /// <summary>
+    ///     Proves that the digest that names a license text is the first 12 lowercase hexadecimal digits of the SHA-256 of
+    ///     the UTF-8 bytes of the text (the FIPS 180 reference digest of <c>abc</c> starts with <c>ba7816bf8f01</c>), that
+    ///     equal texts give one digest, and that a different text gives another.
+    /// </summary>
+    [Fact]
+    public void ContentHashes_TextDigest_KnownText_First12DigitsOfSha256()
+    {
+        // Act
+        var digest = ContentHashes.TextDigest("abc");
+
+        // Assert: the reference digits, stable for equal text, and different for another text
+        Assert.Equal("ba7816bf8f01", digest);
+        Assert.Equal(digest, ContentHashes.TextDigest("abc"));
+        Assert.NotEqual(digest, ContentHashes.TextDigest("abd"));
+    }
 }

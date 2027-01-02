@@ -3841,7 +3841,10 @@ The summary lists every decision, D1 to D76, in order, each with the status that
        exported corpus of `build.ps1 -Validators`) accept an entry that no package references. The documented fallback
        that the plan kept (attribution text with a marker) was not needed.
      Two components of a run that take different texts for one license identifier are SBM4006 (within a decoration and
-     across the decorations of a run).
+     across the decorations of a run). **Superseded by D84 (issue 104):** for a listed identifier the text belongs to
+     the component that names it, each distinct text is its own entry `LicenseRef-sbommark-text-<identifier>-<hash>`
+     that the package of the component names, and two texts of one listed identifier are no longer an error; only a
+     `LicenseRef-` identifier with two texts stays SBM4006.
   5. **Public surface.** `DecorationEngine.Apply` and `ApplyAll` (internal) take the package or folder as an optional
      parameter; `SbomGenerator` creates it from `PackagePath` or `PayloadDirectory`. No public member changes.
 - **Alternatives considered**: reject RTF with a diagnostic (rejected: see 3); keep the text only in memory
@@ -4276,6 +4279,110 @@ The summary lists every decision, D1 to D76, in order, each with the status that
 - **Not changed**: the conformance rules and the profile files, the upstream mechanism (D69), the gate code, the
   license policy and its `exceptions`, the embedded SBOM merger, the CycloneDX writer code, `validate`,
   `report`, `extract`, `verify`, and the exit code of every run without a waiver.
+
+### D83. One rule for every `purl:` reference of a decoration, and collisions by full package URL
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-02 (GitHub issue #105, the fix for 0.4.0). It
+  changes the behavior of the decoration for a relationship end and an override `match.purl` that named a component by
+  a purl whose qualifiers or subpath other components share, and for the collision of a decoration component with an
+  existing one. It adds no public API member. It amends D82 item 1 (the rule of the waivers is now the rule of every
+  `purl:` reference) and D27 (the purl identity).
+- **Context**: the user guide says that a `purl:` reference names a component by its full package URL, with the
+  qualifiers and the subpath, and that a reference that several components match is SBM4009. Waivers did that (D82),
+  but the relationship ends and the `match.purl` of an override used `PackageUrl.SameIdentity`, which cuts the
+  qualifiers and the subpath off, and took the first match. A generated decoration that attached about 200 packages to
+  `pkg:github/jgm/pandoc@3.15?arch=x86_64&os=windows` and `...&os=linux` put all of them on the unqualified Pandoc
+  component, with no message (PandocTool issue 35). The component collision test had the same flaw in the other
+  direction: `tool@3.0.0?os=windows` collided with `tool@3.0.0?os=linux`.
+- **Decision**:
+  1. **One resolver.** `PackageUrl.FindByPurl` (the resolver that D82 put in `WaiverEngine`, moved unchanged) is the
+     only place that matches a `purl:` reference: an exact full package URL wins; only a reference without qualifiers
+     and subpath may fall back to the identity, and only when exactly one component has it; otherwise the reference is
+     ambiguous, and `PackageUrl.AmbiguousReference` builds the SBM4009 text with the candidates. The decoration uses it
+     for the relationship ends, the waiver component and the `match.purl` of an override; a relationship end or an
+     override that names several components is SBM4009 before the model is changed. An override whose `match.purl`
+     matches nothing stays the information SBM4007 (D51), and a reference that no component has is SBM4005.
+  2. **Collision by full package URL.** A decoration component collides (SBM4006) with an element whose key it has, or
+     whose purl parses to its full package URL; a purl that differs in a qualifier or the subpath is another package.
+  3. **`Names` keeps the identity comparison** (generation's decision to keep a build-only package, D6): it compares
+     with a purl that generation constructs and only keeps a package. The later resolution applies the full rule.
+  4. **Nothing is chosen by position in the decoration's purl resolution.** Not changed, on purpose, and listed for the
+     owner: the `files` of an override that a name pattern matches go to the first component that matches (D48), and
+     the copyright pattern selects the first matching line (D77). Both are documented behaviors of a pattern, not the
+     resolution of a reference.
+- **Alternatives considered**: keeping the identity match for relationship ends and only warning (rejected: the edge
+  still lands on the wrong component and a warning is not read); taking the exact match and falling back to the first
+  identity match (rejected: the first match is the bug); a new diagnostic code for an ambiguous reference (rejected:
+  SBM4009 is what the user guide and D82 already say); leaving the identity clause in the collision test (rejected:
+  two archives that differ in a qualifier are two packages).
+- **Consequences**: a decoration that relied on a relationship end naming the first of several same-identity components
+  now fails with SBM4009 naming them, and the fix is the full package URL or the decoration id. A decoration component
+  no longer collides with a generated component that has the same identity and other qualifiers (for example
+  `pkg:nuget/Foo@1.0.0` beside a generated `pkg:nuget/Foo@1.0.0?repository_url=...`): both exist then, and a
+  relationship that names the unqualified purl is resolved by the exact match.
+- **Not changed**: the decoration file format, the diagnostic codes and their severities, the public API, and the
+  waiver behavior.
+
+### D84. A license text belongs to the component that names it
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-02 (GitHub issue #104, the fix for 0.4.0). It
+  changes where the text of `license-text-file` goes for a listed SPDX identifier, the SPDX entry name and the way the
+  notices group texts, and it removes the SBM4006 for two different texts of one listed identifier. It adds no public
+  API member. It supersedes D77 item 4 (storage and the two-texts rule for a listed identifier).
+- **Context**: D77 stored the text of a listed identifier once for the whole identifier. A `license-text-file` of one
+  component then appeared as the text of every component with that identifier, the subject included: the MIT text of
+  one author, with that author's copyright line, was stated for unrelated components (VSWhereTool issue 13, SbomMark
+  issue 104). Two MIT components that each ship their own text could not both be stated, because two texts of one
+  identifier were SBM4006. The copyright line of an MIT or BSD text is variable text under the SPDX matching
+  guidelines, so the text is still the license MIT, and only the attribution is wrong.
+- **Decision**:
+  1. **The identifier stays as written.** A license expression is never rewritten to a `LicenseRef-` to carry a text:
+     the declared and concluded license of the component are still `MIT`, so every check on the identifier (the
+     allow-list and deny-list of the license policy, the conformance rules) sees `MIT`.
+  2. **The text belongs to the component that names it.** A component that names a `license-text-file` gets the text
+     through the component property `sbommark:licenseText` (`SbomModel.LicenseTextProperty`), whose value is the id of
+     an `ExtractedLicense` entry,
+     `LicenseRef-sbommark-text-<identifier>-<first 12 hex digits of the SHA-256 of the text>`
+     (`SbomModel.LicenseTextEntryId`; the hash convention of the license files of packages, now one function,
+     `ContentHashes.TextDigest`). The listed identifier is parsed back from the id, so the model stores it nowhere else.
+     Components with an identical text and identifier share one entry. A component that does not name a text has none,
+     and the other components keep the standard text of the identifier.
+  3. **CycloneDX** writes `license.text` only on the license object of the component that has the text (once per
+     component, on the first object that names the identifier) and does not write the property. The reader derives
+     the text and the entry from the `license.text` of each component, so CycloneDX to SPDX to CycloneDX is exact.
+  4. **SPDX 2.3** writes one extracted-licensing entry for each distinct text that a component references (named as in
+     item 2, `name` the listed identifier, sorted with the other entries by `licenseId`) and the package of the
+     component records `sbommark:licenseText=<entry id>` in its comment lines, the mechanism of every other SbomMark
+     property. An entry that no component references is not written. The reader takes an entry of this shape as the
+     text of the packages that name it only when the hash in the name is the hash of the text; an entry whose hash
+     does not match stays a foreign entry.
+  5. **SBM4006 for two texts** stays only for a `LicenseRef-` identifier, which names one entry in both formats. It is
+     removed for a listed identifier.
+  6. **Notices.** For each license identifier the components are grouped by the text they use, and each distinct text is
+     printed once, followed by `Used by:` its components. The heading is the identifier when there is one group, so a
+     document without per-component texts reads as before; with several groups it is `<identifier> (<components>)`.
+     Groups are ordered by their first component name in ordinal order.
+  7. **Documents of SbomMark 0.4.0.** The SPDX entry `LicenseRef-sbommark-text-<identifier>` (no hash, no link from a
+     package) is read under the identifier as before, and given to no component, because the document does not say which
+     component the text belongs to. The notices print it once under its identifier, marked `(text not attributed to
+     a component)`, without components, and the components of the identifier keep the standard text. An SPDX save writes
+     the entry again unchanged; a CycloneDX save, which has no place for a text without a component, reports it as
+     SBM2006 (`license texts without a component`). A CycloneDX document of 0.4.0 carries the text on the license object
+     of every component it was copied to; the reader attributes each to the component that carries it, as the document
+     says.
+  8. **A replaced decoration component** releases its old entry when no other component has it
+     (`SbomModel.ReleaseLicenseText`), so applying a decoration again with another file leaves one text.
+- **Alternatives considered**: replacing the identifier by a `LicenseRef-` for the component with a text (rejected: the
+  policy would no longer see `MIT`, and the SPDX license list text would be hidden); one `LicenseRef-` per identifier
+  that lists the users (rejected: the text still would not say whose it is); storing the identifier in the
+  `ExtractedLicense` (rejected: it is in the id, and the name cannot drift from it); keeping SBM4006 and adding a
+  warning (rejected: two MIT components with their own notices are the ordinary case).
+- **Consequences**: a generated SPDX document names the text as `LicenseRef-sbommark-text-<identifier>-<hash>` where
+  0.4.0 wrote `LicenseRef-sbommark-text-<identifier>`, and the package that has the text carries a comment line. A
+  document of 0.4.0 loads and saves unchanged in SPDX. A document that needs two MIT texts is now valid.
+- **Not changed**: the decoration file format, the diagnostic codes and severities (SBM4006 keeps its title), the
+  public API, the conformance rules and the license policy, and the embedded SBOM merger (it copies `LicenseRef-`
+  entries that expressions name, as before).
 
 ## Review Disposition
 

@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.Security.Cryptography;
-using System.Text;
 using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Model;
 
@@ -766,8 +764,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     internal static string LicenseRefId(string packageId, string text)
     {
         var sanitized = new string(packageId.Select(c => char.IsLetterOrDigit(c) && c < 128 || c == '.' ? c : '-').ToArray());
-        var hash = ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(text)));
-        return string.Concat("LicenseRef-sbommark-", sanitized, "-", hash.AsSpan(0, 12));
+        return string.Concat("LicenseRef-sbommark-", sanitized, "-", ContentHashes.TextDigest(text));
     }
 
     /// <summary>

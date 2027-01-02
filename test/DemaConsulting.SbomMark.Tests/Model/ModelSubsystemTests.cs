@@ -71,6 +71,46 @@ public class ModelSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the text of a listed license belongs to the component that it is set for through canonicalization
+    ///     and in the revision digest: the same text for another component is another document, the same text for the
+    ///     same component is the same one, and the text of the old shape belongs to no component.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_LicenseText_SetForOneComponent_HeldThroughCanonicalizationAndDigest()
+    {
+        // Arrange: two models of the full package with the text of one MIT component, and a third with the same text for
+        // the other component, and a fourth with a text of the old shape
+        static SbomModel WithText(string owner)
+        {
+            var model = CorpusModels.FullPackage();
+            foreach (var name in new[] { "First.Library", "Second.Library" })
+            {
+                CorpusModels.AddPackage(model, name, "1.0.0", name + " Supplier").DeclaredLicense = LicenseValue.Parse("MIT");
+            }
+
+            model.SetLicenseText(model.Components.Values.Single(c => c.Name == owner), "MIT", "Copyright (c) Alice");
+            ModelOrdering.Canonicalize(model);
+            return model;
+        }
+
+        // Act
+        var first = WithText("First.Library");
+        var firstAgain = WithText("First.Library");
+        var second = WithText("Second.Library");
+        var oldShape = WithText("First.Library");
+        oldShape.ExtractedLicenses["MIT"] = new ExtractedLicense { Id = "MIT", Text = "Copyright (c) Alice" };
+
+        // Assert: the text is the first component's and nobody else's
+        Assert.Equal("Copyright (c) Alice", first.GetLicenseText(first.Components.Values.Single(c => c.Name == "First.Library"), "MIT"));
+        Assert.Null(first.GetLicenseText(first.Components.Values.Single(c => c.Name == "Second.Library"), "MIT"));
+
+        // Assert: the digest tells the owner apart, equal models apart from nothing, and the old shape from the new one
+        Assert.Equal(RevisionDigest.Compute(first), RevisionDigest.Compute(firstAgain));
+        Assert.NotEqual(RevisionDigest.Compute(first), RevisionDigest.Compute(second));
+        Assert.NotEqual(RevisionDigest.Compute(first), RevisionDigest.Compute(oldShape));
+    }
+
+    /// <summary>
     ///     Proves that known-empty, unknown and incomplete dependency sets are held as distinct statements.
     /// </summary>
     [Fact]

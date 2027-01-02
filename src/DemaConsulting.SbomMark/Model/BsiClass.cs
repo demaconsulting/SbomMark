@@ -64,13 +64,16 @@ internal sealed class DistributionRef
 }
 
 /// <summary>
-///     A license that is not on the SPDX License List and is referenced as <c>LicenseRef-</c>.
+///     A license that is not on the SPDX License List and is referenced as <c>LicenseRef-</c>, or the text of a listed
+///     license (see <see cref="SbomModel.ExtractedLicenses"/> for the three shapes of an entry).
 /// </summary>
 internal sealed class ExtractedLicense
 {
     /// <summary>
-    ///     Gets or sets the license reference, starting with <c>LicenseRef-</c>, or a listed SPDX license identifier whose
-    ///     text a decoration took from a license file of the package (decision D77).
+    ///     Gets or sets the license reference, starting with <c>LicenseRef-</c>; the entry of the text that a component
+    ///     has of a listed SPDX license (<see cref="SbomModel.LicenseTextEntryId"/>, decision D84); or a listed SPDX
+    ///     license identifier, the text of SbomMark 0.4.0 for a whole identifier that belongs to no component
+    ///     (decision D77).
     /// </summary>
     public string Id { get; set; } = string.Empty;
 

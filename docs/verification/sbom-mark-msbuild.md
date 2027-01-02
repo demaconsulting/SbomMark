@@ -636,10 +636,11 @@ Pandoc `COPYING.rtf`), and its decoration declares the native component with `li
 MSBuild property that is not set (the default is the RTF) or is `COPYING.txt`. The project is really packed with the
 packed extension, `-p:SbomMarkEmbedNotices=true` and `-p:SbomMarkConformance=ntia-2021`. The embedded CycloneDX
 component has the first copyright line of the file (not the second), the GPL license object has the text of the file
-without RTF control words (the typographic characters of the RTF, the plain ones of the text file), SPDX has the entry
-`LicenseRef-sbommark-text-GPL-2.0-or-later` with the same text and the copyright in the package, the embedded notices
+without RTF control words (the typographic characters of the RTF, the plain ones of the text file), SPDX has an entry
+named `LicenseRef-sbommark-text-GPL-2.0-or-later-` and 12 hex digits with the same text, which the package of the native
+component names in its comment, and the copyright in the package, the embedded notices
 have the text and the copyright and no link in place of the text, and the pack output has no SBM70xx finding and no
-SBM4012. This scenario is tested by the test of the same name (a theory; decision D77).
+SBM4012. This scenario is tested by the test of the same name (a theory; decisions D77 and D84).
 
 **SbomMarkMsbuild_Pack_NativeToolAcceptance_VerifyNtiaAndNoticesWithoutWorkarounds**: The fixture project is checked
 to set none of `DisableImplicitFrameworkReferences`, `GenerateAssemblyInfo` and `SbomMarkSubjectKind` (as properties,

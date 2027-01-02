@@ -81,13 +81,19 @@ namespace DemaConsulting.SbomMark;
 ///         SHA-256 is the one that the document records for it. <c>license-text-file</c> replaces <c>license-text</c>
 ///         and gives the text of the one <c>LicenseRef-</c> license, or of the one listed SPDX identifier (for example
 ///         <c>GPL-2.0-or-later</c>) of the component: the text then goes into the <c>license.text</c> of CycloneDX and
-///         the <c>LicenseRef-sbommark-text-</c> entry of SPDX, and into the notices. <c>copyright-file</c> replaces
+///         the <c>LicenseRef-sbommark-text-</c> entry of SPDX, and into the notices. A text belongs to the component
+///         that names the file, not to the other components that have the same identifier: in CycloneDX only the
+///         license of that component carries it, and in SPDX each distinct text is one entry, named by the identifier
+///         and the first 12 hexadecimal digits of the SHA-256 of the text, that the package of the component names in
+///         its comment (<c>sbommark:licenseText</c>); the identifier, for example <c>MIT</c>, stays as written.
+///         <c>copyright-file</c> replaces
 ///         <c>copyright</c>: the copyright is the first line that matches <c>copyright-pattern</c> (a non-backtracking
 ///         regular expression of at most 256 characters, matched against each line without its surrounding blanks), or
 ///         the line <c>copyright-line</c> (from 1), or, with neither, the whole file. A file that starts with
 ///         <c>{\rtf</c> (Pandoc ships <c>COPYING.rtf</c>) is stripped to its text; any other file is UTF-8 text of at
 ///         most 4 MiB. A file that is not in the package, differs from its hash, is not text, is empty or has no
-///         such line is SBM4012; two components that give one license identifier different texts are SBM4006.
+///         such line is SBM4012; two components that give one <c>LicenseRef-</c> license different texts are SBM4006,
+///         while components that give one listed identifier different texts each keep their own.
 ///         <see cref="SbomDocument.Apply(SbomDecoration)"/> has no package, so these keys are SBM4012 there.</description></item>
 ///         <item><description><c>homepage</c>, <c>download</c>, <c>source</c>: absolute URLs. <c>purl</c>: a package
 ///         URL starting with <c>pkg:</c>. <c>cpe</c>: a CPE 2.3 formatted string.</description></item>

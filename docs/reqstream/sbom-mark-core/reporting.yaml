@@ -163,10 +163,11 @@ sections:
 
           - id: SbomMarkCore-Reporting-NoticesLicenseText
             title: >-
-              The Reporting subsystem shall write each license text once in the notices, followed by the components
-              that use it.
+              The Reporting subsystem shall write each distinct license text once in the notices, followed by the
+              components that use it.
             justification: |
-              Each license text once keeps the document readable (decision D25).
+              Each license text once keeps the document readable (decision D25), while a text that belongs to one
+              component is not printed for the others (decision D84).
             tests:
               - ReportingSubsystem_Notices_LicenseTextWrittenOnce
 

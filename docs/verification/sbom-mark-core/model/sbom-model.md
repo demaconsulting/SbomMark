@@ -17,6 +17,9 @@ N/A - standard test environment.
 - `Subject` returns the component named by the first described key.
 - `CountUnmapped` accumulates repeated counts per category and records no category for a count of zero.
 - An `ExtensionBag` keeps its family and its members in ordinal order, and a clone is independent of the original.
+- The text of a listed license belongs to the component that is given it: the entry is named by the identifier and the
+  hash of the text, identical texts share it, another component with the identifier and a text of the old shape never
+  read it, and a released entry goes when no component names it (decision D84).
 - `Validate` returns no problem for a valid model with relationships of every kind and scope.
 - `Validate` reports a *depends-on* relationship that touches a file, every unresolved relationship endpoint and
   described key, and a concluded license expression without a provenance.
@@ -72,3 +75,25 @@ relationships of the runtime, development and build scopes; `Validate` returns n
 is cloned and the original member `a` is changed; the clone has the SPDX family, the members `a` and `b` in ordinal
 order and the original value of `a`, and a new bag is empty. This scenario is tested by
 `SbomModel_ExtensionBag_Clone_IsIndependentDeepCopy`.
+
+**SbomModel_LicenseTextEntryId_NamedByIdentifierAndHash_ParsedBack**: The entry id of the text `abc` for
+`GPL-2.0-or-later` is `LicenseRef-sbommark-text-GPL-2.0-or-later-ba7816bf8f01` (the first 12 digits of the SHA-256 of
+the text), and the identifier is parsed back from it. The bare form of SbomMark 0.4.0, an id with a short or upper-case
+hash or an empty identifier, and a foreign id are not such ids. This scenario is tested by
+`SbomModel_LicenseTextEntryId_NamedByIdentifierAndHash_ParsedBack` (decision D84).
+
+**SbomModel_SetLicenseText_TextBelongsToThatComponentOnly**: Two components are in a model and one gets a text for
+`MIT`. It reads the text, the other component reads none, the first reads none for another identifier, its property is
+the id of the only entry, and the other component has no property. This scenario is tested by
+`SbomModel_SetLicenseText_TextBelongsToThatComponentOnly` (decision D84).
+
+**SbomModel_SetLicenseText_SharedOrDifferentTexts_EntriesAndUnattributedOldShape**: Two components get the same text and
+a third another, in a model that holds a text of the old shape under `MIT`. The first two have the same property and
+the third another, the model holds the old entry and two new ones, each component reads its own text, and a component
+without a property never reads the text of the old shape. This scenario is tested by
+`SbomModel_SetLicenseText_SharedOrDifferentTexts_EntriesAndUnattributedOldShape` (decision D84).
+
+**SbomModel_ReleaseLicenseText_RemovesOnlyTheEntryNoOneUses**: Two components share a text and a third has its own. The
+first sharing component is removed and released: the shared entry stays; the second is removed and released: only the
+entry of the third component is left. This scenario is tested by
+`SbomModel_ReleaseLicenseText_RemovesOnlyTheEntryNoOneUses` (decision D84).

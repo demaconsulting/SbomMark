@@ -918,6 +918,9 @@ internal static class CycloneDxReader
                     case PropertyNames.NoticeText:
                         component.NoticeText = value;
                         break;
+                    case SbomModel.LicenseTextProperty:
+                        // The link of a license text is derived from the text on the license object, never read
+                        break;
                     default:
                         CarryThroughProperty(property, value, component, unmapped);
                         break;
@@ -1169,7 +1172,7 @@ internal static class CycloneDxReader
                 }
 
                 var acknowledgement = choice.License?.Acknowledgement ?? choice.Acknowledgement;
-                var value = ReadLicenseValue(choice, component.Key);
+                var value = ReadLicenseValue(choice, component.Key, component);
                 (acknowledgement == Concluded ? concluded : declared).Add(value);
 
                 // The provenance of a concluded license object (decision D23)
@@ -1200,8 +1203,9 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="choice">The entry.</param>
         /// <param name="location">The element key, for diagnostics.</param>
+        /// <param name="owner">The component that carries the entry, or null for a file, whose license text is not kept.</param>
         /// <returns>The value.</returns>
-        private LicenseValue ReadLicenseValue(CdxLicenseChoice choice, string location)
+        private LicenseValue ReadLicenseValue(CdxLicenseChoice choice, string location, ModelComponent? owner = null)
         {
             if (choice.Expression != null)
             {
@@ -1213,11 +1217,14 @@ internal static class CycloneDxReader
             {
                 var listed = FormatText.ReadLicense(license.Id, location, _diagnostics);
 
-                // A listed identifier with an attached plain text keeps the text for the notices (decision D77)
-                if (listed.Expression?.IsSingleListedId == true && license.Text is { Content.Length: > 0 } attached &&
-                    (attached.ContentType == null || string.Equals(attached.ContentType, "text/plain", StringComparison.OrdinalIgnoreCase)))
+                // A listed identifier with an attached plain text is the text of the component that carries it, for the
+                // notices; the first text of a component wins, and no other component gets it (decisions D77 and D84)
+                if (owner != null && listed.Expression?.IsSingleListedId == true && license.Text is { Content.Length: > 0 } attached &&
+                    (attached.ContentType == null || string.Equals(attached.ContentType, "text/plain", StringComparison.OrdinalIgnoreCase)) &&
+                    !owner.Properties.ContainsKey(SbomModel.LicenseTextProperty) &&
+                    DecodeText(attached) is { } content)
                 {
-                    AddExtracted(listed.Expression.ToString(), null, attached);
+                    _model.SetLicenseText(owner, listed.Expression.ToString(), content);
                 }
 
                 return listed;
@@ -1262,14 +1269,26 @@ internal static class CycloneDxReader
                 return;
             }
 
-            // Base64 texts are decoded; other encodings are kept as written
+            _model.ExtractedLicenses[id] = new ExtractedLicense { Id = id, Name = name, Text = DecodeText(text) };
+        }
+
+        /// <summary>
+        ///     Gets the content of an attached text.
+        /// </summary>
+        /// <remarks>
+        ///     Base64 texts are decoded; other encodings are kept as written.
+        /// </remarks>
+        /// <param name="text">The attached text, or null.</param>
+        /// <returns>The content, or null when there is no text.</returns>
+        private static string? DecodeText(CdxAttachedText? text)
+        {
             var content = text?.Content;
             if (content != null && string.Equals(text!.Encoding, "base64", StringComparison.OrdinalIgnoreCase))
             {
                 content = Encoding.UTF8.GetString(Convert.FromBase64String(content));
             }
 
-            _model.ExtractedLicenses[id] = new ExtractedLicense { Id = id, Name = name, Text = content };
+            return content;
         }
 
         /// <summary>

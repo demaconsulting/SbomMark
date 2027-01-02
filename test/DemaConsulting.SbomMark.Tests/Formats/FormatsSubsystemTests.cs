@@ -227,35 +227,87 @@ public class FormatsSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that the text of a listed license identifier survives both formats: it is written (CycloneDX
-    ///     <c>license.text</c>, SPDX entry <c>LicenseRef-sbommark-text-</c> and the identifier), read back under the
-    ///     listed identifier, and written again in the same way (decision D77).
+    ///     Proves that the text of a listed license identifier belongs to the component that has it and survives both
+    ///     formats, in both directions and written again: components with the same identifier and different texts keep
+    ///     their own, components with an identical text still share it, and a component without a text does not get one
+    ///     (decisions D77 and D84).
     /// </summary>
     [Fact]
-    public void FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats()
+    public void FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats()
     {
-        // Arrange: the full package with a text for the license that its subject names
+        // Arrange: the full package with four components under the identifier of its subject: two texts, one of them shared
         var model = CorpusModels.FullPackage();
         var id = model.Subject!.DeclaredLicense.ToString();
-        model.ExtractedLicenses[id] = new ExtractedLicense { Id = id, Text = "The license text of the package." };
+        var texts = new Dictionary<string, string?>
+        {
+            ["First.Library"] = "Text of the first author.",
+            ["Second.Library"] = "Text of the second author.",
+            ["Third.Library"] = "Text of the first author.",
+            ["Fourth.Library"] = null,
+        };
+        foreach (var (name, text) in texts)
+        {
+            var component = CorpusModels.AddPackage(model, name, "1.0.0", name + " Supplier");
+            component.DeclaredLicense = LicenseValue.Parse(id);
+            if (text != null)
+            {
+                model.SetLicenseText(component, id, text);
+            }
+        }
 
-        // Act: save both formats, load each back and save it again in the same format
-        var cyclone = Save(Document(model), SbomFormat.CycloneDx).Bytes;
-        var spdx = Save(Document(model), SbomFormat.Spdx).Bytes;
-        var fromCyclone = Load(cyclone);
-        var fromSpdx = Load(spdx);
-        var cycloneAgain = System.Text.Encoding.UTF8.GetString(Save(fromCyclone, SbomFormat.CycloneDx).Bytes);
-        var spdxAgain = System.Text.Encoding.UTF8.GetString(Save(fromSpdx, SbomFormat.Spdx).Bytes);
+        // Act: CycloneDX to SPDX to CycloneDX, and SPDX to CycloneDX to SPDX, each time saved and loaded again
+        static SbomDocument Again(SbomDocument document, SbomFormat format) => Load(Save(document, format).Bytes);
+        var cyclone = Again(Document(model), SbomFormat.CycloneDx);
+        var spdx = Again(Document(model), SbomFormat.Spdx);
+        var viaSpdx = Again(Again(cyclone, SbomFormat.Spdx), SbomFormat.CycloneDx);
+        var viaCyclone = Again(Again(spdx, SbomFormat.CycloneDx), SbomFormat.Spdx);
 
-        // Assert: both models hold the text under the listed identifier, and nothing under the carrier name
-        Assert.Equal("The license text of the package.", fromCyclone.Model.ExtractedLicenses[id].Text);
-        Assert.Equal("The license text of the package.", fromSpdx.Model.ExtractedLicenses[id].Text);
-        Assert.DoesNotContain(fromSpdx.Model.ExtractedLicenses.Keys, k => k.StartsWith("LicenseRef-sbommark-text-", StringComparison.Ordinal));
+        // Assert: every loaded document gives each component its own text or none
+        foreach (var loaded in new[] { cyclone, spdx, viaSpdx, viaCyclone })
+        {
+            foreach (var (name, text) in texts)
+            {
+                var component = loaded.Model.Components.Values.Single(c => c.Name == name);
+                Assert.Equal(text, loaded.Model.GetLicenseText(component, id));
+            }
 
-        // Assert: the second write has the text again
-        Assert.Contains("The license text of the package.", cycloneAgain, StringComparison.Ordinal);
-        Assert.Contains("LicenseRef-sbommark-text-" + id, spdxAgain, StringComparison.Ordinal);
-        Assert.Contains("The license text of the package.", spdxAgain, StringComparison.Ordinal);
+            Assert.Null(loaded.Model.GetLicenseText(loaded.Model.Subject!, id));
+            Assert.Equal(2, loaded.Model.ExtractedLicenses.Keys.Count(k => k.StartsWith("LicenseRef-sbommark-text-", StringComparison.Ordinal)));
+        }
+
+        // Assert: the SPDX text has one entry per distinct text, named by the identifier and the hash
+        var spdxText = System.Text.Encoding.UTF8.GetString(Save(viaCyclone, SbomFormat.Spdx).Bytes);
+        Assert.Contains(SbomModel.LicenseTextEntryId(id, "Text of the first author."), spdxText, StringComparison.Ordinal);
+        Assert.Contains(SbomModel.LicenseTextEntryId(id, "Text of the second author."), spdxText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves the reading of a document of SbomMark 0.4.0, whose SPDX text of a listed license is one entry for the
+    ///     whole identifier without a link to a component: no component is given the text, a save as SPDX writes the
+    ///     entry again as it was, and a save as CycloneDX attaches it to no license and reports it as SBM2006 instead of
+    ///     losing it silently.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_RoundTrip_OldShapeListedLicenseText_AttributedToNoComponentAndReported()
+    {
+        // Arrange: a model that holds a text under the bare identifier, saved as SPDX as SbomMark 0.4.0 did
+        var model = CorpusModels.FullPackage();
+        var id = model.Subject!.DeclaredLicense.ToString();
+        model.ExtractedLicenses[id] = new ExtractedLicense { Id = id, Text = "Copyright (c) Somebody, a text for the identifier." };
+        var loaded = Load(Save(Document(model), SbomFormat.Spdx).Bytes);
+
+        // Act
+        var spdxAgain = System.Text.Encoding.UTF8.GetString(Save(loaded, SbomFormat.Spdx).Bytes);
+        var (cycloneBytes, diagnostics) = Save(loaded, SbomFormat.CycloneDx);
+
+        // Assert: the text is under the identifier in the model and belongs to no component
+        Assert.Equal("Copyright (c) Somebody, a text for the identifier.", loaded.Model.ExtractedLicenses[id].Text);
+        Assert.All(loaded.Model.Components.Values, c => Assert.Null(loaded.Model.GetLicenseText(c, id)));
+
+        // Assert: SPDX has the entry of the old name again, and CycloneDX has the text nowhere but reports it
+        Assert.Contains("LicenseRef-sbommark-text-" + id + "\"", spdxAgain, StringComparison.Ordinal);
+        Assert.DoesNotContain("Copyright (c) Somebody", System.Text.Encoding.UTF8.GetString(cycloneBytes), StringComparison.Ordinal);
+        Assert.Contains(diagnostics, d => d.Code == "SBM2006" && d.Message.Contains("license texts without a component", StringComparison.Ordinal));
     }
 
     /// <summary>

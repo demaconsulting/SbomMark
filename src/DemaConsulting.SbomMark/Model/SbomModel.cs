@@ -110,9 +110,23 @@ internal sealed class SbomModel
     public List<Relationship> Relationships { get; } = [];
 
     /// <summary>
-    ///     Gets the licenses that are not on the SPDX License List, by <c>LicenseRef-</c> id, and the texts of listed
-    ///     licenses that a decoration took from files of the package, by SPDX identifier (decision D77).
+    ///     Gets the licenses that are not on the SPDX License List, by <c>LicenseRef-</c> id, and the texts that a
+    ///     decoration took from files of the package for components with a listed SPDX license (decisions D77 and D84).
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         An entry has one of three shapes. A <c>LicenseRef-</c> id is a license that the expressions of the model
+    ///         name. An id that is built by <see cref="LicenseTextEntryId"/> (<c>LicenseRef-sbommark-text-</c>, the listed
+    ///         identifier and 12 hexadecimal digits of the hash of the text) is the text of a listed license that
+    ///         belongs to the components whose <see cref="LicenseTextProperty"/> names the entry, and to no other
+    ///         component with the same identifier (<see cref="SetLicenseText"/>, <see cref="GetLicenseText"/>).
+    ///     </para>
+    ///     <para>
+    ///         An entry whose key is a listed SPDX identifier (<c>MIT</c>) is a text for the whole identifier, the shape
+    ///         that SbomMark 0.4.0 wrote to SPDX. It cannot say which component the text belongs to, so no component
+    ///         is given it: the notices print it once under its identifier as not attributed to a component.
+    ///     </para>
+    /// </remarks>
     public SortedDictionary<string, ExtractedLicense> ExtractedLicenses { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
@@ -170,6 +184,170 @@ internal sealed class SbomModel
     /// <param name="key">The key to look up.</param>
     /// <returns>True when the model holds an element with the key.</returns>
     public bool ContainsElement(string key) => Components.ContainsKey(key) || Files.ContainsKey(key);
+
+    /// <summary>
+    ///     The component property that names the extracted-licensing entry that is the license text of the component
+    ///     (decision D84). SPDX carries it as a package comment line, CycloneDX carries the text itself on the license.
+    /// </summary>
+    public const string LicenseTextProperty = "sbommark:licenseText";
+
+    /// <summary>
+    ///     The start of the id of an entry that holds a license text: the text of a listed license of one or more
+    ///     components (<see cref="LicenseTextEntryId"/>), and, followed by the bare identifier, the entry that SbomMark
+    ///     0.4.0 wrote for a whole identifier.
+    /// </summary>
+    public const string LicenseTextEntryPrefix = "LicenseRef-sbommark-text-";
+
+    /// <summary>
+    ///     Creates the id of the entry that holds a license text of a listed license.
+    /// </summary>
+    /// <remarks>
+    ///     The id is <c>LicenseRef-sbommark-text-{identifier}-{first 12 hex of the SHA-256 of the text}</c>, the
+    ///     convention that the license files of packages use (<see cref="ContentHashes.TextDigest"/>): equal texts of
+    ///     one identifier share an entry, different texts get different entries, and the identifier can be read back
+    ///     from the id, so the model stores it nowhere else.
+    /// </remarks>
+    /// <param name="listedId">The listed SPDX identifier, of letters, digits, dots and hyphens.</param>
+    /// <param name="text">The text, as the model holds it.</param>
+    /// <returns>The entry id.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="listedId"/> is not such an identifier.</exception>
+    public static string LicenseTextEntryId(string listedId, string text)
+    {
+        ArgumentNullException.ThrowIfNull(listedId);
+        ArgumentNullException.ThrowIfNull(text);
+        if (listedId.Length == 0 || !listedId.All(IsIdentifierCharacter))
+        {
+            throw new ArgumentException("The identifier is not a listed SPDX license identifier.", nameof(listedId));
+        }
+
+        return LicenseTextEntryPrefix + listedId + "-" + ContentHashes.TextDigest(text);
+    }
+
+    /// <summary>
+    ///     Reads the listed identifier out of the id of an entry that holds the text of a listed license.
+    /// </summary>
+    /// <remarks>
+    ///     Only the form of <see cref="LicenseTextEntryId"/> matches: the prefix, a single listed identifier, a hyphen
+    ///     and 12 lowercase hexadecimal digits. The bare form of SbomMark 0.4.0 (<c>LicenseRef-sbommark-text-MIT</c>)
+    ///     does not, and neither does any other id. The digits are not checked against a text here.
+    /// </remarks>
+    /// <param name="entryId">The entry id.</param>
+    /// <param name="listedId">Receives the identifier, or an empty string.</param>
+    /// <returns>True when the id has the form.</returns>
+    public static bool TryGetListedTextId(string entryId, out string listedId)
+    {
+        listedId = string.Empty;
+        if (!entryId.StartsWith(LicenseTextEntryPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // The last 13 characters are a hyphen and the digits; the identifier is what lies between the prefix and them
+        var rest = entryId[LicenseTextEntryPrefix.Length..];
+        var dash = rest.Length - ContentHashes.TextDigestLength - 1;
+        if (dash < 1 || rest[dash] != '-' ||
+            !rest[(dash + 1)..].All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f')) ||
+            !rest[..dash].All(IsIdentifierCharacter) ||
+            !LicenseExpression.TryParse(rest[..dash], out var expression, out _) ||
+            !expression!.IsSingleListedId ||
+            !string.Equals(expression.ToString(), rest[..dash], StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        listedId = rest[..dash];
+        return true;
+    }
+
+    /// <summary>
+    ///     Gives a component the text of its listed license (decision D84).
+    /// </summary>
+    /// <remarks>
+    ///     A text belongs to the component that names it, not to every component with the same identifier, because the
+    ///     text of MIT and BSD licenses carries the copyright line of one author. The entry is created when the model
+    ///     has none for this identifier and text, and shared when it has, so components with an identical text share it.
+    ///     A text that the component had before is released (<see cref="ReleaseLicenseText"/>).
+    /// </remarks>
+    /// <param name="component">The component; it need not be in <see cref="Components"/> yet.</param>
+    /// <param name="listedId">The listed identifier that the text is the text of.</param>
+    /// <param name="text">The text.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="listedId"/> is not a listed identifier.</exception>
+    public void SetLicenseText(Component component, string listedId, string text)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        var entryId = LicenseTextEntryId(listedId, text);
+        if (!ExtractedLicenses.ContainsKey(entryId))
+        {
+            ExtractedLicenses[entryId] = new ExtractedLicense { Id = entryId, Text = text };
+        }
+
+        var previous = component.Properties.GetValueOrDefault(LicenseTextProperty);
+        component.Properties[LicenseTextProperty] = entryId;
+        if (previous != null && !string.Equals(previous, entryId, StringComparison.Ordinal))
+        {
+            RemoveUnreferencedEntry(previous);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the text that a component has for a listed license identifier.
+    /// </summary>
+    /// <remarks>
+    ///     Only the entry that the component names counts. The text of the old shape, an entry under the bare identifier,
+    ///     is never returned: it does not say whose it is.
+    /// </remarks>
+    /// <param name="component">The component.</param>
+    /// <param name="listedId">The listed identifier.</param>
+    /// <returns>The text, or null when the component has none for this identifier.</returns>
+    public string? GetLicenseText(Component component, string listedId)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        return component.Properties.TryGetValue(LicenseTextProperty, out var entryId) &&
+               TryGetListedTextId(entryId, out var id) &&
+               string.Equals(id, listedId, StringComparison.Ordinal) &&
+               ExtractedLicenses.TryGetValue(entryId, out var entry) &&
+               !string.IsNullOrWhiteSpace(entry.Text)
+            ? entry.Text
+            : null;
+    }
+
+    /// <summary>
+    ///     Removes the entry of the text of a component that the model no longer holds, unless another component uses it.
+    /// </summary>
+    /// <remarks>
+    ///     A decoration that is applied again replaces its components; this keeps the document from holding the old
+    ///     text that no component has any more.
+    /// </remarks>
+    /// <param name="component">The component that was replaced or removed; it is no longer in <see cref="Components"/>.</param>
+    public void ReleaseLicenseText(Component component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        if (component.Properties.TryGetValue(LicenseTextProperty, out var entryId))
+        {
+            RemoveUnreferencedEntry(entryId);
+        }
+    }
+
+    /// <summary>
+    ///     Removes an entry of a license text when no component of the model names it.
+    /// </summary>
+    /// <param name="entryId">The entry id.</param>
+    private void RemoveUnreferencedEntry(string entryId)
+    {
+        if (TryGetListedTextId(entryId, out _) &&
+            !Components.Values.Any(c => c.Properties.TryGetValue(LicenseTextProperty, out var used) && string.Equals(used, entryId, StringComparison.Ordinal)))
+        {
+            ExtractedLicenses.Remove(entryId);
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether a character may be in a listed SPDX license identifier.
+    /// </summary>
+    /// <param name="c">The character.</param>
+    /// <returns>True for an ASCII letter or digit, a dot or a hyphen.</returns>
+    private static bool IsIdentifierCharacter(char c) =>
+        c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '.' or '-';
 
     /// <summary>
     ///     Checks the model invariants of the Model design.

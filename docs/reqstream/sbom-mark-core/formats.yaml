@@ -299,21 +299,25 @@ sections:
 
           - id: SbomMarkCore-Formats-ListedLicenseText
             title: >-
-              The Formats subsystem shall carry the text of a listed license identifier through both formats: the
-              CycloneDX license object of the identifier has the text, SPDX has an extracted-licensing entry named
-              LicenseRef-sbommark-text- and the identifier, both readers restore it under the identifier, and a
+              The Formats subsystem shall carry the text that a component has for a listed license identifier through
+              both formats, with that component only: the CycloneDX license object of the component has the text, SPDX
+              has an extracted-licensing entry named LicenseRef-sbommark-text-, the identifier and the hash of the text
+              that the package of the component names, both readers restore it on the component, a text of SbomMark
+              0.4.0 that belongs to no component is kept in SPDX and reported as unmapped in a CycloneDX save, and a
               document without such a text is written as before.
             justification: |
               The notices of a package are written from the embedded SBOM, so the license text that a decoration took
-              from a file of the package must survive the SBOM and every later revision (decision D77, see the Design
-              Decisions document).
+              from a file of the package must survive the SBOM and every later revision, with the component that ships
+              it and not as the text of every component with the same identifier (decisions D77 and D84, see the
+              Design Decisions document).
             children:
               - SbomMarkCore-CycloneDxWriter-ListedLicenseText
               - SbomMarkCore-CycloneDxReader-ListedLicenseText
               - SbomMarkCore-SpdxWriter-ListedLicenseText
               - SbomMarkCore-SpdxReader-ListedLicenseText
             tests:
-              - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+              - FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats
+              - FormatsSubsystem_RoundTrip_OldShapeListedLicenseText_AttributedToNoComponentAndReported
 
           - id: SbomMarkCore-Formats-Waivers
             title: >-

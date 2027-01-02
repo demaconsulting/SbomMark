@@ -239,11 +239,45 @@ public class CycloneDxReaderTests
         // Act
         var (model, _) = ReadCycloneDx(json);
 
-        // Assert: only the plain texts are kept, by the identifier
-        Assert.Equal(["BSD-3-Clause", "MIT"], model.ExtractedLicenses.Keys);
-        Assert.Equal("Plain license text", model.ExtractedLicenses["MIT"].Text);
-        Assert.Equal("Encoded license text", model.ExtractedLicenses["BSD-3-Clause"].Text);
+        // Assert: only the plain texts are kept, each by the component that carries it, in its own entry
+        Assert.Equal("Plain license text", model.GetLicenseText(model.Components["a"], "MIT"));
+        Assert.Equal("Encoded license text", model.GetLicenseText(model.Components["c"], "BSD-3-Clause"));
+        Assert.Null(model.GetLicenseText(model.Components["b"], "Apache-2.0"));
+        Assert.Null(model.GetLicenseText(model.Components["d"], "ISC"));
+        Assert.Equal(
+            [SbomModel.LicenseTextEntryId("BSD-3-Clause", "Encoded license text"), SbomModel.LicenseTextEntryId("MIT", "Plain license text")],
+            model.ExtractedLicenses.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("MIT", model.Components["a"].DeclaredLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that two components with the same listed license identifier and different plain texts each keep their
+    ///     own text, that a component that carries none has none, and that a foreign <c>sbommark:licenseText</c>
+    ///     property of a document is not taken for the link of a text.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_SameListedLicenseOnSeveralComponents_EachKeepsItsOwnText()
+    {
+        // Arrange: two MIT components with different texts, one without, and one with a foreign property
+        var json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","components":[
+              {"type":"library","bom-ref":"a","name":"A","licenses":[{"license":{"id":"MIT","text":{"content":"Text of A"}}}]},
+              {"type":"library","bom-ref":"b","name":"B","licenses":[{"license":{"id":"MIT","text":{"content":"Text of B"}}}]},
+              {"type":"library","bom-ref":"c","name":"C","licenses":[{"license":{"id":"MIT"}}]},
+              {"type":"library","bom-ref":"d","name":"D","licenses":[{"license":{"id":"MIT"}}],
+               "properties":[{"name":"sbommark:licenseText","value":"LicenseRef-sbommark-text-MIT-0123456789ab"}]}]}
+            """;
+
+        // Act
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: each component has its own text or none
+        Assert.Equal("Text of A", model.GetLicenseText(model.Components["a"], "MIT"));
+        Assert.Equal("Text of B", model.GetLicenseText(model.Components["b"], "MIT"));
+        Assert.Null(model.GetLicenseText(model.Components["c"], "MIT"));
+        Assert.Null(model.GetLicenseText(model.Components["d"], "MIT"));
+        Assert.Equal(2, model.ExtractedLicenses.Count);
+        Assert.False(model.Components["d"].Properties.ContainsKey("sbommark:licenseText"));
     }
 
     /// <summary>
