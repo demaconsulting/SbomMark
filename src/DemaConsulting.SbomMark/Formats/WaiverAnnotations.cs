@@ -79,9 +79,11 @@ internal static class WaiverAnnotations
     /// <remarks>
     ///     An annotation is a recorded waiver only when it has the form that the writer emits: the type <c>REVIEW</c>, an
     ///     annotator that is a <c>Tool:</c>, <c>Person:</c> or <c>Organization:</c> with a name, an annotation date in the
-    ///     SPDX form <c>yyyy-MM-ddTHH:mm:ssZ</c>, and a comment that holds the waiver lines. Any other annotation, for
-    ///     example an <c>OTHER</c> annotation whose comment happens to start with the waiver prefix, stays an ordinary
-    ///     foreign annotation: it is counted, kept and restored as before. A second annotation for a rule that the
+    ///     SPDX form <c>yyyy-MM-ddTHH:mm:ssZ</c>, and a comment that holds one complete waiver and nothing else: only
+    ///     waiver lines of one rule, among them the reason line <c>sbommark:waiver:SBMnnnn=...</c> with a reason that is
+    ///     not empty. Any other annotation, for example an <c>OTHER</c> annotation whose comment happens to start with the
+    ///     waiver prefix, or a <c>REVIEW</c> annotation whose waiver is incomplete (no reason) or whose comment mixes
+    ///     waiver lines with other lines, stays an ordinary foreign annotation: it is counted, kept and restored as before. A second annotation for a rule that the
     ///     component already records is ignored when it says the same and is a conflict (SBM1108) otherwise: the first
     ///     stays the recorded waiver, and the conflicting annotation is kept as a foreign one, so that nothing is lost.
     /// </remarks>
@@ -152,7 +154,9 @@ internal static class WaiverAnnotations
         target.Annotations ??= [];
         foreach (var waiver in waivers)
         {
-            var lines = waiver.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + p.Value);
+            // A value from a hand-edited document can hold line breaks; each value goes onto its own single line, or it
+            // would split the comment and start lines of its own
+            var lines = waiver.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + WaiverProperties.OneLine(p.Value));
             var reviewer = component.Properties.TryGetValue(WaiverProperties.Prefix + waiver.Key + WaiverProperties.ReviewedBySuffix, out var who)
                 ? WaiverProperties.OneLine(who)
                 : string.Empty;
@@ -196,7 +200,7 @@ internal static class WaiverAnnotations
     /// <param name="annotation">The annotation element.</param>
     /// <returns>
     ///     The waiver properties of the comment, by name; null when the annotation is not of the recorded form (see
-    ///     <see cref="Extract"/>) or its comment holds no waiver line.
+    ///     <see cref="Extract"/>) or its comment is not one complete waiver.
     /// </returns>
     private static SortedDictionary<string, string>? TryReadRecord(JsonElement annotation)
     {
@@ -208,23 +212,43 @@ internal static class WaiverAnnotations
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal,
                 out _) ||
-            StringOf(annotation, "comment") is not { } comment ||
-            !comment.StartsWith(WaiverProperties.Prefix, StringComparison.Ordinal))
+            StringOf(annotation, "comment") is not { } comment)
         {
             return null;
         }
 
+        // Every line of the comment must be a waiver line; a line of any other kind makes the annotation foreign data
         var properties = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var line in comment.Replace("\r\n", "\n").Split('\n'))
         {
             var equals = line.IndexOf('=');
-            if (equals > 0 && WaiverProperties.IsWaiverProperty(line.Substring(0, equals)))
+            if (equals <= 0 || !WaiverProperties.IsWaiverProperty(line.Substring(0, equals)))
             {
-                properties[line.Substring(0, equals)] = line.Substring(equals + 1);
+                return null;
             }
+
+            properties[line.Substring(0, equals)] = line.Substring(equals + 1);
         }
 
-        return properties.Count > 0 ? properties : null;
+        return IsCompleteWaiver(properties) ? properties : null;
+    }
+
+    /// <summary>
+    ///     Checks that the properties of a comment are one complete waiver in the form that the writer emits.
+    /// </summary>
+    /// <param name="properties">The waiver properties of the comment, by name.</param>
+    /// <returns>
+    ///     True when all properties belong to one rule whose code is a rule code and whose reason property has a reason
+    ///     that is not empty; false for an incomplete or invalid waiver, which is not a recorded waiver.
+    /// </returns>
+    private static bool IsCompleteWaiver(SortedDictionary<string, string> properties)
+    {
+        // The writer emits one annotation per rule, so all properties name the same rule
+        var rules = properties.Keys.Select(RuleOf).Distinct(StringComparer.Ordinal).ToList();
+        return rules.Count == 1 &&
+               WaiverProperties.IsRuleCode(rules[0]) &&
+               properties.TryGetValue(WaiverProperties.ReasonName(rules[0]), out var reason) &&
+               WaiverProperties.OneLine(reason).Length > 0;
     }
 
     /// <summary>

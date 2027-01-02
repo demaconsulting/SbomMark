@@ -106,12 +106,14 @@ an array and counts them; `Merge` restores the members of a bag into the extensi
 - *Parameters*: `SpdxJsonPackage source`, `Component component`, `DiagnosticList diagnostics`.
 - *Postconditions*: every annotation of the package that has the recorded form (`annotationType` `REVIEW`, an annotator
   that starts with `Tool:`, `Person:` or `Organization:` and has a name, an `annotationDate` of the form
-  `yyyy-MM-ddTHH:mm:ssZ`, and a comment that starts with `sbommark:waiver:`) is removed from `source.Annotations` (the
-  list becomes null when nothing is left), and each `name=value` line of its comment whose name is a waiver property is
+  `yyyy-MM-ddTHH:mm:ssZ`, and a comment that is one complete waiver: only waiver lines of one rule, including the
+  reason line `sbommark:waiver:SBMnnnn=` with a reason that is not empty) is removed from `source.Annotations` (the
+  list becomes null when nothing is left), and each `name=value` line of its comment is
   set as a property of the component. An annotation that has the form but records a rule that the component already
   records with other content is a conflict: it stays in the package as a foreign annotation and the diagnostics get one
   SBM1108 (the component name and the rule); an annotation that repeats the content exactly is dropped silently. The
-  other annotations (any other type, annotator or date, or a comment without the prefix) stay in the package, so the
+  other annotations (any other type, annotator or date, an incomplete waiver such as one without a reason, or a comment
+  that mixes waiver lines with other lines) stay in the package, so the
   reader counts them as unmapped and keeps them in the extension bag as before. The annotator and the date are
   validated and not otherwise read.
 

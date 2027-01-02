@@ -367,12 +367,16 @@ The `spdxVersion` is probed in the raw JSON first.
   foreign free-text comments are not mistaken for properties.
 - **Waiver annotations** (decision D82): an annotation of a package is a recorded waiver only in the form that the
   writer emits: `annotationType` `REVIEW`, an `annotator` that is a `Tool:`, `Person:` or `Organization:` with a name,
-  an `annotationDate` of the SPDX form `yyyy-MM-ddTHH:mm:ssZ`, and a `comment` that starts with `sbommark:waiver:`. It
+  an `annotationDate` of the SPDX form `yyyy-MM-ddTHH:mm:ssZ`, and a `comment` that is one complete waiver (only
+  waiver lines of one rule, including the reason line `sbommark:waiver:SBMnnnn=` with a reason that is not empty). It
   is read as the waiver properties of the component, one `name=value` line each (the annotator and the date are
   validated but not otherwise read, so the round trip is exact). It is taken out of the annotations before they are
   counted as unmapped data and kept in the bag, so the other annotations are counted, kept and restored as before. Any
-  other annotation is foreign, including an `OTHER` annotation whose comment starts with the waiver prefix and one with
-  an invalid annotator or date: it is kept exactly as every foreign annotation is, and it is not a waiver. A second
+  other annotation is foreign, including an `OTHER` annotation whose comment starts with the waiver prefix, one with
+  an invalid annotator or date, an incomplete waiver (for example an expiry date without a reason) and one whose
+  comment mixes waiver lines with other lines: it is kept exactly as every foreign annotation is, and it is not a
+  waiver. The writer puts each waiver property value on one line (line breaks and other white space become one space),
+  so a value that was edited by hand cannot split the comment. A second
   annotation for a rule that the component already records is ignored when it says the same, and otherwise is the load
   warning SBM1108 and is kept as a foreign annotation, while the first stays the recorded waiver. A waiver line in a
   package `comment` is not a recorded waiver: the reader leaves it as an unmapped comment line. A recorded waiver is

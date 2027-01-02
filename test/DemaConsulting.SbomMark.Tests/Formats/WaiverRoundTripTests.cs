@@ -341,6 +341,93 @@ public class WaiverRoundTripTests
     }
 
     /// <summary>
+    ///     Proves that an annotation that is not a complete waiver is not a recorded waiver, even when its type, annotator
+    ///     and date are those of the writer: it stays a foreign annotation that is counted, kept by a same-family save
+    ///     exactly as it was read, and reported by no diagnostic.
+    /// </summary>
+    /// <param name="comment">The comment that replaces the comment of the waiver annotation of Native.Core.</param>
+    [Theory]
+    [InlineData("sbommark:waiver:SBM7001:until=2027-06-30")]
+    [InlineData("sbommark:waiver:SBM7001=   ")]
+    [InlineData("sbommark:waiver:SBM7001=System library; supplier unknown\nsbommark:waiver:SBM7002=Another rule")]
+    public void WaiverRoundTrip_Spdx_IncompleteWaiverAnnotation_KeptAsForeignAnnotation(string comment)
+    {
+        // Arrange: the waiver annotation of Native.Core with a comment that is not one complete waiver
+        var loaded = LoadSpdxChanged(native => native["annotations"]![0]!["comment"] = comment);
+
+        // Assert: no waiver is recorded, the annotation is foreign data, and nothing is reported
+        Assert.Empty(RecordedOnNative(loaded));
+        Assert.Equal(1, loaded.Model.UnmappedCounts["annotations"]);
+        Assert.DoesNotContain(loaded.LoadDiagnostics, d => d.Code == "SBM1108");
+        Assert.DoesNotContain(loaded.CheckDetailed(Options).RecordedWaivers, w => w.Component == "Native.Core");
+
+        // Assert: a same-family save keeps the annotation as it was read
+        var saved = JsonDocument.Parse(SaveText(loaded, SbomFormat.Spdx)).RootElement;
+        var annotation = Assert.Single(TestSupport.SpdxPackage(saved, "Native.Core").GetProperty("annotations").EnumerateArray());
+        Assert.Equal(comment, annotation.GetProperty("comment").GetString());
+    }
+
+    /// <summary>
+    ///     Proves that an annotation that mixes the lines of a complete waiver with lines of another kind is not a
+    ///     recorded waiver: it stays a foreign annotation, so that the foreign lines are not lost.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_Spdx_AnnotationMixingWaiverAndForeignLines_KeptAsForeignAnnotation()
+    {
+        // Arrange: the waiver annotation of Native.Core with a foreign line after the waiver lines
+        var comment = "";
+        var loaded = LoadSpdxChanged(native =>
+        {
+            comment = native["annotations"]![0]!["comment"]!.GetValue<string>() + "\nReviewed by somebody else";
+            native["annotations"]![0]!["comment"] = comment;
+        });
+
+        // Assert: no waiver is recorded and the annotation is foreign data
+        Assert.Empty(RecordedOnNative(loaded));
+        Assert.Equal(1, loaded.Model.UnmappedCounts["annotations"]);
+        Assert.DoesNotContain(loaded.CheckDetailed(Options).RecordedWaivers, w => w.Component == "Native.Core");
+
+        // Assert: a same-family save keeps the mixed comment as it was read
+        var saved = JsonDocument.Parse(SaveText(loaded, SbomFormat.Spdx)).RootElement;
+        var annotation = Assert.Single(TestSupport.SpdxPackage(saved, "Native.Core").GetProperty("annotations").EnumerateArray());
+        Assert.Equal(comment, annotation.GetProperty("comment").GetString());
+    }
+
+    /// <summary>
+    ///     Proves that a waiver value with line breaks in a CycloneDX property (an SBOM that was edited by hand) is put on
+    ///     one line when it is converted to SPDX, so that the conversion gives one well-formed annotation that reads back
+    ///     as one waiver, and the line of a forged property that the value contains does not become a line of its own.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_CycloneDxToSpdx_MultilineWaiverValue_OneWellFormedAnnotation()
+    {
+        // Arrange: a CycloneDX document whose waiver reason of Native.Core holds CR/LF and a line that looks like a property
+        var root = JsonNode.Parse(SaveText(TestSupport.Document(WaivedModel()), SbomFormat.CycloneDx))!;
+        var native = root["components"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == "Native.Core")!;
+        var reason = native["properties"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "sbommark:waiver:SBM7001")!;
+        reason["value"] = "System library;\r\nsbommark:waiver:SBM7001:until=1999-01-01\r\n supplier unknown\t";
+        var loaded = TestSupport.Load(Encoding.UTF8.GetBytes(root.ToJsonString()));
+
+        // Act
+        var spdx = JsonDocument.Parse(SaveText(loaded, SbomFormat.Spdx)).RootElement;
+        var reloaded = TestSupport.Load(Encoding.UTF8.GetBytes(spdx.GetRawText()));
+
+        // Assert: one annotation whose comment has one line for each property, none of them split
+        var annotation = Assert.Single(TestSupport.SpdxPackage(spdx, "Native.Core").GetProperty("annotations").EnumerateArray());
+        Assert.Equal(
+            "sbommark:waiver:SBM7001=System library; sbommark:waiver:SBM7001:until=1999-01-01 supplier unknown\n" +
+            "sbommark:waiver:SBM7001:reviewed-by=build-team\n" +
+            "sbommark:waiver:SBM7001:until=2027-06-30",
+            annotation.GetProperty("comment").GetString());
+
+        // Assert: it reads back as one waiver with the normalized reason and the original expiry date, and nothing is foreign
+        var waiver = Assert.Single(RecordedOnNative(reloaded));
+        Assert.Equal(("SBM7001", "System library; sbommark:waiver:SBM7001:until=1999-01-01 supplier unknown", "build-team", new DateOnly(2027, 6, 30)),
+            (waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until));
+        Assert.DoesNotContain("annotations", reloaded.Model.UnmappedCounts.Keys);
+    }
+
+    /// <summary>
     ///     Proves that a waiver line in a package comment is not a recorded waiver: it stays an unmapped comment line.
     /// </summary>
     [Fact]
@@ -511,9 +598,8 @@ public class WaiverRoundTripTests
 
         // Assert: the waiver is stale in the model and in both formats, and SPDX reads the completeness as unknown
         Assert.Equal(Completeness.Unknown, viaSpdx.Model.Components.Values.Single(c => c.Name == "Native.Core").DependencyCompleteness);
-        foreach (var document in new[] { original, viaCycloneDx, viaSpdx })
+        foreach (var result in new[] { original, viaCycloneDx, viaSpdx }.Select(document => document.CheckDetailed(ntia)))
         {
-            var result = document.CheckDetailed(ntia);
             Assert.Equal(["SBM7312"], result.Findings.Select(f => f.Code));
             Assert.Empty(result.Waived);
         }

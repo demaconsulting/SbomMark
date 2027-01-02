@@ -552,12 +552,12 @@ public class WaiverConformanceTests
     {
         // Arrange: three upstream-only components without a supplier, one waived
         var model = ConformanceFixtures.ConformantModel();
-        foreach (var name in new[] { "Up.One", "Up.Two", "Up.Three" })
+        var components = new[] { "Up.One", "Up.Two", "Up.Three" }.Select(name => ConformanceFixtures.AddDependency(model, name, c => c.Supplier = null, true, true));
+        foreach (var component in components)
         {
-            var component = ConformanceFixtures.AddDependency(model, name, c => c.Supplier = null, true, true);
             component.Properties[GenerationProperties.Detector] = GenerationProperties.EmbeddedSbomDetector;
             component.Properties[GenerationProperties.SourceSbom] = "pkg:nuget/Acme.Toolkit@1.2.0 cyclonedx-1.7 _manifest/bom.cdx.json urn:uuid:1";
-            if (name == "Up.Two")
+            if (component.Name == "Up.Two")
             {
                 WaiverProperties.Write(component, new WaiverRecord("SBM7001", "upstream gap", null, null));
             }

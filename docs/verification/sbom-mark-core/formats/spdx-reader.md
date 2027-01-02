@@ -50,7 +50,9 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   2.2 document are counted.
 - A package annotation is read as the waiver properties of the component only in the form that the writer emits (type
   `REVIEW`, an annotator `Tool:`, `Person:` or `Organization:` with a name, a date-time of the form
-  `yyyy-MM-ddTHH:mm:ssZ`, and a comment that starts with a waiver property); any other annotation, and a waiver line in
+  `yyyy-MM-ddTHH:mm:ssZ`, and a comment that is one complete waiver: only waiver lines of one rule, with a reason);
+  any other annotation (including an incomplete waiver or a comment that mixes waiver lines with other lines), and a
+  waiver line in
   the package comment, is not a waiver and is counted and kept as before; a conflicting duplicate is reported as SBM1108
   (decision D82).
 
