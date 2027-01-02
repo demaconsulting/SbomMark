@@ -25,9 +25,8 @@ using DemaConsulting.SbomMark.Tool.Commands;
 namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
 
 /// <summary>
-///     Tests that the notices of every command path carry the text of the license exception of a <c>WITH</c>
-///     expression (GitHub issue #98): <c>generate --notices-file</c>, <c>generate --embed-notices</c> and
-///     <c>report --notices</c> of both SBOM formats.
+///     Tests that the generate command writes the text of the license exception of a <c>WITH</c> expression into its
+///     notices (GitHub issue #98): <c>generate --notices-file</c> and <c>generate --embed-notices</c>.
 /// </summary>
 public class GenerateCommandExceptionNoticesTests
 {
@@ -58,11 +57,10 @@ public class GenerateCommandExceptionNoticesTests
     private const string LlvmText = "---- LLVM Exceptions to the Apache 2.0 License ----";
 
     /// <summary>
-    ///     Test that <c>generate --notices-file</c> writes the exception under its own heading with its own users, and
-    ///     that <c>report --notices</c> of the written CycloneDX file and of the written SPDX file print the same notices.
+    ///     Test that <c>generate --notices-file</c> writes the exception under its own heading with its own users.
     /// </summary>
     [Fact]
-    public void GenerateCommand_Run_NoticesFileAndReportNotices_ExceptionTextInEveryPath()
+    public void GenerateCommand_Run_NoticesFile_ExceptionTextUnderItsOwnHeading()
     {
         // Arrange: the folder and the decoration of the issue
         using var folder = new TestFolder();
@@ -74,7 +72,7 @@ public class GenerateCommandExceptionNoticesTests
         var output = folder.Combine("out");
         var file = folder.Combine("NOTICES.md");
 
-        // Act: generate with the notices file, then report the notices of each written SBOM
+        // Act: generate with the notices file
         var generated = CommandRunner.Run(
             GenerateCommand.Run,
             folder,
@@ -82,25 +80,17 @@ public class GenerateCommandExceptionNoticesTests
             "generate", "--folder", payload, "--subject-name", "Repro", "--subject-version", "1.0.0", "--supplier", "Example",
             "--subject-license", "MIT", "--decoration", decoration, "--notices-file", file, "--conformance", "none",
             "--timestamp", GenerationFixture.Timestamp, "--output", output);
-        var cdx = CommandRunner.Run(ReportCommand.Run, folder, out var cdxNotices, "report", Path.Join(output, "Repro.1.0.0.cdx.json"), "--notices");
-        var spdx = CommandRunner.Run(ReportCommand.Run, folder, out var spdxNotices, "report", Path.Join(output, "Repro.1.0.0.spdx.json"), "--notices");
 
-        // Assert: the notices file has the exception, and the two reports agree with it
+        // Assert: the notices file has the exception
         Assert.True(generated == 0, log);
-        var notices = File.ReadAllText(file);
-        AssertExceptionText(notices);
-        Assert.Equal(0, cdx);
-        Assert.Equal(0, spdx);
-        AssertExceptionText(cdxNotices);
-        AssertExceptionText(spdxNotices);
+        AssertExceptionText(File.ReadAllText(file));
     }
 
     /// <summary>
-    ///     Test that <c>generate --embed-notices</c> puts the exception text into the notices entry of the package, and
-    ///     that <c>report --notices</c> of the package prints it from the embedded SBOM.
+    ///     Test that <c>generate --embed-notices</c> puts the exception text into the notices entry of the package.
     /// </summary>
     [Fact]
-    public void GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNoticesAndReport()
+    public void GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNotices()
     {
         // Arrange: a package with a native file, and the decoration of the issue for it
         using var folder = new TestFolder();
@@ -117,23 +107,19 @@ public class GenerateCommandExceptionNoticesTests
         var decoration = folder.Combine("native.decoration.yaml");
         File.WriteAllText(decoration, Decoration.Replace("FILE", "tools/native.dll", StringComparison.Ordinal));
 
-        // Act: generate and embed the SBOMs and the notices, then report the notices from the package
+        // Act: generate and embed the SBOMs and the notices
         var generated = CommandRunner.Run(
             GenerateCommand.Run,
             folder,
             out var log,
             "generate", "--nupkg", package, "--decoration", decoration, "--timestamp", GenerationFixture.Timestamp, "--embed", "--embed-notices");
-        var reported = CommandRunner.Run(ReportCommand.Run, folder, out var notices, "report", package, "--notices");
 
-        // Assert: the embedded notices entry and the report of the embedded SBOM both carry the exception text
+        // Assert: the embedded notices entry carries the exception text
         Assert.True(generated == 0, log);
-        Assert.Equal(0, reported);
         using var embedded = ZipFile.OpenRead(package);
         using var stream = embedded.GetEntry("_manifest/notices/THIRD-PARTY-NOTICES.md")!.Open();
         using var reader = new StreamReader(stream, Encoding.UTF8);
-        var entry = reader.ReadToEnd();
-        AssertExceptionText(entry);
-        AssertExceptionText(notices);
+        AssertExceptionText(reader.ReadToEnd());
     }
 
     /// <summary>
@@ -141,7 +127,7 @@ public class GenerateCommandExceptionNoticesTests
     ///     users.
     /// </summary>
     /// <param name="notices">The notices.</param>
-    private static void AssertExceptionText(string notices)
+    internal static void AssertExceptionText(string notices)
     {
         var text = notices.Replace("\r\n", "\n", StringComparison.Ordinal);
         Assert.Contains("- **Native**: Apache-2.0 WITH LLVM-exception", text, StringComparison.Ordinal);

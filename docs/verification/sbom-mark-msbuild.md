@@ -269,6 +269,12 @@ entry, byte-identical to the notices file of the same pack. This scenario is tes
 **SbomMarkMsbuild_Pack_EmbedNoticesOff_PackageHasNoNotices**: Without it, the package has no notices entry. This
 scenario is tested by `SbomMarkMsbuild_Pack_EmbedNoticesOff_PackageHasNoNotices`.
 
+**SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText**: A decoration declares a
+component contained by the package under `Apache-2.0 WITH LLVM-exception` (GitHub issue #98); with
+`SbomMarkEmbedNotices` and `SbomMarkNoticesFile`, the notices file and the embedded entry are the same text, with the
+subsections `### Apache-2.0` and `### LLVM-exception`, the text of the exception and `Used by: Pandoc.`. This scenario
+is tested by the test of the same name.
+
 **SbomMarkMsbuild_Pack_Default_SbomHoldsBuildDependencies**: By default the SBOM has the SbomMark package as a component
 with the scope `excluded`. This scenario is tested by `SbomMarkMsbuild_Pack_Default_SbomHoldsBuildDependencies`.
 

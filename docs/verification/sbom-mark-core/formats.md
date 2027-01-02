@@ -105,6 +105,13 @@ after the round trip have exactly the runtime, development and build scopes. Thi
 has both `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` relationships. This scenario is tested by
 `FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion`.
 
+**FormatsSubsystem_Completeness_ThreeStates_RoundTripInBothFormats**: A component of each of the three completeness
+states, without and with a dependency of its own, is written in CycloneDX and SPDX and read back; CycloneDX gives every
+state back, SPDX gives every state back except a complete component with a dependency (read as unknown, the one state
+that SPDX cannot hold; no case reads as more complete than it was written), and the SBM7008 findings of the two read
+models are the same, given exactly for an unknown component without a dependency (GitHub issue #97). This scenario is
+tested by the test of the same name (a theory over the six cases).
+
 **FormatsSubsystem_WriteSpdx_FileName_PackageFileName**: The full package model is written as SPDX; `YamlDotNet` has
 the `packageFileName` `yamldotnet.16.3.0.nupkg`. This scenario is tested by
 `FormatsSubsystem_WriteSpdx_FileName_PackageFileName`.

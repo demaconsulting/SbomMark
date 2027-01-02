@@ -154,6 +154,3 @@ sections:
                   - MarkdownReporter_Notices_UnknownException_Sbm1104AndNoInventedText
                   - StandardLicenseTexts_FindException_EveryListedException_HasTheText
                   - StandardLicenseTexts_FindException_Llvm_NormalizedText
-                  - GenerateCommand_Run_NoticesFileAndReportNotices_ExceptionTextInEveryPath
-                  - GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNoticesAndReport
-                  - SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText

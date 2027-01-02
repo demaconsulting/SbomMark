@@ -160,6 +160,7 @@ reviews:
       - "docs/design/sbom-mark-core/formats.md"
       - "docs/verification/sbom-mark-core/formats.md"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsSubsystemCompletenessTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsTestSupport.cs"
 
   # SbomMarkCore - Units of the implemented subsystems
@@ -432,7 +433,6 @@ reviews:
       - "src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Formats/CompletenessRoundTripTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxReader
     title: Review that SbomMarkCore Formats SpdxReader Implementation is Correct
@@ -448,7 +448,6 @@ reviews:
       - "src/DemaConsulting.SbomMark/Formats/SpdxReader.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Formats/CompletenessRoundTripTests.cs"
 
   - id: SbomMarkCore-Formats-JsonOutput
     title: Review that SbomMarkCore Formats JsonOutput Implementation is Correct
@@ -1258,6 +1257,7 @@ reviews:
       - "docs/design/sbom-mark-tool/commands.md"
       - "docs/verification/sbom-mark-tool/commands.md"
       - "test/**/Commands/CommandsSubsystemTests.cs"
+      - "test/**/Commands/CommandsSubsystemCompletenessTests.cs"
       - "test/**/Commands/VerifyExtractSubsystemTests.cs"
       - "test/**/Commands/PackageTools.cs"
 
@@ -1282,7 +1282,6 @@ reviews:
       - "test/**/Commands/GenerateCommandOutputNameTests.cs"
       - "test/**/Commands/GenerateCommandConformanceTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
-      - "test/**/Commands/GenerateCommandCompletenessTests.cs"
       - "test/**/Commands/GenerateCommandExceptionNoticesTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"

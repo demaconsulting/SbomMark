@@ -2802,20 +2802,23 @@ and read the same three:
 
 - **`true` (complete)**: CycloneDX lists the component in a `complete` composition; SPDX writes
   `DEPENDS_ON NONE` for a component without a runtime dependency (a component with dependencies states them and nothing
-  more).
+  more, because SPDX has no statement for complete dependencies that are listed).
 - **`false` (incomplete)**: CycloneDX lists it in an `incomplete` composition; SPDX writes `DEPENDS_ON NOASSERTION`,
   the explicit SPDX statement of known unknowns, whether or not the component has other dependencies.
 - **Not set (unknown)**: CycloneDX lists it in an `unknown` composition; SPDX writes no statement, because nothing was
-  stated. A file that SbomMark reads gives the same states back: `NOASSERTION` is incomplete, and a component with
-  neither a statement nor a dependency is unknown.
+  stated. A file that SbomMark reads gives the same states back: `NOASSERTION` is incomplete, `NONE` is complete, and
+  a component with neither statement is unknown, with or without listed dependencies (SPDX clause 11.1: omitting both
+  asserts neither the presence nor the absence of more relationships), so SbomMark never reads more completeness than
+  the file states.
 
 The NTIA 2021 check (`SBM7008`) therefore agrees for the two formats of one SBOM: it reports a component of unknown
 completeness that has no dependency and contains nothing, and it does not report an incomplete one, in CycloneDX and in
 SPDX alike. **Change after 0.3.0**: before, SbomMark wrote `DEPENDS_ON NOASSERTION` for an unknown component as well, so
 an SPDX file said "incomplete" where the source said nothing, and a component that you declared `false` with no
-dependency of its own read back as unknown and failed `SBM7008` in SPDX only. One case cannot be told apart in SPDX: an
-unknown component that lists dependencies is written as those relationships alone, which SPDX readers take as complete
-when the document states completeness for another component; state `dependencies-complete` for such a component.
+dependency of its own read back as unknown and failed `SBM7008` in SPDX only. One case is lost in SPDX, in the safe
+direction: a complete component that lists dependencies is written as those relationships alone and reads back
+unknown from the SPDX file (the CycloneDX file keeps it complete), so a check that requires complete dependencies
+(BSI `SBM7206`) reports it on the SPDX form.
 
 ### YAML Version and Limits
 

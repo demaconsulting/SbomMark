@@ -140,11 +140,10 @@ the same name.
 **StandardLicenseTexts_FindException_Llvm_NormalizedText**: The text of `LLVM-exception` starts with its title, has LF
 line endings, no run of blank lines and no final line feed. This scenario is tested by the test of the same name.
 
-**GenerateCommand_Run_NoticesFileAndReportNotices_ExceptionTextInEveryPath**,
-**GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNoticesAndReport** and
-**SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText**: The decoration of the issue is
-generated with `--notices-file`, and the notices of both written SBOMs are reported with `report --notices`; a package
-is generated with `--embed --embed-notices` and its notices entry and `report --notices` of the package are read; and
-a pack with `SbomMarkEmbedNotices` gives the same notices in the file and in the package entry. Every path has the
-subsections `### Apache-2.0` and `### LLVM-exception`, the text of the exception and its users. These scenarios are
-tested by the tests of the same names (in the tool tests and the MSBuild package tests).
+**GenerateCommand_Run_NoticesFile_ExceptionTextUnderItsOwnHeading** and
+**GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNotices** (tool unit tests, see *GenerateCommand
+Verification*), **ReportCommand_Run_NoticesFlag_ExceptionLicense_PrintsExceptionText** (see *ReportCommand
+Verification*) and **SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText** (see
+*SbomMarkMsbuild Verification*) prove the same behavior for every notices path: `generate --notices-file`,
+`generate --embed-notices`, `report --notices` and `SbomMarkEmbedNotices`. They are evidence of the requirements of
+those levels, not of this unit.

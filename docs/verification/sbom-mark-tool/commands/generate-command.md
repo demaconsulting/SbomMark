@@ -129,6 +129,11 @@ notices entry and the report have the text of the RTF file (with its Unicode esc
 the text, and the embedded CycloneDX SBOM has the copyright line of the shipped file. This scenario is tested by the
 test of the same name (decision D77).
 
+**GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNotices**: A package with a native file is generated with a
+decoration that declares the component `Apache-2.0 WITH LLVM-exception` (GitHub issue #98), `--embed` and
+`--embed-notices`; the embedded notices entry has the subsections `### Apache-2.0` and `### LLVM-exception`, the text of
+the exception and `Used by: Native.`. This scenario is tested by the test of the same name.
+
 **GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing**: a package with a signature entry gives
 `error SBM5007:`, exit code 1, an unchanged package and no sidecar folder. This scenario is tested by
 `GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing`.
@@ -136,6 +141,11 @@ test of the same name (decision D77).
 **GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments**: `--report-file` and `--notices-file` write the documents
 into folders that did not exist, with LF line endings, no byte order mark and the depths of `--depth` and
 `--notices-depth`. This scenario is tested by `GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments`.
+
+**GenerateCommand_Run_NoticesFile_ExceptionTextUnderItsOwnHeading**: A folder with a native file is generated with the
+decoration of the issue (`Apache-2.0 WITH LLVM-exception`) and `--notices-file`; the file has the subsections
+`### Apache-2.0` and `### LLVM-exception`, the text of the exception and `Used by: Native.`. This scenario is tested by
+the test of the same name.
 
 **GenerateCommand_Run_ReportFileDefaults_ListsDirectDependenciesOnly**: the default report lists the direct dependency
 and not the transitive one. This scenario is tested by

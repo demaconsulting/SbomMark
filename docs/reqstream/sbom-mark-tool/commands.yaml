@@ -34,6 +34,18 @@ sections:
             tests:
               - CommandsSubsystem_Generate_Nupkg_WritesBothFormats
 
+          - id: SbomMarkTool-Commands-GenerateCompleteness
+            title: >-
+              The Commands subsystem shall write the SBOMs of a decorated component in both formats such that the
+              NTIA 2021 check of each written file reports the same known-unknowns finding (SBM7008) for the three
+              completeness states of the component, each without and with a dependency of its own.
+            justification: |
+              A component declared incomplete with no dependency of its own failed the NTIA check in the SPDX file that
+              the command wrote and passed it in the CycloneDX file of the same run (GitHub issue #97), so the two
+              formats of one run are checked together.
+            tests:
+              - CommandsSubsystem_GenerateAndCheck_DecoratedCompleteness_NtiaAgreesInBothFormats
+
           - id: SbomMarkTool-Commands-GenerateEmbed
             title: >-
               The Commands subsystem shall embed the SBOMs that the generate command writes into the package, and report

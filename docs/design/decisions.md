@@ -736,14 +736,15 @@ The summary lists every decision, D1 to D76, in order, each with the status that
       and `not_specified`); in SPDX `X DEPENDS_ON NOASSERTION`, with or without other dependencies.
     - **Unknown**: the CycloneDX composition `unknown` (or `not_specified`, or no composition at all); in SPDX no
       statement.
-    The SPDX reader reads `NONE` as Complete and `NOASSERTION` as Incomplete. A component without a statement that
-    has listed `DEPENDS_ON` dependencies in a document that states completeness for some component is Complete (what
-    the author lists, the author knows: the writer states nothing for a complete component with dependencies), and
-    every other component without a statement is Unknown, including a leaf in a document with statements (the writer
-    states `NONE` for a complete leaf). SPDX has no statement for "the listed dependencies are of unknown
-    completeness", so one cell does not round-trip: an Unknown component with dependencies is written as its bare
-    relationships and reads back as Complete when the document states completeness for another component. The NTIA
-    known-unknowns rule (SBM7008) is unaffected, because a component with a dependency is never reported.
+    The SPDX reader reads `NONE` as Complete and `NOASSERTION` as Incomplete, and **never overstates completeness**: a
+    component without either statement is Unknown in every case (clause 11.1: omitting `NONE` and `NOASSERTION` asserts
+    neither the presence nor the absence of more relationships), whether or not it lists `DEPENDS_ON` dependencies and
+    whether or not the document states completeness for other components. SPDX has no statement for "the listed
+    dependencies are complete", so one cell does not round-trip, in the safe direction: a Complete component with
+    dependencies is written as its bare relationships and reads back as Unknown (an Unknown component with
+    dependencies reads back as Unknown, as it was written). The NTIA known-unknowns rule (SBM7008) is unaffected,
+    because a component with a dependency is never reported, while a completeness check that wants Complete (BSI
+    `SBM7206`) reports such a component in the SPDX form, where the source did not state it.
     A component that contains a component counts as having a dependency for SBM7008 in both formats, because
     CycloneDX lists contents in `dependsOn`, where SPDX has `CONTAINS`.
 

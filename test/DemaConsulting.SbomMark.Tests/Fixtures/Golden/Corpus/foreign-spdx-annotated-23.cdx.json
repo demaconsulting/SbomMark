@@ -235,7 +235,6 @@
     {
       "aggregate": "complete",
       "dependencies": [
-        "SPDXRef-Package-app",
         "SPDXRef-Package-runtime"
       ]
     },
@@ -254,6 +253,7 @@
     {
       "aggregate": "unknown",
       "dependencies": [
+        "SPDXRef-Package-app",
         "SPDXRef-Package-build-tool"
       ]
     }

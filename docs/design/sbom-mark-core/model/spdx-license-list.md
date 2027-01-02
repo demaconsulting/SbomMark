@@ -139,7 +139,10 @@ library embeds the text of every exception on the list, from the same release as
 exception of the list (deprecated ones included, because the list accepts them), in
 `src/DemaConsulting.SbomMark/Reporting/exception-texts/` with the logical resource names
 `DemaConsulting.SbomMark.Reporting.exception-texts.{id}.txt`. The texts are data of the SPDX License List, published
-under CC0-1.0, and are used without change; the notices remove a copyright placeholder line, as they do for a license
+under CC-BY-3.0 (the same license as the identifiers), so the redistribution carries the attribution in
+`THIRD-PARTY-NOTICES.md` (the hand-maintained notice of the packages), which names the identifiers, the five license
+texts and the exception texts; the texts are used without change, and the notices remove a copyright placeholder line,
+as they do for a license
 text (see *MarkdownReporter Design*). The unit `StandardLicenseTexts` reads them; this unit only provides the
 identifiers, so an expression with an exception that is not on the list is invalid (SBM1104) before it reaches the
 notices. The library never downloads a text: the texts are embedded resources, so the notices need no network access.

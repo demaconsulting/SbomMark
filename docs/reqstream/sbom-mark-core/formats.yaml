@@ -58,6 +58,20 @@ sections:
               - FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion
               - FormatsSubsystem_WriteSpdx_FileName_PackageFileName
 
+          - id: SbomMarkCore-Formats-CompletenessRoundTrip
+            title: >-
+              The Formats subsystem shall give the three completeness states of the dependencies of a component (complete,
+              incomplete, unknown) back from a CycloneDX file as written, and from an SPDX file as written or as
+              unknown, never as more complete than written, so that the known-unknowns rule of the NTIA 2021 profile
+              (SBM7008) reports the same components for both formats of one SBOM.
+            justification: |
+              A component that is declared incomplete and has no dependency passed the NTIA check in CycloneDX and
+              failed it in SPDX, and SbomMark rejected the SPDX file that it wrote in the same run (GitHub issue #97).
+              SPDX clause 11.1 says that omitting NONE and NOASSERTION asserts neither the presence nor the absence of
+              more relationships, so an SPDX reader must not read more completeness than the file states (decision D20).
+            tests:
+              - FormatsSubsystem_Completeness_ThreeStates_RoundTripInBothFormats
+
           - id: SbomMarkCore-Formats-SpdxValidity
             title: >-
               The Formats subsystem shall satisfy the SPDX 2.3 semantic rules: a SHA-1 on every file;

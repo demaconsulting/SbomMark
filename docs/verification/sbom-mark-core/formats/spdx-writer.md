@@ -138,9 +138,10 @@ by `SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone`.
 dependency completeness and only a build tool is written; the subject has neither `DEPENDS_ON NOASSERTION` nor
 `DEPENDS_ON NONE`. This scenario is tested by `SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoStatement`.
 
-**CompletenessRoundTrip_SpdxWriter_NoAssertionOnlyForIncomplete**: A component of each of the three completeness states,
-without and with a dependency of its own, is written; only the incomplete component has `DEPENDS_ON NOASSERTION`, in
-both cases. This scenario is tested by the test of the same name (a theory over the six cases).
+**SpdxWriter_Write_CompletenessStates_NoAssertionOnlyForIncomplete**: A component of each of the three completeness
+states, without and with a dependency of its own, is written; only the incomplete component has
+`DEPENDS_ON NOASSERTION`, in both cases. This scenario is tested by the test of the same name (a theory over the six
+cases).
 
 **SpdxWriter_Write_LicenseRef_ExtractedTextWritten**: The full package model is written; the single extracted-licensing
 entry has the id `LicenseRef-Bundled-Tool`, the name `Bundled Tool License` and the license text of the model. This

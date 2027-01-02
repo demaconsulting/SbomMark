@@ -340,14 +340,13 @@ The `spdxVersion` is probed in the raw JSON first.
 - **`X DEPENDS_ON NONE` and `X DEPENDS_ON NOASSERTION`** map to X DependencyCompleteness Complete and Incomplete,
   whether or not X has other dependencies. `DEPENDS_ON NONE` next to a `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF` toward X
   is Complete with those build and development depends-on relationships, which is what the writer states [D70].
-- **Known unknowns**: in a document that has at least one `DEPENDS_ON NONE` or `DEPENDS_ON NOASSERTION` statement, the
-  author has marked what is not known (SPDX clause 11.1), so a component without a statement that has listed
-  `DEPENDS_ON` dependencies reads as Complete; a component without a statement and without dependencies reads as Unknown
-  (the writer states `NONE` for a complete one), as does every component of a document without any statement. One
-  state does not round-trip: SPDX cannot state that listed dependencies are of unknown completeness, so an Unknown
-  component with dependencies reads back as Complete from a document that states completeness elsewhere. CycloneDX and
-  SPDX otherwise give every state back as written, so the NTIA known-unknowns rule (SBM7008) reports the same components
-  for both formats of one SBOM.
+- **Known unknowns**: omitting `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` asserts neither the presence nor the
+  absence of more relationships (SPDX clause 11.1), so a component without a statement reads as Unknown in every case:
+  with or without listed `DEPENDS_ON` dependencies, and in a document with or without statements for other components.
+  Completeness is never overstated. One state does not round-trip, in the safe direction: SPDX has no statement for
+  complete dependencies that are listed, so a Complete component with dependencies reads back Unknown. CycloneDX and
+  SPDX otherwise give every state back as written, and the NTIA known-unknowns rule (SBM7008) reports the same
+  components for both formats of one SBOM.
 - **Other relationship types** are unmapped: counted, and kept in the document bag with the keys of the model.
 - **Source type**: a relationship whose type differs from the one that the writer derives from the kind and scope
   keeps it in `SourceType`.

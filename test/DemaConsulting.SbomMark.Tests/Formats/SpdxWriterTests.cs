@@ -448,6 +448,44 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that the SPDX writer states DEPENDS_ON NOASSERTION for a component whose dependencies are incomplete
+    ///     whether or not it has dependencies, and nothing for one whose dependencies are complete or unknown (decision
+    ///     D20, GitHub issue #97).
+    /// </summary>
+    /// <param name="stateName">The completeness of the component.</param>
+    /// <param name="withDependency">True when the component has a dependency of its own.</param>
+    [Theory]
+    [InlineData("Complete", false)]
+    [InlineData("Complete", true)]
+    [InlineData("Incomplete", false)]
+    [InlineData("Incomplete", true)]
+    [InlineData("Unknown", false)]
+    [InlineData("Unknown", true)]
+    public void SpdxWriter_Write_CompletenessStates_NoAssertionOnlyForIncomplete(string stateName, bool withDependency)
+    {
+        // Arrange: a subject and a component of the state, with a dependency when asked
+        var state = Enum.Parse<Completeness>(stateName);
+        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
+        var native = CorpusModels.AddPackage(model, "Native", "1.0.0", "Upstream Project");
+        native.DependencyCompleteness = state;
+        var other = CorpusModels.AddPackage(model, "Other", "1.0.0", "Upstream Project");
+        CorpusModels.Depend(model, model.Subject!.Key, native.Key, DependencyScope.Runtime);
+        if (withDependency)
+        {
+            CorpusModels.Depend(model, native.Key, other.Key, DependencyScope.Runtime);
+        }
+
+        // Act: write the SPDX
+        var root = WriteSpdx(model).Root;
+        var id = Text(SpdxPackage(root, "Native"), "SPDXID");
+
+        // Assert: NOASSERTION only for incomplete dependencies
+        Assert.Equal(
+            state == Completeness.Incomplete ? 1 : 0,
+            SpdxRelationships(root, id, "DEPENDS_ON", "NOASSERTION").Count);
+    }
+
+    /// <summary>
     ///     Proves that a used license reference gets an extracted-licensing entry with its actual text.
     /// </summary>
     [Fact]

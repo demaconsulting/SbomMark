@@ -35,7 +35,8 @@ works for SBOMs from other tools):
 **StandardLicenseTexts**: `static class` with `Find(string licenseId)` and `FindException(string exceptionId)`, each
 returning the text of an embedded resource or null. The resources are the standard texts of MIT, Apache-2.0,
 BSD-2-Clause, BSD-3-Clause and ISC (`license-texts/*.txt`), and of every license exception of the embedded SPDX License
-List (`exception-texts/*.txt`), from the SPDX License List data (published under CC0-1.0), without their copyright
+List (`exception-texts/*.txt`), from the SPDX License List data (published under CC-BY-3.0, attributed in
+`THIRD-PARTY-NOTICES.md`), without their copyright
 placeholder line, because the copyright statements of the components are listed with the components. The exception
 texts are from the same release as the identifiers and are refreshed with them (see *SpdxLicenseList Design*).
 

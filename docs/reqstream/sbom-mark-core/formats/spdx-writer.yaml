@@ -76,7 +76,7 @@ sections:
                   - SpdxWriter_Write_Completeness_NoneAndNoAssertion
                   - SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone
                   - SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoStatement
-                  - CompletenessRoundTrip_SpdxWriter_NoAssertionOnlyForIncomplete
+                  - SpdxWriter_Write_CompletenessStates_NoAssertionOnlyForIncomplete
                   - SpdxWriter_Write_DerivedFromWithComment_DescendantOfWithComment
 
               - id: SbomMarkCore-SpdxWriter-LinkTypes

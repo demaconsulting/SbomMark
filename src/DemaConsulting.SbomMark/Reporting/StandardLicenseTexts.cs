@@ -27,7 +27,8 @@ namespace DemaConsulting.SbomMark.Reporting;
 ///     holds no package text (decision D25).
 /// </summary>
 /// <remarks>
-///     The texts are embedded resources from the SPDX License List data (CC0-1.0), release 3.29.0: a few common
+///     The texts are embedded resources from the SPDX License List data (CC-BY-3.0, attributed in
+///     <c>THIRD-PARTY-NOTICES.md</c>), release 3.29.0: a few common
 ///     licenses, and every listed exception. They are without their copyright line
 ///     because the copyright statements of the components are listed with the components. Stateless and thread-safe.
 /// </remarks>

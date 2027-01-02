@@ -155,6 +155,76 @@ public class ReportCommandTests
     }
 
     /// <summary>
+    ///     Test that --notices prints the text of the license exception of a <c>WITH</c> expression under its own heading,
+    ///     from a CycloneDX file, from an SPDX file and from the SBOM that a package embeds (GitHub issue #98).
+    /// </summary>
+    /// <param name="format">The kind of input: <c>cdx</c>, <c>spdx</c> or <c>nupkg</c>.</param>
+    [Theory]
+    [InlineData("cdx")]
+    [InlineData("spdx")]
+    [InlineData("nupkg")]
+    public void ReportCommand_Run_NoticesFlag_ExceptionLicense_PrintsExceptionText(string format)
+    {
+        // Arrange: an SBOM whose bundled component is under Apache-2.0 WITH LLVM-exception
+        using var folder = new TestFolder();
+        string input;
+        if (format == "nupkg")
+        {
+            input = folder.Combine("Native.Tool.1.0.0.nupkg");
+            using var archive = ZipFile.Open(input, ZipArchiveMode.Create);
+            GenerationFixture.AddEntry(archive, "_manifest/cyclonedx_1.6/manifest.cdx.json", System.Text.Encoding.UTF8.GetBytes(ExceptionCycloneDx));
+        }
+        else
+        {
+            input = folder.Combine("native." + format + ".json");
+            File.WriteAllText(input, format == "cdx" ? ExceptionCycloneDx : ExceptionSpdx);
+        }
+
+        // Act
+        var exitCode = CommandRunner.Run(ReportCommand.Run, folder, out var notices, "report", input, "--notices");
+
+        // Assert: the license and the exception, each with its text and its users
+        Assert.Equal(0, exitCode);
+        GenerateCommandExceptionNoticesTests.AssertExceptionText(notices);
+    }
+
+    /// <summary>
+    ///     A CycloneDX document whose subject contains a component under an expression with an exception.
+    /// </summary>
+    private const string ExceptionCycloneDx = """
+        {
+          "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+          "metadata": { "component": { "type": "application", "bom-ref": "app", "name": "App", "version": "1.0.0",
+            "components": [
+              { "type": "library", "bom-ref": "native", "name": "Native", "version": "1.0.0", "scope": "required",
+                "supplier": { "name": "Upstream Project" }, "licenses": [ { "expression": "Apache-2.0 WITH LLVM-exception" } ] }
+            ] } },
+          "dependencies": [ { "ref": "app", "dependsOn": [ "native" ] } ]
+        }
+        """;
+
+    /// <summary>
+    ///     An SPDX 2.3 document whose subject contains a package under an expression with an exception.
+    /// </summary>
+    private const string ExceptionSpdx = """
+        {
+          "spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT", "name": "App",
+          "documentNamespace": "https://example.com/spdx/app-1.0.0",
+          "creationInfo": { "created": "2026-01-02T03:04:05Z", "creators": [ "Tool: test" ] },
+          "packages": [
+            { "SPDXID": "SPDXRef-App", "name": "App", "versionInfo": "1.0.0", "downloadLocation": "NOASSERTION" },
+            { "SPDXID": "SPDXRef-Native", "name": "Native", "versionInfo": "1.0.0", "downloadLocation": "NOASSERTION",
+              "supplier": "Organization: Upstream Project",
+              "licenseDeclared": "Apache-2.0 WITH LLVM-exception", "licenseConcluded": "Apache-2.0 WITH LLVM-exception" }
+          ],
+          "relationships": [
+            { "spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-App" },
+            { "spdxElementId": "SPDXRef-App", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Native" }
+          ]
+        }
+        """;
+
+    /// <summary>
     ///     The CycloneDX document of the report option tests: a subject that depends on a first-party component, two
     ///     third-party components under two licenses and suppliers, and a build tool.
     /// </summary>

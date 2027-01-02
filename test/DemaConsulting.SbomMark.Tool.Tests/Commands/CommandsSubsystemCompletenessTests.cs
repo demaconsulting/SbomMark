@@ -26,7 +26,7 @@ namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
 ///     Round-trip tests of the dependency completeness of a decorated component: the SBOM is generated in both
 ///     formats and both written files are checked with the NTIA 2021 profile (GitHub issue #97).
 /// </summary>
-public class GenerateCommandCompletenessTests
+public class CommandsSubsystemCompletenessTests
 {
     /// <summary>
     ///     Test that the three completeness states of a decorated component, each without and with a dependency of its
@@ -43,7 +43,7 @@ public class GenerateCommandCompletenessTests
     [InlineData("dependencies-complete: true", true, false)]
     [InlineData("", false, true)]
     [InlineData("", true, false)]
-    public void GenerateCommand_Run_DecoratedCompleteness_NtiaAgreesInBothFormats(string completeness, bool withDependency, bool reported)
+    public void CommandsSubsystem_GenerateAndCheck_DecoratedCompleteness_NtiaAgreesInBothFormats(string completeness, bool withDependency, bool reported)
     {
         // Arrange: a folder with the native library (and, with a dependency, the library it needs), and the decoration of
         // the issue with the completeness under test; the needed library is complete so that it is not reported itself

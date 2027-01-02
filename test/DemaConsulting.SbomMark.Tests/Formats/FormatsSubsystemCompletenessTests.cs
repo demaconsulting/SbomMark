@@ -30,38 +30,40 @@ namespace DemaConsulting.SbomMark.Tests.Formats;
 ///     Round-trip tests of the dependency completeness through both writers and both readers (decision D20,
 ///     GitHub issue #97).
 /// </summary>
-public class CompletenessRoundTripTests
+public class FormatsSubsystemCompletenessTests
 {
     /// <summary>
     ///     Gets the three completeness states, each without and with a dependency of the component: the state, whether
     ///     the component has a dependency, and the state that the SPDX reader gives back.
     /// </summary>
     /// <remarks>
-    ///     SPDX has no statement for "the listed dependencies are of unknown completeness": a component with listed
-    ///     dependencies and no statement is what the known-unknowns convention reads as complete (clause 11.1), so the
-    ///     one cell that SPDX cannot hold is unknown with a dependency.
+    ///     SPDX has no statement for "the listed dependencies are complete": omitting <c>NONE</c> and
+    ///     <c>NOASSERTION</c> asserts neither the presence nor the absence of more relationships (clause 11.1), so a
+    ///     component with listed dependencies and no statement reads back as unknown, whatever it was. The cell that SPDX
+    ///     cannot hold is therefore complete with a dependency, which comes back as unknown (never the other way round:
+    ///     completeness is not overstated).
     /// </remarks>
     public static TheoryData<string, bool, string> States { get; } = new()
     {
         { "Complete", false, "Complete" },
-        { "Complete", true, "Complete" },
+        { "Complete", true, "Unknown" },
         { "Incomplete", false, "Incomplete" },
         { "Incomplete", true, "Incomplete" },
         { "Unknown", false, "Unknown" },
-        { "Unknown", true, "Complete" },
+        { "Unknown", true, "Unknown" },
     };
 
     /// <summary>
-    ///     Proves that CycloneDX gives every state back as written, that SPDX does the same except for an unknown
-    ///     component with a dependency, and that the known-unknowns rule of NTIA 2021 (SBM7008) gives the same findings
-    ///     for both formats.
+    ///     Proves that CycloneDX gives every state back as written, that SPDX does the same except that a complete
+    ///     component with a dependency comes back unknown, that no case reads as more complete than it was written, and
+    ///     that the known-unknowns rule of NTIA 2021 (SBM7008) gives the same findings for both formats.
     /// </summary>
     /// <param name="stateName">The completeness of the component.</param>
     /// <param name="withDependency">True when the component has a dependency of its own.</param>
     /// <param name="spdxStateName">The completeness that the SPDX reader gives back.</param>
     [Theory]
     [MemberData(nameof(States))]
-    public void CompletenessRoundTrip_ThreeStates_AgreeInBothFormats(string stateName, bool withDependency, string spdxStateName)
+    public void FormatsSubsystem_Completeness_ThreeStates_RoundTripInBothFormats(string stateName, bool withDependency, string spdxStateName)
     {
         // Arrange: a subject with complete dependencies, the component under test, a complete leaf that states NONE in
         // SPDX, and the dependency of the component when it has one
@@ -87,6 +89,7 @@ public class CompletenessRoundTripTests
         // Assert: the states that the readers give back
         Assert.Equal(state, CompletenessOf(cdxModel, "Native"));
         Assert.Equal(spdxState, CompletenessOf(spdxModel, "Native"));
+        Assert.True(spdxState == state || spdxState == Completeness.Unknown, "SPDX must not overstate completeness.");
 
         // Assert: the known-unknowns finding is the same for both formats, and is given exactly for an unknown
         // component without a dependency
@@ -94,40 +97,6 @@ public class CompletenessRoundTripTests
         var spdxFindings = ConformanceFixtures.Check(spdxModel, ConformanceFixtures.Ntia).Where(f => f.Code == "SBM7008").ToList();
         Assert.Equal(cdxFindings.Select(f => f.Message), spdxFindings.Select(f => f.Message));
         Assert.Equal(state == Completeness.Unknown && !withDependency, cdxFindings.Count > 0);
-    }
-
-    /// <summary>
-    ///     Proves that the SPDX writer states DEPENDS_ON NOASSERTION for a component whose dependencies are incomplete
-    ///     whether or not it has dependencies, and nothing for one whose dependencies are unknown.
-    /// </summary>
-    /// <param name="stateName">The completeness of the component.</param>
-    /// <param name="withDependency">True when the component has a dependency of its own.</param>
-    /// <param name="spdxStateName">Not used: the states of the reader are proved by the round trip.</param>
-    [Theory]
-    [MemberData(nameof(States))]
-    public void CompletenessRoundTrip_SpdxWriter_NoAssertionOnlyForIncomplete(string stateName, bool withDependency, string spdxStateName)
-    {
-        // Arrange: a subject and a component of the state, with a dependency when asked
-        _ = spdxStateName;
-        var state = Enum.Parse<Completeness>(stateName);
-        var model = CorpusModels.NewGenerated("Demo.App", "1.0.0");
-        var native = CorpusModels.AddPackage(model, "Native", "1.0.0", "Upstream Project");
-        native.DependencyCompleteness = state;
-        var other = CorpusModels.AddPackage(model, "Other", "1.0.0", "Upstream Project");
-        CorpusModels.Depend(model, model.Subject!.Key, native.Key, DependencyScope.Runtime);
-        if (withDependency)
-        {
-            CorpusModels.Depend(model, native.Key, other.Key, DependencyScope.Runtime);
-        }
-
-        // Act: write the SPDX
-        var root = WriteSpdx(model).Root;
-        var id = Text(SpdxPackage(root, "Native"), "SPDXID");
-
-        // Assert: NOASSERTION only for incomplete dependencies
-        Assert.Equal(
-            state == Completeness.Incomplete ? 1 : 0,
-            SpdxRelationships(root, id, "DEPENDS_ON", "NOASSERTION").Count);
     }
 
     /// <summary>

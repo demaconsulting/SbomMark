@@ -41,12 +41,6 @@ one with unknown completeness and a listed dependency, produce no finding. This 
 produces no finding, and one that contains only a file is reported as SBM7008. This scenario is tested by
 `NtiaProfile_KnownUnknowns_ContainedComponent_Passes`.
 
-**GenerateCommand_Run_DecoratedCompleteness_NtiaAgreesInBothFormats**: The SBOM of the decoration of GitHub issue #97
-(`Apache-2.0 WITH LLVM-exception`, `dependencies-complete` false, true or not set, without and with a dependency of its
-own) is generated in both formats, and both written files are checked with `--profile ntia-2021`; the SBM7008 lines are
-identical for the two files, name the component exactly when its completeness is unknown and it has no dependency, and
-both checks have the same exit code. This scenario is tested by the test of the same name (a theory over the six cases).
-
 **NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded**: A component that the subject contains and that nothing
 depends on produces no finding. This scenario is tested by
 `NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded`.

@@ -111,6 +111,13 @@ exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This 
 the first starts with a level-1 heading, the second with a level-3 heading, and every heading of the second is the
 heading of the first two levels deeper. This scenario is tested by `CommandsSubsystem_Report_Depth_OffsetsHeadings`.
 
+**CommandsSubsystem_GenerateAndCheck_DecoratedCompleteness_NtiaAgreesInBothFormats**: The SBOM of the decoration of
+GitHub issue #97 (`Apache-2.0 WITH LLVM-exception`, `dependencies-complete` false, true or not set, without and with a
+dependency of its own) is generated in both formats, and both written files are checked with `--profile ntia-2021`; the
+SBM7008 lines are identical for the two files, name the component exactly when its completeness is unknown and it has
+no dependency, and both checks have the same exit code. This scenario is tested by the test of the same name (a theory
+over the six cases).
+
 **CommandsSubsystem_Report_NoticesOption_WritesNotices**: `report --notices --output` and `report --output` are run on
 the same SBOM; both files exist, they differ, and the notices name the dependency `Fixture.Dep`. This scenario is
 tested by `CommandsSubsystem_Report_NoticesOption_WritesNotices`.

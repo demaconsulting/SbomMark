@@ -172,8 +172,8 @@ public class SpdxReaderTests
 
     /// <summary>
     ///     Proves that DEPENDS_ON NONE reads as known-empty, DEPENDS_ON NOASSERTION as incomplete (the explicit statement
-    ///     of known unknowns), that a document with such statements takes the dependencies that it lists for an element
-    ///     it does not mark as complete, and that an unmarked element without dependencies stays unknown (GitHub
+    ///     of known unknowns), and that an element without a statement stays unknown, with or without listed
+    ///     dependencies, even in a document that states completeness for other elements (SPDX clause 11.1; GitHub
     ///     issue #97).
     /// </summary>
     [Fact]
@@ -182,10 +182,10 @@ public class SpdxReaderTests
         // Act: read the annotated fixture
         var (model, _) = ReadSpdx(File.ReadAllText(Fixture("Foreign", "spdx-annotated-23.spdx.json")));
 
-        // Assert: complete, incomplete, complete by the known-unknowns convention, and unknown without any statement
+        // Assert: complete, incomplete, and unknown without any statement, whether or not dependencies are listed
         Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Package-runtime"].DependencyCompleteness);
         Assert.Equal(Completeness.Incomplete, model.Components["SPDXRef-Package-devtool"].DependencyCompleteness);
-        Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Package-app"].DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Package-app"].DependencyCompleteness);
         Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Package-build-tool"].DependencyCompleteness);
     }
 
@@ -215,8 +215,8 @@ public class SpdxReaderTests
 
     /// <summary>
     ///     Proves that DEPENDS_ON NOASSERTION is incomplete dependencies whether or not the component has other
-    ///     dependencies, and that a component without a statement and without dependencies stays unknown in a document
-    ///     that states completeness for other components (GitHub issue #97).
+    ///     dependencies, and that a component without a statement stays unknown in a document that states completeness
+    ///     for other components, with or without listed dependencies (GitHub issue #97).
     /// </summary>
     [Fact]
     public void SpdxReader_Read_DependsOnNoAssertion_IncompleteWithOrWithoutDependencies()
@@ -238,11 +238,10 @@ public class SpdxReaderTests
         // Act: read the document
         var (model, _) = ReadSpdx(json);
 
-        // Assert: the statement is incomplete either way, the listed dependencies of the unmarked App are complete, and
-        // the silent leaf is unknown
+        // Assert: the statement is incomplete either way, NONE is complete, and both unmarked components are unknown
         Assert.Equal(Completeness.Incomplete, model.Components["SPDXRef-Bare"].DependencyCompleteness);
         Assert.Equal(Completeness.Incomplete, model.Components["SPDXRef-Mixed"].DependencyCompleteness);
-        Assert.Equal(Completeness.Complete, model.Components["SPDXRef-App"].DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-App"].DependencyCompleteness);
         Assert.Equal(Completeness.Complete, model.Components["SPDXRef-Leaf"].DependencyCompleteness);
         Assert.Equal(Completeness.Unknown, model.Components["SPDXRef-Silent"].DependencyCompleteness);
     }
