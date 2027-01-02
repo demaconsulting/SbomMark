@@ -194,6 +194,40 @@ public partial class CycloneDxWriterTests
     }
 
     /// <summary>
+    ///     Proves that a component whose license was replaced after it got a text for its old identifier writes no
+    ///     license text (the text does not apply to its current license), that a text that still applies stays, and that
+    ///     an entry whose hash is not the hash of its text is not written as the text of the component.
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_ListedLicenseTextOfAReplacedLicense_NotWritten()
+    {
+        // Arrange: a package whose MIT text stays in the property after its license was replaced by Apache-2.0
+        var model = CorpusModels.Minimal("1.0.0");
+        var stale = CorpusModels.AddPackage(model, "Stale.Library", "1.0.0", "Other Supplier");
+        var current = CorpusModels.AddPackage(model, "Current.Library", "1.0.0", "Other Supplier");
+        var foreign = CorpusModels.AddPackage(model, "Foreign.Library", "1.0.0", "Other Supplier");
+        stale.DeclaredLicense = LicenseValue.Parse("MIT");
+        current.DeclaredLicense = LicenseValue.Parse("MIT");
+        foreign.DeclaredLicense = LicenseValue.Parse("MIT");
+        model.SetLicenseText(stale, "MIT", "The MIT text");
+        model.SetLicenseText(current, "MIT", "The MIT text");
+        var wrong = "LicenseRef-sbommark-text-MIT-000000000000";
+        model.ExtractedLicenses[wrong] = new ExtractedLicense { Id = wrong, Text = "A foreign text" };
+        foreign.Properties[SbomModel.LicenseTextProperty] = wrong;
+        stale.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+
+        // Act
+        var root = WriteCycloneDx(model).Root;
+
+        // Assert: only the component whose license still names MIT carries its text
+        static bool HasText(JsonElement component) =>
+            Array(component, "licenses").Any(l => l.GetProperty("license").TryGetProperty("text", out _));
+        Assert.False(HasText(CdxComponent(root, stale.Key)));
+        Assert.True(HasText(CdxComponent(root, current.Key)));
+        Assert.False(HasText(CdxComponent(root, foreign.Key)));
+    }
+
+    /// <summary>
     ///     Proves that a reviewed conclusion is written as a concluded license entry with the review provenance, and
     ///     that the reason is an ordinary component property (decision D54).
     /// </summary>

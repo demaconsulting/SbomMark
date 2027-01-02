@@ -207,20 +207,22 @@ internal sealed class SbomModel
     ///     one identifier share an entry, different texts get different entries, and the identifier can be read back
     ///     from the id, so the model stores it nowhere else.
     /// </remarks>
-    /// <param name="listedId">The listed SPDX identifier, of letters, digits, dots and hyphens.</param>
+    /// <param name="listedId">The listed SPDX identifier: one identifier of the SPDX License List, in any case; the entry
+    /// id has its canonical spelling.</param>
     /// <param name="text">The text, as the model holds it.</param>
     /// <returns>The entry id.</returns>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="listedId"/> is not such an identifier.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="listedId"/> is not one listed identifier: an
+    /// unknown identifier, a <c>LicenseRef-</c>, an or-later form or an expression.</exception>
     public static string LicenseTextEntryId(string listedId, string text)
     {
         ArgumentNullException.ThrowIfNull(listedId);
         ArgumentNullException.ThrowIfNull(text);
-        if (listedId.Length == 0 || !listedId.All(IsIdentifierCharacter))
+        if (!TryCanonicalListedId(listedId, out var canonical))
         {
-            throw new ArgumentException("The identifier is not a listed SPDX license identifier.", nameof(listedId));
+            throw new ArgumentException("The identifier is not a single listed SPDX license identifier.", nameof(listedId));
         }
 
-        return LicenseTextEntryPrefix + listedId + "-" + ContentHashes.TextDigest(text);
+        return LicenseTextEntryPrefix + canonical + "-" + ContentHashes.TextDigest(text);
     }
 
     /// <summary>
@@ -247,10 +249,8 @@ internal sealed class SbomModel
         var dash = rest.Length - ContentHashes.TextDigestLength - 1;
         if (dash < 1 || rest[dash] != '-' ||
             !rest[(dash + 1)..].All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f')) ||
-            !rest[..dash].All(IsIdentifierCharacter) ||
-            !LicenseExpression.TryParse(rest[..dash], out var expression, out _) ||
-            !expression!.IsSingleListedId ||
-            !string.Equals(expression.ToString(), rest[..dash], StringComparison.Ordinal))
+            !TryCanonicalListedId(rest[..dash], out var canonical) ||
+            !string.Equals(canonical, rest[..dash], StringComparison.Ordinal))
         {
             return false;
         }
@@ -271,7 +271,8 @@ internal sealed class SbomModel
     /// <param name="component">The component; it need not be in <see cref="Components"/> yet.</param>
     /// <param name="listedId">The listed identifier that the text is the text of.</param>
     /// <param name="text">The text.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="listedId"/> is not a listed identifier.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="listedId"/> is not one listed identifier
+    /// (<see cref="LicenseTextEntryId"/>); nothing is stored then.</exception>
     public void SetLicenseText(Component component, string listedId, string text)
     {
         ArgumentNullException.ThrowIfNull(component);
@@ -293,22 +294,100 @@ internal sealed class SbomModel
     ///     Gets the text that a component has for a listed license identifier.
     /// </summary>
     /// <remarks>
-    ///     Only the entry that the component names counts. The text of the old shape, an entry under the bare identifier,
-    ///     is never returned: it does not say whose it is.
+    ///     <para>
+    ///         Only the entry that the component names counts, and only while it is the component's own: the hash in its
+    ///         id must be the hash of its text (a foreign entry of the same shape stays foreign, as it does for the SPDX
+    ///         reader), and the declared or the concluded license of the component must be the single listed identifier
+    ///         (an override that replaced the license ended the text, though the property may still name it; a compound
+    ///         expression carries no text, because CycloneDX cannot attach one to it). Every output asks this, so they
+    ///         agree.
+    ///     </para>
+    ///     <para>
+    ///         The text of the old shape, an entry under the bare identifier, is never returned: it does not say whose
+    ///         it is.
+    ///     </para>
     /// </remarks>
     /// <param name="component">The component.</param>
-    /// <param name="listedId">The listed identifier.</param>
+    /// <param name="listedId">The listed identifier; its case is canonicalized.</param>
     /// <returns>The text, or null when the component has none for this identifier.</returns>
     public string? GetLicenseText(Component component, string listedId)
     {
         ArgumentNullException.ThrowIfNull(component);
-        return component.Properties.TryGetValue(LicenseTextProperty, out var entryId) &&
+        return TryCanonicalListedId(listedId, out var canonical) &&
+               component.Properties.TryGetValue(LicenseTextProperty, out var entryId) &&
                TryGetListedTextId(entryId, out var id) &&
-               string.Equals(id, listedId, StringComparison.Ordinal) &&
+               string.Equals(id, canonical, StringComparison.Ordinal) &&
                ExtractedLicenses.TryGetValue(entryId, out var entry) &&
-               !string.IsNullOrWhiteSpace(entry.Text)
+               !string.IsNullOrWhiteSpace(entry.Text) &&
+               string.Equals(entryId, LicenseTextEntryId(id, entry.Text), StringComparison.Ordinal) &&
+               (IsSingleListedLicense(component.DeclaredLicense, id) || IsSingleListedLicense(component.ConcludedLicense, id))
             ? entry.Text
             : null;
+    }
+
+    /// <summary>
+    ///     Gets the id of the entry that holds the text that a component has for its license, or null when it has none
+    ///     (<see cref="GetLicenseText"/> decides).
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The entry id, or null.</returns>
+    public string? GetLicenseTextEntryId(Component component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        return component.Properties.TryGetValue(LicenseTextProperty, out var entryId) &&
+               TryGetListedTextId(entryId, out var id) &&
+               GetLicenseText(component, id) != null
+            ? entryId
+            : null;
+    }
+
+    /// <summary>
+    ///     Drops the text of a component that its license no longer applies to: the property, and the entry unless
+    ///     another component uses it.
+    /// </summary>
+    /// <remarks>
+    ///     An override that replaces the license of a component makes the text it had for the old identifier stale. The
+    ///     outputs never write a stale text (<see cref="GetLicenseText"/>); this keeps the model itself free of it.
+    /// </remarks>
+    /// <param name="component">The component, which is in <see cref="Components"/>.</param>
+    public void DropStaleLicenseText(Component component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        if (component.Properties.TryGetValue(LicenseTextProperty, out var entryId) && GetLicenseTextEntryId(component) == null)
+        {
+            component.Properties.Remove(LicenseTextProperty);
+            RemoveUnreferencedEntry(entryId);
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether a license value is exactly one listed SPDX identifier.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="listedId">The canonical identifier.</param>
+    /// <returns>True when the value is that identifier alone.</returns>
+    private static bool IsSingleListedLicense(LicenseValue value, string listedId) =>
+        value.Expression is { IsSingleListedId: true } expression &&
+        string.Equals(expression.ToString(), listedId, StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Validates a single listed SPDX license identifier and gives its canonical spelling.
+    /// </summary>
+    /// <param name="listedId">The identifier as written.</param>
+    /// <param name="canonical">Receives the canonical spelling, or an empty string.</param>
+    /// <returns>True when the text is one identifier of the SPDX License List, and nothing else.</returns>
+    private static bool TryCanonicalListedId(string listedId, out string canonical)
+    {
+        canonical = string.Empty;
+        if (listedId.Length == 0 || !listedId.All(IsIdentifierCharacter) ||
+            !LicenseExpression.TryParse(listedId, out var expression, out _) ||
+            !expression!.IsSingleListedId)
+        {
+            return false;
+        }
+
+        canonical = expression.ToString();
+        return true;
     }
 
     /// <summary>

@@ -1060,16 +1060,19 @@ same identifier keep the standard text of the license. In CycloneDX only the `li
 the text. SPDX 2.3 has no field for it, so each distinct text is an extracted-licensing entry named
 `LicenseRef-sbommark-text-<identifier>-<12 hex digits>` (the first 12 hexadecimal digits of the SHA-256 of the text),
 and the package of the component names it in the comment line `sbommark:licenseText=<entry>`; components with an
-identical text share the entry. The notices that `report --notices` and `--embed-notices` write print each text once
-with its components instead of the link to the license list. **Change after 0.4.0**: 0.4.0 gave the text to every
-component with that identifier, the subject included (one `LicenseRef-sbommark-text-<identifier>` entry in SPDX), so the
-MIT text of one author, with that author's copyright line, was stated for unrelated components. An SPDX document of
-0.4.0 that you load keeps that entry, but it does not say which component the text belongs to, so no component is given
-it: SPDX saves it again unchanged, the notices print it once as not attributed to a component, and a save as CycloneDX
-reports it (`SBM2006`, `license texts without a component`). A CycloneDX document of 0.4.0 has the text on every
-component it was copied to, and each keeps its own. Generate the SBOM again to get the text on the right component. A
-file that the package does not hold, that differs from its hash, is empty or is not text, a pattern that matches no line
-and a line that does not exist are the error `SBM4012`:
+identical text share the entry. The text goes with the license: an `overrides` entry that replaces the license of the
+component (for example by `Apache-2.0`) ends it, so no output carries the text of the old license, and a component whose
+license is an expression (`MIT OR Apache-2.0`) carries no text. The notices that `report --notices` and
+`--embed-notices` write print each text once with its components instead of the link to the license list. **Change after
+0.4.0**: 0.4.0 gave the text to every component with that identifier, the subject included (one
+`LicenseRef-sbommark-text-<identifier>` entry in SPDX), so the MIT text of one author, with that author's copyright
+line, was stated for unrelated components. An SPDX document of 0.4.0 that you load keeps that entry, but it does not say
+which component the text belongs to, so no component is given it: SPDX saves it again unchanged, the notices print it
+once as not attributed to a component, and a save as CycloneDX reports it (`SBM2006`,
+`license texts without a component`). A CycloneDX document of 0.4.0 has the text on every component it was copied to,
+and each keeps its own. Generate the SBOM again to get the text on the right component. A file that the package does not
+hold, that differs from its hash, is empty or is not text, a pattern that matches no line and a line that does not exist
+are the error `SBM4012`:
 
 ```yaml
 # native.decoration.yaml

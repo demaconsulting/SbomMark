@@ -121,6 +121,11 @@ printed once under the heading `MIT (text not attributed to a component)` withou
 MIT text is printed under `MIT (Mit.Pkg)` with its one user, and the text of the GPL package is printed once with it.
 This scenario is tested by the test of the same name (decision D84).
 
+**MarkdownReporter_Notices_TextOfAReplacedLicenseOrWrongDigest_StandardTextPrinted**: In the GPL and MIT document the
+MIT package gets a text and then the license Apache-2.0, and the GPL package names an entry of the text shape whose hash
+is not the hash of its text. The notices print neither text and print the link to the license list. This scenario is
+tested by the test of the same name (decision D84).
+
 **MarkdownReporter_Notices_ApacheWithLlvmException_ExceptionTextUnderItsOwnHeading**: A loaded SBOM whose bundled
 component `Native` is under `Apache-2.0 WITH LLVM-exception` (the example of GitHub issue #98) gives notices with the
 subsection `### Apache-2.0` and, after it, `### LLVM-exception` with the text of the exception and its own line

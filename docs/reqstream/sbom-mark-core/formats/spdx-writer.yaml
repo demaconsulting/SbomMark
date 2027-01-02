@@ -149,14 +149,17 @@ sections:
                   an identical text, with the comment line sbommark:licenseText in the package of each component that
                   has it, in the order of the entries, valid under the SPDX 2.3 schema and its semantic rules, shall
                   write a text of the old shape that a loaded document holds as the entry named by the identifier
-                  alone, shall write no entry for a text that no component has, and shall write no such entry for a
-                  document without such a text.
+                  alone, shall write no entry for a text that no component has and neither the entry nor the comment
+                  line for a text that does not apply to the current license of its component (a replaced license, a
+                  hash that is not the hash of the text), and shall write no such entry for a document without such a
+                  text.
                 justification: |
                   SPDX 2.3 has no place for the text of a license that is on the license list, so the text is carried by
                   an entry that no license expression refers to and that the package of its component names, which the
                   validators accept (decisions D77 and D84, see the Design Decisions document).
                 tests:
                   - SpdxWriter_Write_ListedLicenseText_EntryPerDistinctTextNamedByItsComponents
+                  - SpdxWriter_Write_ListedLicenseTextOfAReplacedLicense_NeitherEntryNorMarker
                   - SpdxWriter_Write_OldShapeListedLicenseText_WrittenUnchangedAndNamedByNoPackage
                   - FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats
                   - DecorationGeneration_Generate_IdenticalTextsOfOneLicense_ShareOneEntryAndOneNotice

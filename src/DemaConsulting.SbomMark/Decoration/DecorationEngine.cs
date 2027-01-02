@@ -916,6 +916,9 @@ internal static class DecorationEngine
             target.Manufacturer = decorationOverride.Manufacturer != null ? ToParty(decorationOverride.Manufacturer) : target.Manufacturer;
             target.DeclaredLicense = decorationOverride.License ?? target.DeclaredLicense;
             SetConcluded(target, decorationOverride.ConcludedLicense);
+
+            // A text that the component had for its old license does not belong to the new one (decision D84)
+            model.DropStaleLicenseText(target);
             SetLinkage(target, decorationOverride.Linkage);
             target.SourceRepository = decorationOverride.Source ?? target.SourceRepository;
             target.Description = decorationOverride.Description ?? target.Description;

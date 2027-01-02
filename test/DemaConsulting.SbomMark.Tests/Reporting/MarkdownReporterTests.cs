@@ -337,6 +337,35 @@ public partial class MarkdownReporterTests
     }
 
     /// <summary>
+    ///     Proves that the notices print the standard text, not the text of a component, once the license of the component
+    ///     was replaced after the text was set, and for an entry whose hash is not the hash of its text.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Notices_TextOfAReplacedLicenseOrWrongDigest_StandardTextPrinted()
+    {
+        // Arrange: the GPL and MIT document; the MIT component gets a text and then the Apache-2.0 license, and the GPL
+        // component names an entry of the shape with a hash that is not the hash of its text
+        using var fixture = new PackageFixture();
+        var document = GplAndMitDocument(fixture);
+        var gpl = document.Model.Components.Values.Single(c => c.Name == "Gpl.Pkg");
+        var mit = document.Model.Components.Values.Single(c => c.Name == "Mit.Pkg");
+        document.Model.SetLicenseText(mit, "MIT", "MIT text of the package");
+        mit.DeclaredLicense = SbomMark.Model.LicenseValue.Parse("Apache-2.0");
+        mit.ConcludedLicense = SbomMark.Model.LicenseValue.Parse("Apache-2.0");
+        var wrong = "LicenseRef-sbommark-text-GPL-2.0-or-later-000000000000";
+        document.Model.ExtractedLicenses[wrong] = new SbomMark.Model.ExtractedLicense { Id = wrong, Text = "GPL text with a wrong hash" };
+        gpl.Properties[SbomMark.Model.SbomModel.LicenseTextProperty] = wrong;
+
+        // Act
+        var text = Notices(document);
+
+        // Assert: neither text is printed
+        Assert.DoesNotContain("MIT text of the package", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("GPL text with a wrong hash", text, StringComparison.Ordinal);
+        Assert.Contains("The text of this license is at", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Creates the document of a bundled GPL package and a bundled MIT package.
     /// </summary>
     /// <param name="fixture">The fixture that owns the packages.</param>

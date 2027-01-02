@@ -127,7 +127,8 @@ sections:
                   license list, the standard text and the link for the components without such a text, and a text of
                   SbomMark 0.4.0 that belongs to no component once under its identifier, marked as not attributed to
                   a component, without components; headings are the identifier when there is one text and the
-                  identifier with its components when there are several.
+                  identifier with its components when there are several; a text that does not apply to the current
+                  license of its component (a replaced license, a hash that is not the hash of the text) is not printed.
                 justification: |
                   The notices of a package that redistributes a GPL program must carry the license text that the
                   package ships, also when they are written from the embedded SBOM, and the copyright line of one
@@ -135,6 +136,7 @@ sections:
                   Decisions document).
                 tests:
                   - MarkdownReporter_Notices_ListedLicenseTextOfTheComponent_PrintedInsteadOfLinkAndStandardText
+                  - MarkdownReporter_Notices_TextOfAReplacedLicenseOrWrongDigest_StandardTextPrinted
                   - MarkdownReporter_Notices_OldShapeListedLicenseText_PrintedOnceAndNotAttributedToAComponent
                   - DecorationGeneration_Generate_DifferentTextsOfOneLicense_EachComponentKeepsItsOwn
 

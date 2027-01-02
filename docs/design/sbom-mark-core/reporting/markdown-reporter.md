@@ -76,17 +76,17 @@ section *License Texts* with one subsection per distinct text of each license id
 compound expressions are split, operators dropped). The components of an identifier are grouped by the text that they
 use, and the body of a group is the text that the SBOM holds for its components: the extracted `LicenseRef` license, or
 the text that a component has of its own for a listed license (a decoration took it from a license file of the package
-[D77, D84]), else the standard text for the five embedded licenses, else a link to the SPDX License List page. Each
-distinct text is written once, followed by the components that use it, so a text that a component names belongs to that
-component only. The heading is the identifier when it has one group and `{identifier} ({components})` when it has
-several; a text of the old shape (an entry under the bare identifier, of SbomMark 0.4.0) belongs to no component, so it
-is written last as `{identifier} (text not attributed to a component)` without a list of components, and the components
-of the identifier keep the standard text. Groups are ordered by their first component name in ordinal order. Then
-follows one subsection per license exception of a `WITH`
-expression, in the same way, whose body is the embedded standard text of the exception (else the link to its page),
-followed by the components whose expression uses that exception (GitHub issue #98); and the section *Upstream
-Notices* with the `NOTICE` text of each
-component that has one, in a code block.
+[D77, D84]; it applies only while its hash is the hash of its text and the declared or concluded license of the
+component is that identifier, see `SbomModel.GetLicenseText`), else the standard text for the five embedded licenses,
+else a link to the SPDX License List page. Each distinct text is written once, followed by the components that use it,
+so a text that a component names belongs to that component only. The heading is the identifier when it has one group and
+`{identifier} ({components})` when it has several; a text of the old shape (an entry under the bare identifier, of
+SbomMark 0.4.0) belongs to no component, so it is written last as `{identifier} (text not attributed to a component)`
+without a list of components, and the components of the identifier keep the standard text. Groups are ordered by their
+first component name in ordinal order. Then follows one subsection per license exception of a `WITH` expression, in the
+same way, whose body is the embedded standard text of the exception (else the link to its page), followed by the
+components whose expression uses that exception (GitHub issue #98); and the section *Upstream Notices* with the `NOTICE`
+text of each component that has one, in a code block.
 
 **CheckDepth**: Rejects a heading depth outside 1 to 6 with `ArgumentOutOfRangeException`. Headings that would go
 below 6 are rendered at 6.

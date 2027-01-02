@@ -104,7 +104,10 @@ Phase 2 applies the operations in order:
    `decoration`; it replaces a reviewed conclusion of decisions D54 and D55 and removes its `sbommark:licenseReason` and
    `sbommark:licenseReviewedDeclared` properties, and the property `sbommark:concludedSource` of a conclusion that was
    carried from a sibling or a package of the same release (decision D68, 0.1.6), while an override that states no
-   concluded license leaves the review as it is) and completeness of every component it matches. The static helpers
+   concluded license leaves the review as it is) and completeness of every component it matches. A component whose
+   license an override replaces loses a text that it had for the old identifier (`SbomModel.DropStaleLicenseText`: the
+   property and, unless another component names it, the entry), so the model does not keep a text of a license that the
+   component no longer has [D84]. The static helpers
    `FindConcluded` and `FindLicenseText` give the license resolver the conclusion that the overrides of some decorations
    state for one component (the last matching override wins, by the same match as above) and the text that a component
    of the decorations supplies for a `LicenseRef-`; they change no model. A `scope` reclassifies the depends-on edges

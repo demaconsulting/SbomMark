@@ -138,7 +138,9 @@ The declared and concluded licenses are written to the one `licenses` array, eac
 - A single listed id: `license {id}`; when the component has a text for the identifier [D77, D84], the first license
   object of the component that names it (the declared one, else the concluded one) also has `text {content,
   contentType: text/plain}`, so a text is written once per component, never on a file's license, and never on another
-  component with the same identifier. The property `sbommark:licenseText` that links the text is not written.
+  component with the same identifier, and only while the text applies to the current license of the component
+  (`SbomModel.GetLicenseText`: a replaced license or a hash that is not the hash of the text gives none). The property
+  `sbommark:licenseText` that links the text is not written.
 - A single `LicenseRef-`: `license {name: "LicenseRef-...", text {content, contentType: text/plain}}` with the text of
   the extracted license, when known.
 - A compound expression: `expression`.

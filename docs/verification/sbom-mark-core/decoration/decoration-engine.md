@@ -264,6 +264,11 @@ license. Two files with the same text for it are accepted. This scenario is test
 one license text file is applied, then the same decoration with another file. The component has the text of the second
 file and the model holds only its entry. This scenario is tested by the test of the same name (decision D84).
 
+**DecorationEngine_Apply_OverrideReplacingTheLicense_ReleasesTheStaleText**: Two components have the same text for
+`MIT`. An override replaces the declared and concluded license of the first by Apache-2.0 and another override only sets
+the supplier of the second. The first has no text and no `sbommark:licenseText` property, the second keeps its text, and
+the shared entry stays for the second. This scenario is tested by the test of the same name (decision D84).
+
 **PackageTextFiles_TryReadText_PlainTextFromPackageAndFolder_SameLfText**: A UTF-8 file with a byte order mark, CRLF
 line ends, a non-ASCII character and blank lines at both ends is read from a package and from a folder; both give the
 same LF text without the mark and without the surrounding blank lines. This scenario is tested by the test of the same

@@ -431,7 +431,7 @@ internal static class MarkdownReporter
             {
                 var key = !id.StartsWith(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal) &&
                           model.GetLicenseText(component, id) != null
-                    ? component.Properties[SbomModel.LicenseTextProperty]
+                    ? model.GetLicenseTextEntryId(component)!
                     : string.Empty;
                 if (!grouped.TryGetValue(id, out var byKey))
                 {

@@ -224,7 +224,10 @@ The text of a listed license identifier that a component has (a decoration took 
 the SHA-256 of the text), `name` the identifier and `extractedText` the text. One entry is written for each distinct
 text that a component names through its property `sbommark:licenseText`, so components with an identical text share
 the entry; the package of the component records `sbommark:licenseText={entry}` in its comment lines (the writer of the
-package comment writes every component property), and the other packages with the same identifier have no such line. An
+package comment writes every component property, except the line of a text that does not apply), and the other packages
+with the same identifier have no such line. A text applies only while its hash is the hash of its text and the
+declared or concluded license of the component is exactly the identifier (`SbomModel.GetLicenseText`, so an override
+that replaced the license, or a foreign entry of the same shape, gives no entry and no line). An
 entry that no component names is not written. No license expression refers to the entry. SPDX 2.3 requires a
 `LicenseRef-` for an extracted license and has no field for the text of a license on the license list, so this is the
 carrier; the schema, the semantic rules of the test suite and pyspdxtools accept it. A model without such a text gets

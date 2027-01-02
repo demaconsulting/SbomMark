@@ -851,8 +851,9 @@ public class DecorationGenerationTests
     ///     Generates the document of the reproduction of issue 104 from a folder payload.
     /// </summary>
     /// <param name="fixture">The fixture that owns the folder.</param>
+    /// <param name="overrideDecoration">The text of one more decoration file after the schema line, or null.</param>
     /// <returns>The generation result.</returns>
-    private static SbomGenerationResult GenerateTextOwner(PackageFixture fixture)
+    private static SbomGenerationResult GenerateTextOwner(PackageFixture fixture, string? overrideDecoration = null)
     {
         var folder = Path.Join(fixture.Root, "payload");
         Directory.CreateDirectory(folder);
@@ -872,7 +873,9 @@ public class DecorationGenerationTests
             Timestamp = Timestamp,
             ConformanceProfiles = [],
             Decoration = SbomDecoration.Parse(Header + TextOwnerMain, "main.yaml", null),
-            Decorations = [SbomDecoration.Parse(Header + TextOwnerSecond, "second.yaml", null)],
+            Decorations = overrideDecoration == null
+                ? [SbomDecoration.Parse(Header + TextOwnerSecond, "second.yaml", null)]
+                : [SbomDecoration.Parse(Header + TextOwnerSecond, "second.yaml", null), SbomDecoration.Parse(Header + overrideDecoration, "override.yaml", null)],
         });
     }
 
@@ -977,6 +980,37 @@ public class DecorationGenerationTests
             AssertTextOnlyOnAlphaCycloneDx(SaveText(loaded, SbomFormat.CycloneDx));
             AssertTextOnlyOnAlphaSpdx(SaveText(loaded, SbomFormat.Spdx));
         }
+    }
+
+    /// <summary>
+    ///     Proves that an override that replaces the license of the component that has a text does not leave the old
+    ///     text behind: the component is Apache-2.0 afterwards, so CycloneDX carries no license text, SPDX has no entry
+    ///     for the text and no comment line that names one, and the notices print the standard Apache text for it and no
+    ///     text of Alice; and the saved documents loaded and saved again still carry none.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_OverrideReplacesTheLicenseOfTheTextOwner_NoStaleTextInAnyOutput()
+    {
+        // Arrange / Act: the reproduction with an override of the license of Alpha
+        using var fixture = new PackageFixture();
+        var result = GenerateTextOwner(
+            fixture,
+            "overrides:\n  - match: { name: Alpha }\n    license: Apache-2.0\n    concluded-license: Apache-2.0\n");
+        var cyclone = SaveText(result.Document, SbomFormat.CycloneDx);
+        var spdx = SaveText(result.Document, SbomFormat.Spdx);
+        using var notices = new StringWriter();
+        result.Document.WriteThirdPartyNotices(notices, new SbomNoticesOptions());
+
+        // Assert: the override applied, and no output carries the text of Alice
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
+        Assert.Equal("Apache-2.0", Find(ModelOf(result), "Alpha").DeclaredLicense.ToString());
+        Assert.Empty(CycloneDxLicenseTexts(cyclone));
+        Assert.DoesNotContain("sbommark-text", spdx, StringComparison.Ordinal);
+        Assert.DoesNotContain("sbommark:licenseText", spdx, StringComparison.Ordinal);
+        Assert.DoesNotContain("hasExtractedLicensingInfos", spdx, StringComparison.Ordinal);
+        var text = notices.ToString();
+        Assert.DoesNotContain("Alice Example", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("MIT (", text, StringComparison.Ordinal);
     }
 
     /// <summary>

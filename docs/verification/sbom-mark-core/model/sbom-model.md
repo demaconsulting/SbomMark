@@ -97,3 +97,26 @@ without a property never reads the text of the old shape. This scenario is teste
 first sharing component is removed and released: the shared entry stays; the second is removed and released: only the
 entry of the third component is left. This scenario is tested by
 `SbomModel_ReleaseLicenseText_RemovesOnlyTheEntryNoOneUses` (decision D84).
+
+**SbomModel_LicenseTextEntryId_NotASingleListedIdentifier_Rejected**: An unknown identifier that fits the character
+set, a `LicenseRef-`, an or-later form, an expression and an empty identifier each make `LicenseTextEntryId` and
+`SetLicenseText` throw `ArgumentException`, and `SetLicenseText` stores no entry and no property. This scenario is
+tested by `SbomModel_LicenseTextEntryId_NotASingleListedIdentifier_Rejected` (decision D84).
+
+**SbomModel_SetLicenseText_IdentifierInOtherCase_StoredUnderTheCanonicalIdentifier**: A text set for `mit` is stored
+under the entry of `MIT`, the identifier is parsed back from that entry, and the component reads the text. This scenario
+is tested by `SbomModel_SetLicenseText_IdentifierInOtherCase_StoredUnderTheCanonicalIdentifier` (decision D84).
+
+**SbomModel_GetLicenseText_EntryWithWrongDigest_NotTheTextOfTheComponent**: A component names an entry of the shape
+whose 12 hex digits are not the hash of its text; it reads no text. This scenario is tested by
+`SbomModel_GetLicenseText_EntryWithWrongDigest_NotTheTextOfTheComponent` (decision D84).
+
+**SbomModel_GetLicenseText_LicenseNoLongerNamesTheIdentifier_NoText**: A component with a text for `MIT` whose declared
+license is replaced by `Apache-2.0` reads no text and has no entry id, though the property remains; a concluded `MIT`
+brings the text back and a compound expression ends it. This scenario is tested by
+`SbomModel_GetLicenseText_LicenseNoLongerNamesTheIdentifier_NoText` (decision D84).
+
+**SbomModel_DropStaleLicenseText_OnlyTheTextThatNoLongerApplies**: Two components share a text and one changes its
+license; dropping the stale text removes its property only and keeps the shared entry, and when the last user changes
+its license too the entry goes. This scenario is tested by
+`SbomModel_DropStaleLicenseText_OnlyTheTextThatNoLongerApplies` (decision D84).

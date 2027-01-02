@@ -240,7 +240,7 @@ sections:
               ship in the package (or the payload folder): the files are read after the package, used only when their
               SHA-256 is the recorded one, and RTF is stripped to text; the copyright is the line that a pattern or a
               line number selects, or the whole file; the text of a LicenseRef license, or of a listed license identifier
-              for the component that names the file only, reaches the
+              for the component that names the file only and only while its license is that identifier, reaches the
               notices through both formats; and a file that cannot be used, or a decoration applied to a document that
               has no package, is reported as SBM4012.
             justification: |
@@ -262,6 +262,7 @@ sections:
               - DecorationGeneration_Generate_DifferentTextsOfOneLicense_EachComponentKeepsItsOwn
               - DecorationGeneration_Generate_IdenticalTextsOfOneLicense_ShareOneEntryAndOneNotice
               - DecorationGeneration_Generate_DifferentTextsOfOneLicenseRef_Sbm4006
+              - DecorationGeneration_Generate_OverrideReplacesTheLicenseOfTheTextOwner_NoStaleTextInAnyOutput
 
           - id: SbomMarkCore-Decoration-HostileInput
             title: >-

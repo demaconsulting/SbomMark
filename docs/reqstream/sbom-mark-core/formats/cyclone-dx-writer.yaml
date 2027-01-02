@@ -140,13 +140,15 @@ sections:
                   as the plain-text text of the first license object of that component that names the identifier
                   (once per component), never on another component with the same identifier and without writing the
                   link property, valid under the CycloneDX 1.6 schema, and shall write a listed license without such a
-                  text exactly as before.
+                  text exactly as before, and shall write no text that does not apply to the current license of its
+                  component (a replaced license, a hash that is not the hash of the text).
                 justification: |
                   The text of a license that a package ships must reach the SBOM that a consumer reads, with the
                   component that ships it and with no other, and a document that does not use the feature must not
                   change (decisions D77 and D84, see the Design Decisions document).
                 tests:
                   - CycloneDxWriter_Write_ListedLicenseText_OnFirstEntryOnlyAndAbsentWithoutIt
+                  - CycloneDxWriter_Write_ListedLicenseTextOfAReplacedLicense_NotWritten
                   - FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats
                   - DecorationGeneration_Generate_LicenseTextOfOneComponent_BelongsToThatComponentOnly
 

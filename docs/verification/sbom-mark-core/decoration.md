@@ -240,6 +240,12 @@ of the same name (decision D84).
 for one `LicenseRef-` license: one SBM4006 names the license. This scenario is tested by the test of the same name
 (decision D84).
 
+**DecorationGeneration_Generate_OverrideReplacesTheLicenseOfTheTextOwner_NoStaleTextInAnyOutput**: The reproduction of
+issue 104 with one more decoration whose override replaces the declared and concluded license of Alpha, the component
+with the text, by Apache-2.0. No CycloneDX license object has a `text`, the SPDX document has no extracted-licensing
+entry and no `sbommark:licenseText` line, and the notices carry neither the text of Alice nor a grouped heading. This
+scenario is tested by the test of the same name (decision D84).
+
 **DecorationGeneration_Generate_TextFilesFromFolder_ReadOrSbm4012**: The payload of that package is written as a folder
 and described as a folder SBOM: the texts are the same. A license file that the folder does not hold is one SBM4012 from
 the generator that names the file. This scenario is tested by the test of the same name.

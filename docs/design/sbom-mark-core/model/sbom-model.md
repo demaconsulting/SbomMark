@@ -211,22 +211,32 @@ empty-to-null rule are applied by `ModelOrdering`.
 back (decision D84). `LicenseTextEntryId(listedId, text)` returns
 `LicenseRef-sbommark-text-{listedId}-{first 12 hex digits of the SHA-256 of the UTF-8 text}`
 (`ContentHashes.TextDigest`, the function that names the license files of packages), so equal texts of one identifier
-always have one name. It throws `ArgumentException` for an identifier that is not made of ASCII letters, digits, dots
-and hyphens. `TryGetListedTextId(entryId, out listedId)` is true only for that form: the prefix, a single listed
-identifier, a hyphen and 12 lowercase hex digits; the bare form of 0.4.0 (`LicenseRef-sbommark-text-MIT`) and every
-other id give false.
+always have one name. The helper itself validates the identifier, so no caller has to: it must be exactly one
+identifier of the SPDX License List (the license expression parser decides), and its canonical spelling is used in
+the id (`mit` gives `MIT`). It throws `ArgumentException` for an unknown identifier that only fits the character set,
+a `LicenseRef-`, an or-later form (`MIT+`), an expression and an empty text. `TryGetListedTextId(entryId, out
+listedId)` is true only for that form: the prefix, a single listed identifier in its canonical spelling, a hyphen and
+12 lowercase hex digits; the bare form of 0.4.0 (`LicenseRef-sbommark-text-MIT`) and every other id give false.
 
-**SetLicenseText**, **GetLicenseText** and **ReleaseLicenseText**: the text of a component (decision D84).
+**SetLicenseText**, **GetLicenseText**, **GetLicenseTextEntryId**, **DropStaleLicenseText** and
+**ReleaseLicenseText**: the text of a component (decision D84).
 
 - *Parameters*: `Component component`; `string listedId` and `string text` for `SetLicenseText` and for
   `GetLicenseText` the identifier.
-- *Returns*: `SetLicenseText` and `ReleaseLicenseText` return nothing; `GetLicenseText` returns the text or null.
-- *Preconditions*: the identifier of `SetLicenseText` is a listed identifier (`LicenseTextEntryId`).
+- *Returns*: `SetLicenseText`, `DropStaleLicenseText` and `ReleaseLicenseText` return nothing; `GetLicenseText` returns
+  the text or null; `GetLicenseTextEntryId` returns the id of the entry that holds the text of the component or null.
+- *Preconditions*: the identifier of `SetLicenseText` is a listed identifier (`LicenseTextEntryId`; an
+  `ArgumentException` is thrown before anything is stored).
 - *Postconditions*: `SetLicenseText` creates the entry when the model has none for this identifier and text and shares
   it when it has, sets the property `sbommark:licenseText` of the component to the entry id, and removes the entry
   that the component had before when no other component names it. `GetLicenseText` returns the text of the entry that
-  the component names, only when the entry is of the same identifier; it never returns a text of the old shape, so a
-  text belongs to the component that names it and to no other component with the identifier. `ReleaseLicenseText`
+  the component names only when all of these hold: the entry is of the same identifier; the hash in its id is the
+  hash of its text (a foreign entry of the same shape stays foreign); and the declared or the concluded license of the
+  component is exactly that single listed identifier, so an override that replaced the license ends the text even
+  though the property still names it, and a compound expression carries none. It never returns a text of the old
+  shape, so a text belongs to the component that names it and to no other component with the identifier. Every output
+  asks `GetLicenseText` or `GetLicenseTextEntryId`, so the outputs agree. `DropStaleLicenseText` removes the property
+  of a component whose text no longer applies, and its entry unless another component names it. `ReleaseLicenseText`
   removes the entry that a replaced component named unless another component of the model still names it.
 
 **Validate**: Checks the invariants listed under *Data Model*.

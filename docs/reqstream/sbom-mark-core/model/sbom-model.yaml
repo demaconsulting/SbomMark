@@ -51,18 +51,27 @@ sections:
               - id: SbomMarkCore-SbomModel-LicenseText
                 title: >-
                   The SbomModel unit shall give the text of a listed license to the component that it is set for only,
-                  as an entry named by the identifier and the hash of the text that identical texts share, record the
-                  entry in the component property sbommark:licenseText, read it back for that identifier only, never
-                  give a component a text of the old shape (an entry under the bare identifier), and remove the entry
-                  of a component that is released when no other component has it.
+                  as an entry named by the identifier (one identifier of the SPDX License List, canonicalized and
+                  validated by the naming function itself) and the hash of the text that identical texts share, record
+                  the entry in the component property sbommark:licenseText, read it back for that identifier only and
+                  only while the hash is the hash of the text and the declared or concluded license of the component is
+                  that single identifier, drop a text that a replaced license made stale, never give a component a text
+                  of the old shape (an entry under the bare identifier), and remove the entry of a component that is
+                  released when no other component has it.
                 justification: |
                   The text of an MIT or BSD license carries the copyright line of one author, so it must belong to the
-                  component that names it and not to every component with the same identifier (decision D84, see the
-                  Design Decisions document).
+                  component that names it and not to every component with the same identifier, must not outlive the
+                  license it is the text of, and a foreign entry of the same shape must stay foreign (decision D84, see
+                  the Design Decisions document).
                 tests:
                   - SbomModel_LicenseTextEntryId_NamedByIdentifierAndHash_ParsedBack
+                  - SbomModel_LicenseTextEntryId_NotASingleListedIdentifier_Rejected
+                  - SbomModel_SetLicenseText_IdentifierInOtherCase_StoredUnderTheCanonicalIdentifier
                   - SbomModel_SetLicenseText_TextBelongsToThatComponentOnly
                   - SbomModel_SetLicenseText_SharedOrDifferentTexts_EntriesAndUnattributedOldShape
+                  - SbomModel_GetLicenseText_EntryWithWrongDigest_NotTheTextOfTheComponent
+                  - SbomModel_GetLicenseText_LicenseNoLongerNamesTheIdentifier_NoText
+                  - SbomModel_DropStaleLicenseText_OnlyTheTextThatNoLongerApplies
                   - SbomModel_ReleaseLicenseText_RemovesOnlyTheEntryNoOneUses
 
               - id: SbomMarkCore-SbomModel-WaiverProperties

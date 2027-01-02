@@ -426,7 +426,9 @@ internal static class SpdxWriter
             comment.Add(PropertyNames.SourceRepository + "=" + component.SourceRepository);
         }
 
-        foreach (var property in component.Properties.Where(p => !Model.WaiverProperties.IsWaiverProperty(p.Key)))
+        // A text that no longer applies to the license of the component is not named (decision D84)
+        foreach (var property in component.Properties.Where(p => !Model.WaiverProperties.IsWaiverProperty(p.Key) &&
+                                                                 (p.Key != SbomModel.LicenseTextProperty || model.GetLicenseTextEntryId(component) != null)))
         {
             comment.Add(property.Key + "=" + property.Value);
         }
@@ -893,14 +895,14 @@ internal static class SpdxWriter
         // is carried as an entry that no license expression refers to. The entry of a text that a component has is named
         // by the identifier and the hash of the text, and the package of the component names it in a comment line
         // (sbommark:licenseText), so the text belongs to that component alone and identical texts share one entry
-        // (decision D84). The entry of the old shape, named by the identifier alone, is written as it was read, because
-        // it belongs to no component (decisions D77 and D84)
+        // (decision D84). A text counts only while it applies: the hash is the hash of the text and the license of the
+        // component is still the identifier (SbomModel.GetLicenseText). The entry of the old shape, named by the
+        // identifier alone, is written as it was read, because it belongs to no component (decisions D77 and D84)
         var owned = model.Components.Values
-            .Select(c => c.Properties.GetValueOrDefault(SbomModel.LicenseTextProperty))
+            .Select(model.GetLicenseTextEntryId)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
-            .Where(id => !usedRefs.Contains(id) && SbomModel.TryGetListedTextId(id, out _) &&
-                         model.ExtractedLicenses.TryGetValue(id, out var own) && !string.IsNullOrWhiteSpace(own.Text))
+            .Where(id => !usedRefs.Contains(id))
             .Select(id =>
             {
                 SbomModel.TryGetListedTextId(id, out var listedId);

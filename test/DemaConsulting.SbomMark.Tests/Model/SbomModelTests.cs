@@ -225,8 +225,8 @@ public class SbomModelTests
     {
         // Arrange: two components with the same license
         var model = new SbomModel();
-        var alpha = new Component { Key = "alpha", Name = "Alpha" };
-        var beta = new Component { Key = "beta", Name = "Beta" };
+        var alpha = new Component { Key = "alpha", Name = "Alpha", DeclaredLicense = LicenseValue.Parse("MIT") };
+        var beta = new Component { Key = "beta", Name = "Beta", DeclaredLicense = LicenseValue.Parse("MIT") };
         model.Components["alpha"] = alpha;
         model.Components["beta"] = beta;
 
@@ -252,7 +252,7 @@ public class SbomModelTests
     {
         // Arrange: three components, and an entry of the old shape for the identifier
         var model = new SbomModel();
-        var components = new[] { "a", "b", "c" }.Select(k => new Component { Key = k, Name = k }).ToList();
+        var components = new[] { "a", "b", "c" }.Select(k => new Component { Key = k, Name = k, DeclaredLicense = LicenseValue.Parse("MIT") }).ToList();
         components.ForEach(c => model.Components[c.Key] = c);
         model.ExtractedLicenses["MIT"] = new ExtractedLicense { Id = "MIT", Text = "Old text" };
 
@@ -269,7 +269,7 @@ public class SbomModelTests
         Assert.Equal("Other text", model.GetLicenseText(components[2], "MIT"));
 
         // Assert: a component without a link never gets the text of the old shape
-        Assert.Null(model.GetLicenseText(new Component { Key = "d", Name = "d" }, "MIT"));
+        Assert.Null(model.GetLicenseText(new Component { Key = "d", Name = "d", DeclaredLicense = LicenseValue.Parse("MIT") }, "MIT"));
     }
 
     /// <summary>
@@ -294,5 +294,135 @@ public class SbomModelTests
         model.Components.Remove("b");
         model.ReleaseLicenseText(components[1]);
         Assert.Equal(SbomModel.LicenseTextEntryId("MIT", "Own"), Assert.Single(model.ExtractedLicenses).Key);
+    }
+
+    /// <summary>
+    ///     Proves that the helper accepts one identifier of the SPDX license list only, in its canonical spelling, and
+    ///     does not rely on its callers: an unknown identifier that fits the character set, a license reference, an
+    ///     operator expression and an empty identifier are rejected, and the case of a listed identifier is canonicalized.
+    /// </summary>
+    /// <param name="identifier">The rejected identifier.</param>
+    [Theory]
+    [InlineData("Not-A-License")]
+    [InlineData("LicenseRef-Own")]
+    [InlineData("MIT-OR-Apache-2.0")]
+    [InlineData("MIT OR Apache-2.0")]
+    [InlineData("MIT+")]
+    [InlineData("")]
+    public void SbomModel_LicenseTextEntryId_NotASingleListedIdentifier_Rejected(string identifier)
+    {
+        // Act / Assert: no entry id is made, and no text is stored, for an identifier that is not listed
+        Assert.Throws<ArgumentException>(() => SbomModel.LicenseTextEntryId(identifier, "text"));
+        var model = new SbomModel();
+        var component = new Component { Key = "a", Name = "A" };
+        Assert.Throws<ArgumentException>(() => model.SetLicenseText(component, identifier, "text"));
+        Assert.Empty(model.ExtractedLicenses);
+        Assert.Empty(component.Properties);
+    }
+
+    /// <summary>
+    ///     Proves that a listed identifier is canonicalized, so that an entry that <see cref="SbomModel.SetLicenseText"/>
+    ///     stores is one that <see cref="SbomModel.TryGetListedTextId"/> reads back and the component can get.
+    /// </summary>
+    [Fact]
+    public void SbomModel_SetLicenseText_IdentifierInOtherCase_StoredUnderTheCanonicalIdentifier()
+    {
+        // Arrange
+        var model = new SbomModel();
+        var component = new Component { Key = "a", Name = "A", DeclaredLicense = LicenseValue.Parse("MIT") };
+        model.Components["a"] = component;
+
+        // Act
+        model.SetLicenseText(component, "mit", "The text");
+
+        // Assert: the canonical entry, and the text is read back
+        var entryId = SbomModel.LicenseTextEntryId("MIT", "The text");
+        Assert.Equal(entryId, SbomModel.LicenseTextEntryId("mit", "The text"));
+        Assert.Equal(entryId, Assert.Single(model.ExtractedLicenses).Key);
+        Assert.True(SbomModel.TryGetListedTextId(entryId, out var listed));
+        Assert.Equal("MIT", listed);
+        Assert.Equal("The text", model.GetLicenseText(component, "MIT"));
+    }
+
+    /// <summary>
+    ///     Proves that an entry of the right shape whose hash is not the hash of its text is not the text of a
+    ///     component that names it: a foreign entry stays foreign, as it does for the SPDX reader.
+    /// </summary>
+    [Fact]
+    public void SbomModel_GetLicenseText_EntryWithWrongDigest_NotTheTextOfTheComponent()
+    {
+        // Arrange: a component that names an entry of the shape with a hash that is not the hash of the text
+        var model = new SbomModel();
+        var component = new Component { Key = "a", Name = "A", DeclaredLicense = LicenseValue.Parse("MIT") };
+        model.Components["a"] = component;
+        var foreign = "LicenseRef-sbommark-text-MIT-000000000000";
+        model.ExtractedLicenses[foreign] = new ExtractedLicense { Id = foreign, Text = "A foreign text" };
+        component.Properties[SbomModel.LicenseTextProperty] = foreign;
+
+        // Act / Assert: no text
+        Assert.Null(model.GetLicenseText(component, "MIT"));
+    }
+
+    /// <summary>
+    ///     Proves that the text of a component applies only while the current declared or concluded license of the
+    ///     component is that single listed identifier: an override that replaces the license, or a compound expression,
+    ///     ends it, and the concluded license alone is enough.
+    /// </summary>
+    [Fact]
+    public void SbomModel_GetLicenseText_LicenseNoLongerNamesTheIdentifier_NoText()
+    {
+        // Arrange: an MIT component with a text
+        var model = new SbomModel();
+        var component = new Component { Key = "a", Name = "A", DeclaredLicense = LicenseValue.Parse("MIT") };
+        model.Components["a"] = component;
+        model.SetLicenseText(component, "MIT", "The text");
+        Assert.Equal("The text", model.GetLicenseText(component, "MIT"));
+        Assert.Equal(SbomModel.LicenseTextEntryId("MIT", "The text"), model.GetLicenseTextEntryId(component));
+
+        // Act / Assert: the declared license replaced by Apache-2.0 ends the text, though the property is still set
+        component.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+        Assert.Null(model.GetLicenseText(component, "MIT"));
+        Assert.Null(model.GetLicenseTextEntryId(component));
+
+        // Assert: a concluded license of MIT brings it back, and a compound expression ends it again
+        component.ConcludedLicense = LicenseValue.Parse("MIT");
+        Assert.Equal("The text", model.GetLicenseText(component, "MIT"));
+        component.ConcludedLicense = LicenseValue.Parse("MIT OR Apache-2.0");
+        Assert.Null(model.GetLicenseText(component, "MIT"));
+    }
+
+    /// <summary>
+    ///     Proves that a stale text of a component, whose license no longer names its identifier, is dropped with its
+    ///     property and its entry unless another component still uses the entry.
+    /// </summary>
+    [Fact]
+    public void SbomModel_DropStaleLicenseText_OnlyTheTextThatNoLongerApplies()
+    {
+        // Arrange: a and b share a text; b changed its license
+        var model = new SbomModel();
+        var a = new Component { Key = "a", Name = "A", DeclaredLicense = LicenseValue.Parse("MIT") };
+        var b = new Component { Key = "b", Name = "B", DeclaredLicense = LicenseValue.Parse("MIT") };
+        model.Components["a"] = a;
+        model.Components["b"] = b;
+        model.SetLicenseText(a, "MIT", "Shared");
+        model.SetLicenseText(b, "MIT", "Shared");
+        b.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+
+        // Act: a text that still applies stays, and the stale one goes without removing the shared entry
+        model.DropStaleLicenseText(a);
+        model.DropStaleLicenseText(b);
+
+        // Assert
+        Assert.Equal("Shared", model.GetLicenseText(a, "MIT"));
+        Assert.False(b.Properties.ContainsKey(SbomModel.LicenseTextProperty));
+        Assert.Single(model.ExtractedLicenses);
+
+        // Act: the last user changes its license too
+        a.DeclaredLicense = LicenseValue.Parse("BSD-3-Clause");
+        model.DropStaleLicenseText(a);
+
+        // Assert: the entry goes with it
+        Assert.Empty(model.ExtractedLicenses);
+        Assert.Empty(a.Properties);
     }
 }

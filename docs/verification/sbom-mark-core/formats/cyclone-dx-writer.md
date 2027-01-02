@@ -209,3 +209,8 @@ has a `text`. With a text for the subject, and another component with the same i
 license object of the subject has the text as plain text, its concluded object has none, the other component has none,
 and no component has the property `sbommark:licenseText`; the document is valid under the official CycloneDX 1.6
 schema. This scenario is tested by the test of the same name (decisions D77 and D84).
+
+**CycloneDxWriter_Write_ListedLicenseTextOfAReplacedLicense_NotWritten**: Three MIT packages have a text, the license of
+the first is replaced by Apache-2.0 afterwards (its property remains), and the third names an entry whose hash is not
+the hash of its text. Only the second package has a license text in the document. This scenario is tested by the test of
+the same name (decision D84).

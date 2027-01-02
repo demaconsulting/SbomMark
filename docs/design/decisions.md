@@ -4372,6 +4372,19 @@ The summary lists every decision, D1 to D76, in order, each with the status that
      says.
   8. **A replaced decoration component** releases its old entry when no other component has it
      (`SbomModel.ReleaseLicenseText`), so applying a decoration again with another file leaves one text.
+  9. **A text applies only while it is true** (review findings of the pull request of issue 104). The model decides, in
+     one place (`SbomModel.GetLicenseText`, `GetLicenseTextEntryId`), whether a component has a text, and every
+     output asks it, so CycloneDX, SPDX and the notices agree: the entry named by the property must be of the
+     identifier, its hash must be the hash of its text (a foreign entry of the shape stays foreign, as for the SPDX
+     reader), and the declared or the concluded license of the component must be exactly that single listed
+     identifier. A text whose license an override replaced is therefore neither written nor printed, and is also dropped
+     from the model (`SbomModel.DropStaleLicenseText`, called after an override). A compound expression (for example
+     `MIT OR Apache-2.0`) carries no text in any output, where an earlier draft printed it in the notices and kept the
+     SPDX entry while CycloneDX dropped it silently; a decoration cannot produce it (a `license-text-file` needs one
+     identifier), so only an override or a loaded document can. `LicenseTextEntryId` itself validates and
+     canonicalizes the identifier (one identifier of the SPDX License List, so an unknown identifier that fits the
+     character set is rejected with `ArgumentException` before anything is stored), so the entry that `SetLicenseText`
+     stores is one that `TryGetListedTextId` reads back.
 - **Alternatives considered**: replacing the identifier by a `LicenseRef-` for the component with a text (rejected: the
   policy would no longer see `MIT`, and the SPDX license list text would be hidden); one `LicenseRef-` per identifier
   that lists the users (rejected: the text still would not say whose it is); storing the identifier in the

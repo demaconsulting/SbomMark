@@ -580,6 +580,44 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that the SPDX writer neither writes the entry nor the comment line of a text that does not apply to
+    ///     the current license of its component (a license replaced after the text was set), nor of an entry whose hash
+    ///     is not the hash of its text, and that a text that still applies is written with its comment line.
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_ListedLicenseTextOfAReplacedLicense_NeitherEntryNorMarker()
+    {
+        // Arrange: three MIT packages with a text; one license is replaced afterwards, one entry has a wrong hash
+        var model = CorpusModels.FullPackage();
+        var id = model.Subject!.DeclaredLicense.ToString();
+        var stale = CorpusModels.AddPackage(model, "Stale.Library", "1.0.0", "Supplier");
+        var current = CorpusModels.AddPackage(model, "Current.Library", "1.0.0", "Supplier");
+        var foreign = CorpusModels.AddPackage(model, "Foreign.Library", "1.0.0", "Supplier");
+        foreach (var package in new[] { stale, current, foreign })
+        {
+            package.DeclaredLicense = LicenseValue.Parse(id);
+        }
+
+        model.SetLicenseText(stale, id, "The stale text");
+        model.SetLicenseText(current, id, "The current text");
+        var wrong = "LicenseRef-sbommark-text-" + id + "-000000000000";
+        model.ExtractedLicenses[wrong] = new ExtractedLicense { Id = wrong, Text = "A foreign text" };
+        foreign.Properties[SbomModel.LicenseTextProperty] = wrong;
+        stale.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+
+        // Act
+        var root = WriteSpdx(model).Root;
+
+        // Assert: one entry, for the text that applies, and only its package names it
+        var entry = Assert.Single(Array(root, "hasExtractedLicensingInfos"), e => Text(e, "licenseId")!.StartsWith("LicenseRef-sbommark-text-", StringComparison.Ordinal));
+        Assert.Equal("The current text", Text(entry, "extractedText"));
+        string Comment(string name) => Text(SpdxPackage(root, name), "comment") ?? string.Empty;
+        Assert.Contains("sbommark:licenseText=" + Text(entry, "licenseId"), Comment("Current.Library").Split('\n'));
+        Assert.DoesNotContain("sbommark:licenseText", Comment("Stale.Library"), StringComparison.Ordinal);
+        Assert.DoesNotContain("sbommark:licenseText", Comment("Foreign.Library"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that extra originators are reported as SBM2010.
     /// </summary>
     [Fact]

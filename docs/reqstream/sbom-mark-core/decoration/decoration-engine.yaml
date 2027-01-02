@@ -236,8 +236,8 @@ sections:
                   listed SPDX identifier, to the component that names the file only, as its own entry (named by the
                   identifier and the hash of the text, shared by components with an identical text) that the component
                   names in its properties, shall keep the identifier as written, shall accept different texts of one
-                  identifier for different components, and shall release the entry of a component that a later
-                  application replaces.
+                  identifier for different components, shall release the entry of a component that a later
+                  application replaces, and shall drop the text of a component whose license an override replaces.
                 justification: |
                   The text of an MIT or BSD license carries the copyright line of one author, so a text that one
                   component names must not be stated for the subject or for another component with the same identifier,
@@ -247,6 +247,7 @@ sections:
                   - DecorationEngine_Apply_TextFiles_LicenseTextAndCopyrightFromThePackage
                   - DecorationEngine_ApplyAll_DifferentTextsForOneLicense_EachComponentOwnsItsText
                   - DecorationEngine_Apply_ChangedLicenseTextFile_ReplacesTheEntryOfTheComponent
+                  - DecorationEngine_Apply_OverrideReplacingTheLicense_ReleasesTheStaleText
 
               - id: SbomMarkCore-DecorationEngine-Rtf
                 title: >-

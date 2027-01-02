@@ -1282,6 +1282,58 @@ public class DecorationEngineTests
     }
 
     /// <summary>
+    ///     Proves that an override that replaces the license of a component that has a text for its old identifier
+    ///     releases the text: the property and the entry go, so that neither output names a text of a license that the
+    ///     component no longer has, while an override that keeps the license keeps the text.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideReplacingTheLicense_ReleasesTheStaleText()
+    {
+        // Arrange: two components with a text for MIT, from a file of the package
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Join(folder, "docs"));
+        try
+        {
+            var text = System.Text.Encoding.UTF8.GetBytes("The MIT text");
+            File.WriteAllBytes(Path.Join(folder, "docs", "LICENSE.txt"), text);
+            var model = PackageTextFilesTests.ModelOf(("docs/LICENSE.txt", text));
+            var files = PackageTextFiles.Create(null, folder)!;
+            var decoration = DecorationFileReader.Read(
+                Header + "components:\n" +
+                "  - id: one\n    name: One\n    license: MIT\n    license-text-file: docs/LICENSE.txt\n" +
+                "  - id: two\n    name: Two\n    license: MIT\n    license-text-file: docs/LICENSE.txt\n",
+                "test.yaml",
+                null);
+            DecorationEngine.Apply(model, decoration, "test.yaml", null, files);
+            var one = model.Components["component:One"];
+            var two = model.Components["component:Two"];
+            Assert.Equal("The MIT text", model.GetLicenseText(one, "MIT"));
+
+            // Act: an override that replaces the license of One, and one that only sets the supplier of Two
+            DecorationEngine.Apply(
+                model,
+                DecorationFileReader.Read(
+                    Header + "overrides:\n  - match: { name: One }\n    license: Apache-2.0\n    concluded-license: Apache-2.0\n" +
+                    "  - match: { name: Two }\n    supplier: unknown\n",
+                    "override.yaml",
+                    null),
+                "override.yaml",
+                null,
+                files);
+
+            // Assert: One has no text and no property, Two keeps its text, and the entry stays for Two
+            Assert.Null(model.GetLicenseText(one, "MIT"));
+            Assert.False(one.Properties.ContainsKey(SbomModel.LicenseTextProperty));
+            Assert.Equal("The MIT text", model.GetLicenseText(two, "MIT"));
+            Assert.Single(model.ExtractedLicenses);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
     ///     Proves the glob semantics: case-sensitive, single star within a folder, double star across folders.
     /// </summary>
     /// <param name="pattern">The pattern.</param>

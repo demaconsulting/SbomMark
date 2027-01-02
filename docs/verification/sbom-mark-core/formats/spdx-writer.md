@@ -239,6 +239,11 @@ none for the unused text, the packages name their own entry in their comment lin
 identifier. The document is valid under the official SPDX 2.3 schema and satisfies the semantic rules of the suite. This
 scenario is tested by the test of the same name (decisions D77 and D84).
 
+**SpdxWriter_Write_ListedLicenseTextOfAReplacedLicense_NeitherEntryNorMarker**: Three MIT packages have a text, the
+license of the first is replaced by Apache-2.0 afterwards (its property remains), and the third names an entry whose
+hash is not the hash of its text. The document has one text entry, the text of the second package, and only that package
+has the `sbommark:licenseText` comment line. This scenario is tested by the test of the same name (decision D84).
+
 **SpdxWriter_Write_OldShapeListedLicenseText_WrittenUnchangedAndNamedByNoPackage**: The full-package model holds a text
 under the bare identifier `GPL-2.0-or-later` (the old shape of a loaded 0.4.0 document). The entry
 `LicenseRef-sbommark-text-GPL-2.0-or-later` is written with the identifier as its name and the text, after
