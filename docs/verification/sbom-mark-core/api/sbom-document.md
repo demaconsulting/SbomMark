@@ -34,8 +34,16 @@ that write files use unique names in the temporary folder and delete them afterw
   `IncludeExcluded`.
 - A check classifies the components that only an upstream SBOM describes from the properties of the document and reports
   them as SBM7308 (the default of `UpstreamConformance`), SBM7309 or one SBM7310 (decision D69).
+- `CheckDetailed` returns the findings that `Check` returns and the findings that recorded waivers accept, ordered by
+  code and then by component name; `Check` returns the same findings as `CheckDetailed` (decision D82).
 
 #### Test Scenarios
+
+**WaiverConformance_CheckDetailed_SeveralWaived_OrderedAndCheckReturnsTheActiveFindings** and
+**WaiverConformance_CheckDetailed_WaivedComponent_LeavesTheFindingAndIsListedWaived**: The waived findings are ordered
+by code and then by component name and carry the code, the severity, the component, the reason, the reviewer and the
+expiry, and the flat result of `Check` is the `Findings` of `CheckDetailed`. These scenarios are tested by the tests of
+the same names (in `Conformance/WaiverConformanceTests.cs`, see *WaiverEngine Verification*).
 
 **SbomDocument_Load_CycloneDxStream_ReturnsDocument**: The CycloneDX 1.6 fixture `dotnet-cyclonedx-16.cdx.json` is
 loaded from an open file stream; `Format` is `CycloneDx`, `FormatVersion` is `1.6`, the subject is named `x`, and the

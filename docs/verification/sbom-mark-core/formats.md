@@ -65,8 +65,47 @@ operating system of the CI build. No other setup is required.
   family, whose output is detected as the writer's version and reads back with the same components.
 - No type of the library assembly uses, and the assembly does not reference, NJsonSchema or the libraries it brings
   (the schema validation is a command of the tool, decision D81).
+- The conformance waivers of a component are written as component properties in CycloneDX and as one `REVIEW`
+  annotation for each waiver in SPDX, read back from both, kept through a conversion in both directions, and the check
+  of the written SBOM agrees with the check of the model; a foreign SPDX annotation next to a waiver is kept and counted
+  as before, and a waiver that an edited SBOM records in an invalid form is ignored (decision D82).
 
 ### Test Scenarios
+
+**WaiverRoundTrip_CycloneDx_WaiversAreComponentProperties**: A model with waivers on the subject and on a component is
+written as CycloneDX; the waivers are component properties with the exact names and values
+(`sbommark:waiver:<rule>`, `:reviewed-by`, `:until`), and the loaded document holds the same waivers. This scenario is
+tested by the test of the same name.
+
+**WaiverRoundTrip_Spdx_WaiversAreReviewAnnotationsOfThePackage**: The same model is written as SPDX; the package has one
+`REVIEW` annotation for each waiver, with the annotator `Person: <reviewed-by>` or `Tool: SbomMark`, the creation time
+of the document as the date and the sorted `name=value` lines as the comment, and the waiver properties are not in the
+package comment. This scenario is tested by the test of the same name.
+
+**WaiverRoundTrip_CycloneDx_CheckOfTheWrittenSbomAgreesWithTheModel** and
+**WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel**: The written and loaded document is checked with the
+same waived findings and the same findings as the model. These scenarios are tested by the tests of the same names.
+
+**WaiverRoundTrip_CrossFormat_WaiversSurviveBothConversions**: A waiver survives CycloneDX to SPDX to CycloneDX and
+back. This scenario is tested by the test of the same name.
+
+**WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated** and
+**WaiverRoundTrip_Spdx_WaiverInPackageCommentOrOtherAnnotationType_Read**: A foreign annotation beside a waiver
+annotation is counted as unmapped data, kept by a same-family save and not duplicated, while the waiver is read; a
+waiver line in a package comment, and an annotation of another type that holds waiver lines, are read as waivers. These
+scenarios are tested by the tests of the same names.
+
+**WaiverRoundTrip_RevisionDigest_WaiverAdded_DigestChanges**: Adding a waiver to a loaded document changes its revision
+digest, and an identical waiver does not. This scenario is tested by the test of the same name.
+
+**WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReported**: A recorded waiver with an unreadable expiry date is
+ignored and the finding is reported. This scenario is tested by the test of the same name.
+
+**WaiverRoundTrip_Sbm7008_WaivedAndStaleAgreeInBothFormats** and
+**WaiverRoundTrip_Sbm7008_CompleteWithDependencyReadsUnknownInSpdx_WaiverStaleInBothFormats**: A waiver of SBM7008
+agrees in both formats with the SPDX completeness mapping (an unmarked dependency set reads as unknown): the waiver of a
+known unknown holds after a round trip, and the waiver of a component that satisfies the rule is SBM7312 in the model,
+in CycloneDX and in SPDX. These scenarios are tested by the tests of the same names.
 
 **FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer**: The full package model is written as
 CycloneDX; the bundled component's single file `tools/bundled/bundled-tool.exe` is nested in it, and the metadata

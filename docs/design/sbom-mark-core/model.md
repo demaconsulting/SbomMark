@@ -328,7 +328,8 @@ confusion with `System.Collections.Generic.HashSet<T>` and `System.Security.Cryp
   the timestamp, the creation information, the described keys, the components, the files, the relationships, the
   extracted licenses, the unmapped counts and the extension bags; a component carries its parties, license values,
   hashes, distribution reference, classification, completeness and properties; a file its package-relative path, hashes,
-  kinds, classification and license. See *SbomModel Design*.
+  kinds, classification and license. The codec of the conformance waivers as component properties
+  (`WaiverProperties`, decision D82) is part of the unit too. See *SbomModel Design*.
 - **ContentHashes**: the content hashes of an element, keyed by `HashAlgorithmId`, and the streaming payload file
   hashes. See *ContentHashes Design*.
 - **LicenseExpression**: `LicenseValue` (NOASSERTION, NONE or an expression) and the SPDX license expression tree. The

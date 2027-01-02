@@ -34,8 +34,24 @@ N/A - standard test environment.
   are SBM4006, and the model's digest is unchanged (decision D77).
 - The RTF converter keeps the text, skips the groups that hold none, and rejects nesting beyond 64 groups, unbalanced
   and truncated documents with a message and no exception, with output never longer than the input.
+- A waiver is recorded on the subject, on a component that the decoration adds and on a component of the document by
+  package URL, with the values on one line; a waiver whose package URL matches nothing is SBM4005 and leaves the model
+  unchanged; a waiver that clashes with another for the same rule and component is SBM4006, and applying the same
+  decoration again changes nothing (decision D82).
 
 #### Test Scenarios
+
+**DecorationEngine_Apply_Waivers_RecordedOnTheNamedComponents**: Waivers for the subject, for a component that the same
+decoration adds and for a component of the document by package URL are recorded on those components, the reason and the
+reviewer on one line. This scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_WaiverOfUnknownPurl_Sbm4005AndNothingChanged**: A waiver whose package URL matches no component
+is SBM4005 when the decoration is applied, and the model is unchanged, the components of the decoration not added
+either. This scenario is tested by the test of the same name.
+
+**DecorationEngine_Apply_WaiverTwice_Sbm4006UnlessTheSameDecorationAgain**: Two references that resolve to one component
+and one rule are SBM4006, a different waiver of another decoration for the same rule and component clashes, and applying
+the same decoration again changes nothing. This scenario is tested by the test of the same name.
 
 **DecorationEngine_Apply_Component_AddedWithFilesAndCompleteness**: A component with every kind of value is added with
 the glob `win-x64/*.exe`; the component holds the values, the subject contains it, it contains the binary, the binary is

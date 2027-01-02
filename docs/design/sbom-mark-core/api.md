@@ -88,6 +88,7 @@ public sealed class SbomDocument
     public IReadOnlyList<SbomDiagnostic> Save(string path, SbomFormat format);
     public IReadOnlyList<SbomDiagnostic> Apply(SbomDecoration decoration);          // PR 7
     public IReadOnlyList<SbomDiagnostic> Check(SbomCheckOptions options);           // PR 8
+    public SbomCheckResult CheckDetailed(SbomCheckOptions options);                 // D82: the findings and the waived findings
     public void WriteDependencyReport(TextWriter writer, SbomReportOptions options);   // PR 5 [D25]
     public void WriteThirdPartyNotices(TextWriter writer, SbomNoticesOptions options);  // PR 5 [D25]
 }
@@ -139,6 +140,34 @@ public sealed class SbomGenerationOptions                                       
     public IReadOnlyList<SbomDecoration> Decorations { get; init; } = [];   // PR 14c: applied in order after Decoration [D37, D43]
     public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];     // PR 14c: SBOMs of other tools, with a role [D38, D43]
     public IReadOnlyList<SbomLicenseConclusion> LicenseConclusions { get; init; } = [];   // D54: reviewed conclusions, applied before the decoration
+    public IReadOnlyList<SbomWaiver> Waivers { get; init; } = [];                          // D82: conformance waivers, recorded after the decorations
+}
+
+public sealed class SbomWaiver                                                      // D82
+{
+    public string Rule { get; init; } = string.Empty;        // a component-level rule code, for example SBM7001
+    public string Component { get; init; } = string.Empty;   // subject, a decoration id, purl:<purl>, or a unique package id
+    public string Reason { get; init; } = string.Empty;      // required; becomes one line
+    public string? ReviewedBy { get; init; }
+    public string? Until { get; init; }                      // yyyy-MM-dd, the last day (UTC, inclusive)
+}
+
+public sealed class SbomWaivedFinding                                               // D82
+{
+    public string Code { get; }
+    public SbomSeverity Severity { get; }                    // the severity the finding would have had
+    public string Message { get; }                           // the title of the code
+    public string? Clause { get; }
+    public string Component { get; }                         // the component name
+    public string Reason { get; }
+    public string? ReviewedBy { get; }
+    public string? Until { get; }
+}
+
+public sealed class SbomCheckResult                                                 // D82
+{
+    public IReadOnlyList<SbomDiagnostic> Findings { get; }   // exactly what Check returns
+    public IReadOnlyList<SbomWaivedFinding> Waived { get; }
 }
 
 public sealed class SbomLicenseConclusion                                           // D54
@@ -183,6 +212,7 @@ public sealed class SbomProfileResult                                           
     public IReadOnlyList<SbomDiagnostic> Findings { get; }
     public int Errors { get; }
     public int Warnings { get; }
+    public IReadOnlyList<SbomWaivedFinding> Waived { get; }                         // D82: accepted by waivers; not counted above
 }
 
 public static class SbomGenerator                                                   // PR 5
@@ -288,7 +318,8 @@ The rules for the public API:
   saved, and a loaded document keeps its source family, version and identity [D21]. `Save` canonicalizes the model,
   derives the identity, and calls the Formats writers; the returned diagnostics report the data dropped for the target
   format. `Apply` (implemented in PR 7) applies a decoration through the Decoration engine and refreshes the read-only
-  view. `Check` forwards to Conformance. `WriteDependencyReport` and
+  view. `Check` forwards to Conformance, and so does `CheckDetailed`, which also returns the findings that the waivers
+  recorded in the document accept (decision D82). `WriteDependencyReport` and
   `WriteThirdPartyNotices` (implemented in PR 5) check their arguments and forward to the Reporting subsystem, which
   reads the model and does not change it; they are verified with the Reporting subsystem.
 - **ComponentInfo** (implemented in PR 3; see *ComponentInfo Design*): a read-only projection of one component (name,
@@ -480,12 +511,14 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 - **SBM4002**: schema version.
 - **SBM4003**: unknown key or forbidden YAML construct.
 - **SBM4004**: undefined variable.
-- **SBM4005**: unknown reference.
-- **SBM4006**: duplicate, or a component that collides with an existing element.
+- **SBM4005**: unknown reference, or the component of a conformance waiver matches nothing.
+- **SBM4006**: duplicate, or a component that collides with an existing element, or a conformance waiver of a rule that
+  the component already waives.
 - **SBM4007** (info): unmatched override; a decoration file that several projects share matches in some only [D51].
 - **SBM4008** (warning): unmatched glob.
 - **SBM4009**: invalid value, including an invalid purl, or a `linkage` that is not `static`, `dynamic`,
-  `embedded-source` or `none` *(PR 14c)*.
+  `embedded-source` or `none` *(PR 14c)*; or an invalid conformance waiver (an unknown rule or one that cannot be
+  waived, no reason, a bad expiry date, a name that several components share) [D82].
 - **SBM4010** *(PR 14c)*: a variable file is missing, too large, not valid JSON or not of one of its two shapes, or has
   an invalid name or a value that is not a string [D37, D43].
 - **SBM4011**: a file that a decoration component reads its hashes from (`hashes.sha512-file`) is missing, is a folder
@@ -539,7 +572,9 @@ The conformance codes (7xxx, severity per rule):
   (error) and 7304 (warning) no license assertion, as the policy's `noassertion` setting says; 7305 (error) the policy
   file is missing or invalid; 7306 (error) the profile name is not known; 7307 (info) the component rules skipped
   components that do not ship (D54); 7308 (warning), 7309 (error) and 7310 (info) the finding of a rule that only the
-  SBOM of a dependency package causes, as the upstream conformance setting says (D69). Every rule finding of the SBM70xx
+  SBOM of a dependency package causes, as the upstream conformance setting says (D69); 7311 (error) the conformance
+  gate failed (written by the tool); 7312 (warning) a conformance waiver matches no finding and is stale, and 7313
+  (warning) a waiver has expired and its finding is reported again (D82). Every rule finding of the SBM70xx
   to SBM72xx ranges is a warning.
 
 The schema validation codes (8xxx), written by the `validate` command of the tool and never returned by the library

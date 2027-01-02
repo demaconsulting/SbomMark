@@ -72,6 +72,7 @@ parts:
       - sbom-mark-core/packaging/nupkg-extractor.md
       - sbom-mark-core/conformance.md
       - sbom-mark-core/conformance/rule-engine.md
+      - sbom-mark-core/conformance/waiver-engine.md
       - sbom-mark-core/conformance/ntia-profile.md
       - sbom-mark-core/conformance/cisa-profile.md
       - sbom-mark-core/conformance/bsi-profile.md

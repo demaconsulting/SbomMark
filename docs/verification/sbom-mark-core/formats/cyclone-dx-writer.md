@@ -48,8 +48,14 @@ N/A - standard test environment.
   (decision D59).
 - The data kind is the type `data` without a kind property, and a derived-from relationship is a dependency entry with
   the `sbommark:derivedFrom` property on the derived component (decisions D59 and D60).
+- The waiver properties of a component, the subject's included, are written as component properties with the exact
+  names and values (decision D82).
 
 #### Test Scenarios
+
+**WaiverRoundTrip_CycloneDx_WaiversAreComponentProperties**: A model with waivers on the subject and on a component is
+written; the waivers are component properties with the exact names and values. This scenario is tested by the test of
+the same name (in `Formats/WaiverRoundTripTests.cs`).
 
 **CycloneDxWriter_Write_Document_Spec16IdentityTimestampAndCreators**: The full package model is written;
 `specVersion` is `1.6`, `serialNumber` is the given identity, `metadata.timestamp` is `2026-12-01T12:00:00Z`, the

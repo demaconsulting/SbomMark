@@ -32,8 +32,27 @@ The tests belong to the `Sequential` collection, because they replace the consol
   the default gate and with `--fail-on error`; `--upstream-conformance error` makes it SBM7309 and fails the check,
   `ignore` prints one SBM7310 information; a gap in another component still fails with its rule code, and another value
   of the option exits with 1 and the reason (decision D69).
+- A waiver recorded in the SBOM is named on a `waived` line and counted in the summary, and the result agrees with the
+  `generate` run that wrote the SBOM; a waived finding never fails `--fail-on`, a stale waiver (SBM7312) does, and an
+  expired waiver (SBM7313) returns the finding, the creation time of the SBOM and not the time of the check being the
+  date that it is compared with; the Markdown report has a second table for the waived findings (decision D82).
 
 #### Test Scenarios
+
+**CheckCommand_Run_SbomWithWaiver_WaivedLineAndSummaryAgreeWithGenerate**: The check of the SBOM that a run wrote names
+the waived finding and prints the summary that the run printed. This scenario is tested by the test of the same name
+(in `Commands/CheckCommandWaiverTests.cs`).
+
+**CheckCommand_Run_ReportOption_WaivedFindingsTable**: The Markdown report lists the waived findings in a second table,
+and a report without waivers has none. This scenario is tested by the test of the same name.
+
+**CheckCommand_Run_StaleWaiverInTheSbom_WarningFailsTheDefaultGate**: A stale waiver in the SBOM is the warning SBM7312,
+which is a finding and fails the default gate but not `--fail-on error`. This scenario is tested by the test of the same
+name.
+
+**CheckCommand_Run_ExpiredWaiverInTheSbom_FindingReturnsWithSbm7313**: An expired waiver in the SBOM returns the finding
+and adds the warning SBM7313, judged by the creation time of the SBOM and not the time of the check. This scenario is
+tested by the test of the same name.
 
 **CheckCommand_Run_ConformantSbom_NoFindingsExitsZero**: The conformant sample is checked with the three profiles named
 in two ways (repeated, and separated by `;`); the output holds `No findings.`, the exit code is 0 and nothing is written

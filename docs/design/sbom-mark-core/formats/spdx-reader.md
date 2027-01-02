@@ -96,7 +96,8 @@ Each item names the SPDX package data and the model field that receives it:
 - `comment`: the `name=value` lines (see below).
 - `hasFiles`: *contains* to each listed file.
 
-`annotations`, `licenseInfoFromFiles` (other than `NONE` and `NOASSERTION`) and the package details `summary`,
+`annotations` (other than the waiver annotations, see *Waiver annotations* below), `licenseInfoFromFiles` (other than
+`NONE` and `NOASSERTION`) and the package details `summary`,
 `sourceInfo`, `builtDate`, `releaseDate` and `validUntilDate` are counted per category.
 
 | SPDX file | Model |
@@ -109,6 +110,18 @@ Each item names the SPDX package data and the model field that receives it:
 
 The file annotations, contributors, attribution texts, `licenseInfoInFiles` (other than `NONE` and `NOASSERTION`),
 comment, notice text and license comments are counted as `file details`.
+
+##### Waiver annotations
+
+The first thing that `ReadPackage` does with a package is to call `WaiverAnnotations.Extract` (decision D82; see
+*FormatShared Design*). An annotation of the package whose `comment` starts with `sbommark:waiver:`, whatever its
+`annotationType`, is a conformance waiver: its `name=value` lines whose name starts with `sbommark:waiver:` become
+properties of the component (`sbommark:waiver:SBMnnnn` for the reason, with the `:reviewed-by` and `:until` suffixes),
+and the annotation is removed from the package. The annotator and the date are never read, so the writer and the reader
+agree exactly whoever the annotator is. The annotations that are left are counted as `annotations` and kept in the bag
+of the package exactly as before, so a foreign annotation is neither lost nor taken for a waiver. A package `comment`
+line with a waiver name is read as a property by the comment-line rule below, which keeps a document that a tool edited
+to that form readable.
 
 ##### Comment lines and provenance
 
@@ -188,13 +201,13 @@ keys of the model, `SPDXRef-DOCUMENT`, `NONE`, `NOASSERTION` or references into 
 
 ##### Extension bags of packages, files and licenses
 
-A package keeps `annotations`, `builtDate`, `releaseDate`, `validUntilDate`, `licenseInfoFromFiles`, `attributionTexts`,
-`summary`, `sourceInfo`, the comment lines that are no property (`comment`), the license comment lines other than the
-provenance (`licenseComments`), `downloadLocation` and `homepage` when they are `NONE`, the checksums of algorithms
-outside the neutral set (`checksums`), the external references other than purl and CPE (`externalRefs`) and its unknown
-members. A file keeps `annotations`, `comment`, `fileContributors`, `attributionTexts`, `licenseInfoInFiles`,
-`noticeText`, `licenseComments`, the unsupported checksums and its unknown members. An extracted license keeps its
-unknown members. Invalid hash values are counted and kept nowhere.
+A package keeps `annotations` (the ones that are not waivers), `builtDate`, `releaseDate`, `validUntilDate`,
+`licenseInfoFromFiles`, `attributionTexts`, `summary`, `sourceInfo`, the comment lines that are no property (`comment`),
+the license comment lines other than the provenance (`licenseComments`), `downloadLocation` and `homepage` when they are
+`NONE`, the checksums of algorithms outside the neutral set (`checksums`), the external references other than purl and
+CPE (`externalRefs`) and its unknown members. A file keeps `annotations`, `comment`, `fileContributors`,
+`attributionTexts`, `licenseInfoInFiles`, `noticeText`, `licenseComments`, the unsupported checksums and its unknown
+members. An extracted license keeps its unknown members. Invalid hash values are counted and kept nowhere.
 
 #### Error Handling
 
@@ -213,7 +226,7 @@ unknown members. Invalid hash values are counted and kept nowhere.
 - **Model** — `SbomModel`, `Component`, `FileEntry`, `Party`, `ExtractedLicense`, `LicenseValue`, `ContentHashes` and
   `ModelOrdering.Clean` (see *Model Design*).
 - **Formats** — `DetectedFormat` from `FormatDetector`; `SpdxWriter.KindText` and `SpdxWriter.PhaseText`; and the
-  shared helpers `PropertyNames`, `FormatText` and `KeyAllocator` (see *Formats Design*).
+  shared helpers `PropertyNames`, `FormatText`, `KeyAllocator` and `WaiverAnnotations` (see *Formats Design*).
 - **Api** — `DiagnosticList` for the load diagnostics (see *Api Design*).
 - **SpdxJsonModel** — the SPDX JSON types and `SpdxJsonContext` (see *SpdxJsonModel Design*).
 

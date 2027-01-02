@@ -41,6 +41,11 @@ N/A - standard test environment of the core test project.
 - The detailed evaluation keeps the findings of each profile apart, attributes the upstream findings to the profile of
   the rule that failed, and keeps SBM7307 and SBM7310 as notes that belong to no profile (decision D80; the scenarios
   are those of *RuleEngine Verification*).
+- A finding for a component that records a valid waiver leaves the finding and is listed as waived, in a check and at
+  generation; an expired waiver returns the finding with SBM7313, and a waiver that matches no finding is SBM7312 in
+  the profile of its rule; the result of a check of the SBOM that a run wrote, in CycloneDX and in SPDX, agrees with the
+  run; a waiver of a profile that is not evaluated is not considered (decision D82; the scenarios are those of
+  *WaiverEngine Verification*).
 
 ### Test Scenarios
 
@@ -119,3 +124,21 @@ Verification*).
 200-letter name, is checked with a license policy file whose exception pattern has fifteen wildcards; the check
 completes and reports no internal error. A policy file whose exception pattern has a thousand wildcards is refused with
 SBM7305. This scenario is tested by `ConformanceSubsystem_PolicyPattern_ManyWildcards_CheckedWithoutTimeout`.
+
+**WaiverConformance_CheckDetailed_WaivedComponent_LeavesTheFindingAndIsListedWaived** and the other
+`WaiverConformance_CheckDetailed_*` scenarios (decision D82): A finding that a recorded waiver accepts is listed as
+waived and is not a finding, a partial waiver counts the other components, the boundary of `until` is inclusive by the
+UTC date of the creation time, an expired waiver returns the finding with SBM7313, a waiver that matches nothing is
+SBM7312, and a waiver of a profile that is not evaluated gives nothing. The scenarios are those of *WaiverEngine
+Verification*.
+
+**WaiverRoundTrip_CycloneDx_CheckOfTheWrittenSbomAgreesWithTheModel** and
+**WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel**: The SBOM that a model with waivers was saved as, in
+CycloneDX and in SPDX, and loaded again, is checked with the same waived findings, reasons, reviewers and dates and the
+same findings as the model, so that `check` agrees with `generate`. These scenarios are tested by the tests of the same
+names (see *Formats Verification*).
+
+**ConformanceSubsystem_Waivers_AcceptedExpiredAndStale_ReportedFromTheCreationTime**: Through the subsystem, a valid
+waiver takes its component out of the finding and lists it as waived, a waiver that has expired at the creation time of
+the SBOM returns the finding with SBM7313, and a waiver that matches no finding is SBM7312, whatever the date of today
+is. This scenario is tested by the test of the same name.

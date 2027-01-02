@@ -36,6 +36,9 @@ N/A - standard test environment. The fixture is created in a unique temporary fo
 - The result groups the conformance findings by profile in the order of the options, as the same diagnostic objects,
   with counts that match the findings, leaves the diagnostics as they were, and has an empty summary, never null, for an
   empty list of profiles (decision D80).
+- `Waivers` is a snapshot, a null list is rejected, an invalid waiver is reported before any input is read, and the
+  waivers are recorded after the decorations, so that a waiver can name a component that a decoration added (decision
+  D82; the scenarios are those of *Api Verification*).
 
 #### Test Scenarios
 

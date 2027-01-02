@@ -14,7 +14,7 @@ usage lines, the index preamble, and the `{{tool}}` token of the cards are deriv
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that
 `sbommark help` lists. It is the one list of topics; a missing or extra root card fails the
-catalog.
+catalog. The card `waivers` (aliases `waiver` and `waive`, decision D82) is one of them.
 
 **PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`; the closed
 tag vocabulary. Every card carries one of these tags and no other tag.

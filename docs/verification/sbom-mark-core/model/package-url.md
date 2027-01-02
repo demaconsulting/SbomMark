@@ -19,6 +19,9 @@ N/A - standard test environment.
   `Parse` throws `FormatException`.
 - Qualifiers are rendered with lowercase keys in ordinal order, empty qualifiers are dropped, parts are
   percent-encoded the same way every time, and the subpath is kept.
+- `SameIdentity` gives true for two purl texts that differ only in qualifiers or subpath, and false for null or invalid
+  text (decision D82); it is exercised through the purl references of the waivers, by the scenarios of *WaiverEngine
+  Verification* and *DecorationEngine Verification*.
 
 #### Test Scenarios
 

@@ -168,17 +168,34 @@ when it throws the document is unchanged.
   `UpstreamConformance` (decision D69).
 - *Returns*: the findings, one diagnostic per failed rule, ordered by code, each with the clause of its rule in
   `Clause`, and one SBM7307 information when components that do not ship were skipped; empty when everything passes and
-  nothing was skipped.
+  nothing was skipped. The findings that waivers recorded in the document accept are not returned (they are in the
+  result of `CheckDetailed`); a stale or expired waiver is the warning SBM7312 or SBM7313.
+- *Preconditions*: `options` is not null.
+- *Postconditions*: The document is not modified.
+
+The method is `CheckDetailed(options).Findings`.
+
+**CheckDetailed(SbomCheckOptions options)**: Checks like `Check` and also returns the findings that waivers accept
+(decision D82).
+
+- *Parameters*: as `Check`.
+- *Returns*: an `SbomCheckResult` (public sealed class, read-only): `Findings`, exactly what `Check` returns, and
+  `Waived`, the `SbomWaivedFinding` list ordered by code and then by component name, each with the code, the severity
+  that the finding would have had, the title, the clause, the component name, the reason, and the reviewer and the
+  expiry when the waiver has them.
 - *Preconditions*: `options` is not null.
 - *Postconditions*: The document is not modified.
 
 The method validates the profile names (`RuleEngine.NormalizeProfiles`) and reads the license policy
 (`LicensePolicy.Load`) before any rule runs, so that a bad option fails the whole call. It then evaluates the profiles
-over the model with `RuleEngine.Evaluate`, passing `IncludeExcluded` and `UpstreamConformance` and listing every failing
-component (the component
+over the model with `RuleEngine.EvaluateDetailed`, passing `IncludeExcluded` and `UpstreamConformance` and listing every
+failing component (the component
 rules skip the components that do not ship by default, decision D54; the findings that only an upstream SBOM causes are
-reported apart, decision D69), and the policy with
-`LicensePolicy.Evaluate`, and merges the findings in code order. See *Conformance Design*.
+reported apart, decision D69; a finding for a component that records a valid waiver leaves the finding and is listed
+as waived, decision D82), and the policy with
+`LicensePolicy.Evaluate`, and merges the findings in code order. The waivers are read from the components of the
+document, so the result for an SBOM that a run wrote agrees with that run; the date that expiries are compared with is
+the creation time of the document (`Timestamp`), never the wall clock. See *Conformance Design*.
 
 #### Error Handling
 
@@ -190,7 +207,8 @@ reported apart, decision D69), and the policy with
   applied to the document (the document is unchanged; SBM4012 is also the answer for a component that names a license
   text file or a copyright file, because a document has no package), and wraps any other exception as SBM9001.
 - `Check` throws `SbomException` with SBM7306 for an unknown profile name and SBM7305 for a policy file that is
-  missing or invalid; any other exception is wrapped as SBM9001.
+  missing or invalid; any other exception is wrapped as SBM9001. So does `CheckDetailed`, which also throws
+  `ArgumentNullException` for null options.
 - `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`, as
   `FormatRegistry.GetWriter` reports it; nothing is written.
 - `Load(string)` throws `SbomException` with SBM1001 when the file does not exist.
@@ -219,13 +237,16 @@ Design*).
 - **Formats** — `FormatDetector`, `FormatRegistry` (and through it the readers and writers) and `JsonOutput` (see
   *Formats Design*).
 - **Reporting** — `MarkdownReporter` for the report and the notices (see *Reporting Design*).
-- **Conformance** — `RuleEngine`, `LicensePolicy` and `SbomCheckOptions` for `Check` (see *Conformance Design*).
+- **Conformance** — `RuleEngine`, `LicensePolicy` and `SbomCheckOptions` for `Check` and `CheckDetailed` (see
+  *Conformance Design*); `SbomCheckResult` and `SbomWaivedFinding` are the public result types (see *SbomGenerator
+  Design* for `SbomWaivedFinding`).
 - **.NET BCL** — `File`, `MemoryStream`, `TextWriter` and `System.Text.Json.JsonException`.
 
 #### Callers
 
 - **External callers** — users of the public API load, inspect, check, save and report on documents. SbomMarkTool calls
-  `Load`, `Save`, `Check` and the two report methods through its `generate`, `check` and `report` commands.
+  `Load`, `Save`, `Check` (the `check` command calls `CheckDetailed`) and the two report methods through its `generate`,
+  `check` and `report` commands.
 - **SbomGenerator** — wraps each generated model in a document.
 - **Tests** — the core library tests create generated documents through the internal constructor and read the
   internal `Model` property.

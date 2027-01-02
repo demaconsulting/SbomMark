@@ -120,7 +120,10 @@ Each item names the CycloneDX data and the model field that receives it:
   that only a contains relationship reaches (a contained component ships with its container), cannot carry the scope:
   it is counted as `component scope` (unrestored). A component that a depends-on relationship reaches is not touched,
   and neither is the subject.
-- Other properties: `Properties`; a repeated name keeps the first value and counts as `repeated properties`.
+- Other properties: `Properties`; a repeated name keeps the first value and counts as `repeated properties`. The
+  properties `sbommark:waiver:*`, which record the conformance waivers of a component (decision D82), are other
+  properties: they are read into `Properties` and the conformance engine reads them from there, so this reader has no
+  code of its own for them.
 
 `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `cryptoProperties`, `data`, `swid`, `signature` and `publisher`
 are counted per category.

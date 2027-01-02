@@ -20,7 +20,9 @@ their own and change together:
 - `FormatId.cs`: `FormatId` and `SourceIdentity`;
 - `Party.cs`: `Party`;
 - `CreationInfo.cs`: `CreationInfo` and `ToolInfo`;
-- `BsiClass.cs`: `BsiClass`, `DistributionRef` and `ExtractedLicense`.
+- `BsiClass.cs`: `BsiClass`, `DistributionRef` and `ExtractedLicense`;
+- `WaiverProperties.cs`: `WaiverRecord` and `WaiverProperties`, the codec that records a conformance waiver as
+  component properties (decision D82).
 
 All types are internal to `DemaConsulting.SbomMark.Model`. The classes are mutable while a model is built and are not
 thread-safe; `FormatId` and `Relationship` are immutable records. The model references no third-party library.
@@ -105,7 +107,9 @@ subsystem interprets the JSON text.
   direct *depends-on* set and the *contains* set are complete; default `Unknown` [D20]. A complete set with no members
   (known-empty) is distinct from an unknown set.
 - `Properties`: `SortedDictionary<string, string>` — additional properties (`sbommark:*` and properties read through
-  from a source), by name in ordinal order.
+  from a source), by name in ordinal order. The properties `sbommark:waiver:*` record the conformance waivers of the
+  component (see *WaiverProperties* below); they are ordinary properties, so the canonical ordering, the revision digest
+  and the CycloneDX writer and reader carry them without special code.
 - `Carried`: `CarriedCompleteness?` — internal and transient (decisions D63 and D67): the completeness statements that
   an embedded SBOM made about this component, which was its root, with the identities that the root listed, or the
   statements that the build makes about a bundled first-party project (`FromBuild`, with `CountsFiles` so that the
@@ -208,6 +212,29 @@ file, else a *contains* edge that starts at a file), and finally every component
 and no provenance. The readers enforce the invariants while they build a model and the writers rely on a valid model,
 so `Validate` is the check for callers that build models directly.
 
+**WaiverProperties** (internal static, stateless, thread-safe; decision D82): the codec of a conformance waiver as
+component properties. It lives in the model layer so that decoration, conformance and the formats share one
+definition. `WaiverRecord` is the internal record of `Rule`, `Reason`, `ReviewedBy` (or null) and `Until` (a
+`DateOnly`, or null).
+
+- *Property names*: for a rule code `SBMnnnn`, the reason is `sbommark:waiver:SBMnnnn` (required), the reviewer
+  `sbommark:waiver:SBMnnnn:reviewed-by` and the expiry `sbommark:waiver:SBMnnnn:until` (`yyyy-MM-dd`), the last two
+  only when stated. `IsWaiverProperty` tells whether a name starts with `sbommark:waiver:`.
+- **OneLine**: puts a text on one line: every run of white space, line break and control character becomes one space,
+  and the text is trimmed; the result is empty when nothing is left. A waiver value goes into line-based places (the
+  SPDX annotation comment, the console summary, a Markdown cell), so it must not start a line of its own. The license
+  conclusion reason uses the same algorithm (`GenerationProperties.NormalizeLicenseReason` calls it).
+- **TryParseDate** and **FormatDate**: the strict `yyyy-MM-dd` form; `TryParseDate` accepts real calendar dates only.
+  **IsRuleCode**: `SBM` and exactly four digits; the code is not checked against the catalog.
+- **Read**: the waivers that a component records, ordered by rule code. The reading is tolerant: a reason that is blank,
+  a rule that is not a rule code, or an `until` that cannot be parsed (the whole waiver is then invalid, so that the
+  finding stays) is not a waiver and is left out, so an SBOM edited by hand cannot fail a check.
+- **Write**: records a `WaiverRecord` on a component, replacing the waiver of the same rule, and removes the reviewer
+  and expiry properties that the record does not have.
+
+`PackageUrl.SameIdentity(left, right)` (the *PackageUrl Design* unit) compares two purl texts by identity, ignoring the
+qualifiers and the subpath, and gives `WaiverEngine` and `DecorationEngine` one definition.
+
 #### Error Handling
 
 The unit reports invariant violations as messages from `Validate` instead of throwing, so the caller decides how to
@@ -226,7 +253,10 @@ The unit references no third-party library.
 #### Callers
 
 - **Formats** — `CycloneDxReader` and `SpdxReader` build models and call `CountUnmapped`; `CycloneDxWriter` and
-  `SpdxWriter` write them; `FormatText.ReportUnmapped` reports `UnmappedCounts` on save (see *Formats Design*).
+  `SpdxWriter` write them; `FormatText.ReportUnmapped` reports `UnmappedCounts` on save (see *Formats Design*);
+  `WaiverAnnotations` reads and writes `WaiverProperties` names for the SPDX annotations.
+- **Conformance** — `WaiverEngine` and `RuleEngine` read and write the waivers through `WaiverProperties`.
+- **Decoration** — `DecorationFileReader` normalizes and parses the values of a waiver with `WaiverProperties`.
 - **Api** — `SbomDocument` wraps a model and `ComponentInfo` reads its components (see *Api Design*).
 - **ModelOrdering** — canonicalizes the model in place.
 - **SbomIdentity** — reads the subject, the artifact type, the identity options and the source identity.

@@ -72,6 +72,15 @@ present, `?` and the qualifiers joined with `&` in key order when present, and `
 present. Each part is percent-encoded from its UTF-8 bytes, keeping ASCII letters, digits, `.`, `-`, `_`, `~` and `:`
 and writing every other byte as `%` with two uppercase hexadecimal digits, so equal parts always render the same way.
 
+**SameIdentity**: Checks whether two purl texts name the same package (decision D82).
+
+- *Parameters*: `string? left`, `string? right`.
+- *Returns*: `bool` — true when both parse and their identity keys are equal after the qualifiers (`?`) and the subpath
+  (`#`) are cut off, so that a purl written without the `repository_url` qualifier that generation adds still names
+  the package. `DecorationEngine` (relationship ends and overrides) and `WaiverEngine` (the `purl:` reference of a
+  waiver) use it; it replaces a private copy in the decoration engine.
+- *Postconditions*: No state is changed; null or invalid text gives false.
+
 #### Error Handling
 
 `TryParse` does not throw; it returns false for null text, a missing or wrong scheme, an invalid type, a missing name,
@@ -88,3 +97,4 @@ The unit uses no other unit and no third-party library.
 
 - **ModelOrdering** — canonicalizes the purl of every component and groups NuGet components by `Key` to merge their
   case variants.
+- **DecorationEngine** and **WaiverEngine** — `SameIdentity` for a purl reference.

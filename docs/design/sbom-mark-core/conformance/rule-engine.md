@@ -23,6 +23,10 @@ helpers `RuleText` that the profiles share.
 - `Evaluate(SbomModel, IReadOnlySet<string> skipKeys)`: `IReadOnlyList<string>` — the names of the failing components,
   or the one detail. A component rule does not examine a component whose key is in `skipKeys`; a document rule ignores
   the set.
+- `FailingComponents(SbomModel, IReadOnlySet<string> skipKeys)`: `IReadOnlyList<Component>` — the failing components
+  themselves, in the order of the model, for a component rule, and always empty for a document rule (decision D82: a
+  waiver names a component, so the engine needs the components and not their names). `Evaluate` of a component rule
+  is `FailingComponents` with each component described, so the two never differ.
 
 `ForComponents` creates a rule from a predicate over a component, and `ForDocument` creates a rule from a function that
 returns null when the document passes. A component is named by its name, or by its key when the name is empty.
@@ -112,9 +116,10 @@ component from the failures. `Warn` is the default.
 
 - *Parameters*: as `Evaluate`.
 - *Returns*: a `RuleEvaluation` (internal record): `Profiles` (the findings of each normalized profile, in the order of
-  the names, an empty list for a profile that passes), `Notes` (the diagnostics that belong to no profile: SBM7307 and
-  SBM7310) and `All` (every diagnostic, in the order that `Evaluate` returns). The diagnostics are the same objects in
-  every list.
+  the names, an empty list for a profile that passes, and the waived findings of the profile, `Waived`), `Notes` (the
+  diagnostics that belong to no profile: SBM7307 and SBM7310) and `All` (every diagnostic, in the order that `Evaluate`
+  returns). The diagnostics are the same objects in every list. `AllWaived()` gives the waived findings of every
+  profile, ordered by code and then by component name. The waived findings are not diagnostics and are not in `All`.
 - *Preconditions* and *Postconditions*: as `Evaluate`, which returns `EvaluateDetailed(...).All`, so that its order and
   content are unchanged.
 
@@ -123,6 +128,19 @@ findings by profile and rule, then the upstream findings, then SBM7307), sorts t
 that `Evaluate` always used, and then splits them. A finding about upstream-only components (SBM7308, SBM7309) belongs
 to the profile of the rule that produced it, because its code is the upstream code whatever the rule; the SBM7310
 information covers the rules of every profile, so it is a note.
+
+**Waivers** (decision D82): The engine creates a `WaiverLedger` (private, one instance for one evaluation) from
+`WaiverEngine.AsOf(model)`. For every component-level rule, in the first pass and in the upstream-only pass, the engine
+takes `FailingComponents` instead of `Evaluate` and gives them to `WaiverLedger.Screen`, which notes the rule as
+evaluated, calls `WaiverEngine.Split`, records each waived component as an `SbomWaivedFinding` of the profile, records
+each expired waiver as an SBM7313 warning of the profile, and returns the names of the active components, which
+`Aggregate` turns into the finding as before, so the count of affected components is the active ones and a rule whose
+components are all waived gives no diagnostic. Document-level rules are evaluated as before. When all rules ran,
+`WaiverLedger.ReportStale` visits every component of the model and gives an SBM7312 warning, attributed to the profile
+of the rule, for each recorded waiver whose rule was evaluated and that met no failing component (valid or expired); the
+message says that the component is not evaluated when its key is in the delivery skip set. A waiver of a rule that no
+evaluated profile ran is not reported. The waivers of the upstream-only pass count as met too, so an upstream component
+that a waiver excuses is neither reported nor stale.
 
 **EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples`, the `includeExcluded` flag and the upstream
 setting; `EvaluateForGenerationDetailed` does the same with `EvaluateDetailed`, and is the hook that the generation
@@ -145,12 +163,17 @@ Null arguments throw `ArgumentNullException`. The engine does not catch exceptio
 #### Dependencies
 
 - **NtiaProfile**, **CisaProfile** and **BsiProfile** — the rules of each profile.
+- **WaiverEngine** — `AsOf`, `Split`, `Expired`, `Stale`, `ToFinding` and `RuleOf`. `WaiverEngine` reads the profile
+  names of `RuleEngine`, so the two units depend on each other.
 - **SbomDiagnostic** — `DiagnosticCatalog` for the severity, the title and the exception.
-- **Model** — `SbomModel` and its components.
+- **Model** — `SbomModel` and its components, and `WaiverProperties` to read the recorded waivers.
 
 #### Callers
 
-- **SbomDocument** — `Check` calls `NormalizeProfiles` and `Evaluate`.
+- **SbomDocument** — `CheckDetailed` calls `NormalizeProfiles` and `EvaluateDetailed`, and `Check` returns its
+  findings.
 - **LicensePolicy** — calls `Aggregate` for its findings.
+- **WaiverEngine** — calls `RuleEngine.Ntia2021`, `Cisa2025` and `BsiTr03183` constants for the profile of a rule.
 - **SbomGenerator** — calls `EvaluateForGenerationDetailed` once the generated model is complete, returns the warnings
-  with the diagnostics of the generation and groups them by profile in `SbomGenerationResult.Conformance`.
+  with the diagnostics of the generation and groups them by profile, with the waived findings, in
+  `SbomGenerationResult.Conformance`.

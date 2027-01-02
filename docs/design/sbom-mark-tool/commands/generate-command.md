@@ -95,6 +95,15 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   an `ArgumentException`; a missing key stays empty and the generator
   checks the values (SBM3048 for an invalid conclusion, which is printed with its code and exits 1 without writing a
   file; SBM3046, SBM3047 and SBM3049 are warnings);
+- `--waive "rule=<SBMnnnn>&component=<component>&reason=<text>[&reviewed-by=<name>][&until=<yyyy-MM-dd>]"` (repeatable;
+  decision D82) becomes an entry of `SbomGenerationOptions.Waivers` (`ParseWaiver`), a waiver of one component-level
+  conformance finding of one component that is recorded in the SBOM. Every value is percent-encoded and decoded like
+  `--conclude-license` (`;`, `&`, `=` and `%` may appear in a reason); the value is split at `&` and each part at its
+  first `=`. A part with another key than `rule`, `component`, `reason`, `reviewed-by` or `until` (letter case is not
+  significant), a part without `=`, an empty part, or a key twice is an `ArgumentException`; a missing key stays empty
+  and the generator checks the values: SBM4009 for an invalid waiver, SBM4005 for a component that is not found, SBM4006
+  for a duplicate, each printed with its code, exit code 1, and nothing written. The `component` is `subject`, the id of
+  a decoration component, `purl:` and a package URL, or a package id that names exactly one component;
 - `--project-license "name=<name>[&alias=<name>]&license=<expression>"` or `"name=<name>[&alias=<name>]&file=<path>"`
   (repeatable; decision D68) becomes an entry of `SbomGenerationOptions.ProjectLicenses` (`ParseProjectLicense`), the
   license of a project of the same build that is published in the same release. Every value is percent-encoded and
@@ -160,15 +169,26 @@ because nothing would be evaluated. After `SbomGenerator.Generate` the command w
 before, except the conformance diagnostics that are warnings or information (the findings of the profiles and the notes
 of `SbomGenerationResult.Conformance`, compared by reference) when `--verbose` is not given: an error finding is never
 quieted, so the exit code, which `Context.WriteDiagnostic` sets for an error, is that of earlier versions. Then
-`WriteConformance` writes the summary line of each profile through `ConformanceReport.Line`, writes the JSON report
-when `--conformance-report` is given, and writes SBM7311 with `Context.WriteCodedError` when `ConformanceReport.Failing`
-is not 0. `ConformanceReport` counts as `check` does: the errors, the warnings without SBM7308, and the SBM7308
-warnings apart; the gate counts the errors, and with `warning` the warnings too. `ConformanceReport.Build` writes the
-report with `Utf8JsonWriter` (no reflection; `Indented`, two spaces, LF, relaxed escaping because the file is not HTML)
-from the result, the options of the run and the tool version, and appends one line feed. The command writes the bytes
-with `File.WriteAllBytes` after `PathHelpers.CreateParentDirectory`: **the path is used as it is and no decision depends
-on its text**. The report is written before the gate is decided, and the gate does not stop the command (the SBOMs are
-still written, as they are for any error diagnostic). The JSON Schema of the report,
+`WriteConformance` writes the summary line of each profile through `ConformanceReport.Line`, writes the JSON report when
+`--conformance-report` is given, and writes SBM7311 with `Context.WriteCodedError` when `ConformanceReport.Failing` is
+not 0. `ConformanceReport` counts as `check` does: the errors, the warnings without SBM7308, and the SBM7308 warnings
+apart; the gate counts the errors, and with `warning` the warnings too. The findings that waivers accept (decision D82,
+`SbomProfileResult.Waived`) are not findings: they are counted apart, as `waived`, and never count toward the gate,
+while the warnings SBM7312 and SBM7313 (a stale or an expired waiver) are ordinary warnings of the profile, so they do.
+`ConformanceReport.Counts` builds the counts of the summary, which `check` shares: the text of a run without a waived
+finding is `No findings.` or `N finding(s): E error(s), W warning(s).`, and with waived findings it ends with
+`, K waived.` (`No findings, K waived.` when nothing else is reported); the hint sentence is added when anything is
+reported or waived. With `--verbose` the command also writes one line for each waived finding, before the summary lines
+(`ConformanceReport.WaivedLine`: `waived {code}: {title}: {component}; reason: {reason}`, and `; reviewed by {name}` and
+`; until {date}` when the waiver has them); the line is not a warning, so the MSBuild task logs it as a message.
+`ConformanceReport.Build` writes the report with `Utf8JsonWriter` (no reflection; `Indented`, two spaces, LF, relaxed
+escaping because the file is not HTML) from the result, the options of the run and the tool version, and appends one
+line feed. The command writes the bytes with `File.WriteAllBytes` after `PathHelpers.CreateParentDirectory`: **the path
+is used as it is and no decision depends on its text**. The report is written before the gate is decided, and the gate
+does not stop the command (the SBOMs are still written, as they are for any error diagnostic). The report lists the
+waived findings of each profile (`waivedFindings`) and the counts (`waived` of a profile and of the summary); see the
+*Conformance report* section of the user guide for the members. The schema `sbommark-conformance-report/1` was extended
+in place for this, because it had not been released (decision D80, amended). The JSON Schema of the report,
 `Commands/sbommark-conformance-report-1.schema.json`, is an embedded resource of the tool; the tests validate the
 generated reports against it.
 
@@ -213,25 +233,28 @@ input, an invalid `--format` or `--build-dependencies` value, an empty `--assets
 `tfm=` or `rid=`, `--framework` or `--runtime` without `--assets` or together with a `tfm=` or `rid=` part, a second
 `--runtime` or an empty value of either, an `--output-name` that is not one file name or has an unknown, unclosed or
 stray field, a name without `{format}` for two formats, `{rid}` without a runtime identifier, and `--output-name` with
-`--embed` and no `--output`, and an unknown `--kind` (rejected by the generator), a `--conformance-report` with a blank
-file or with `--conformance none`, and a `--conformance-fail-on` value that is not `none`, `warning` or `error` or that
-is not `none` with `--conformance none`. The conformance gate is not an argument error: it is the coded error SBM7311,
-written by `Context.WriteCodedError` (exit code 1). An error of the generator is a `SbomException` with coded
-diagnostics, which the command reports (in the MSBuild canonical format when requested) before it returns, leaving exit
-code 1. A file that cannot be written throws an `IOException` or `UnauthorizedAccessException`, which `Program.Main`
-reports as an expected error.
+`--embed` and no `--output`, and an unknown `--kind` (rejected by the generator), a `--waive` value with an empty part,
+a key that is not one of its five keys or a key twice, a `--conformance-report` with a blank file or with
+`--conformance none`, and a `--conformance-fail-on` value that is not `none`, `warning` or `error` or that is not `none`
+with `--conformance none`. The conformance gate is not an argument error: it is the coded error SBM7311, written by
+`Context.WriteCodedError` (exit code 1). An error of the generator is a `SbomException` with coded diagnostics, which
+the command reports (in the MSBuild canonical format when requested) before it returns, leaving exit code 1. A file that
+cannot be written throws an `IOException` or `UnauthorizedAccessException`, which `Program.Main` reports as an expected
+error.
 
 #### Dependencies
 
 - **Context** — the options, `WriteLine`, `WriteDiagnostic`, `WriteCodedError` and `WriteFailure`.
-- **SbomMarkCore** — `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`, `SbomDocument`, `SbomFormat` and the
-  conformance result (`SbomGenerationResult.Conformance`, `SbomConformanceSummary`, `SbomProfileResult`), all through
+- **SbomMarkCore** — `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`, `SbomWaiver`, `SbomDocument`,
+  `SbomFormat` and the
+  conformance result (`SbomGenerationResult.Conformance`, `SbomConformanceSummary`, `SbomProfileResult`,
+  `SbomWaivedFinding`), all through
   the public API.
 - **PathHelpers** — `CreateParentDirectory` creates the output folder and the folder of the report.
 - **MsiImage** — the administrative image of an MSI (`msiexec /a`), for `--msi`.
 - **OutputName** — the pattern of `--output-name`: its parsing, expansion and the structural check of the name.
-- **ConformanceReport** — the summary line, the gate count and the JSON report of the conformance output (in
-  `ConformanceReport.cs`, with the `ConformanceFailOn` enumeration).
+- **ConformanceReport** — the summary line, the counts, the waived-finding line, the gate count and the JSON report of
+  the conformance output (in `ConformanceReport.cs`, with the `ConformanceFailOn` enumeration).
 
 #### Callers
 

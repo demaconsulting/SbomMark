@@ -48,8 +48,16 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   or an underscore, and a creation time with an offset as UTC in whole seconds; unknown members are ignored without a
   diagnostic; enumerated values outside the specification fail the read with a `JsonException`; the reviews of an SPDX
   2.2 document are counted.
+- A package annotation whose comment holds waiver lines is read as the waiver properties of the component whatever its
+  type, and the other annotations are counted and kept as before (decision D82).
 
 #### Test Scenarios
+
+**WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated** and
+**WaiverRoundTrip_Spdx_WaiverInPackageCommentOrOtherAnnotationType_Read**: A foreign annotation next to a waiver
+annotation is counted as unmapped data and kept, and the waiver is read; a waiver line in a package comment and an
+annotation of another type with waiver lines are read as waivers. These scenarios are tested by the tests of the same
+names (in `Formats/WaiverRoundTripTests.cs`).
 
 **SpdxReader_Read_DocumentDescribesAndDescribes_Union**: An inline document describes package A by
 `documentDescribes` and by `DESCRIBES`, B by `DESCRIBES` and C by `DESCRIBED_BY`; after canonicalization the described

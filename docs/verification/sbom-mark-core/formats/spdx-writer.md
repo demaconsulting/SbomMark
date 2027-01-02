@@ -46,8 +46,15 @@ N/A - standard test environment.
 - SBM2009, SBM2010, SBM2011, SBM2012 and SBM2018 are reported for the corresponding drops; the data kind, which SPDX
   2.3 has no purpose for, is written as `OTHER` with a kind comment line and only the information SBM2019 (decision
   D59); a derived-from relationship is `DESCENDANT_OF` (decision D60).
+- The waivers of a component are written after the restored annotations as one `REVIEW` annotation for each rule, and
+  are not written to the package comment (decision D82).
 
 #### Test Scenarios
+
+**WaiverRoundTrip_Spdx_WaiversAreReviewAnnotationsOfThePackage**: A model with waivers is written; each waiver is one
+`REVIEW` annotation with the annotator, the creation time as the date and the sorted lines as the comment, and the
+package comment has no waiver property. This scenario is tested by the test of the same name (in
+`Formats/WaiverRoundTripTests.cs`).
 
 **SpdxWriter_Write_Document_NamespaceCreatorsAndWholeSecondTimestamp**: The full package model with a timestamp that
 has 750 milliseconds is written; `spdxVersion` is `SPDX-2.3`, the SPDXID is `SPDXRef-DOCUMENT`, the namespace is the

@@ -123,8 +123,17 @@ field for: the BSI classification (`bsi:component:executable`, `bsi:component:ar
 with the taxonomy values), `sbommark:supplierSource=inferred`, `embedded-sbom` or `decoration`,
 `sbommark:sourceRepository={url}`, the CycloneDX-only kind, the non-URL home page and download location,
 `sbommark:dependencyScope` for a component whose scope no relationship type carries [D70] (see *Relationships*), and
-every entry of `Properties`. The `Group`, the hashes of the distribution and a manufacturer next to an originator have
-no SPDX place and are not written.
+every entry of `Properties` except the waiver properties `sbommark:waiver:*`, which become annotations (below). The
+`Group`, the hashes of the distribution and a manufacturer next to an originator have no SPDX place and are not written.
+
+The waivers of a component (decision D82) are written as annotations of the package, after the annotations that a
+same-family save restored from the extension bag (`WaiverAnnotations.Append`, see *FormatShared Design*): one annotation
+for each waived rule, in rule order, with `annotationType` `REVIEW`, the annotator `Person: {reviewed-by}` or
+`Tool: SbomMark` when the waiver has no reviewer, the creation time of the document as `annotationDate` (whole seconds
+UTC, `1970-01-01T00:00:00Z` when the model has none), and a `comment` of the sorted lines
+`sbommark:waiver:SBMnnnn={reason}`, `sbommark:waiver:SBMnnnn:reviewed-by={name}` and
+`sbommark:waiver:SBMnnnn:until={yyyy-MM-dd}` (the last two only when stated). SPDX has no component property, and the
+annotation is the element that says who reviewed a package and when.
 
 The `licenseComments` of a component with a concluded provenance are one sentence that explains the basis, followed by
 the line `sbommark:licenseProvenance={value}`:
@@ -255,7 +264,7 @@ lowercase phase name); `SpdxReader` uses them to parse the lines back.
 - **Model** — `SbomModel`, `Component`, `FileEntry`, `Party`, `LicenseValue`, `LicenseExpression`, `ContentHashes`
   (including `ToHex`), `SpdxLicenseList` and `SbomIdentity` (see *Model Design*).
 - **Formats** — `CycloneDxWriter.WholeSecondsUtc` and `CycloneDxWriter.LeafName`, and the shared helpers
-  `PropertyNames` and `FormatText` (see *Formats Design*).
+  `PropertyNames`, `FormatText` and `WaiverAnnotations` (see *Formats Design*).
 - **Api** — `DiagnosticList` for the drop warnings (see *Api Design*).
 - **SpdxJsonModel** — the SPDX JSON types and `SpdxJsonContext` (see *SpdxJsonModel Design*).
 - **.NET BCL** — `SHA1` and `SHA256` from `System.Security.Cryptography`.

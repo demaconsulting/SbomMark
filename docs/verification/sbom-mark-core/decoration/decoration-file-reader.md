@@ -39,8 +39,31 @@ N/A - standard test environment.
 - The text file keys (`license-text-file`, `copyright-file`, `copyright-pattern`, `copyright-line`) are stored as
   literal paths, identifiers, a compiled pattern or a line number without opening a file, each broken rule is SBM4009
   with its position, and the embedded JSON Schema agrees (decision D77).
+- A `waivers` entry is read with its keys, its optional keys, and the three reference forms; every invalid value is
+  reported at its position (an unknown key SBM4003, an invalid value SBM4009, a duplicate SBM4006, an anchor, alias or
+  tag SBM4003); the embedded JSON Schema and the reader accept and reject the same waivers (decision D82).
 
 #### Test Scenarios
+
+**DecorationFileReader_Read_WaiverAllKeys_ReadAsWritten** and
+**DecorationFileReader_Read_WaiverMinimalAndReferenceForms_Accepted**: A waiver with every key is read as written, the
+date being the text of the file (strict YAML has no date type); the reviewer and the expiry are optional, and `subject`,
+a local id and `purl:` are read as references. These scenarios are tested by the tests of the same names.
+
+**DecorationFileReader_Read_InvalidWaiver_ReportedAtItsPosition** and
+**DecorationFileReader_Read_MissingReason_PositionIsTheEntry**: An unknown rule, a rule about the document, a blank
+reason, a date that is not a calendar date, an unknown key and a local id that the file does not declare are each
+reported with the line and column of the offending value. These scenarios are tested by the tests of the same names.
+
+**DecorationFileReader_Read_DuplicateWaiver_Sbm4006**: A rule waived twice for the same reference is SBM4006; the same
+rule for another reference, or another rule for the same reference, is not a duplicate. This scenario is tested by the
+test of the same name.
+
+**DecorationFileReader_Read_WaiversNotAList_Sbm4009**: A `waivers` value that is not a list, and an entry that is not a
+mapping, are SBM4009. This scenario is tested by the test of the same name.
+
+**DecorationFileReader_Read_WaiverWithAnchorAliasOrTag_Sbm4003**: An anchor, an alias or a tag inside a waiver is
+SBM4003. This scenario is tested by the test of the same name.
 
 **DecorationFileReader_Read_VersionScalar110_StaysString**: A component with the unquoted version `1.10` is read; the
 version is `"1.10"`. This scenario is tested by `DecorationFileReader_Read_VersionScalar110_StaysString`.

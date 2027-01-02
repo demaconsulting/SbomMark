@@ -17,8 +17,12 @@ N/A - standard test environment.
 - The help verb prints the topic index.
 - The shipped catalog passes validation with warnings treated as errors.
 - Every card prints in lines of at most 120 characters.
+- The topic `waivers` and its aliases `waiver` and `waive` print the card (decision D82).
 
 #### Test Scenarios
+
+**HelpCommand_TryRun_WaiversTopicOrAlias_PrintsTheCard**: The topic `waivers` and each of the aliases `waiver` and
+`waive` print the card of the waivers with exit code 0. This scenario is tested by the test of the same name.
 
 **HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero**: `TryRun` is called with
 `["help"]`; it answers with exit code 0 and the output has the `Help topics (sbommark help <topic>):`

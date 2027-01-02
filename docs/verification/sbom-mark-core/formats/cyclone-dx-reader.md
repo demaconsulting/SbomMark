@@ -52,8 +52,14 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   hyphen or an underscore; a timestamp with an offset is read as UTC in whole seconds; unknown members are ignored
   without a diagnostic; tools of another shape and enumerated values outside the specification fail the read with a
   `JsonException`, and a timestamp that is not a date with a `FormatException`.
+- A waiver is carried through the component properties like any other property (decision D82).
 
 #### Test Scenarios
+
+**WaiverRoundTrip_CycloneDx_WaiversAreComponentProperties** and
+**WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReported**: The waiver properties of a loaded CycloneDX document
+are read into the properties of the component, and a waiver that an edit made invalid is still carried and ignored by
+the check. These scenarios are tested by the tests of the same names (in `Formats/WaiverRoundTripTests.cs`).
 
 **CycloneDxReader_Read_Version14LegacyTools_MapsTools**: The CycloneDX 1.4 fixture is read; the single tool is
 `legacy-generator` `2.1.0` from `Legacy Vendor`, the subject's manufacturer is `Legacy Manufacturing Inc.` with its URL

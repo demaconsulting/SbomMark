@@ -158,11 +158,14 @@ create them):
 - **SBM4002** (error): The decoration schema version is not supported.
 - **SBM4003** (error): The decoration file has an unknown key or a forbidden YAML construct.
 - **SBM4004** (error): A decoration variable is not defined.
-- **SBM4005** (error): A decoration reference matches nothing.
-- **SBM4006** (error): A decoration entry is a duplicate or collides with an existing element.
+- **SBM4005** (error): A decoration reference, or the component of a conformance waiver, matches nothing.
+- **SBM4006** (error): A decoration entry is a duplicate or collides with an existing element; so is a conformance
+  waiver for a rule and component that is already waived.
 - **SBM4007** (info): A decoration override matched no component.
 - **SBM4008** (warning): A decoration file pattern matched no file.
-- **SBM4009** (error): A decoration value is invalid.
+- **SBM4009** (error): A decoration value is invalid; also an invalid conformance waiver (an unknown rule, a rule about
+  the document as a whole, a license policy finding, no reason, a bad expiry date, or a name that several components
+  share).
 - **SBM4010** (error): A variable file is missing or not valid.
 - **SBM4011** (error): A file that a decoration reads the hashes from is missing or cannot be read.
 - **SBM4012** (error): A file that a decoration takes the license text or the copyright from is not in the package or
@@ -214,6 +217,8 @@ create them):
   ignore.
 - **SBM7311** (error): The conformance gate failed: findings at or above the severity of the conformance fail-on setting
   (written by the tool and the MSBuild extension, not returned by the library).
+- **SBM7312** (warning): A conformance waiver matches no finding and is stale (decision D82).
+- **SBM7313** (warning): A conformance waiver has expired, and its finding is reported again (decision D82).
 - **SBM8001** (error, written by the tool): The document violates its JSON schema (the `validate` command; one error
   per violation, with the location, the kind and the line).
 - **SBM8002** (error, written by the tool): The document is too large (over 16 MiB) or cannot be read for validation.

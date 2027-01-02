@@ -33,6 +33,9 @@ collection.
 - The Commands subsystem prints one conformance summary line for each profile and the findings only with `--verbose`,
   writes the JSON report of `--conformance-report`, and fails with SBM7311 only when `--conformance-fail-on` asks for
   it; a default run with findings exits with 0, and an error finding exits with 1 as before (decision D80).
+- The Commands subsystem accepts `--waive`, records the waiver in both SBOMs, counts the waived finding apart in the
+  summary, the verbose output, the report and `check`, and never counts it toward a gate (decision D82; the scenarios
+  are those of *GenerateCommand Verification* and *CheckCommand Verification*).
 - A detector selection that cannot apply to a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
@@ -52,8 +55,17 @@ collection.
   `--namespace-base`, and an invalid base is SBM3011 with exit code 1.
 - The report and notices files of generate, the payload and fallback evidence of an MSI, the report of an embedded SBOM,
   the report options and the match message of verify are reached through the tool.
+- The `--waive` option of `generate` takes effect end to end: the waived finding is left out of the counts and of a
+  `--conformance-fail-on warning` gate, is named in the summary, and the written SBOMs record the waiver, so that
+  `check` reads it back with the same result (decision D82).
 
 ### Test Scenarios
+
+**CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack**: `generate` accepts a waiver from
+`--waive`, a `--conformance-fail-on warning` gate ignores the waived finding, the summary names it, and `check` reads
+the
+waiver back from both written SBOMs with the same waived finding and no failure. This scenario is tested by the test of
+the same name.
 
 **CommandsSubsystem_Generate_Nupkg_WritesBothFormats**: `generate` is run with the fixture package, its assets file
 and a fixed time stamp; the exit code is 0, nothing is written to standard error, no banner is printed, and the

@@ -28,8 +28,15 @@ N/A - standard test environment. The tests use no file system.
 - The relationship types map onto the kind, scope and direction of decision D6, and a source type describes an edge only
   when it maps onto the same kind and scope.
 - Enumerated values are read as their specification spelling in any letter case, and an unknown value is rejected.
+- `WaiverAnnotations` (decision D82) is verified through the SPDX reader and writer: the waiver annotations of a package
+  are written and read back exactly, and the foreign annotations are left alone.
 
 #### Test Scenarios
+
+**WaiverRoundTrip_Spdx_WaiversAreReviewAnnotationsOfThePackage** and
+**WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated**: `WaiverAnnotations.Append` writes the
+annotations and `WaiverAnnotations.Extract` reads them back without touching a foreign annotation. These scenarios are
+tested by the tests of the same names (in `Formats/WaiverRoundTripTests.cs`; the helper has no tests of its own).
 
 **FormatShared_FormatText_Provenance_RoundTripsEveryValue**: Every provenance gives a text that parses back to the same
 provenance, `UrlTable` gives `url-table`, and an unknown or missing text parses to nothing. This scenario is tested by

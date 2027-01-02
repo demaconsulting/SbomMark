@@ -106,7 +106,9 @@ Each item names the model data and the CycloneDX 1.6 field that receives it:
 - `ConcludedLicense` (an expression): `bsi:component:effectiveLicense` = the concluded expression text [D23].
 - `NoticeText`: `sbommark:noticeText` [D25].
 - The containers of the component: one `sbommark:containedBy={container key}` per container [D14].
-- `Properties`: `properties[{name, value}]`.
+- `Properties`: `properties[{name, value}]`. The `sbommark:waiver:*` properties (the conformance waivers of the
+  component, decision D82) are written like every other property, the subject's included, so the writer has no code of
+  its own for them.
 
 All properties of a component are sorted by name, then value (ordinal). The BSI names and values are the literals of
 the BSI CycloneDX property taxonomy [D22].
