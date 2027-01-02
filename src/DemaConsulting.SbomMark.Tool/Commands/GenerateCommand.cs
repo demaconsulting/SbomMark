@@ -59,6 +59,11 @@ internal static class GenerateCommand
     private static readonly string[] ConclusionKeys = ["id", "version", "declared", "license", "reason"];
 
     /// <summary>
+    ///     The keys of a <c>--waive</c> value.
+    /// </summary>
+    private static readonly string[] WaiverKeys = ["rule", "component", "reason", "reviewed-by", "until"];
+
+    /// <summary>
     ///     The characters that separate the target frameworks of a <c>--framework</c> value.
     /// </summary>
     private static readonly char[] FrameworkSeparators = [',', ';'];
@@ -166,6 +171,7 @@ internal static class GenerateCommand
             Decorations = decorations,
             InputSboms = [.. context.GetOptions("--input-sbom").Select(ParseInputSbom)],
             LicenseConclusions = [.. context.GetOptions("--conclude-license").Select(ParseConclusion)],
+            Waivers = [.. context.GetOptions("--waive").Select(ParseWaiver)],
             ProjectLicenses = projectLicenses,
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance")),
             ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded"),
@@ -690,6 +696,47 @@ internal static class GenerateCommand
             Declared = values.GetValueOrDefault("declared"),
             License = values.GetValueOrDefault("license", string.Empty),
             Reason = values.GetValueOrDefault("reason", string.Empty),
+        };
+    }
+
+    /// <summary>
+    ///     Parses the value of <c>--waive</c>:
+    ///     <c>rule=&lt;SBMnnnn&gt;&amp;component=&lt;component&gt;&amp;reason=&lt;text&gt;[&amp;reviewed-by=&lt;name&gt;][&amp;until=&lt;yyyy-MM-dd&gt;]</c>,
+    ///     in which every value is percent-encoded, so that free text may hold <c>;</c>, <c>&amp;</c>, <c>=</c> and
+    ///     <c>%</c>. The component is <c>subject</c>, a decoration component id, <c>purl:&lt;purl&gt;</c> or a package id
+    ///     (issue 101).
+    /// </summary>
+    /// <param name="spec">The option value.</param>
+    /// <returns>The waiver; the generator checks the values and resolves the component (SBM4005, SBM4006, SBM4009).</returns>
+    /// <exception cref="ArgumentException">Thrown when a part is empty (a leading, trailing or doubled <c>&amp;</c>), is not <c>rule=</c>, <c>component=</c>, <c>reason=</c>, <c>reviewed-by=</c> or <c>until=</c>, or is repeated.</exception>
+    private static SbomWaiver ParseWaiver(string spec)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in spec.Split('&'))
+        {
+            if (part.Length == 0)
+            {
+                throw new ArgumentException(
+                    $"--waive value '{spec}' has an empty part; remove the leading, trailing or doubled '&' (encode a literal '&' as %26)");
+            }
+
+            var split = part.IndexOf('=', StringComparison.Ordinal);
+            var key = split < 0 ? string.Empty : part[..split];
+            if (!WaiverKeys.Contains(key, StringComparer.OrdinalIgnoreCase) ||
+                !values.TryAdd(key, Uri.UnescapeDataString(part[(split + 1)..])))
+            {
+                throw new ArgumentException(
+                    $"--waive part '{part}' must be rule=, component=, reason=, reviewed-by= or until=, each at most once, with a percent-encoded value");
+            }
+        }
+
+        return new SbomWaiver
+        {
+            Rule = values.GetValueOrDefault("rule", string.Empty),
+            Component = values.GetValueOrDefault("component", string.Empty),
+            Reason = values.GetValueOrDefault("reason", string.Empty),
+            ReviewedBy = values.GetValueOrDefault("reviewed-by"),
+            Until = values.GetValueOrDefault("until"),
         };
     }
 

@@ -196,6 +196,12 @@ which also has the `bundled` part. Further options:
   the review is stale, so the conclusion is not applied and `SBM3049` says what changed. Percent-encode every value
   (`;`, `&`, `=` and `%` in a reason become `%3B`, `%26`, `%3D` and `%25`) and quote the argument, because `&` ends a
   shell command
+- `--waive "rule=<SBMnnnn>&component=<component>&reason=<text>[&reviewed-by=<name>][&until=<yyyy-MM-dd>]"`
+  (repeatable) waives one conformance finding of one component and records the waiver in the SBOM, like a `waivers:`
+  entry of a decoration (topic `waivers` of `sbommark help`). The `component` is `subject`, the `id` of a decoration
+  component, `purl:` and a package URL, or a package id that names exactly one component (several versions of one
+  package need the package URL). Percent-encode every value and quote the argument, as for `--conclude-license`; the
+  MSBuild extension passes it for you
 - `--project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or `...&file=<path>`; repeatable) states the license of
   a project of the same build that is published in the same release (see *Licenses of Sibling Projects*). Percent-encode
   every value and quote the argument, as for `--conclude-license`; the MSBuild extension passes it for you. Add
@@ -1646,6 +1652,11 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkConclude` items (default: none): the reviewed license conclusion of one package (see
   *Reviewed License Conclusions*); `Include` is the package id, the metadata are `Version` (a version or a NuGet version
   range; a bare version means exactly that version), `Declared`, `License` and `Reason`
+- `SbomMarkWaive` items (default: none): the waiver of one conformance finding of one component, recorded in the SBOMs
+  (topic `waivers` of `sbommark help`); `Include` is the component (a package id that names exactly one component,
+  `subject`, the id of a decoration component or `purl:` and a package URL), and the `Component` metadata replaces it
+  when it is set; the metadata are `Rule` (for example `SBM7001`), `Reason` (both required), `ReviewedBy` and `Until`
+  (the last day, `yyyy-MM-dd`, UTC, inclusive)
 
 Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components (the
 default `SbomMarkConformanceVerbose=true`; `false` keeps the summary line of each profile only); the

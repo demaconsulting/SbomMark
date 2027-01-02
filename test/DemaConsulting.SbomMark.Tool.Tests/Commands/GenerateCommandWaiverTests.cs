@@ -262,6 +262,203 @@ public class GenerateCommandWaiverTests
     }
 
     /// <summary>
+    ///     Encodes a value of <c>--waive</c> as the MSBuild task does.
+    /// </summary>
+    /// <param name="rule">The rule code.</param>
+    /// <param name="component">The component.</param>
+    /// <param name="reason">The reason.</param>
+    /// <param name="reviewedBy">The reviewer, or null.</param>
+    /// <param name="until">The last day, or null.</param>
+    /// <returns>The option value.</returns>
+    private static string Waive(string rule, string component, string reason, string? reviewedBy = null, string? until = null) =>
+        "rule=" + Uri.EscapeDataString(rule) +
+        "&component=" + Uri.EscapeDataString(component) +
+        "&reason=" + Uri.EscapeDataString(reason) +
+        (reviewedBy == null ? string.Empty : "&reviewed-by=" + Uri.EscapeDataString(reviewedBy)) +
+        (until == null ? string.Empty : "&until=" + Uri.EscapeDataString(until));
+
+    /// <summary>
+    ///     Test that <c>--waive</c> with a package id waives the finding: it is not counted, is named by <c>--verbose</c>
+    ///     with a reason that holds <c>;</c>, <c>&amp;</c>, <c>=</c> and <c>%</c>, and is recorded in both written SBOMs.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_WaiveOption_WaivesByPackageIdAndRecordsInBothFormats()
+    {
+        // Arrange / Act
+        using var folder = new TestFolder();
+        var exitCode = Generate(
+            folder,
+            UnknownSupplier,
+            out var log,
+            "out",
+            "--verbose",
+            "--waive",
+            Waive("SBM7001", "Fixture.Dep", "Vendored a;b & c=d at 100%", "build-team", "2027-06-30"));
+
+        // Assert: waived, not counted
+        Assert.Equal(0, exitCode);
+        Assert.Contains(
+            "waived SBM7001: Components have no supplier: Fixture.Dep; reason: Vendored a;b & c=d at 100%; reviewed by build-team; until 2027-06-30",
+            log,
+            StringComparison.Ordinal);
+        Assert.Contains("Conformance ntia-2021: No findings, 1 waived.", log, StringComparison.Ordinal);
+
+        // Assert: CycloneDX property and SPDX annotation
+        using var cdx = JsonDocument.Parse(File.ReadAllText(Path.Join(folder.Combine("out"), GenerationFixture.BaseName + ".cdx.json")));
+        var component = cdx.RootElement.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Fixture.Dep");
+        var reason = component.GetProperty("properties").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "sbommark:waiver:SBM7001");
+        Assert.Equal("Vendored a;b & c=d at 100%", reason.GetProperty("value").GetString());
+        using var spdx = JsonDocument.Parse(File.ReadAllText(Path.Join(folder.Combine("out"), GenerationFixture.BaseName + ".spdx.json")));
+        var package = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Fixture.Dep");
+        var annotation = Assert.Single(package.GetProperty("annotations").EnumerateArray());
+        Assert.Equal("Person: build-team", annotation.GetProperty("annotator").GetString());
+        Assert.Contains("sbommark:waiver:SBM7001=Vendored a;b & c=d at 100%", annotation.GetProperty("comment").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that <c>--waive</c> names a component by a package URL, a package id in another letter case, and the id of a
+    ///     component of a decoration, and that the waiver gives the same result as the waiver of a decoration file.
+    /// </summary>
+    /// <param name="component">The component text.</param>
+    [Theory]
+    [InlineData("purl:pkg:nuget/Fixture.Dep@1.2.3")]
+    [InlineData("FIXTURE.dep")]
+    public void GenerateCommand_Run_WaiveOptionComponentForms_ResolveTheComponent(string component)
+    {
+        // Arrange / Act: the option, and the decoration waiver of the same component
+        using var folder = new TestFolder();
+        var byOption = Generate(folder, UnknownSupplier, out var optionLog, "o1", "--waive", Waive("SBM7001", component, "Known."));
+        var byDecoration = Generate(folder, UnknownSupplier + SupplierWaiver, out var decorationLog, "o2");
+
+        // Assert
+        Assert.Equal(0, byOption);
+        Assert.Equal(0, byDecoration);
+        Assert.Contains("Conformance ntia-2021: No findings, 1 waived.", optionLog, StringComparison.Ordinal);
+        Assert.Contains("Conformance ntia-2021: No findings, 1 waived.", decorationLog, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that <c>--waive</c> accepts the id of a component that a decoration adds.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_WaiveOptionDecorationId_WaivesTheDecorationComponent()
+    {
+        // Arrange: a bundled component without a supplier, reached from the subject
+        const string decoration =
+            "schema: sbommark-decoration/1\n" +
+            "components:\n  - { id: system-libs, name: System libraries, version: \"1.0\", kind: library }\n" +
+            "relationships:\n  - { from: subject, type: contains, to: system-libs }\n";
+        using var folder = new TestFolder();
+
+        // Act
+        var open = Generate(folder, decoration, out var openLog, "o1", "--verbose");
+        var waived = Generate(folder, decoration, out var waivedLog, "o2", "--verbose", "--waive", Waive("SBM7001", "system-libs", "System library."));
+
+        // Assert
+        Assert.Equal(0, open);
+        Assert.Contains("warning SBM7001", openLog, StringComparison.Ordinal);
+        Assert.Equal(0, waived);
+        Assert.Contains("waived SBM7001:", waivedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("warning SBM7001", waivedLog, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a <c>--waive</c> value with a missing reason, an unknown rule, a rule about the document, or a
+    ///     component that matches nothing, a package id that names two components, or a second waiver of the same rule
+    ///     and component is an error with its code, exit code 1 and no output.
+    /// </summary>
+    /// <param name="value">The option value.</param>
+    /// <param name="code">The code.</param>
+    /// <param name="text">A text of the message.</param>
+    [Theory]
+    [InlineData("rule=SBM7001&component=Fixture.Dep", "SBM4009", "reason")]
+    [InlineData("rule=SBM7001&component=Fixture.Dep&reason=", "SBM4009", "reason")]
+    [InlineData("rule=SBM9999&component=Fixture.Dep&reason=Known", "SBM4009", "SBM9999")]
+    [InlineData("rule=SBM7006&component=Fixture.Dep&reason=Known", "SBM4009", "SBM7006")]
+    [InlineData("rule=SBM7001&component=Fixture.Dep&reason=Known&until=tomorrow", "SBM4009", "expiry")]
+    [InlineData("component=Fixture.Dep&reason=Known", "SBM4009", "rule")]
+    [InlineData("rule=SBM7001&reason=Known", "SBM4009", "component")]
+    [InlineData("rule=SBM7001&component=Nope.Package&reason=Known", "SBM4005", "Nope.Package")]
+    [InlineData("rule=SBM7001&component=Twin&reason=Known", "SBM4009", "2 components")]
+    public void GenerateCommand_Run_WaiveOptionInvalid_ErrorWithCodeAndNoOutput(string value, string code, string text)
+    {
+        // Arrange: two components with the name Twin, so that the package id is ambiguous
+        const string decoration =
+            "schema: sbommark-decoration/1\n" +
+            "components:\n  - { id: twin-1, name: Twin, version: \"1.0\", kind: library }\n  - { id: twin-2, name: Twin, version: \"2.0\", kind: library }\n" +
+            "relationships:\n  - { from: subject, type: contains, to: twin-1 }\n  - { from: subject, type: contains, to: twin-2 }\n";
+        using var folder = new TestFolder();
+
+        // Act
+        var exitCode = Generate(folder, decoration, out var log, "out", "--waive", value);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error " + code + ":", log, StringComparison.Ordinal);
+        Assert.Contains(text, log, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(folder.Combine("out")));
+    }
+
+    /// <summary>
+    ///     Test that a package id that names two versions is waived by a package URL, and that waiving the same rule and
+    ///     component twice with different reasons is the error SBM4006.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_WaiveOptionAmbiguousOrDuplicate_PurlResolvesAndDuplicateFails()
+    {
+        // Arrange: two versions of one package, and two differing waivers of one component
+        const string decoration =
+            "schema: sbommark-decoration/1\n" +
+            "components:\n  - { id: twin-1, name: Twin, version: \"1.0\", kind: library, purl: \"pkg:nuget/Twin@1.0\" }\n" +
+            "  - { id: twin-2, name: Twin, version: \"2.0\", kind: library, purl: \"pkg:nuget/Twin@2.0\" }\n" +
+            "relationships:\n  - { from: subject, type: contains, to: twin-1 }\n  - { from: subject, type: contains, to: twin-2 }\n";
+        using var folder = new TestFolder();
+
+        // Act
+        var byPurl = Generate(folder, decoration, out var purlLog, "o1", "--waive", Waive("SBM7001", "purl:pkg:nuget/Twin@2.0", "Known."));
+        var duplicate = Generate(
+            folder,
+            decoration,
+            out var duplicateLog,
+            "o2",
+            "--waive", Waive("SBM7001", "purl:pkg:nuget/Twin@2.0", "First."),
+            "--waive", Waive("SBM7001", "twin-2", "Second."));
+
+        // Assert
+        Assert.Equal(0, byPurl);
+        Assert.Contains("1 waived.", purlLog, StringComparison.Ordinal);
+        Assert.Equal(1, duplicate);
+        Assert.Contains("error SBM4006:", duplicateLog, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a malformed <c>--waive</c> value (an unknown key, a part without a value separator, a repeated key, or
+    ///     an empty part from a leading, trailing or doubled <c>&amp;</c>) is an argument error and nothing is written.
+    /// </summary>
+    /// <param name="value">The option value.</param>
+    [Theory]
+    [InlineData("rule=SBM7001&component=Fixture.Dep&bogus=1&reason=x")]
+    [InlineData("rule=SBM7001&component")]
+    [InlineData("rule=SBM7001&rule=SBM7002&component=Fixture.Dep&reason=x")]
+    [InlineData("Fixture.Dep")]
+    [InlineData("rule=SBM7001&&component=Fixture.Dep&reason=r")]
+    [InlineData("rule=SBM7001&component=Fixture.Dep&reason=r&")]
+    [InlineData("&rule=SBM7001&component=Fixture.Dep&reason=r")]
+    [InlineData("")]
+    public void GenerateCommand_Run_WaiveOptionMalformed_FailsWithArgumentError(string value)
+    {
+        // Arrange
+        using var folder = new TestFolder();
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => Generate(folder, UnknownSupplier, out _, "out", "--waive", value));
+
+        // Assert
+        Assert.Contains("--waive", exception.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(folder.Combine("out")));
+    }
+
+    /// <summary>
     ///     Test the text helpers of the waived output.
     /// </summary>
     [Fact]

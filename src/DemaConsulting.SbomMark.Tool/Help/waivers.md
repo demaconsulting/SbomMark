@@ -44,6 +44,16 @@ examples:
         --decoration waivers.decoration.yaml \
         --timestamp 2027-01-15T00:00:00Z \
         --conformance-report sbom/conformance.json --conformance-fail-on warning
+  - name: waive
+    kind: snippet
+    language: shell
+    save-as: waive-option.sh
+    description: Waive the missing supplier of one NuGet package without a decoration file. Every value is percent-encoded.
+    content: |
+      {{tool}} generate --nupkg My.Tool.1.0.0.nupkg --output sbom \
+        --assets "obj/project.assets.json;tfm=net10.0" \
+        --waive "rule=SBM7001&component=Contoso.Native&reason=Vendor%20cannot%20be%20identified&reviewed-by=build-team&until=2027-06-30" \
+        --timestamp 2027-01-15T00:00:00Z
   - name: check
     kind: snippet
     language: shell
@@ -72,6 +82,14 @@ An unknown or non-waivable rule, a missing `reason`, a bad date and a component 
 (`SBM4009`, `SBM4005`); a rule waived twice for one component is `SBM4006`. Only the rules that examine components can
 be waived: the rules about the whole document (such as the SBOM author or timestamp) and the license policy findings
 (`SBM7301` to `SBM7304`, which have `exceptions` in the policy file) cannot.
+
+**Option.** `--waive "rule=<SBMnnnn>&component=<component>&reason=<text>[&reviewed-by=<name>][&until=<yyyy-MM-dd>]"` on
+`{{tool}} generate` (repeatable; quote it, and percent-encode every value so that `&`, `=`, `;` and `%` may appear in a
+reason) waives the same way without a decoration file ([[#waive]]). The `component` is `subject`, the `id` of a
+decoration component, `purl:` and a package URL, or a package id that names exactly one component (several versions
+of one package need `purl:`). The rules are the same: no match is `SBM4005`, a bad value `SBM4009`, a rule waived
+twice for one component `SBM4006`. In MSBuild, the `SbomMarkWaive` item does the same: `Include` is the component, and
+the metadata `Rule`, `Reason`, `ReviewedBy` and `Until` are the other keys (`Component` overrides `Include`).
 
 **Summary and gate.** A waived finding leaves the count: the summary says
 `Conformance bsi-tr-03183-2: 3 finding(s): 0 error(s), 3 warning(s), 1 waived.`, `check` and `generate --verbose` print

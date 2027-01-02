@@ -722,6 +722,30 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
+    ///     Proves that the lines that report waivers are messages and never warnings or errors of the build, also when
+    ///     <c>TreatWarningsAsErrors</c> is set: a waived finding is not a finding, while the stale (SBM7312) and expired
+    ///     (SBM7313) waivers are conformance warnings that are never promoted.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_RelayToolLine_WaivedLine_IsMessageAndStaleWaiverStaysWarning()
+    {
+        // Arrange
+        const string waived = "waived SBM7001: Components have no supplier: Native.Core; reason: System library; reviewed by build-team; until 2027-06-30";
+        const string stale = "SbomMark : warning SBM7312: A conformance waiver matches no finding and is stale: SBM7001 for 'Native.Core': no finding to waive";
+        var engine = new RecordingBuildEngine();
+        var task = new SbomMarkTask { BuildEngine = engine, TreatWarningsAsErrors = true };
+
+        // Act
+        task.RelayToolLine(waived, MessageImportance.Normal);
+        task.RelayToolLine(stale, MessageImportance.Normal);
+
+        // Assert
+        Assert.Empty(engine.Errors);
+        Assert.Contains(engine.Messages, m => m.Message == waived);
+        Assert.Equal("SBM7312", Assert.Single(engine.Warnings).Code);
+    }
+
+    /// <summary>
     ///     Proves that the task lists the files that the tool reported with <c>Wrote {path}</c> lines in
     ///     <see cref="SbomMarkTask.WrittenFiles"/>, which the targets keep as the outputs of the incremental build when
     ///     <c>SbomMarkOutputName</c> names the sidecar files (decision D79), and that other lines are not listed.

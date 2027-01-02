@@ -374,7 +374,8 @@ internal sealed class Context : IDisposable
                         "--report-group", "--report-dependencies", "--notices-depth",
                         "--folder", "--subject-name", "--subject-version", "--subject-license", "--subject-purl", "--subject-url", "--msi", "--fallback-folder",
                         "--packages-config", "--packages-dir", "--input-sbom", "--variable-file", "--conclude-license",
-                        "--project-license", "--upstream-conformance", "--exclude-package", "--conformance-report", "--conformance-fail-on"
+                        "--project-license", "--upstream-conformance", "--exclude-package", "--conformance-report", "--conformance-fail-on",
+                        "--waive"
                     },
                     new HashSet<string>(StringComparer.Ordinal)
                     {

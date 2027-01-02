@@ -1163,6 +1163,28 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that <c>--waive</c> is a repeatable value option of the generate command, whose percent-encoded values
+    ///     (which hold <c>&amp;</c> and <c>=</c> as separators) reach the command unchanged, and that the other commands
+    ///     refuse it.
+    /// </summary>
+    [Fact]
+    public void Context_Parse_GenerateWaive_IsRepeatableValueOption()
+    {
+        // Arrange
+        const string first = "rule=SBM7001&component=Example.Library&reason=Checked%20a%3Bb%20%26%20c%3Dd&until=2027-06-30";
+        const string second = "rule=SBM7004&component=subject&reason=Reviewed&reviewed-by=build-team";
+
+        // Act: two values around another option
+        using var context = Context.Create(["generate", "--waive", first, "--format", "spdx", "--waive", second]);
+
+        // Assert
+        Assert.Equal([first, second], context.GetOptions("--waive"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--waive", first]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--waive"]));
+    }
+
+    /// <summary>
     ///     Test that the verify command is parsed with its package input and its --sbom option.
     /// </summary>
     [Fact]

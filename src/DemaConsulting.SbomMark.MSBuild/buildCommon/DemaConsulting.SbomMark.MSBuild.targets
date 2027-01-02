@@ -393,6 +393,7 @@
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
                            InputSboms="@(SbomMarkInputSbom)"
                            Conclusions="@(SbomMarkConclude)"
+                           Waivers="@(SbomMarkWaive)"
                            ProjectLicenses="@(_SbomMarkProjectLicense)"
                            ExpectedName="$(_SbomMarkExpectedName)"
                            ExpectedVersion="$(_SbomMarkExpectedVersion)"
@@ -632,7 +633,8 @@
                            DecorationVariables="$(_SbomMarkMsiDecorationVariables)"
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
                            InputSboms="@(SbomMarkInputSbom)"
-                           Conclusions="@(SbomMarkConclude)" />
+                           Conclusions="@(SbomMarkConclude)"
+                           Waivers="@(SbomMarkWaive)" />
 
     <ItemGroup>
       <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
@@ -884,7 +886,8 @@
                            DecorationVariables="$(SbomMarkDecorationVariables)"
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
                            InputSboms="@(SbomMarkInputSbom)"
-                           Conclusions="@(SbomMarkConclude)">
+                           Conclusions="@(SbomMarkConclude)"
+                           Waivers="@(SbomMarkWaive)">
       <Output TaskParameter="SidecarBaseName" PropertyName="_SbomMarkPcBaseName" />
     </SbomMarkWriteSettings>
 

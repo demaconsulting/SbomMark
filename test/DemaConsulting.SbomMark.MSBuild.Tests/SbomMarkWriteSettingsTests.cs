@@ -360,6 +360,108 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Creates an <c>SbomMarkWaive</c> item.
+    /// </summary>
+    /// <param name="identity">The item, which is the component unless the metadata names it.</param>
+    /// <param name="rule">The <c>Rule</c> metadata, or null.</param>
+    /// <param name="reason">The <c>Reason</c> metadata, or null.</param>
+    /// <param name="reviewedBy">The <c>ReviewedBy</c> metadata, or null.</param>
+    /// <param name="until">The <c>Until</c> metadata, or null.</param>
+    /// <param name="component">The <c>Component</c> metadata, or null.</param>
+    /// <returns>The item.</returns>
+    private static TaskItem WaiveItem(string identity, string? rule, string? reason, string? reviewedBy = null, string? until = null, string? component = null)
+    {
+        var item = new TaskItem(identity);
+        foreach (var (name, value) in new[] { ("Rule", rule), ("Reason", reason), ("ReviewedBy", reviewedBy), ("Until", until), ("Component", component) })
+        {
+            if (value != null)
+            {
+                item.SetMetadata(name, value);
+            }
+        }
+
+        return item;
+    }
+
+    /// <summary>
+    ///     Proves that each <c>SbomMarkWaive</c> item is one <c>--waive</c> argument whose values are percent-encoded (so
+    ///     that a reason with a semicolon, an ampersand, an equals sign, a percent sign and a line break reaches the tool
+    ///     unchanged), that the item is the component, that the <c>Component</c> metadata wins over the item, and that
+    ///     the reviewer and the last day are left out when they are not set.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_WaiveItems_OneEncodedArgumentEach()
+    {
+        // Arrange
+        const string reason = "Checked a;b & c=d at 100%\r\nand more";
+        var task = new SbomMarkWriteSettings
+        {
+            Waivers =
+            [
+                WaiveItem("Example.Library", "SBM7001", reason, "build-team", "2027-06-30"),
+                WaiveItem("ignored", " SBM7004 ", "Reviewed.", component: "purl:pkg:nuget/Example.Other@1.0.0"),
+                WaiveItem("subject", "SBM7008", "Reviewed.", "  ", "  "),
+            ],
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert: three arguments with no character that would split a line or an option in the values
+        Assert.Equal(6, arguments.Count);
+        Assert.All(new[] { 0, 2, 4 }, i => Assert.Equal("--waive", arguments[i]));
+        Assert.All(new[] { 1, 3, 5 }, i => Assert.DoesNotContain(';', arguments[i]));
+        Assert.All(new[] { 1, 3, 5 }, i => Assert.DoesNotContain(' ', arguments[i]));
+        Assert.Equal(
+            "rule=SBM7001&component=Example.Library&reason=" + Uri.EscapeDataString(reason) + "&reviewed-by=build-team&until=2027-06-30",
+            arguments[1]);
+        Assert.Equal(reason, Uri.UnescapeDataString(arguments[1].Split("&reason=")[1].Split("&reviewed-by=")[0]));
+        Assert.Equal("rule=SBM7004&component=purl%3Apkg%3Anuget%2FExample.Other%401.0.0&reason=Reviewed.", arguments[3]);
+        Assert.Equal("rule=SBM7008&component=subject&reason=Reviewed.", arguments[5]);
+    }
+
+    /// <summary>
+    ///     Proves that an item without a rule or a reason is still passed on, so that the library reports the one error for
+    ///     it, and that no item gives no argument.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_WaiveItemWithoutMetadata_PassedOnAndNoItemsNoArgument()
+    {
+        // Arrange
+        var incomplete = new SbomMarkWriteSettings { Waivers = [WaiveItem("Example.Library", null, null)] };
+        var none = new SbomMarkWriteSettings { Waivers = [] };
+        var unset = new SbomMarkWriteSettings();
+
+        // Act / Assert
+        Assert.Equal(["--waive", "rule=&component=Example.Library&reason="], incomplete.BuildArguments());
+        Assert.Empty(none.BuildArguments());
+        Assert.Empty(unset.BuildArguments());
+    }
+
+    /// <summary>
+    ///     Proves that a changed or added waiver changes the settings content, which is the input of the incremental
+    ///     build, so that the SBOMs are generated again.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildContent_WaiveItemChanged_ContentDiffers()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { Waivers = [WaiveItem("Example.Library", "SBM7001", "Reviewed.")] };
+
+        // Act
+        var content = task.BuildContent(null);
+        task.Waivers = [WaiveItem("Example.Library", "SBM7001", "Reviewed.", until: "2027-06-30")];
+        var until = task.BuildContent(null);
+        task.Waivers = [WaiveItem("Example.Library", "SBM7003", "Reviewed.", until: "2027-06-30")];
+        var rule = task.BuildContent(null);
+        task.Waivers = [];
+        var none = task.BuildContent(null);
+
+        // Assert
+        Assert.Equal(4, new[] { content, until, rule, none }.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>
     ///     Proves that a changed license or reason (or an added item) changes the settings content, which is the input
     ///     of the incremental build, so that the SBOMs are generated again.
     /// </summary>
