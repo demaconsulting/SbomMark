@@ -154,3 +154,17 @@ sections:
                 tests:
                   - SpdxWriter_Write_ListedLicenseText_CarrierEntryAndAbsentWithoutIt
                   - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+
+              - id: SbomMarkCore-SpdxWriter-WaiverAnnotations
+                title: >-
+                  The SpdxWriter class shall write the conformance waivers of a component as annotations of its package
+                  (one REVIEW annotation for each waiver, after the annotations that a same-family save restores) and
+                  not as lines of the package comment, and shall write a document that is valid under the SPDX 2.3
+                  schema and its semantic rules, and the same bytes for the same model.
+                justification: |
+                  The issue asks for an annotation on the package; a waiver that is a comment line would be lost among
+                  the other data and could not name its reviewer and date, and the restored annotations of other tools
+                  must stay (decision D82, see the Design Decisions document).
+                tests:
+                  - WaiverRoundTrip_Spdx_WaiversAreReviewAnnotationsOfThePackage
+                  - WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated

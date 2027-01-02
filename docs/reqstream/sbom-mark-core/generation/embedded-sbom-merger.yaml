@@ -239,3 +239,14 @@ sections:
                   - EmbeddedSbomMerger_Merge_ListingOfTheSubject_NoEdgesAndNothingBehindIt
                   - EmbeddedSbomMerger_Merge_FilesCyclesAndSelfEdges_Guarded
                   - EmbeddedSbomMerger_Merge_OrderOfTheSbom_DoesNotChangeTheResult
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-NoUpstreamWaivers
+                title: >-
+                  The EmbeddedSbomMerger class shall never import the conformance waivers that the SBOM of a dependency
+                  records into the model of the run.
+                justification: |
+                  A waiver is the decision of the project that is built; an SBOM that a dependency ships cannot accept
+                  a finding of this project, so only the waivers of the decoration and the options of this run, or of
+                  the SBOM that is checked, count (decision D82, see the Design Decisions document).
+                tests:
+                  - EmbeddedSbomMerger_Merge_UpstreamWaivers_NotImported

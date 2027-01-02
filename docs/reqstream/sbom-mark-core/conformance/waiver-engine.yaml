@@ -1,0 +1,151 @@
+---
+# Software Unit Requirements for the WaiverEngine Unit
+#
+# The WaiverEngine class decides which findings of a conformance profile a recorded waiver accepts: it validates and
+# resolves the waivers that the generation options give, records a waiver on its component, takes the date of the SBOM,
+# and splits the failing components of a rule into active, waived and expired ones (issue 101, decision D82).
+#
+# Each requirement states one observable behavior.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Conformance Subsystem Requirements
+        sections:
+          - title: WaiverEngine Unit Requirements
+            requirements:
+              - id: SbomMarkCore-WaiverEngine-Validate
+                title: >-
+                  The WaiverEngine class shall accept a waiver of the generation options only when it names a
+                  waivable rule, a component and a reason that is not blank (a reviewer, when given, not blank) and
+                  an expiry date in the form yyyy-MM-dd that is a real calendar date, shall report each other waiver
+                  as SBM4009 with a message that names the problem, shall report the same rule for the same component
+                  twice (the component text ignoring letter case) as SBM4006 and a null element as SBM4009, and shall
+                  report every problem of the list in one error.
+                justification: |
+                  A waiver hides a finding, so an unclear one must be refused where it is written, all at once, and
+                  never be guessed at (decision D82, see the Design Decisions document).
+                tests:
+                  - WaiverEngine_ValidateOptions_ValidWaivers_Accepted
+                  - WaiverEngine_ValidateOptions_InvalidWaiver_Sbm4009
+                  - WaiverEngine_ValidateOptions_DuplicateAndNull_AllProblemsReported
+
+              - id: SbomMarkCore-WaiverEngine-NotWaivable
+                title: >-
+                  The WaiverEngine class shall accept the component-level rules of the NTIA 2021, CISA 2025 and BSI
+                  TR-03183-2 profiles only as the rule of a waiver, shall refuse a rule that is unknown, a rule about
+                  the whole document and a license policy finding (SBM7301 to SBM7304) with a message that says which
+                  of the three it is, and shall ignore a recorded waiver of a rule that cannot be waived.
+                justification: |
+                  A waiver is for one component; a rule about the whole document has no component to name, the license
+                  policy has exceptions of its own, and an SBOM that an author edited must not switch off a rule that
+                  the tool does not allow to be waived (decision D82).
+                tests:
+                  - WaiverEngine_CheckRule_RuleCode_WaivableOrExplained
+                  - WaiverEngine_ValidateOptions_InvalidWaiver_Sbm4009
+                  - WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_Ignored
+
+              - id: SbomMarkCore-WaiverEngine-Resolve
+                title: >-
+                  The WaiverEngine class shall resolve the component text of a waiver of the generation options to one
+                  component of the document: the text `subject`, a package URL written `purl:` and the package URL, the
+                  id of a component that a decoration added, or the name of a component ignoring letter case when
+                  exactly one component has it, shall report a text that matches nothing as SBM4005 and a name that
+                  several components share as SBM4009 that names purl as the remedy, and shall leave the document
+                  unchanged when any waiver fails.
+                justification: |
+                  The MSBuild item and the command line name a package by its id, and the id of a package that occurs in
+                  several versions must never waive them all by accident; no wildcard or list of components exists
+                  (decision D82).
+                tests:
+                  - WaiverEngine_ApplyOptions_ReferenceForms_RecordedOnTheComponent
+                  - WaiverEngine_ApplyOptions_NotFoundOrAmbiguous_ErrorsAndModelUnchanged
+
+              - id: SbomMarkCore-WaiverEngine-Record
+                title: >-
+                  The WaiverEngine class shall record a waiver on the component that it names with its reason, its
+                  reviewer and its expiry date, shall report a second waiver of the same rule for the same component
+                  that differs from the recorded one as SBM4006, and shall accept the same waiver again without a
+                  change.
+                justification: |
+                  Two different statements about one finding would make the recorded waiver depend on the order of the
+                  sources, while applying the same decoration twice, or to an SBOM that it produced earlier, must be
+                  harmless (decision D82).
+                tests:
+                  - WaiverEngine_ApplyOptions_ReferenceForms_RecordedOnTheComponent
+                  - WaiverEngine_ApplyOptions_SameRuleTwice_Sbm4006UnlessIdentical
+
+              - id: SbomMarkCore-WaiverEngine-Match
+                title: >-
+                  The WaiverEngine class shall accept the finding of a rule for a component only when a waiver of that
+                  rule is recorded on that component and has not expired, so that the component leaves the finding of
+                  the rule (the count and the names of the affected components include the other components only) and
+                  is listed as waived with the rule, the severity that the finding would have had, the clause, the
+                  component, the reason, the reviewer and the expiry date, ordered by rule code and then by component
+                  name, in the findings of the components of the project and in those that only an upstream SBOM
+                  describes alike.
+                justification: |
+                  A waiver is targeted: it accepts one finding for one component and never a rule, a profile or the
+                  other components of the same finding, and what it accepted must stay visible (decision D82).
+                tests:
+                  - WaiverConformance_CheckDetailed_WaivedComponent_LeavesTheFindingAndIsListedWaived
+                  - WaiverConformance_CheckDetailed_OneOfFiveWaived_FindingCountsTheOtherFour
+                  - WaiverConformance_CheckDetailed_SeveralWaived_OrderedAndCheckReturnsTheActiveFindings
+                  - WaiverConformance_CheckDetailed_Sbm7008Waived_LeavesTheFindingAndIsListedWaived
+                  - WaiverConformance_CheckDetailed_UpstreamOnlyComponent_WaivedInTheUpstreamPass
+
+              - id: SbomMarkCore-WaiverEngine-AsOf
+                title: >-
+                  The WaiverEngine class shall take the date to compare an expiry date with from the creation time of
+                  the SBOM (its UTC calendar date) and from nothing else, so that the result depends on the document
+                  and never on the clock of the machine, and shall have no date for an SBOM that has no creation time.
+                justification: |
+                  A check that gave another result on another day could not be reproduced, and a generation run that
+                  fixes its time stamp (decision D7) must give the same SBOM, the same findings and the same exit code
+                  in every run (decision D82).
+                tests:
+                  - WaiverEngine_AsOf_CreationTime_UtcDate
+                  - WaiverConformance_CheckDetailed_CreationTimeNotWallClock_Deterministic
+
+              - id: SbomMarkCore-WaiverEngine-Expiry
+                title: >-
+                  The WaiverEngine class shall keep a waiver valid through the whole day of its expiry date (the UTC date
+                  of the creation time of the SBOM may equal it) and treat it as expired from the next day, shall never
+                  expire a waiver that has no expiry date, and shall treat a waiver with an expiry date as expired when
+                  the SBOM has no creation time.
+                justification: |
+                  A date that the person names is a day, not an instant, and an SBOM that cannot show that a waiver
+                  is still current must not extend it (decision D82).
+                tests:
+                  - WaiverConformance_CheckDetailed_UntilBoundary_InclusiveByUtcDate
+                  - WaiverConformance_CheckDetailed_NoTimestamp_ExpiryFailsSafeAndNoExpiryHolds
+                  - WaiverConformance_CheckDetailed_CreationTimeNotWallClock_Deterministic
+
+              - id: SbomMarkCore-WaiverEngine-Expired
+                title: >-
+                  The WaiverEngine class shall leave the component of an expired waiver in the finding of its rule, so
+                  that the finding is reported again, and shall report the expired waiver once as the warning SBM7313
+                  with the rule, the component, the expiry date and the creation date of the SBOM (or that the SBOM has
+                  no time stamp).
+                justification: |
+                  An expiry date exists so that a review is repeated; the finding must come back and the reviewer must
+                  be told why (decision D82).
+                tests:
+                  - WaiverConformance_CheckDetailed_ExpiredWaiver_FindingReturnsWithSbm7313
+                  - WaiverConformance_CheckDetailed_NoTimestamp_ExpiryFailsSafeAndNoExpiryHolds
+
+              - id: SbomMarkCore-WaiverEngine-Stale
+                title: >-
+                  The WaiverEngine class shall report a waiver that neither accepts a finding nor has expired as the
+                  warning SBM7312 in the profile of its rule, including the waiver of a component that the delivery
+                  scope does not evaluate (the message says so) and the waiver of the rule SBM7008 of a component that
+                  states its dependencies as complete or incomplete, or lists a dependency, and shall not consider a
+                  waiver of a rule of a profile that the run does not evaluate.
+                justification: |
+                  A waiver that no longer matches anything hides nothing but piles up, so it is reported until it is
+                  removed, while one decoration must be able to serve several profiles without noise (decision D82).
+                tests:
+                  - WaiverConformance_CheckDetailed_WaiverWithoutFinding_Sbm7312
+                  - WaiverConformance_CheckDetailed_ComponentThatDoesNotShip_StaleUnlessIncluded
+                  - WaiverConformance_CheckDetailed_RuleOfUnevaluatedProfile_NotConsidered
+                  - WaiverConformance_CheckDetailed_Sbm7008WaiverAndDependenciesComplete_StaleWhenTheRuleIsSatisfied

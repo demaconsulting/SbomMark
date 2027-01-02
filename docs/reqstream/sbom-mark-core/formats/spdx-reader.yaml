@@ -129,3 +129,19 @@ sections:
                 tests:
                   - SpdxReader_Read_ListedLicenseTextCarrier_ReadUnderTheListedIdentifier
                   - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+
+              - id: SbomMarkCore-SpdxReader-WaiverAnnotations
+                title: >-
+                  The SpdxReader class shall read the waivers of a package from its annotations whose comment starts
+                  with the waiver prefix (whatever their type, annotator and date) and from such lines of the package
+                  comment as properties of the component, take them from the comment lines only, leave the other
+                  annotations to the count of unmapped data and the extension bag as before, and count no waiver
+                  annotation as unmapped data.
+                justification: |
+                  A check of a loaded SBOM must see the waivers that the build recorded, an SBOM that another tool or a
+                  person changed must not lose or duplicate the annotations that are not ours, and a waiver that has
+                  been read is not lost data (decision D82, see the Design Decisions document).
+                tests:
+                  - WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel
+                  - WaiverRoundTrip_Spdx_WaiverInPackageCommentOrOtherAnnotationType_Read
+                  - WaiverRoundTrip_Spdx_ForeignAnnotationNextToWaiver_ReadKeptAndNotDuplicated

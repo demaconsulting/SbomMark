@@ -153,5 +153,6 @@ sections:
               - SbomMarkTool-HelpCommand-HelpVerb
               - SbomMarkTool-HelpCommand-ValidCards
               - SbomMarkTool-HelpCommand-LineWidth
+              - SbomMarkTool-HelpCommand-WaiversTopic
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic

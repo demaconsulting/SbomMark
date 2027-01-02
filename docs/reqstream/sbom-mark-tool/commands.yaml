@@ -196,6 +196,25 @@ sections:
             tests:
               - CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged
 
+          - id: SbomMarkTool-Commands-GenerateWaivers
+            title: >-
+              The Commands subsystem shall let the generate command take conformance waivers from a decoration and from
+              `--waive`, name the waived findings in the summary, the verbose output and the JSON report without
+              counting them, leave them out of the gate of --conformance-fail-on while a stale or an expired waiver
+              counts as a warning, and fail with the code of the library and write nothing for an invalid waiver.
+            justification: |
+              A build that carries a reviewed, unavoidable conformance gap must still be able to gate on conformance,
+              and what was accepted must stay visible in every output (issue 101, decision D82, see the Design
+              Decisions document).
+            children:
+              - SbomMarkTool-GenerateCommand-WaivedSummary
+              - SbomMarkTool-GenerateCommand-WaivedReport
+              - SbomMarkTool-GenerateCommand-WaivedGate
+              - SbomMarkTool-GenerateCommand-Waive
+              - SbomMarkTool-GenerateCommand-WaiveInvalid
+            tests:
+              - CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack
+
           - id: SbomMarkTool-Commands-GenerateMsi
             title: >-
               The Commands subsystem shall write the SBOMs of the MSI that the generate command names, and label the
@@ -349,6 +368,20 @@ sections:
               - SbomMarkTool-CheckCommand-FailOn
             tests:
               - CommandsSubsystem_Check_FailOnWarning_ExitsOne
+
+          - id: SbomMarkTool-Commands-CheckWaivers
+            title: >-
+              The Commands subsystem shall let the check command report the waivers that an SBOM records, in a CycloneDX
+              and an SPDX document, as waived findings that do not count for --fail-on, with a stale or an expired
+              waiver as a warning, in the output and in the Markdown report.
+            justification: |
+              The check of an SBOM must give the answer of the build that wrote it and must show what was accepted
+              (issue 101, decision D82, see the Design Decisions document).
+            children:
+              - SbomMarkTool-CheckCommand-Waived
+              - SbomMarkTool-CheckCommand-WaivedGate
+            tests:
+              - CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack
 
           - id: SbomMarkTool-Commands-CheckInvalidInput
             title: >-

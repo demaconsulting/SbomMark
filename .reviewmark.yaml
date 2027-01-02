@@ -177,6 +177,7 @@ reviews:
       - "docs/verification/sbom-mark-core/api/sbom-document.md"
       - "src/DemaConsulting.SbomMark/Api/SbomDocument.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomCheckOptions.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomCheckResult.cs"
       - "test/DemaConsulting.SbomMark.Tests/Api/SbomDocumentTests.cs"
 
   - id: SbomMarkCore-Api-ComponentInfo
@@ -224,6 +225,8 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomGenerator.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomLicenseConclusion.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomWaiver.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomWaivedFinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomProjectLicense.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomConformanceSummary.cs"
@@ -237,6 +240,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomDetection.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomDetectedComponent.cs"
       - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemWaiverTests.cs"
 
   - id: SbomMarkCore-Api-NupkgSbom
     title: Review that SbomMarkCore Api NupkgSbom Implementation is Correct
@@ -274,7 +278,9 @@ reviews:
       - "src/DemaConsulting.SbomMark/Model/Party.cs"
       - "src/DemaConsulting.SbomMark/Model/CreationInfo.cs"
       - "src/DemaConsulting.SbomMark/Model/BsiClass.cs"
+      - "src/DemaConsulting.SbomMark/Model/WaiverProperties.cs"
       - "test/DemaConsulting.SbomMark.Tests/Model/SbomModelTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Model/WaiverPropertiesTests.cs"
 
   - id: SbomMarkCore-Model-ContentHashes
     title: Review that SbomMarkCore Model ContentHashes Implementation is Correct
@@ -505,7 +511,9 @@ reviews:
       - "docs/design/sbom-mark-core/formats/format-shared.md"
       - "docs/verification/sbom-mark-core/formats/format-shared.md"
       - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "src/DemaConsulting.SbomMark/Formats/WaiverAnnotations.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatSharedTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/WaiverRoundTripTests.cs"
 
   - id: SbomMarkCore-Generation
     title: Review that SbomMarkCore Generation Satisfies Subsystem Requirements
@@ -553,6 +561,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Decoration/sbommark-decoration-1.schema.json"
       - "src/DemaConsulting.SbomMark/Api/SbomDecoration.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationFileReaderTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationWaiverTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/VariableFileReaderTests.cs"
 
   - id: SbomMarkCore-Decoration-DecorationEngine
@@ -572,6 +581,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Decoration/RtfText.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationEngineTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationMultiAndLinkageTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationWaiverTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/PackageTextFilesTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/RtfTextTests.cs"
 
@@ -633,6 +643,22 @@ reviews:
       - "src/DemaConsulting.SbomMark/Conformance/ConformanceRule.cs"
       - "test/DemaConsulting.SbomMark.Tests/Conformance/RuleEngineTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Conformance/UpstreamConformanceTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/WaiverConformanceTests.cs"
+
+  - id: SbomMarkCore-Conformance-WaiverEngine
+    title: Review that SbomMarkCore Conformance WaiverEngine Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/conformance.md
+      - docs/reqstream/sbom-mark-core/conformance.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/conformance/waiver-engine.yaml"
+      - "docs/design/sbom-mark-core/conformance/waiver-engine.md"
+      - "docs/verification/sbom-mark-core/conformance/waiver-engine.md"
+      - "src/DemaConsulting.SbomMark/Conformance/WaiverEngine.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/WaiverEngineTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/WaiverConformanceTests.cs"
 
   - id: SbomMarkCore-Conformance-NtiaProfile
     title: Review that SbomMarkCore Conformance NtiaProfile Implementation is Correct
@@ -1281,6 +1307,7 @@ reviews:
       - "test/**/Commands/GenerateCommandAssetsTests.cs"
       - "test/**/Commands/GenerateCommandOutputNameTests.cs"
       - "test/**/Commands/GenerateCommandConformanceTests.cs"
+      - "test/**/Commands/GenerateCommandWaiverTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
       - "test/**/Commands/GenerateCommandExceptionNoticesTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
@@ -1317,6 +1344,7 @@ reviews:
       - "docs/verification/sbom-mark-tool/commands/check-command.md"
       - "src/**/Commands/CheckCommand.cs"
       - "test/**/Commands/CheckCommandTests.cs"
+      - "test/**/Commands/CheckCommandWaiverTests.cs"
       - "test/**/Commands/CheckFixtures.cs"
 
   - id: SbomMarkTool-Commands-ValidateCommand
@@ -1416,6 +1444,7 @@ reviews:
       - "docs/verification/sbom-mark-tool/self-test/validation.md"
       - "src/**/SelfTest/Validation.cs"
       - "test/**/SelfTest/ValidationTests.cs"
+      - "test/**/SelfTest/ValidationNegativeTests.cs"
       - "test/**/SelfTest/ValidationVerifyExtractTests.cs"
 
   # SbomMarkTool - Utilities

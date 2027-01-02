@@ -830,6 +830,42 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Proves the conformance waivers through the commands (issue 101): the generate command accepts a waiver from
+    ///     <c>--waive</c>, leaves it out of a <c>--conformance-fail-on warning</c> gate and names it in the summary, and
+    ///     the check command reads the waiver back from both written SBOMs with the same waived finding and no failure.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack()
+    {
+        // Arrange: a decoration that makes the supplier of Fixture.Dep unknown (SBM7001), waived by the package id
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var decoration = folder.Combine("unknown-supplier.decoration.yaml");
+        File.WriteAllText(decoration, "schema: sbommark-decoration/1\noverrides:\n  - match: { name: Fixture.Dep }\n    supplier: unknown\n");
+        var output = folder.Combine("out");
+        var waive = "rule=SBM7001&component=Fixture.Dep&reason=Supplier%20cannot%20be%20identified&reviewed-by=build-team&until=2027-06-30";
+
+        // Act: generate with the waiver and the strictest gate, then check both written SBOMs
+        var generated = InProcessTool.Run(
+            out var stdout,
+            out _,
+            fixture.GenerateArguments(output, "--decoration", decoration, "--conformance", "ntia-2021", "--conformance-fail-on", "warning", "--waive", waive));
+        var checks = new[] { ".cdx.json", ".spdx.json" }
+            .Select(extension => CheckCommandTests.Run("check", Path.Join(output, GenerationFixture.BaseName + extension), "--profile", "ntia-2021"))
+            .ToList();
+
+        // Assert: the gate passes, the summary names the waived finding, and every check agrees
+        Assert.Equal(0, generated);
+        Assert.Contains("Conformance ntia-2021: No findings, 1 waived.", stdout, StringComparison.Ordinal);
+        Assert.All(checks, c =>
+        {
+            Assert.Equal(0, c.ExitCode);
+            Assert.Contains("waived SBM7001: ", c.Output, StringComparison.Ordinal);
+            Assert.Contains("reviewed by build-team; until 2027-06-30", c.Output, StringComparison.Ordinal);
+            Assert.Contains("No findings, 1 waived.", c.Output, StringComparison.Ordinal);
+        });
+    }
+    /// <summary>
     ///     Proves that the check command fails on a finding that reaches <c>--fail-on</c>, and passes below it.
     /// </summary>
     [Fact]

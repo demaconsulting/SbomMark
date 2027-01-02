@@ -315,6 +315,30 @@ sections:
             tests:
               - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
 
+          - id: SbomMarkCore-Formats-Waivers
+            title: >-
+              The Formats subsystem shall carry the conformance waivers of a component through both formats and read
+              them back from both, and through a conversion in either direction: CycloneDX component properties, and
+              SPDX REVIEW annotations of the package, so that a check of the written SBOM gives the waived findings and
+              the findings about waivers of the model that was written, including a waiver of SBM7008 for the
+              completeness that SPDX cannot state, and so that the annotations of other tools stay.
+            justification: |
+              A waiver that only a generation run knew would be no record: the SBOM that travels with the package must
+              say what was accepted, by whom and until when, and a later check of that file must not give another
+              answer (issue 101, decision D82, see the Design Decisions document).
+            children:
+              - SbomMarkCore-CycloneDxWriter-WaiverProperties
+              - SbomMarkCore-CycloneDxReader-WaiverProperties
+              - SbomMarkCore-SpdxWriter-WaiverAnnotations
+              - SbomMarkCore-SpdxReader-WaiverAnnotations
+              - SbomMarkCore-FormatShared-WaiverAnnotations
+            tests:
+              - WaiverRoundTrip_CrossFormat_WaiversSurviveBothConversions
+              - WaiverRoundTrip_CycloneDx_CheckOfTheWrittenSbomAgreesWithTheModel
+              - WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel
+              - WaiverRoundTrip_Sbm7008_WaivedAndStaleAgreeInBothFormats
+              - WaiverRoundTrip_Sbm7008_CompleteWithDependencyReadsUnknownInSpdx_WaiverStaleInBothFormats
+
           - id: SbomMarkCore-Formats-NoSchemaEngine
             title: >-
               The Formats subsystem, like the rest of the library, shall not reference a JSON Schema engine: no type of

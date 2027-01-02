@@ -44,3 +44,15 @@ sections:
                   longer than the card source, so the printed width is what must stay readable.
                 tests:
                   - HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth
+
+              - id: SbomMarkTool-HelpCommand-WaiversTopic
+                title: >-
+                  The HelpCommand class shall answer the topic `waivers` (also as `waiver` and `waive`) with a card of
+                  the root topics that names the `waivers:` key of a decoration, the codes of a stale and of an expired
+                  waiver and the date that an expiry is compared with.
+                justification: |
+                  A user or an AI agent that has only the installed tool must be able to learn how to accept a reviewed
+                  conformance gap, and what happens to the waiver later (decision D82, see the Design Decisions
+                  document).
+                tests:
+                  - HelpCommand_TryRun_WaiversTopicOrAlias_PrintsTheCard

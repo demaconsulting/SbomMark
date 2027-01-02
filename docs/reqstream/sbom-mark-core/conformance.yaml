@@ -164,3 +164,64 @@ sections:
               - SbomMarkCore-LicensePolicy-LinearPatterns
             tests:
               - ConformanceSubsystem_PolicyPattern_ManyWildcards_CheckedWithoutTimeout
+
+          - id: SbomMarkCore-Conformance-Waivers
+            title: >-
+              The Conformance subsystem shall accept the finding of a component-level rule of the NTIA, CISA and BSI
+              profiles for one component when a waiver of that rule is recorded on the component: the component leaves
+              the finding and the counts, is listed as waived with the reason, the reviewer and the expiry date, and is
+              never counted by a gate, while the other components of the finding, the rules about the whole document and
+              the license policy are unaffected and cannot be waived.
+            justification: |
+              A packaged native tool may bundle a system library whose supplier cannot be identified; the gap is known,
+              reviewed and unavoidable, and a gate on conformance must not be turned off for the whole build because of
+              it. The exception is targeted, recorded and visible (issue 101, decision D82, see the Design Decisions
+              document).
+            children:
+              - SbomMarkCore-WaiverEngine-Validate
+              - SbomMarkCore-WaiverEngine-NotWaivable
+              - SbomMarkCore-WaiverEngine-Match
+              - SbomMarkCore-RuleEngine-Waivers
+            tests:
+              - ConformanceSubsystem_Waivers_AcceptedExpiredAndStale_ReportedFromTheCreationTime
+              - WaiverConformance_CheckDetailed_OneOfFiveWaived_FindingCountsTheOtherFour
+              - WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_Ignored
+
+          - id: SbomMarkCore-Conformance-WaiverExpiry
+            title: >-
+              The Conformance subsystem shall compare the expiry date of a waiver with the UTC date of the creation
+              time of the SBOM, through the whole day of the expiry date, and never with the clock of the machine, leave
+              the finding of an expired waiver in place and report the waiver as SBM7313, and treat a waiver with an
+              expiry date in an SBOM without a creation time as expired.
+            justification: |
+              An expiry makes a review repeat, and the result of a check must be the same on every machine and every
+              day for the same SBOM, including a generation run that fixes its time stamp (decisions D7 and D82, see
+              the Design Decisions document).
+            children:
+              - SbomMarkCore-WaiverEngine-AsOf
+              - SbomMarkCore-WaiverEngine-Expiry
+              - SbomMarkCore-WaiverEngine-Expired
+            tests:
+              - ConformanceSubsystem_Waivers_AcceptedExpiredAndStale_ReportedFromTheCreationTime
+              - WaiverConformance_CheckDetailed_UntilBoundary_InclusiveByUtcDate
+              - WaiverConformance_CheckDetailed_CreationTimeNotWallClock_Deterministic
+              - WaiverConformance_CheckDetailed_NoTimestamp_ExpiryFailsSafeAndNoExpiryHolds
+
+          - id: SbomMarkCore-Conformance-StaleWaivers
+            title: >-
+              The Conformance subsystem shall report a waiver that matches no finding as the warning SBM7312 (also for
+              a component that the delivery scope does not evaluate, and for a waiver of SBM7008 whose component states
+              that its dependencies are complete or incomplete or lists a dependency), and shall not consider a waiver
+              of a rule of a profile that is not evaluated.
+            justification: |
+              A waiver that matches nothing hides nothing and must be removed; one decoration must serve several
+              profiles without noise (decision D82, see the Design Decisions document).
+            children:
+              - SbomMarkCore-WaiverEngine-Stale
+              - SbomMarkCore-RuleEngine-WaiverFindings
+            tests:
+              - ConformanceSubsystem_Waivers_AcceptedExpiredAndStale_ReportedFromTheCreationTime
+              - WaiverConformance_CheckDetailed_WaiverWithoutFinding_Sbm7312
+              - WaiverConformance_CheckDetailed_ComponentThatDoesNotShip_StaleUnlessIncluded
+              - WaiverConformance_CheckDetailed_RuleOfUnevaluatedProfile_NotConsidered
+              - WaiverConformance_CheckDetailed_Sbm7008WaiverAndDependenciesComplete_StaleWhenTheRuleIsSatisfied

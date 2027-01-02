@@ -273,6 +273,35 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_ConcludeItemWithRangeAndDeclared_PassedAsEncodedParts
               - SbomMarkWriteSettings_BuildArguments_ConcludeItemWithoutMetadata_PassedOnAndNoItemsNoArgument
               - SbomMarkWriteSettings_BuildContent_ConcludeItemChanged_ContentDiffers
+
+          - id: SbomMarkMsbuild-SbomMarkTask-WaiveItems
+            title: >-
+              The SbomMarkWriteSettings class shall pass each SbomMarkWaive item of the `Waivers` parameter to the tool
+              as one `--waive` argument whose rule, component, reason, reviewer and last day are percent-encoded, so
+              that a reason with `;`, `&`, `=`, `%` or a line break reaches the tool unchanged, shall take the item
+              itself as the component unless the `Component` metadata names it, shall leave out an empty reviewer and
+              last day, shall pass an item without a rule or a reason on, so that the library reports it, give no
+              argument when there is no item, and a changed item shall change the settings file.
+            justification: |
+              The settings file is the out-of-process contract and the input of the incremental build, and the free
+              text of a reason must not be split or lost; the library validates the waiver and names its code (issue
+              101, decision D82, see the Design Decisions document).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_WaiveItems_OneEncodedArgumentEach
+              - SbomMarkWriteSettings_BuildArguments_WaiveItemWithoutMetadata_PassedOnAndNoItemsNoArgument
+              - SbomMarkWriteSettings_BuildContent_WaiveItemChanged_ContentDiffers
+
+          - id: SbomMarkMsbuild-SbomMarkTask-WaivedLines
+            title: >-
+              The SbomMarkTask class shall log the lines that the tool prints for waived findings as messages, never as
+              a warning or an error of the build (also under TreatWarningsAsErrors), and shall keep the stale waiver
+              SBM7312 and the expired waiver SBM7313 as conformance warnings that are never promoted to errors.
+            justification: |
+              A waived finding is not a finding, while a stale or an expired waiver is a conformance warning like the
+              others, which the build never promotes to an error (decisions D49 and D82, see the Design Decisions
+              document).
+            tests:
+              - SbomMarkTask_RelayToolLine_WaivedLine_IsMessageAndStaleWaiverStaysWarning
           - id: SbomMarkMsbuild-SbomMarkTask-ProjectLicenses
             title: >-
               The SbomMarkWriteSettings class shall pass each item of the `ProjectLicenses` parameter that states a

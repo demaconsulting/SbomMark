@@ -142,3 +142,18 @@ sections:
               - SbomMarkCore-LicenseExpression-LongChains
             tests:
               - ModelSubsystem_LicenseExpression_ManyTerms_RenderedInOrder
+
+          - id: SbomMarkCore-Model-Waivers
+            title: >-
+              The Model subsystem shall hold the conformance waivers of a component (the rule, the reason, the reviewer
+              and the expiry date) in the properties of the component, so that they are part of its content, its
+              canonical order and its revision digest without a field of their own, and so that adding a waiver to a
+              loaded document marks the document as modified.
+            justification: |
+              Both formats carry component properties and the writers, the readers, the canonical order and the digest
+              already handle them, so a waiver that the model holds as properties survives every round trip and is
+              detected as an edit (decision D82, see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomModel-WaiverProperties
+            tests:
+              - WaiverRoundTrip_RevisionDigest_WaiverAdded_DigestChanges
