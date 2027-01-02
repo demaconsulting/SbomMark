@@ -45,9 +45,10 @@ namespace DemaConsulting.SbomMark;
 ///     </para>
 ///     <list type="bullet">
 ///         <item><description>1xxx, loading an SBOM. SBM1001 to SBM1004 are thrown (file not found, not JSON, not an
-///         SBOM, unsupported format or version). SBM1101, SBM1102, SBM1104 and SBM1107 are warnings in
+///         SBOM, unsupported format or version). SBM1101, SBM1102, SBM1104, SBM1107 and SBM1108 are warnings in
 ///         <see cref="SbomDocument.LoadDiagnostics"/> (dangling references dropped, duplicate references renamed,
-///         invalid license expressions replaced by NOASSERTION, a mixed CycloneDX licenses array read whole). SBM1103, SBM1105 and SBM1106 are information
+///         invalid license expressions replaced by NOASSERTION, a mixed CycloneDX licenses array read whole, conflicting
+///         recorded waivers). SBM1103, SBM1105 and SBM1106 are information
 ///         returned by <c>Save</c> when a document that was loaded in an older version of the same family is saved
 ///         (SPDX 2.2 as 2.3, CycloneDX 1.4 and 1.5 or 1.7 as 1.6).</description></item>
 ///         <item><description>2xxx, returned by <c>Save</c>: data that the target format cannot carry was dropped or
@@ -169,6 +170,15 @@ public sealed class SbomDiagnostic
     ///         information is kept; a file has one license, so it keeps its first and the others are counted in the
     ///         SBM2006 data of a save. A later save writes a valid form and reports SBM2003 when the declared and the
     ///         concluded licenses cannot both be written. Fix the producer of the file.
+    ///         </description></item>
+    ///         <item><description><c>SBM1108</c> (warning): a loaded SBOM records conflicting conformance waivers for one
+    ///         rule and component: two CycloneDX properties of one name with different values, or two SPDX
+    ///         <c>REVIEW</c> annotations of the waiver form that say different things. In
+    ///         <see cref="SbomDocument.LoadDiagnostics"/>. The first record is read (and shown in
+    ///         <see cref="SbomCheckResult.RecordedWaivers"/>); the others are kept as unmapped data, so nothing is lost. A
+    ///         recorded waiver is never applied by a check, so the conflict changes no finding. Fix the producer of the
+    ///         file. An SPDX annotation of another type than <c>REVIEW</c>, with no valid annotator or with no valid date is
+    ///         not a recorded waiver and is not reported.
     ///         </description></item>
     ///     </list>
     ///     <para>
@@ -581,11 +591,13 @@ public sealed class SbomDiagnostic
     ///         <c>generate</c> command and the MSBuild property <c>SbomMarkConformanceFailOn</c> ask for it with
     ///         <c>--conformance-fail-on</c>: a finding at or above the severity fails the run after the report file is
     ///         written. The message gives the number of findings. The library does not return it.</description></item>
-    ///         <item><description><c>SBM7312</c> (warning, returned): a conformance waiver matches no finding and is
-    ///         stale, for a rule of an evaluated profile. The waiver is recorded on a component that passes the rule, or
-    ///         that is not evaluated because it does not ship (the message says so). Remove the waiver; it is the
-    ///         pressure that keeps waivers from piling up.</description></item>
-    ///         <item><description><c>SBM7313</c> (warning, returned): a conformance waiver has expired: the UTC date of the
+    ///         <item><description><c>SBM7312</c> (warning, returned): a conformance waiver that the caller supplied
+    ///         matches no finding and is stale, for a rule of an evaluated profile. The waiver names a component that
+    ///         passes the rule, or that is not evaluated because it does not ship (the message says so). Remove the
+    ///         waiver; it is the pressure that keeps waivers from piling up. A waiver that the SBOM only records is
+    ///         never stale (it is not evaluated).</description></item>
+    ///         <item><description><c>SBM7313</c> (warning, returned): a conformance waiver that the caller supplied has
+    ///         expired: the UTC date of the
     ///         creation time of the SBOM is after the <c>until</c> date (or the SBOM has no timestamp to compare). The
     ///         finding it excused is reported again, so the same gap counts twice until the waiver is renewed or removed.
     ///         </description></item>

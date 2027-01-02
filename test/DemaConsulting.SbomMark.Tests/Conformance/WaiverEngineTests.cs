@@ -388,6 +388,140 @@ public class WaiverEngineTests
     }
 
     /// <summary>
+    ///     Reads a decoration that holds waivers only (or waivers and one component).
+    /// </summary>
+    /// <param name="text">The text after the schema line.</param>
+    /// <param name="name">The source name.</param>
+    /// <returns>The data and a source name.</returns>
+    private static (DecorationData Data, string SourceName) Decoration(string text, string name = "extras.decoration.yaml") =>
+        (DecorationFileReader.Read("schema: sbommark-decoration/1\n" + text, name, null), name);
+
+    /// <summary>
+    ///     Proves that the waivers of the caller (options and decorations) are resolved against a loaded model without
+    ///     recording anything: a decoration waiver names the subject, a package URL or the id that the generation recorded,
+    ///     an option names a component as it does in a generation, and the model is unchanged.
+    /// </summary>
+    [Fact]
+    public void WaiverEngine_Supplied_OptionsAndDecorations_ResolvedAndNothingRecorded()
+    {
+        // Arrange: a loaded model with a component that carries the id of a decoration component, and a package
+        var model = ConformanceFixtures.ConformantModel();
+        var native = CorpusModels.AddPackage(model, "Native.Core", "1.0", "Acme");
+        native.Properties[DecorationEngine.IdProperty] = "native";
+        var package = CorpusModels.AddPackage(model, "Some.Package", "1.2.3", "Acme");
+        var before = model.Components.Values.Sum(c => c.Properties.Count);
+        var decoration = Decoration("""
+            components:
+              - id: native
+                name: Native.Core
+            waivers:
+              - { rule: SBM7001, component: subject, reason: one, reviewed-by: me, until: 2027-06-30 }
+              - { rule: SBM7001, component: native, reason: two }
+              - { rule: SBM7101, component: "purl:pkg:nuget/Some.Package@1.2.3", reason: three }
+            """);
+
+        // Act
+        var supplied = WaiverEngine.Supplied(
+            model,
+            [new SbomWaiver { Rule = "SBM7101", Component = "Native.Core", Reason = "four" }],
+            [decoration]);
+
+        // Assert
+        Assert.Equal(
+            [
+                (model.Subject!.Key, "SBM7001", "one"),
+                (native.Key, "SBM7001", "two"),
+                (package.Key, "SBM7101", "three"),
+                (native.Key, "SBM7101", "four"),
+            ],
+            supplied.Select(s => (s.Key, s.Waiver.Rule, s.Waiver.Reason)));
+        Assert.Equal(new DateOnly(2027, 6, 30), supplied[0].Waiver.Until);
+        Assert.Equal(before, model.Components.Values.Sum(c => c.Properties.Count));
+    }
+
+    /// <summary>
+    ///     Proves that a decoration id that the loaded model does not record is SBM4005 that says where the id is found,
+    ///     that an ambiguous package URL of a decoration is SBM4009, and that every problem is reported.
+    /// </summary>
+    [Fact]
+    public void WaiverEngine_Supplied_DecorationReferenceNotResolvable_Errors()
+    {
+        // Arrange: a model without the decoration id, and two components that share a base package URL
+        var model = ConformanceFixtures.ConformantModel();
+        AddPurl(model, "pkg:nuget/Qual.Pkg@1.0.0?os=linux");
+        AddPurl(model, "pkg:nuget/Qual.Pkg@1.0.0?os=windows");
+        var decoration = Decoration("""
+            components:
+              - id: native
+                name: Native.Core
+            waivers:
+              - { rule: SBM7001, component: native, reason: one }
+              - { rule: SBM7001, component: "purl:pkg:nuget/Qual.Pkg@1.0.0", reason: two }
+              - { rule: SBM7101, component: "purl:pkg:nuget/Missing@9.9.9", reason: three }
+            """);
+
+        // Act
+        var diagnostics = Assert.Throws<SbomException>(() => WaiverEngine.Supplied(model, [], [decoration])).Diagnostics;
+
+        // Assert
+        Assert.Equal(["SBM4005", "SBM4009", "SBM4005"], diagnostics.Select(d => d.Code));
+        Assert.Contains("sbommark:decorationId", diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("matches 2 components", diagnostics[1].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the same waiver from two sources is accepted once (so a check accepts the decorations and options of a
+    ///     generation), and that a different waiver for the same rule and component, or the same waiver twice from one
+    ///     source, is SBM4006.
+    /// </summary>
+    [Fact]
+    public void WaiverEngine_Supplied_SameRuleAndComponent_IdenticalFromTwoSourcesAcceptedOtherwiseSbm4006()
+    {
+        // Arrange
+        var model = ConformanceFixtures.ConformantModel();
+        var decoration = Decoration("waivers:\n  - { rule: SBM7001, component: subject, reason: same, reviewed-by: me }\n");
+        var other = Decoration("waivers:\n  - { rule: SBM7001, component: subject, reason: same, reviewed-by: me }\n", "other.yaml");
+        var different = Decoration("waivers:\n  - { rule: SBM7001, component: subject, reason: different }\n", "different.yaml");
+        var same = new SbomWaiver { Rule = "SBM7001", Component = "Demo.Good", Reason = "same", ReviewedBy = "me" };
+        var again = new SbomWaiver { Rule = "SBM7001", Component = "subject", Reason = "same", ReviewedBy = "me" };
+
+        // Act
+        var accepted = WaiverEngine.Supplied(model, [same], [decoration, other]);
+        var clash = Assert.Throws<SbomException>(() => WaiverEngine.Supplied(model, [], [decoration, different]));
+        var twice = Assert.Throws<SbomException>(() => WaiverEngine.Supplied(model, [same, again], []));
+
+        // Assert
+        Assert.Single(accepted);
+        Assert.Equal("SBM4006", Assert.Single(clash.Diagnostics).Code);
+        Assert.Equal("SBM4006", Assert.Single(twice.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the waivers that a model records are listed as recorded unless the caller supplied a waiver of the
+    ///     same rule for the same component, ordered by rule and component name.
+    /// </summary>
+    [Fact]
+    public void WaiverEngine_Recorded_SuppliedOnesLeftOutOthersOrdered()
+    {
+        // Arrange: three records on two components
+        var model = ConformanceFixtures.ConformantModel();
+        var b = CorpusModels.AddPackage(model, "B.Pkg", "1.0.0", "Acme");
+        var a = CorpusModels.AddPackage(model, "A.Pkg", "1.0.0", "Acme");
+        WaiverProperties.Write(b, new WaiverRecord("SBM7001", "b1", null, null));
+        WaiverProperties.Write(b, new WaiverRecord("SBM7003", "b3", "me", new DateOnly(2027, 1, 2)));
+        WaiverProperties.Write(a, new WaiverRecord("SBM7001", "a1", null, null));
+
+        // Act
+        var all = WaiverEngine.Recorded(model, []);
+        var left = WaiverEngine.Recorded(model, [new AppliedWaiver(a.Key, new WaiverRecord("SBM7001", "other", null, null))]);
+
+        // Assert
+        Assert.Equal(["SBM7001:A.Pkg", "SBM7001:B.Pkg", "SBM7003:B.Pkg"], all.Select(r => r.Rule + ":" + r.Component));
+        Assert.Equal(["SBM7001:B.Pkg", "SBM7003:B.Pkg"], left.Select(r => r.Rule + ":" + r.Component));
+        Assert.Equal(("me", "2027-01-02"), (left[1].ReviewedBy, left[1].Until));
+    }
+
+    /// <summary>
     ///     Proves that the date that an expiry is compared with is the UTC date of the creation time of the SBOM, and is
     ///     absent when the SBOM has no creation time.
     /// </summary>

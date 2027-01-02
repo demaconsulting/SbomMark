@@ -25,14 +25,22 @@ using DemaConsulting.SbomMark.Model;
 namespace DemaConsulting.SbomMark.Conformance;
 
 /// <summary>
+///     A waiver that the caller supplied, resolved to the component that it excuses: the only kind of waiver that the
+///     evaluation of the rules applies.
+/// </summary>
+/// <param name="Key">The key of the component.</param>
+/// <param name="Waiver">The waiver.</param>
+internal sealed record AppliedWaiver(string Key, WaiverRecord Waiver);
+
+/// <summary>
 ///     A waiver that excuses a failing component, with the component.
 /// </summary>
-/// <param name="Component">The component that the waiver is recorded on.</param>
+/// <param name="Component">The component that the waiver is for.</param>
 /// <param name="Waiver">The waiver.</param>
 internal sealed record WaiverMatch(Component Component, WaiverRecord Waiver);
 
 /// <summary>
-///     The failing components of one rule after the recorded waivers were applied.
+///     The failing components of one rule after the waivers of the caller were applied.
 /// </summary>
 /// <param name="Active">The components whose finding stays, in the order of the model (expired waivers included).</param>
 /// <param name="Waived">The components whose finding a valid waiver accepts.</param>
@@ -45,13 +53,19 @@ internal sealed record WaiverSplit(
 /// <summary>
 ///     Decides which waivers are valid and what they excuse (issue 101): the waivable rules, the validation and the
 ///     resolution of waivers that the caller states, the recording of a waiver on a component, and the evaluation of the
-///     recorded waivers against the failing components of a rule.
+///     caller's waivers against the failing components of a rule.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         A waiver is recorded on the component it excuses as properties (see <see cref="WaiverProperties"/>), so the
-///         evaluation reads waivers from the model only: a waiver of the run (decoration or option) and a waiver that a
-///         loaded SBOM carries are treated alike, which is what makes <c>check</c> agree with <c>generate</c>.
+///         A waiver has two separate lives. The waivers that the caller states (the generation options and decorations of
+///         <c>generate</c>, the waivers and decorations of <c>check</c>) are <em>applied</em>: they are validated, resolved
+///         to components and evaluated, so they change findings. A waiver is also <em>recorded</em> on the component it
+///         excuses as properties (see <see cref="WaiverProperties"/>), so that the SBOM that generation writes carries
+///         it, and so that a loaded SBOM shows what its producer stated. Evaluation reads the applied waivers only and
+///         never a recorded one, because a record in an SBOM is the statement of whoever produced it, not a decision of
+///         the party that checks it: a foreign SBOM must not be able to excuse its own gaps. Generation applies exactly
+///         the waivers that it records, and a check applies the waivers that its caller supplies, so a check that is
+///         given the decoration and options of a generation agrees with it.
 ///     </para>
 ///     <para>
 ///         Only the component-level rules of the conformance profiles are waivable. A rule about the document as a whole
@@ -156,21 +170,22 @@ internal static class WaiverEngine
         model.Timestamp is { } timestamp ? DateOnly.FromDateTime(timestamp.UtcDateTime) : null;
 
     /// <summary>
-    ///     Validates the waivers that the caller states in the generation options, before anything is generated.
+    ///     Validates the waivers that the caller states in the options, before anything is generated or checked.
     /// </summary>
     /// <param name="waivers">The waivers; null elements are reported.</param>
+    /// <param name="owner">The name of the options type, for the locations of the diagnostics.</param>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4009 for a missing rule, component or reason, a rule that cannot be waived, a blank reviewer or
     ///     an expiry that is not a date, and with SBM4006 for two waivers of one rule and component; every problem is
     ///     reported.
     /// </exception>
-    public static void ValidateOptions(IReadOnlyList<SbomWaiver?> waivers)
+    public static void ValidateOptions(IReadOnlyList<SbomWaiver?> waivers, string owner = "SbomGenerationOptions")
     {
         var errors = new List<SbomDiagnostic>();
         var seen = new HashSet<(string Rule, string Component)>();
         for (var index = 0; index < waivers.Count; index++)
         {
-            var where = $"SbomGenerationOptions.Waivers[{index}]";
+            var where = $"{owner}.Waivers[{index}]";
             if (waivers[index] is not { } waiver)
             {
                 errors.Add(DiagnosticCatalog.Create(DiagnosticCatalog.InvalidDecorationValue, "the waiver is null", where));
@@ -229,41 +244,35 @@ internal static class WaiverEngine
     /// </summary>
     /// <param name="model">The model; it is changed only when every waiver can be applied.</param>
     /// <param name="waivers">The waivers, which <see cref="ValidateOptions"/> accepted.</param>
+    /// <returns>The waivers in the form that the evaluation of the rules applies.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4005 when a component is not found, SBM4009 when a name is shared by several components, and
     ///     SBM4006 when a component already has a waiver of the rule (from a decoration, or from another option); the
     ///     model is unchanged then.
     /// </exception>
-    public static void ApplyOptions(SbomModel model, IReadOnlyList<SbomWaiver> waivers)
+    public static IReadOnlyList<AppliedWaiver> ApplyOptions(SbomModel model, IReadOnlyList<SbomWaiver> waivers)
     {
         var errors = new List<SbomDiagnostic>();
-        var planned = new List<(Component Component, WaiverRecord Record)>();
+        var planned = new List<AppliedWaiver>();
         for (var index = 0; index < waivers.Count; index++)
         {
-            var waiver = waivers[index];
             var where = $"SbomGenerationOptions.Waivers[{index}]";
-            var component = ResolveOption(model, waiver.Component.Trim(), where, errors);
-            if (component == null)
+            if (PlanOption(model, waivers[index], where, errors) is not { } applied)
             {
                 continue;
             }
 
-            var record = new WaiverRecord(
-                waiver.Rule.Trim(),
-                WaiverProperties.OneLine(waiver.Reason),
-                waiver.ReviewedBy == null ? null : WaiverProperties.OneLine(waiver.ReviewedBy),
-                waiver.Until == null ? null : ParseDate(waiver.Until));
-            if (planned.Exists(p => p.Component == component && p.Record.Rule == record.Rule) ||
-                Conflicts(component, record))
+            if (planned.Exists(p => p.Key == applied.Key && p.Waiver.Rule == applied.Waiver.Rule) ||
+                Conflicts(model, applied.Key, applied.Waiver))
             {
                 errors.Add(DiagnosticCatalog.Create(
                     "SBM4006",
-                    $"{record.Rule} is already waived for '{ConformanceRule.Describe(component)}'",
+                    $"{applied.Waiver.Rule} is already waived for '{ConformanceRule.Describe(model.Components[applied.Key])}'",
                     where));
                 continue;
             }
 
-            planned.Add((component, record));
+            planned.Add(applied);
         }
 
         if (errors.Count > 0)
@@ -271,10 +280,156 @@ internal static class WaiverEngine
             throw new SbomException(errors, null);
         }
 
-        foreach (var (component, record) in planned)
+        foreach (var applied in planned)
         {
-            WaiverProperties.Write(component, record);
+            WaiverProperties.Write(model.Components[applied.Key], applied.Waiver);
         }
+
+        return planned;
+    }
+
+    /// <summary>
+    ///     Resolves the waivers that a caller supplies to a check against the components of a loaded model, without
+    ///     recording anything.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Only the <c>waivers</c> list of a decoration is used; its components, overrides and relationships are not
+    ///         applied by a check. A decoration waiver names <c>subject</c>, a <c>purl:</c> reference, or the local id of a
+    ///         decoration component; in a loaded SBOM that id is found in the property <see cref="DecorationEngine.IdProperty"/>
+    ///         that generation recorded on the component the decoration added, so the id of a component that the SBOM does
+    ///         not record is SBM4005. The waivers of the options use the forms of <see cref="SbomWaiver.Component"/>.
+    ///     </para>
+    ///     <para>
+    ///         The same rule for the same component may be supplied twice only when the two waivers are identical and come
+    ///         from different sources (two decorations, or a decoration and the options), which is what makes a check
+    ///         accept the decorations and options of a generation; anything else is SBM4006.
+    ///     </para>
+    /// </remarks>
+    /// <param name="model">The loaded model; it is not changed.</param>
+    /// <param name="waivers">The waivers of the options, which <see cref="ValidateOptions"/> accepted.</param>
+    /// <param name="decorations">The validated decorations with their source names, in order.</param>
+    /// <returns>The waivers in the form that the evaluation of the rules applies.</returns>
+    /// <exception cref="SbomException">Thrown with SBM4005, SBM4006 or SBM4009 when a waiver cannot be resolved; every problem is reported.</exception>
+    public static IReadOnlyList<AppliedWaiver> Supplied(
+        SbomModel model,
+        IReadOnlyList<SbomWaiver> waivers,
+        IReadOnlyList<(DecorationData Data, string SourceName)> decorations)
+    {
+        var errors = new List<SbomDiagnostic>();
+        var result = new List<(AppliedWaiver Applied, string Source)>();
+
+        void Add(AppliedWaiver? applied, string source, string where)
+        {
+            if (applied == null)
+            {
+                return;
+            }
+
+            var earlier = result.Find(r => r.Applied.Key == applied.Key && r.Applied.Waiver.Rule == applied.Waiver.Rule);
+            if (earlier.Applied == null)
+            {
+                result.Add((applied, source));
+            }
+            else if (earlier.Source == source || earlier.Applied.Waiver != applied.Waiver)
+            {
+                errors.Add(DiagnosticCatalog.Create(
+                    "SBM4006",
+                    $"{applied.Waiver.Rule} is already waived for '{ConformanceRule.Describe(model.Components[applied.Key])}'",
+                    where));
+            }
+        }
+
+        foreach (var (data, sourceName) in decorations)
+        {
+            foreach (var waiver in data.Waivers)
+            {
+                Add(PlanDecoration(model, waiver, sourceName, errors), sourceName, sourceName);
+            }
+        }
+
+        for (var index = 0; index < waivers.Count; index++)
+        {
+            var where = $"SbomCheckOptions.Waivers[{index}]";
+            Add(PlanOption(model, waivers[index], where, errors), "options", where);
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new SbomException(errors, null);
+        }
+
+        return [.. result.Select(r => r.Applied)];
+    }
+
+    /// <summary>
+    ///     Resolves one waiver of the options to a component.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="waiver">The waiver, which <see cref="ValidateOptions"/> accepted.</param>
+    /// <param name="where">The location, for the diagnostics.</param>
+    /// <param name="errors">Receives SBM4005 or SBM4009 when the component cannot be resolved.</param>
+    /// <returns>The waiver and the key of its component, or null when an error was added.</returns>
+    private static AppliedWaiver? PlanOption(SbomModel model, SbomWaiver waiver, string where, List<SbomDiagnostic> errors)
+    {
+        var component = ResolveOption(model, waiver.Component.Trim(), where, errors);
+        if (component == null)
+        {
+            return null;
+        }
+
+        var reviewedBy = waiver.ReviewedBy == null ? null : WaiverProperties.OneLine(waiver.ReviewedBy);
+        DateOnly? until = waiver.Until == null ? null : ParseDate(waiver.Until);
+        return new AppliedWaiver(
+            component.Key,
+            new WaiverRecord(waiver.Rule.Trim(), WaiverProperties.OneLine(waiver.Reason), reviewedBy, until));
+    }
+
+    /// <summary>
+    ///     Resolves one waiver of a decoration to a component of a loaded model.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="waiver">The waiver, which the decoration reader validated.</param>
+    /// <param name="sourceName">The name of the decoration, for the diagnostics.</param>
+    /// <param name="errors">Receives SBM4005 or SBM4009 when the component cannot be resolved.</param>
+    /// <returns>The waiver and the key of its component, or null when an error was added.</returns>
+    private static AppliedWaiver? PlanDecoration(SbomModel model, DecorationWaiver waiver, string sourceName, List<SbomDiagnostic> errors)
+    {
+        var reference = waiver.Component;
+        Component? found = null;
+        if (reference.Subject)
+        {
+            found = model.Subject;
+            if (found == null)
+            {
+                errors.Add(DiagnosticCatalog.Create("SBM4005", "'subject' is used but the document has no subject", sourceName));
+            }
+        }
+        else if (reference.Purl != null)
+        {
+            var (key, candidates) = FindByPurl(model.Components.Values.Select(c => (c.Key, c.Purl)), reference.Purl);
+            found = key == null ? null : model.Components[key];
+            if (found == null)
+            {
+                errors.Add(candidates.Count > 0
+                    ? DiagnosticCatalog.Create(DiagnosticCatalog.InvalidDecorationValue, AmbiguousPurl(reference.ToString(), candidates), sourceName)
+                    : DiagnosticCatalog.Create("SBM4005", $"'{reference}' matches no component of the document", sourceName));
+            }
+        }
+        else
+        {
+            found = model.Components.Values.FirstOrDefault(c =>
+                c.Properties.TryGetValue(DecorationEngine.IdProperty, out var id) && string.Equals(id, reference.Id, StringComparison.Ordinal));
+            if (found == null)
+            {
+                errors.Add(DiagnosticCatalog.Create(
+                    "SBM4005",
+                    $"'{reference}' matches no component of the document (a decoration id is found in the property {DecorationEngine.IdProperty})",
+                    sourceName));
+            }
+        }
+
+        return found == null ? null : new AppliedWaiver(found.Key, new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until));
     }
 
     /// <summary>
@@ -312,21 +467,30 @@ internal static class WaiverEngine
         WaiverProperties.Write(model.Components[key], waiver);
 
     /// <summary>
-    ///     Splits the failing components of a rule by the waivers that they record.
+    ///     Splits the failing components of a rule by the waivers that the caller supplied.
     /// </summary>
+    /// <remarks>
+    ///     Only the supplied waivers are looked at. A waiver that the SBOM records on the component is not: it is the
+    ///     statement of whoever produced the SBOM (see <see cref="Recorded"/>).
+    /// </remarks>
     /// <param name="rule">The component-level rule.</param>
     /// <param name="failing">The components that fail the rule.</param>
     /// <param name="asOf">The date of the creation of the SBOM, or null when it has none.</param>
+    /// <param name="supplied">The waivers that the caller supplied, at most one for a rule and a component.</param>
     /// <returns>The components whose finding stays, the waived ones and those whose waiver has expired.</returns>
-    public static WaiverSplit Split(ConformanceRule rule, IReadOnlyList<Component> failing, DateOnly? asOf)
+    public static WaiverSplit Split(
+        ConformanceRule rule,
+        IReadOnlyList<Component> failing,
+        DateOnly? asOf,
+        IReadOnlyList<AppliedWaiver> supplied)
     {
         var active = new List<Component>();
         var waived = new List<WaiverMatch>();
         var expired = new List<WaiverMatch>();
         foreach (var component in failing)
         {
-            // A waiver is looked up by rule code; a component records at most one waiver of a rule
-            var waiver = WaiverProperties.Read(component).FirstOrDefault(w => w.Rule == rule.Code);
+            // A waiver is looked up by rule code and component; the caller supplies at most one for the pair
+            var waiver = supplied.FirstOrDefault(s => s.Key == component.Key && s.Waiver.Rule == rule.Code)?.Waiver;
             if (waiver == null)
             {
                 active.Add(component);
@@ -345,6 +509,30 @@ internal static class WaiverEngine
 
         return new WaiverSplit(active, waived, expired);
     }
+
+    /// <summary>
+    ///     Lists the waivers that the model records and that the caller did not supply.
+    /// </summary>
+    /// <remarks>
+    ///     A record is the statement of whoever produced the SBOM, so it is shown and never applied. A record for which
+    ///     the caller supplied a waiver of the same rule for the same component is not listed: the caller's waiver is the
+    ///     one that applies, and it appears as waived.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="supplied">The waivers that the caller supplied.</param>
+    /// <returns>The recorded waivers, ordered by rule code and then by component name.</returns>
+    public static IReadOnlyList<SbomRecordedWaiver> Recorded(SbomModel model, IReadOnlyList<AppliedWaiver> supplied) =>
+        [.. model.Components.Values
+            .SelectMany(component => WaiverProperties.Read(component).Select(waiver => (Component: component, Waiver: waiver)))
+            .Where(r => !supplied.Any(s => s.Key == r.Component.Key && s.Waiver.Rule == r.Waiver.Rule))
+            .Select(r => new SbomRecordedWaiver(
+                r.Waiver.Rule,
+                ConformanceRule.Describe(r.Component),
+                r.Waiver.Reason,
+                r.Waiver.ReviewedBy,
+                r.Waiver.Until is { } until ? WaiverProperties.FormatDate(until) : null))
+            .OrderBy(r => r.Rule, StringComparer.Ordinal)
+            .ThenBy(r => r.Component, StringComparer.Ordinal)];
 
     /// <summary>
     ///     Creates the SBM7313 warning for a waiver that has expired.

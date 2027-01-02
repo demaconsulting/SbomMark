@@ -27,13 +27,16 @@ using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 namespace DemaConsulting.SbomMark.Tests.Conformance;
 
 /// <summary>
-///     Unit tests of the recorded conformance waivers in the <see cref="RuleEngine"/> class (issue 101): which findings
-///     a waiver accepts, when it is stale or expired, and how the expiry is compared with the creation time of the SBOM.
+///     Unit tests of the conformance waivers in the <see cref="RuleEngine"/> class (issue 101): which findings a waiver of
+///     the caller accepts, when it is stale or expired, how the expiry is compared with the creation time of the SBOM, and
+///     that a waiver that the SBOM records is shown and never applied.
 /// </summary>
 public class WaiverConformanceTests
 {
     /// <summary>
-    ///     Adds a component without a supplier (NTIA rule SBM7001) and records a waiver of that rule on it.
+    ///     Adds a component without a supplier (NTIA rule SBM7001) and records a waiver of that rule on it. The tests that
+    ///     check the model supply the recorded waivers as the waivers of the caller (see <see cref="Supply"/>), which is
+    ///     what a check does when it is given the decoration of the generation that recorded them.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="name">The package id.</param>
@@ -45,7 +48,31 @@ public class WaiverConformanceTests
     }
 
     /// <summary>
-    ///     Checks a model through the public API with the waivers it records.
+    ///     Gets the waivers that a model records, as the waivers that a caller supplies: the same rule, component (by its
+    ///     package URL), reason, reviewer and expiry.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The waivers of the caller.</returns>
+    private static IReadOnlyList<SbomWaiver> Supply(SbomModel model) =>
+        [.. model.Components.Values.SelectMany(component => WaiverProperties.Read(component).Select(waiver => new SbomWaiver
+        {
+            Rule = waiver.Rule,
+            Component = "purl:" + component.Purl,
+            Reason = waiver.Reason,
+            ReviewedBy = waiver.ReviewedBy,
+            Until = waiver.Until is { } until ? WaiverProperties.FormatDate(until) : null,
+        }))];
+
+    /// <summary>
+    ///     Gets the waivers that a model records, in the form that the evaluation applies.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The applied waivers.</returns>
+    private static IReadOnlyList<AppliedWaiver> Applied(SbomModel model) =>
+        [.. model.Components.Values.SelectMany(component => WaiverProperties.Read(component).Select(waiver => new AppliedWaiver(component.Key, waiver)))];
+
+    /// <summary>
+    ///     Checks a model through the public API with the waivers it records supplied as the caller's waivers.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="includeExcluded">Whether the components that do not ship are evaluated as well.</param>
@@ -56,7 +83,133 @@ public class WaiverConformanceTests
         {
             Profiles = profiles.Length == 0 ? [ConformanceFixtures.Ntia] : profiles,
             IncludeExcluded = includeExcluded,
+            Waivers = Supply(model),
         });
+
+    /// <summary>
+    ///     Checks a model through the public API without any waiver of the caller.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The check result.</returns>
+    private static SbomCheckResult CheckAsIs(SbomModel model) =>
+        TestSupport.Document(model).CheckDetailed(new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia] });
+
+    /// <summary>
+    ///     Proves that a waiver that an SBOM records is shown and never applied (issue 101): the finding stays active with
+    ///     the component counted, nothing is waived, the record lists its rule, component, reason, reviewer and expiry, and
+    ///     it is neither stale nor expired, whatever its date.
+    /// </summary>
+    [Fact]
+    public void WaiverConformance_CheckDetailed_RecordedWaiver_ShownAndNotApplied()
+    {
+        // Arrange: three recorded waivers: one that names a real gap, one that is long expired, and one for a rule that has
+        // no finding for its component
+        var model = ConformanceFixtures.ConformantModel();
+        AddWaived(model, "Native.Core", new DateOnly(2027, 6, 30));
+        AddWaived(model, "Old.Gap", new DateOnly(2020, 1, 1));
+        var fixedUp = ConformanceFixtures.AddDependency(model, "Fixed.Package", _ => { }, true, true);
+        WaiverProperties.Write(fixedUp, new WaiverRecord("SBM7001", "old gap", null, null));
+
+        // Act
+        var result = CheckAsIs(model);
+
+        // Assert: the finding is there for both components, nothing is waived, and no stale or expired warning exists
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal("SBM7001", finding.Code);
+        Assert.Contains("2 affected (Native.Core, Old.Gap)", finding.Message, StringComparison.Ordinal);
+        Assert.Empty(result.Waived);
+
+        // Assert: the records are listed with all their data, ordered by rule and component
+        Assert.Equal(
+            [
+                ("SBM7001", "Fixed.Package", "old gap", null, null),
+                ("SBM7001", "Native.Core", "System library", "build-team", "2027-06-30"),
+                ("SBM7001", "Old.Gap", "System library", "build-team", "2020-01-01"),
+            ],
+            result.RecordedWaivers.Select(r => (r.Rule, r.Component, r.Reason, r.ReviewedBy, r.Until)));
+    }
+
+    /// <summary>
+    ///     Proves that a recorded waiver is not evaluated at all: the flat check result is the same with and without it,
+    ///     and it does not change a finding of the detailed evaluation.
+    /// </summary>
+    [Fact]
+    public void WaiverConformance_Check_RecordedWaiver_ChangesNoFinding()
+    {
+        // Arrange: the same model with and without the recorded waiver
+        var plain = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddDependency(plain, "Native.Core", c => c.Supplier = null, true, true);
+        var recorded = ConformanceFixtures.ConformantModel();
+        AddWaived(recorded, "Native.Core");
+        var options = new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia, ConformanceFixtures.Cisa, ConformanceFixtures.Bsi] };
+
+        // Act
+        var without = TestSupport.Document(plain).Check(options);
+        var with = TestSupport.Document(recorded).Check(options);
+        var evaluation = RuleEngine.EvaluateDetailed(recorded, RuleEngine.ProfileNames, int.MaxValue);
+
+        // Assert
+        Assert.Equal(without.Select(d => (d.Code, d.Message)), with.Select(d => (d.Code, d.Message)));
+        Assert.All(evaluation.Profiles, p => Assert.Empty(p.Waived));
+        Assert.Equal("Native.Core", Assert.Single(evaluation.RecordedWaivers).Component);
+    }
+
+    /// <summary>
+    ///     Proves that a waiver that the caller supplies for the same rule and component replaces the recorded one: the
+    ///     finding is waived by the caller's reason and the record is not listed, while a record for another component
+    ///     stays listed as not applied.
+    /// </summary>
+    [Fact]
+    public void WaiverConformance_CheckDetailed_CallerWaiverAndRecordedWaiver_CallerWinsAndRecordListedOtherwise()
+    {
+        // Arrange: two gaps that the SBOM records waivers for, and the caller waives one of them with another reason
+        var model = ConformanceFixtures.ConformantModel();
+        AddWaived(model, "Native.Core");
+        AddWaived(model, "Other.Core");
+
+        // Act
+        var result = TestSupport.Document(model).CheckDetailed(new SbomCheckOptions
+        {
+            Profiles = [ConformanceFixtures.Ntia],
+            Waivers = [new SbomWaiver { Rule = "SBM7001", Component = "Native.Core", Reason = "Accepted by the consumer" }],
+        });
+
+        // Assert
+        var waived = Assert.Single(result.Waived);
+        Assert.Equal(("Native.Core", "Accepted by the consumer", null), (waived.Component, waived.Reason, waived.ReviewedBy));
+        Assert.Equal("Other.Core", Assert.Single(result.RecordedWaivers).Component);
+        Assert.Contains("1 affected (Other.Core)", Assert.Single(result.Findings).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a recorded waiver of a rule that no waiver can name (a rule about the document) is shown like any
+    ///     record, is not an error, and changes nothing, while the caller cannot supply such a waiver.
+    /// </summary>
+    [Fact]
+    public void WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_ShownAndNotApplied()
+    {
+        // Arrange: the document rule SBM7006 fails, and the subject records a waiver of it
+        var model = ConformanceFixtures.ConformantModel();
+        model.Creation.Organizations.Clear();
+        WaiverProperties.Write(model.Subject!, new WaiverRecord("SBM7006", "recorded", null, null));
+
+        // Act
+        var result = CheckAsIs(model);
+
+        // Assert: the finding stays, and the record is only listed
+        Assert.Equal(["SBM7006"], result.Findings.Select(f => f.Code));
+        Assert.Empty(result.Waived);
+        Assert.Equal("SBM7006", Assert.Single(result.RecordedWaivers).Rule);
+
+        // Assert: the caller cannot supply a waiver of that rule
+        var refused = Assert.Throws<SbomException>(() => TestSupport.Document(model).CheckDetailed(new SbomCheckOptions
+        {
+            Profiles = [ConformanceFixtures.Ntia],
+            Waivers = [new SbomWaiver { Rule = "SBM7006", Component = "subject", Reason = "no" }],
+        }));
+        Assert.Equal("SBM4009", Assert.Single(refused.Diagnostics).Code);
+        Assert.Equal("SbomCheckOptions.Waivers[0]", refused.Diagnostics[0].Location);
+    }
 
     /// <summary>
     ///     Proves that a finding that a waiver accepts is not a finding: the rule passes, the waived finding is listed with
@@ -129,7 +282,7 @@ public class WaiverConformanceTests
         WaiverProperties.Write(both, new WaiverRecord("SBM7003", "no version", null, null));
         ConformanceFixtures.AddDependency(model, "Open.Gap", c => c.Supplier = null, true, true);
         var document = TestSupport.Document(model);
-        var options = new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia] };
+        var options = new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia], Waivers = Supply(model) };
 
         // Act
         var result = document.CheckDetailed(options);
@@ -368,26 +521,6 @@ public class WaiverConformanceTests
     }
 
     /// <summary>
-    ///     Proves that a waiver whose rule is not waivable (a rule about the document) that an SBOM records is ignored and
-    ///     is no stale waiver and no waiver at all.
-    /// </summary>
-    [Fact]
-    public void WaiverConformance_CheckDetailed_RecordedWaiverOfDocumentRule_Ignored()
-    {
-        // Arrange: the document rule SBM7006 fails, and the subject records a waiver of it
-        var model = ConformanceFixtures.ConformantModel();
-        model.Creation.Organizations.Clear();
-        WaiverProperties.Write(model.Subject!, new WaiverRecord("SBM7006", "ignored", null, null));
-
-        // Act
-        var result = Check(model);
-
-        // Assert: the finding stays, and nothing is waived or stale
-        Assert.Equal(["SBM7006"], result.Findings.Select(f => f.Code));
-        Assert.Empty(result.Waived);
-    }
-
-    /// <summary>
     ///     Proves that a component that does not ship is not evaluated, so a waiver on it is stale and says so, and that
     ///     with the strict option the component is evaluated and the waiver holds.
     /// </summary>
@@ -457,7 +590,7 @@ public class WaiverConformanceTests
         WaiverProperties.Write(clean, new WaiverRecord("SBM7205", "stale", null, null));
 
         // Act
-        var detailed = RuleEngine.EvaluateDetailed(model, RuleEngine.ProfileNames, int.MaxValue);
+        var detailed = RuleEngine.EvaluateDetailed(model, RuleEngine.ProfileNames, int.MaxValue, waivers: Applied(model));
 
         // Assert
         var ntia = detailed.Profiles.Single(p => p.Profile == ConformanceFixtures.Ntia);

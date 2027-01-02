@@ -394,11 +394,12 @@ public class DecorationWaiverTests
     }
 
     /// <summary>
-    ///     Proves that the public entry point records a decoration's waiver: <see cref="SbomDocument.Apply"/> of a parsed
-    ///     decoration makes <see cref="SbomDocument.CheckDetailed"/> list the waived finding.
+    ///     Proves that the public entry point records a decoration's waiver without applying it:
+    ///     <see cref="SbomDocument.Apply"/> of a parsed decoration makes <see cref="SbomDocument.CheckDetailed"/> list the
+    ///     waiver as recorded and leave the finding, and the same decoration given to the check waives the finding.
     /// </summary>
     [Fact]
-    public void DecorationSubsystem_Apply_WaiverInTheDecoration_ListedWaivedByCheckDetailed()
+    public void DecorationSubsystem_Apply_WaiverInTheDecoration_RecordedAndAppliedOnlyWhenGivenToCheck()
     {
         // Arrange: a document whose subject has no supplier
         var model = ConformanceFixtures.ConformantModel();
@@ -413,12 +414,21 @@ public class DecorationWaiverTests
         var before = document.CheckDetailed(new SbomCheckOptions { Profiles = ["ntia-2021"] });
         var warnings = document.Apply(decoration);
         var after = document.CheckDetailed(new SbomCheckOptions { Profiles = ["ntia-2021"] });
+        var given = document.CheckDetailed(new SbomCheckOptions { Profiles = ["ntia-2021"], Decorations = [decoration] });
 
-        // Assert
+        // Assert: the record is there after Apply and changes no finding
         Assert.Equal("SBM7001", Assert.Single(before.Findings).Code);
         Assert.Empty(warnings);
-        Assert.Empty(after.Findings);
-        var waived = Assert.Single(after.Waived);
+        Assert.Empty(before.RecordedWaivers);
+        Assert.Equal("SBM7001", Assert.Single(after.Findings).Code);
+        Assert.Empty(after.Waived);
+        var recorded = Assert.Single(after.RecordedWaivers);
+        Assert.Equal(("SBM7001", "Demo.Good", "no supplier", "me"), (recorded.Rule, recorded.Component, recorded.Reason, recorded.ReviewedBy));
+
+        // Assert: the decoration that is given to the check applies it and the record is not listed twice
+        Assert.Empty(given.Findings);
+        var waived = Assert.Single(given.Waived);
         Assert.Equal(("SBM7001", "Demo.Good", "no supplier", "me"), (waived.Code, waived.Component, waived.Reason, waived.ReviewedBy));
+        Assert.Empty(given.RecordedWaivers);
     }
 }

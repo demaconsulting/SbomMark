@@ -305,7 +305,7 @@ public class GenerateCommandConformanceTests
         Assert.DoesNotContain((byte)'\r', bytes);
         using var json = JsonDocument.Parse(bytes);
         Assert.Equal(
-            ["schema", "tool", "subject", "options", "profiles", "notes", "summary"],
+            ["schema", "tool", "subject", "options", "profiles", "notes", "recordedWaivers", "summary"],
             json.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal("sbommark-conformance-report/1", json.RootElement.GetProperty("schema").GetString());
         Assert.Equal("SbomMark", json.RootElement.GetProperty("tool").GetProperty("name").GetString());

@@ -35,9 +35,30 @@ namespace DemaConsulting.SbomMark.Tests.Formats;
 public class WaiverRoundTripTests
 {
     /// <summary>
-    ///     The options of the checks that the tests compare.
+    ///     The options of the checks that the tests compare; they apply no waiver of the caller.
     /// </summary>
     private static readonly SbomCheckOptions Options = new() { Profiles = ["ntia-2021", "cisa-2025"] };
+
+    /// <summary>
+    ///     The waivers that <see cref="WaivedModel"/> records, as the caller of a check supplies them.
+    /// </summary>
+    private static readonly SbomWaiver[] Supplied =
+    [
+        new() { Rule = "SBM7001", Component = "subject", Reason = "Subject has no supplier" },
+        new()
+        {
+            Rule = "SBM7001",
+            Component = "Native.Core",
+            Reason = "System library; supplier unknown",
+            ReviewedBy = "build-team",
+            Until = "2027-06-30",
+        },
+    ];
+
+    /// <summary>
+    ///     The options of the checks that apply the waivers that <see cref="WaivedModel"/> records.
+    /// </summary>
+    private static readonly SbomCheckOptions OptionsWithWaivers = new() { Profiles = ["ntia-2021", "cisa-2025"], Waivers = Supplied };
 
     /// <summary>
     ///     Builds a model with a waiver on the subject, a waiver with every field on a dependency, and a gap that stays.
@@ -71,11 +92,12 @@ public class WaiverRoundTripTests
     ///     Summarizes a check result so that two results can be compared.
     /// </summary>
     /// <param name="result">The result.</param>
-    /// <returns>The findings and the waived findings as text.</returns>
-    private static (List<string> Findings, List<string> Waived) Summarize(SbomCheckResult result) =>
+    /// <returns>The findings, the waived findings and the recorded waivers as text.</returns>
+    private static (List<string> Findings, List<string> Waived, List<string> Recorded) Summarize(SbomCheckResult result) =>
         (
             [.. result.Findings.Select(f => f.Code + ":" + f.Message)],
-            [.. result.Waived.Select(w => string.Join("|", w.Code, w.Severity, w.Message, w.Clause, w.Component, w.Reason, w.ReviewedBy, w.Until))]);
+            [.. result.Waived.Select(w => string.Join("|", w.Code, w.Severity, w.Message, w.Clause, w.Component, w.Reason, w.ReviewedBy, w.Until))],
+            [.. result.RecordedWaivers.Select(r => string.Join("|", r.Rule, r.Component, r.Reason, r.ReviewedBy, r.Until))]);
 
     /// <summary>
     ///     Proves that CycloneDX records the waivers as component properties of the subject and of the component, with the
@@ -110,23 +132,34 @@ public class WaiverRoundTripTests
         component.GetProperty("properties").EnumerateArray().Select(p => p.GetProperty("name").GetString() + "=" + p.GetProperty("value").GetString());
 
     /// <summary>
-    ///     Proves that a written CycloneDX document is checked like the model that was written: the same waived findings
-    ///     with the same reason, reviewer and date, and the same findings.
+    ///     Proves that a written CycloneDX document is checked like the model that was written: as it is, both show the
+    ///     records and apply nothing, and with the waivers of the caller both give the same waived findings with the same
+    ///     reason, reviewer and date, and the same findings.
     /// </summary>
     [Fact]
     public void WaiverRoundTrip_CycloneDx_CheckOfTheWrittenSbomAgreesWithTheModel()
     {
         // Arrange
         var original = TestSupport.Document(WaivedModel());
-        var expected = Summarize(original.CheckDetailed(Options));
+        var expectedAsIs = Summarize(original.CheckDetailed(Options));
+        var expected = Summarize(original.CheckDetailed(OptionsWithWaivers));
 
         // Act: write and load
         var loaded = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.CycloneDx)));
-        var actual = Summarize(loaded.CheckDetailed(Options));
+        var actualAsIs = Summarize(loaded.CheckDetailed(Options));
+        var actual = Summarize(loaded.CheckDetailed(OptionsWithWaivers));
 
-        // Assert
+        // Assert: as it is, nothing is waived and both records are shown
+        Assert.Empty(actualAsIs.Waived);
+        Assert.Equal(expectedAsIs.Findings, actualAsIs.Findings);
+        Assert.Equal(expectedAsIs.Recorded, actualAsIs.Recorded);
+        Assert.Equal(2, actualAsIs.Recorded.Count);
+        Assert.DoesNotContain(actualAsIs.Findings, f => f.StartsWith("SBM7312", StringComparison.Ordinal) || f.StartsWith("SBM7313", StringComparison.Ordinal));
+
+        // Assert: with the waivers of the caller, the result is the same as for the model
         Assert.Equal(expected.Waived, actual.Waived);
         Assert.Equal(expected.Findings, actual.Findings);
+        Assert.Empty(actual.Recorded);
         Assert.Equal(2, actual.Waived.Count);
         Assert.Contains(actual.Findings, f => f.Contains("1 affected (Open.Gap)", StringComparison.Ordinal));
     }
@@ -165,34 +198,45 @@ public class WaiverRoundTripTests
     }
 
     /// <summary>
-    ///     Proves that a written SPDX document is checked like the model that was written.
+    ///     Proves that a written SPDX document is checked like the model that was written, as it is and with the waivers
+    ///     of the caller.
     /// </summary>
     [Fact]
     public void WaiverRoundTrip_Spdx_CheckOfTheWrittenSbomAgreesWithTheModel()
     {
         // Arrange
         var original = TestSupport.Document(WaivedModel());
-        var expected = Summarize(original.CheckDetailed(Options));
+        var expectedAsIs = Summarize(original.CheckDetailed(Options));
+        var expected = Summarize(original.CheckDetailed(OptionsWithWaivers));
 
         // Act
         var loaded = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.Spdx)));
-        var actual = Summarize(loaded.CheckDetailed(Options));
+        var actualAsIs = Summarize(loaded.CheckDetailed(Options));
+        var actual = Summarize(loaded.CheckDetailed(OptionsWithWaivers));
 
-        // Assert
+        // Assert: as it is, the records are shown and nothing is applied
+        Assert.Empty(actualAsIs.Waived);
+        Assert.Equal(expectedAsIs.Findings, actualAsIs.Findings);
+        Assert.Equal(expectedAsIs.Recorded, actualAsIs.Recorded);
+        Assert.Equal(2, actualAsIs.Recorded.Count);
+
+        // Assert: with the waivers of the caller, the result is the same as for the model
         Assert.Equal(expected.Waived, actual.Waived);
         Assert.Equal(expected.Findings, actual.Findings);
         Assert.Equal(2, actual.Waived.Count);
     }
 
     /// <summary>
-    ///     Proves that a waiver survives a conversion in both directions, CycloneDX to SPDX to CycloneDX and back.
+    ///     Proves that a waiver survives a conversion in both directions, CycloneDX to SPDX to CycloneDX and back: the
+    ///     records are shown by each result and the waivers of the caller give the same waived findings.
     /// </summary>
     [Fact]
     public void WaiverRoundTrip_CrossFormat_WaiversSurviveBothConversions()
     {
         // Arrange
         var original = TestSupport.Document(WaivedModel());
-        var expected = Summarize(original.CheckDetailed(Options)).Waived;
+        var expected = Summarize(original.CheckDetailed(OptionsWithWaivers)).Waived;
+        var expectedRecorded = Summarize(original.CheckDetailed(Options)).Recorded;
 
         // Act: CycloneDX -> SPDX -> CycloneDX, and SPDX -> CycloneDX -> SPDX
         var viaSpdx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(
@@ -202,9 +246,11 @@ public class WaiverRoundTripTests
         var backToCdx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(viaSpdx, SbomFormat.CycloneDx)));
 
         // Assert
-        Assert.Equal(expected, Summarize(viaSpdx.CheckDetailed(Options)).Waived);
-        Assert.Equal(expected, Summarize(viaCycloneDx.CheckDetailed(Options)).Waived);
-        Assert.Equal(expected, Summarize(backToCdx.CheckDetailed(Options)).Waived);
+        foreach (var converted in new[] { viaSpdx, viaCycloneDx, backToCdx })
+        {
+            Assert.Equal(expected, Summarize(converted.CheckDetailed(OptionsWithWaivers)).Waived);
+            Assert.Equal(expectedRecorded, Summarize(converted.CheckDetailed(Options)).Recorded);
+        }
     }
 
     /// <summary>
@@ -231,8 +277,8 @@ public class WaiverRoundTripTests
         var result = loaded.CheckDetailed(Options);
         var saved = JsonDocument.Parse(SaveText(loaded, SbomFormat.Spdx)).RootElement;
 
-        // Assert: the waiver is read, and only the foreign annotation is unmapped data
-        Assert.Contains(result.Waived, w => w.Component == "Native.Core" && w.Until == "2027-06-30");
+        // Assert: the waiver is read and shown, and only the foreign annotation is unmapped data
+        Assert.Contains(result.RecordedWaivers, w => w.Component == "Native.Core" && w.Until == "2027-06-30");
         Assert.Equal(1, loaded.Model.UnmappedCounts["annotations"]);
 
         // Assert: the same-family save keeps the foreign annotation first and writes the waiver once after it
@@ -285,7 +331,7 @@ public class WaiverRoundTripTests
         Assert.Empty(RecordedOnNative(loaded));
         Assert.Equal(1, loaded.Model.UnmappedCounts["annotations"]);
         Assert.DoesNotContain(loaded.LoadDiagnostics, d => d.Code == "SBM1108");
-        Assert.Equal(["Demo.Good"], loaded.CheckDetailed(Options).Waived.Select(w => w.Component));
+        Assert.DoesNotContain(loaded.CheckDetailed(Options).RecordedWaivers, w => w.Component == "Native.Core");
 
         // Assert: a same-family save keeps the annotation as it was read
         var saved = JsonDocument.Parse(SaveText(loaded, SbomFormat.Spdx)).RootElement;
@@ -310,7 +356,7 @@ public class WaiverRoundTripTests
 
         // Assert
         Assert.Empty(RecordedOnNative(loaded));
-        Assert.DoesNotContain(loaded.CheckDetailed(Options).Waived, w => w.Component == "Native.Core");
+        Assert.DoesNotContain(loaded.CheckDetailed(Options).RecordedWaivers, w => w.Component == "Native.Core");
     }
 
     /// <summary>
@@ -408,12 +454,18 @@ public class WaiverRoundTripTests
         // Arrange: a known unknown with a waiver, a component that states "dependencies-complete: false" with a waiver that
         // therefore matches nothing, and the same two states through the SPDX mapping
         var model = ConformanceFixtures.ConformantModel();
-        var unknown = ConformanceFixtures.AddDependency(model, "Unknown.Deps", c => c.DependencyCompleteness = Completeness.Unknown, true, true);
-        WaiverProperties.Write(unknown, new WaiverRecord("SBM7008", "Vendor does not publish its dependencies", "build-team", new DateOnly(2027, 6, 30)));
-        var incomplete = ConformanceFixtures.AddDependency(model, "Incomplete.Deps", c => c.DependencyCompleteness = Completeness.Incomplete, true, true);
-        WaiverProperties.Write(incomplete, new WaiverRecord("SBM7008", "Was unknown once", null, null));
+        ConformanceFixtures.AddDependency(model, "Unknown.Deps", c => c.DependencyCompleteness = Completeness.Unknown, true, true);
+        ConformanceFixtures.AddDependency(model, "Incomplete.Deps", c => c.DependencyCompleteness = Completeness.Incomplete, true, true);
         var original = TestSupport.Document(model);
-        var ntia = new SbomCheckOptions { Profiles = ["ntia-2021"] };
+        var ntia = new SbomCheckOptions
+        {
+            Profiles = ["ntia-2021"],
+            Waivers =
+            [
+                new SbomWaiver { Rule = "SBM7008", Component = "Unknown.Deps", Reason = "Vendor does not publish its dependencies", ReviewedBy = "build-team", Until = "2027-06-30" },
+                new SbomWaiver { Rule = "SBM7008", Component = "Incomplete.Deps", Reason = "Was unknown once" },
+            ],
+        };
         var expected = Summarize(original.CheckDetailed(ntia));
 
         // Act
@@ -444,11 +496,14 @@ public class WaiverRoundTripTests
         // Arrange: a component that is complete and lists a dependency, with a waiver that does not match
         var model = ConformanceFixtures.ConformantModel();
         var native = ConformanceFixtures.AddDependency(model, "Native.Core", c => c.DependencyCompleteness = Completeness.Complete, true, true);
-        WaiverProperties.Write(native, new WaiverRecord("SBM7008", "stale", null, null));
         var other = ConformanceFixtures.AddDependency(model, "Other.Part", _ => { }, true, true);
         model.Relationships.Add(new Relationship(native.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, other.Key));
         var original = TestSupport.Document(model);
-        var ntia = new SbomCheckOptions { Profiles = ["ntia-2021"] };
+        var ntia = new SbomCheckOptions
+        {
+            Profiles = ["ntia-2021"],
+            Waivers = [new SbomWaiver { Rule = "SBM7008", Component = "Native.Core", Reason = "stale" }],
+        };
 
         // Act
         var viaCycloneDx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.CycloneDx)));
@@ -465,11 +520,11 @@ public class WaiverRoundTripTests
     }
 
     /// <summary>
-    ///     Proves that a waiver that is not valid in a loaded SBOM (an unreadable expiry date) is ignored and the finding
-    ///     is reported, so that an edited SBOM cannot crash a check or hide a finding by accident.
+    ///     Proves that a waiver that is not valid in a loaded SBOM (an unreadable expiry date) is not read, so it is not
+    ///     shown as recorded either, and the finding is reported, so that an edited SBOM cannot crash a check.
     /// </summary>
     [Fact]
-    public void WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReported()
+    public void WaiverRoundTrip_CycloneDx_EditedInvalidWaiver_FindingReportedAndRecordNotShown()
     {
         // Arrange: the written document with the expiry date of the waiver broken
         var json = SaveText(TestSupport.Document(WaivedModel()), SbomFormat.CycloneDx).Replace("2027-06-30", "next summer", StringComparison.Ordinal);
@@ -477,8 +532,52 @@ public class WaiverRoundTripTests
         // Act
         var result = TestSupport.Load(Encoding.UTF8.GetBytes(json)).CheckDetailed(Options);
 
-        // Assert: Native.Core is no longer waived
+        // Assert: Native.Core has no readable record and is not waived
         Assert.DoesNotContain(result.Waived, w => w.Component == "Native.Core");
+        Assert.DoesNotContain(result.RecordedWaivers, w => w.Component == "Native.Core");
         Assert.Contains(result.Findings, f => f.Code == "SBM7001" && f.Message.Contains("Native.Core", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Regression for the trust boundary of a check (issue 101): a foreign, hand-written CycloneDX SBOM that records a
+    ///     waiver of its own gap does not excuse it. The check reports the finding, counts it, shows the record as not
+    ///     applied, and produces no stale or expired warning, whatever the record says.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(",{\"name\":\"sbommark:waiver:SBM7001:reviewed-by\",\"value\":\"the producer\"},{\"name\":\"sbommark:waiver:SBM7001:until\",\"value\":\"2999-12-31\"}")]
+    public void WaiverRoundTrip_ForeignCycloneDx_RecordedWaiverOfItsOwnGap_DoesNotExcuseTheFinding(string more)
+    {
+        // Arrange: a hand-written SBOM whose only dependency has no supplier and records a waiver of SBM7001
+        var json = """
+            {
+              "bomFormat": "CycloneDX",
+              "specVersion": "1.5",
+              "version": 1,
+              "metadata": {
+                "timestamp": "2026-12-01T12:00:00Z",
+                "component": { "type": "application", "name": "Foreign", "version": "1.0", "bom-ref": "root" }
+              },
+              "components": [
+                {
+                  "type": "library", "name": "Gap.Lib", "version": "1.0", "bom-ref": "gap",
+                  "properties": [ { "name": "sbommark:waiver:SBM7001", "value": "Accepted by the producer" }__MORE__ ]
+                }
+              ],
+              "dependencies": [ { "ref": "root", "dependsOn": [ "gap" ] } ]
+            }
+            """.Replace("__MORE__", more, StringComparison.Ordinal);
+
+        // Act
+        var result = TestSupport.Load(Encoding.UTF8.GetBytes(json)).CheckDetailed(new SbomCheckOptions { Profiles = ["ntia-2021"] });
+
+        // Assert: the finding is there and counts, nothing is waived, the record is shown, and it is neither stale nor expired
+        var finding = Assert.Single(result.Findings, f => f.Code == "SBM7001");
+        Assert.Equal(SbomSeverity.Warning, finding.Severity);
+        Assert.Contains("Gap.Lib", finding.Message, StringComparison.Ordinal);
+        Assert.Empty(result.Waived);
+        var recorded = Assert.Single(result.RecordedWaivers);
+        Assert.Equal(("SBM7001", "Gap.Lib", "Accepted by the producer"), (recorded.Rule, recorded.Component, recorded.Reason));
+        Assert.DoesNotContain(result.Findings, f => f.Code is "SBM7312" or "SBM7313");
     }
 }

@@ -506,32 +506,42 @@ public class ConformanceSubsystemTests
     }
 
     /// <summary>
-    ///     Proves the recorded waivers through the subsystem (issue 101): a valid waiver takes its component out of the
+    ///     Proves the waivers of the caller through the subsystem (issue 101): a valid waiver takes its component out of the
     ///     finding and lists it as waived, a waiver that has expired at the creation time of the SBOM returns the finding
     ///     and is reported as SBM7313, and a waiver that matches no finding is reported as stale (SBM7312), whatever the
-    ///     date of today is.
+    ///     date of today is. A waiver that the SBOM records itself is only listed.
     /// </summary>
     [Fact]
     public void ConformanceSubsystem_Waivers_AcceptedExpiredAndStale_ReportedFromTheCreationTime()
     {
         // Arrange: an SBOM created on 2026-06-01 with three components: one without a supplier and a waiver that holds
         // (until 2026-06-01), one without a supplier and a waiver that expired the day before, and one with a supplier
-        // whose waiver of the supplier rule matches nothing
+        // whose waiver of the supplier rule matches nothing; and a recorded waiver for a fourth gap
         var model = ConformanceFixtures.ConformantModel();
         model.Timestamp = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
-        var holds = ConformanceFixtures.AddDependency(model, "Holds.Package", c => c.Supplier = null, true, true);
-        WaiverProperties.Write(holds, new WaiverRecord("SBM7001", "reviewed", "build-team", new DateOnly(2026, 6, 1)));
-        var expired = ConformanceFixtures.AddDependency(model, "Expired.Package", c => c.Supplier = null, true, true);
-        WaiverProperties.Write(expired, new WaiverRecord("SBM7001", "reviewed", "build-team", new DateOnly(2026, 5, 31)));
-        var stale = ConformanceFixtures.AddDependency(model, "Stale.Package", _ => { }, true, true);
-        WaiverProperties.Write(stale, new WaiverRecord("SBM7001", "old gap", "build-team", null));
+        ConformanceFixtures.AddDependency(model, "Holds.Package", c => c.Supplier = null, true, true);
+        ConformanceFixtures.AddDependency(model, "Expired.Package", c => c.Supplier = null, true, true);
+        ConformanceFixtures.AddDependency(model, "Stale.Package", _ => { }, true, true);
+        var recorded = ConformanceFixtures.AddDependency(model, "Recorded.Package", c => c.Supplier = null, true, true);
+        WaiverProperties.Write(recorded, new WaiverRecord("SBM7001", "recorded by the producer", null, null));
 
         // Act
-        var result = Document(model).CheckDetailed(new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia] });
+        var result = Document(model).CheckDetailed(new SbomCheckOptions
+        {
+            Profiles = [ConformanceFixtures.Ntia],
+            Waivers =
+            [
+                new SbomWaiver { Rule = "SBM7001", Component = "Holds.Package", Reason = "reviewed", ReviewedBy = "build-team", Until = "2026-06-01" },
+                new SbomWaiver { Rule = "SBM7001", Component = "Expired.Package", Reason = "reviewed", ReviewedBy = "build-team", Until = "2026-05-31" },
+                new SbomWaiver { Rule = "SBM7001", Component = "Stale.Package", Reason = "old gap", ReviewedBy = "build-team" },
+            ],
+        });
 
-        // Assert: one waived component, the finding of the expired one returns, and the expired and the stale waiver are reported
+        // Assert: one waived component, the finding of the expired one and of the recorded one stays, and the expired and
+        // the stale waiver are reported
         Assert.Equal(["Holds.Package"], result.Waived.Select(w => w.Component));
         Assert.Equal(["SBM7001", "SBM7312", "SBM7313"], result.Findings.Select(f => f.Code).Order(StringComparer.Ordinal));
-        Assert.Contains("1 affected (Expired.Package)", Assert.Single(result.Findings, f => f.Code == "SBM7001").Message, StringComparison.Ordinal);
+        Assert.Contains("2 affected (Expired.Package, Recorded.Package)", Assert.Single(result.Findings, f => f.Code == "SBM7001").Message, StringComparison.Ordinal);
+        Assert.Equal("Recorded.Package", Assert.Single(result.RecordedWaivers).Component);
     }
 }

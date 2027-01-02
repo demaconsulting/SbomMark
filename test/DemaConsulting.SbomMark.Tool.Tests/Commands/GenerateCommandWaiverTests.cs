@@ -197,8 +197,12 @@ public class GenerateCommandWaiverTests
         Assert.Equal("build-team", waived.GetProperty("reviewedBy").GetString());
         Assert.Equal("2027-06-30", waived.GetProperty("until").GetString());
         var summary = json.RootElement.GetProperty("summary");
-        Assert.Equal(["errors", "warnings", "upstreamWarnings", "waived", "failed"], summary.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(
+            ["errors", "warnings", "upstreamWarnings", "waived", "recordedWaivers", "failed"],
+            summary.EnumerateObject().Select(p => p.Name));
         Assert.Equal(1, summary.GetProperty("waived").GetInt32());
+        Assert.Equal(0, summary.GetProperty("recordedWaivers").GetInt32());
+        Assert.Equal(0, json.RootElement.GetProperty("recordedWaivers").GetArrayLength());
         Assert.False(summary.GetProperty("failed").GetBoolean());
 
         // Assert: valid against the schema; a waived finding with an unknown member or without a reason is not

@@ -47,12 +47,14 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         (decision D69).
 ///     </para>
 ///     <para>
-///         A component-level finding for a component that records a valid waiver of the rule (issue 101) is not reported:
-///         the component leaves the finding, so the count of affected components is the active ones, and the waived
-///         finding is listed in <see cref="RuleEvaluation.ProfileFindings.Waived"/>. A waiver that has expired leaves the
-///         finding in place and adds SBM7313; a waiver of an evaluated rule that met no finding is SBM7312. Both are
-///         ordinary warnings. The expiry is compared with the UTC date of the creation time of the model, never with the
-///         wall clock.
+///         A component-level finding for a component for which the caller supplied a valid waiver of the rule (issue 101)
+///         is not reported: the component leaves the finding, so the count of affected components is the active ones, and
+///         the waived finding is listed in <see cref="RuleEvaluation.ProfileFindings.Waived"/>. A waiver that has expired
+///         leaves the finding in place and adds SBM7313; a supplied waiver of an evaluated rule that met no finding is
+///         SBM7312. Both are ordinary warnings. The expiry is compared with the UTC date of the creation time of the
+///         model, never with the wall clock. The waivers that the model records as properties are never applied: they are
+///         the statement of whoever produced the SBOM, and are only listed in
+///         <see cref="RuleEvaluation.RecordedWaivers"/>.
 ///     </para>
 ///     <para>
 ///         Stateless and thread-safe.
@@ -134,6 +136,7 @@ internal static class RuleEngine
     ///     What the findings do that only an upstream SBOM causes (decision D69): SBM7308 warnings (the default),
     ///     SBM7309 errors, or one SBM7310 information.
     /// </param>
+    /// <param name="waivers">The waivers that the caller supplied, or null for none (issue 101).</param>
     /// <returns>
     ///     One diagnostic per failed rule, and SBM7307 when components were skipped, ordered by code; empty when every
     ///     rule passes and nothing was skipped. A component rule that fails for the components that an upstream SBOM
@@ -145,8 +148,9 @@ internal static class RuleEngine
         IEnumerable<string> profiles,
         int maxExamples,
         bool includeExcluded = false,
-        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn) =>
-        EvaluateDetailed(model, profiles, maxExamples, includeExcluded, upstream).All;
+        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn,
+        IReadOnlyList<AppliedWaiver>? waivers = null) =>
+        EvaluateDetailed(model, profiles, maxExamples, includeExcluded, upstream, waivers).All;
 
     /// <summary>
     ///     Evaluates profiles over a model and keeps the findings of each profile apart.
@@ -156,6 +160,10 @@ internal static class RuleEngine
     /// <param name="maxExamples">The maximum number of element names in one diagnostic.</param>
     /// <param name="includeExcluded">See <see cref="Evaluate"/>.</param>
     /// <param name="upstream">See <see cref="Evaluate"/>.</param>
+    /// <param name="waivers">
+    ///     The waivers that the caller supplied, resolved to components, or null for none; the waivers that the model
+    ///     records are never applied.
+    /// </param>
     /// <returns>
     ///     The findings of each profile in the order of the normalized names, the notes that belong to no profile, and
     ///     all of them in the order that <see cref="Evaluate"/> returns.
@@ -170,10 +178,12 @@ internal static class RuleEngine
         IEnumerable<string> profiles,
         int maxExamples,
         bool includeExcluded = false,
-        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn)
+        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn,
+        IReadOnlyList<AppliedWaiver>? waivers = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(profiles);
+        var supplied = waivers ?? [];
 
         // The scope of delivery is computed once and applies to every component-level rule of every profile
         var skipKeys = includeExcluded ? new HashSet<string>(StringComparer.Ordinal) : RuleText.NotShipped(model);
@@ -188,7 +198,7 @@ internal static class RuleEngine
         // them before the sort by code
         var entries = new List<(string? Profile, SbomDiagnostic Diagnostic)>();
         var upstreamFindings = new List<(string Profile, ConformanceRule Rule, IReadOnlyList<string> Failures)>();
-        var ledger = new WaiverLedger(WaiverEngine.AsOf(model));
+        var ledger = new WaiverLedger(WaiverEngine.AsOf(model), supplied);
         var componentRules = false;
         var names = NormalizeProfiles(profiles);
         foreach (var profile in names)
@@ -229,19 +239,21 @@ internal static class RuleEngine
                 [.. ordered.Where(e => e.Profile == name).Select(e => e.Diagnostic)],
                 ledger.WaivedOf(name)))],
             [.. ordered.Where(e => e.Profile == null).Select(e => e.Diagnostic)],
-            [.. ordered.Select(e => e.Diagnostic)]);
+            [.. ordered.Select(e => e.Diagnostic)],
+            WaiverEngine.Recorded(model, supplied));
     }
 
     /// <summary>
-    ///     Keeps track of the recorded waivers while the rules of the profiles are evaluated (issue 101): which findings
-    ///     they accept, which of them have expired, and which match nothing.
+    ///     Keeps track of the waivers that the caller supplied while the rules of the profiles are evaluated (issue 101):
+    ///     which findings they accept, which of them have expired, and which match nothing.
     /// </summary>
     /// <remarks>
-    ///     One instance serves one evaluation. The waivers are read from the components of the model, so a waiver that the
-    ///     run stated and one that a loaded SBOM carries are the same thing. Not thread-safe.
+    ///     One instance serves one evaluation. The waivers come from the caller and never from the properties of the
+    ///     components, so a waiver that a loaded SBOM records changes nothing. Not thread-safe.
     /// </remarks>
     /// <param name="asOf">The UTC date of the creation time of the SBOM, or null when it has none.</param>
-    private sealed class WaiverLedger(DateOnly? asOf)
+    /// <param name="supplied">The waivers that the caller supplied.</param>
+    private sealed class WaiverLedger(DateOnly? asOf, IReadOnlyList<AppliedWaiver> supplied)
     {
         /// <summary>
         ///     The waived findings with the profile of their rule.
@@ -273,7 +285,7 @@ internal static class RuleEngine
             List<(string? Profile, SbomDiagnostic Diagnostic)> entries)
         {
             _evaluated[rule.Code] = profile;
-            var split = WaiverEngine.Split(rule, failing, asOf);
+            var split = WaiverEngine.Split(rule, failing, asOf, supplied);
             foreach (var match in split.Waived)
             {
                 _met.Add((match.Component.Key, rule.Code));
@@ -290,7 +302,7 @@ internal static class RuleEngine
         }
 
         /// <summary>
-        ///     Creates the SBM7312 warning of every recorded waiver that matched no finding of a rule that was evaluated.
+        ///     Creates the SBM7312 warning of every supplied waiver that matched no finding of a rule that was evaluated.
         /// </summary>
         /// <param name="model">The model.</param>
         /// <param name="skipKeys">The keys of the components that the component rules did not examine.</param>
@@ -300,18 +312,18 @@ internal static class RuleEngine
         /// </returns>
         public IEnumerable<(string? Profile, SbomDiagnostic Diagnostic)> ReportStale(SbomModel model, IReadOnlySet<string> skipKeys)
         {
-            foreach (var component in model.Components.Values)
+            foreach (var applied in supplied.OrderBy(a => a.Key, StringComparer.Ordinal).ThenBy(a => a.Waiver.Rule, StringComparer.Ordinal))
             {
-                foreach (var waiver in WaiverProperties.Read(component))
+                var waiver = applied.Waiver;
+                if (_evaluated.TryGetValue(waiver.Rule, out var profile) &&
+                    !_met.Contains((applied.Key, waiver.Rule)) &&
+                    model.Components.TryGetValue(applied.Key, out var component))
                 {
-                    if (_evaluated.TryGetValue(waiver.Rule, out var profile) && !_met.Contains((component.Key, waiver.Rule)))
-                    {
-                        yield return (profile, WaiverEngine.Stale(
-                            component,
-                            waiver,
-                            WaiverEngine.RuleOf(waiver.Rule)?.Clause,
-                            skipKeys.Contains(component.Key)));
-                    }
+                    yield return (profile, WaiverEngine.Stale(
+                        component,
+                        waiver,
+                        WaiverEngine.RuleOf(waiver.Rule)?.Clause,
+                        skipKeys.Contains(component.Key)));
                 }
             }
         }
@@ -336,14 +348,16 @@ internal static class RuleEngine
     /// <param name="profiles">The profile names; an empty list means no conformance check.</param>
     /// <param name="includeExcluded">True to evaluate the components that do not ship as well.</param>
     /// <param name="upstream">What the findings do that only an upstream SBOM causes (decision D69).</param>
+    /// <param name="waivers">The waivers that the generation applied (its decorations and options), or null for none.</param>
     /// <returns>One warning per failed rule, with the count and up to five example names.</returns>
     /// <exception cref="SbomException">Thrown with SBM7306 when a profile is not known.</exception>
     public static IReadOnlyList<SbomDiagnostic> EvaluateForGeneration(
         SbomModel model,
         IEnumerable<string> profiles,
         bool includeExcluded = false,
-        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn) =>
-        Evaluate(model, profiles, GenerationExamples, includeExcluded, upstream);
+        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn,
+        IReadOnlyList<AppliedWaiver>? waivers = null) =>
+        Evaluate(model, profiles, GenerationExamples, includeExcluded, upstream, waivers);
 
     /// <summary>
     ///     Evaluates the profiles of the generation options like <see cref="EvaluateForGeneration"/> and keeps the findings
@@ -353,14 +367,16 @@ internal static class RuleEngine
     /// <param name="profiles">The profile names; an empty list means no conformance check.</param>
     /// <param name="includeExcluded">True to evaluate the components that do not ship as well.</param>
     /// <param name="upstream">What the findings do that only an upstream SBOM causes (decision D69).</param>
+    /// <param name="waivers">The waivers that the generation applied (its decorations and options), or null for none.</param>
     /// <returns>The findings per profile, the notes and all diagnostics.</returns>
     /// <exception cref="SbomException">Thrown with SBM7306 when a profile is not known.</exception>
     public static RuleEvaluation EvaluateForGenerationDetailed(
         SbomModel model,
         IEnumerable<string> profiles,
         bool includeExcluded = false,
-        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn) =>
-        EvaluateDetailed(model, profiles, GenerationExamples, includeExcluded, upstream);
+        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn,
+        IReadOnlyList<AppliedWaiver>? waivers = null) =>
+        EvaluateDetailed(model, profiles, GenerationExamples, includeExcluded, upstream, waivers);
 
     /// <summary>
     ///     Creates the diagnostics for the findings that only an upstream SBOM causes: one SBM7308 warning or SBM7309

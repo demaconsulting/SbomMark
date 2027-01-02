@@ -387,7 +387,11 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--title", "--group", "--dependencies" },
                     new HashSet<string>(StringComparer.Ordinal) { "--notices", "--third-party-only", "--build-dependencies", "--purl" }),
                 ["check"] = (
-                    new HashSet<string>(StringComparer.Ordinal) { "--profile", "--policy", "--report", "--fail-on", "--upstream-conformance" },
+                    new HashSet<string>(StringComparer.Ordinal)
+                    {
+                        "--profile", "--policy", "--report", "--fail-on", "--upstream-conformance",
+                        "--waive", "--decoration", "--variable", "--variable-file"
+                    },
                     new HashSet<string>(StringComparer.Ordinal) { "--include-excluded" }),
                 ["verify"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--sbom" },

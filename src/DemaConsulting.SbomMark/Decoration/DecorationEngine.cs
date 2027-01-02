@@ -65,6 +65,7 @@ internal static class DecorationEngine
     ///     The license texts that the components of the run took from files, by license identifier, which several calls
     ///     share so that two texts of one identifier are found; or null for the texts of this call only.
     /// </param>
+    /// <param name="appliedWaivers">Receives the waivers of the decoration, resolved to components, or null.</param>
     /// <returns>The warnings: SBM4007 for unmatched overrides and SBM4008 for unmatched globs.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision or for two texts of one
@@ -77,7 +78,8 @@ internal static class DecorationEngine
         string sourceName,
         ISet<string>? attributedPaths = null,
         PackageTextFiles? files = null,
-        IDictionary<string, string>? runTexts = null)
+        IDictionary<string, string>? runTexts = null,
+        ICollection<AppliedWaiver>? appliedWaivers = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(data);
@@ -118,13 +120,14 @@ internal static class DecorationEngine
             AddRelationship(model, data, relationship, keys);
         }
 
-        // The waivers go last, so that one can name a component that this decoration added (issue 101)
+        // The waivers go last, so that one can name a component that this decoration added (issue 101). They are recorded
+        // on the component and handed back as the waivers that the caller applied
         foreach (var waiver in data.Waivers)
         {
-            WaiverEngine.Attach(
-                model,
-                ResolveWaiver(model, data, keys, waiver.Component, out _)!,
-                new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until));
+            var key = ResolveWaiver(model, data, keys, waiver.Component, out _)!;
+            var record = new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until);
+            WaiverEngine.Attach(model, key, record);
+            appliedWaivers?.Add(new AppliedWaiver(key, record));
         }
 
         return diagnostics.ToList();
@@ -137,16 +140,18 @@ internal static class DecorationEngine
     /// <param name="decorations">The validated decorations with their source names, in the order of application.</param>
     /// <param name="attributedPaths">Receives the payload paths that a <c>files</c> glob of a component or an override attributed, or null.</param>
     /// <param name="files">The package or folder that the license text and copyright files are read from, or null.</param>
+    /// <param name="appliedWaivers">Receives the waivers of the decorations, resolved to components, or null.</param>
     /// <returns>The warnings of every decoration.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4006 when two decorations declare the same local id, and otherwise as for
-    ///     <see cref="Apply(SbomModel, DecorationData, string, ISet{string}, PackageTextFiles, IDictionary{string, string})"/>.
+    ///     <see cref="Apply(SbomModel, DecorationData, string, ISet{string}, PackageTextFiles, IDictionary{string, string}, ICollection{AppliedWaiver})"/>.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> ApplyAll(
         SbomModel model,
         IReadOnlyList<(DecorationData Data, string SourceName)> decorations,
         ISet<string>? attributedPaths = null,
-        PackageTextFiles? files = null)
+        PackageTextFiles? files = null,
+        ICollection<AppliedWaiver>? appliedWaivers = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(decorations);
@@ -181,7 +186,7 @@ internal static class DecorationEngine
         var runTexts = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (data, sourceName) in decorations)
         {
-            diagnostics.AddRange(Apply(model, data, sourceName, attributedPaths, files, runTexts));
+            diagnostics.AddRange(Apply(model, data, sourceName, attributedPaths, files, runTexts, appliedWaivers));
         }
 
         return diagnostics;

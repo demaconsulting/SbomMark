@@ -21,14 +21,17 @@
 namespace DemaConsulting.SbomMark;
 
 /// <summary>
-///     The result of <see cref="SbomDocument.CheckDetailed"/>: the findings of <see cref="SbomDocument.Check"/> and the
-///     findings that recorded waivers accept (issue 101).
+///     The result of <see cref="SbomDocument.CheckDetailed"/>: the findings of <see cref="SbomDocument.Check"/>, the
+///     findings that the caller's waivers accept, and the waivers that the SBOM records without the caller applying them
+///     (issue 101).
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         <see cref="Findings"/> is exactly what <see cref="SbomDocument.Check"/> returns: the active findings, ordered by
-///         code, including the warnings SBM7312 (a stale waiver) and SBM7313 (an expired waiver). <see cref="Waived"/>
-///         lists the findings that waivers accept, which are not in <see cref="Findings"/> and so cannot fail a gate.
+///         code, including the warnings SBM7312 (a stale waiver) and SBM7313 (an expired waiver) about the waivers that the
+///         caller supplied. <see cref="Waived"/> lists the findings that those waivers accept, which are not in
+///         <see cref="Findings"/> and so cannot fail a gate. <see cref="RecordedWaivers"/> lists what the SBOM itself
+///         records; that changes no finding.
 ///     </para>
 ///     <para>
 ///         Immutable and thread-safe.
@@ -41,10 +44,15 @@ public sealed class SbomCheckResult
     /// </summary>
     /// <param name="findings">The active findings.</param>
     /// <param name="waived">The waived findings.</param>
-    internal SbomCheckResult(IReadOnlyList<SbomDiagnostic> findings, IReadOnlyList<SbomWaivedFinding> waived)
+    /// <param name="recordedWaivers">The waivers that the SBOM records and that the caller did not apply.</param>
+    internal SbomCheckResult(
+        IReadOnlyList<SbomDiagnostic> findings,
+        IReadOnlyList<SbomWaivedFinding> waived,
+        IReadOnlyList<SbomRecordedWaiver> recordedWaivers)
     {
         Findings = findings;
         Waived = waived;
+        RecordedWaivers = recordedWaivers;
     }
 
     /// <summary>
@@ -53,8 +61,18 @@ public sealed class SbomCheckResult
     public IReadOnlyList<SbomDiagnostic> Findings { get; }
 
     /// <summary>
-    ///     Gets the findings that recorded waivers accept, ordered by rule code and then by component name; empty when no
+    ///     Gets the findings that the waivers of the caller accept (<see cref="SbomCheckOptions.Waivers"/> and
+    ///     <see cref="SbomCheckOptions.Decorations"/>), ordered by rule code and then by component name; empty when no
     ///     waiver applies.
     /// </summary>
     public IReadOnlyList<SbomWaivedFinding> Waived { get; }
+
+    /// <summary>
+    ///     Gets the waivers that the SBOM records (CycloneDX component properties, SPDX package annotations) and that the
+    ///     caller did not apply, ordered by rule code and then by component name; empty when the SBOM records none. A
+    ///     recorded waiver is the statement of whoever produced the SBOM: it is listed here and applied to nothing, so the
+    ///     finding it names stays in <see cref="Findings"/>. A recorded waiver for which the caller supplied a waiver of
+    ///     the same rule for the same component is not listed; the caller's waiver is in <see cref="Waived"/>.
+    /// </summary>
+    public IReadOnlyList<SbomRecordedWaiver> RecordedWaivers { get; }
 }

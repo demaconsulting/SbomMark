@@ -263,9 +263,10 @@ public class ApiSubsystemWaiverTests
     }
 
     /// <summary>
-    ///     Proves the agreement of generate and check: the waivers that a generation run recorded are written to the SBOM
-    ///     in both formats, and a check of the written file gives the waived findings and the waiver findings that the
-    ///     generation run gave, for the waived, the expired and the stale case.
+    ///     Proves the asymmetry of generate and check: the waivers that a generation run recorded are written to the SBOM
+    ///     in both formats, but a check of the written file does not apply them (it lists them as recorded, the findings
+    ///     stay, and no stale or expired warning appears), while a check that is given the same waivers gives the waived
+    ///     findings and the waiver findings that the generation run gave, for the waived, the expired and the stale case.
     /// </summary>
     /// <param name="format">The format that is written and read.</param>
     /// <param name="until">The expiry date of one waiver; valid at the timestamp of the SBOM or one day before it.</param>
@@ -274,7 +275,7 @@ public class ApiSubsystemWaiverTests
     [InlineData(SbomFormat.Spdx, "2026-06-30")]
     [InlineData(SbomFormat.CycloneDx, "2026-01-01")]
     [InlineData(SbomFormat.Spdx, "2026-01-01")]
-    public void ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_Agree(SbomFormat format, string until)
+    public void ApiSubsystem_Generate_ThenCheckOfTheWrittenSbom_RecordedNotAppliedAndSameWaiversAgree(SbomFormat format, string until)
     {
         // Arrange: a decoration that makes the supplier of both packages unknown (NTIA SBM7001, which a check of SPDX
         // evaluates too), a waiver with an expiry (valid or expired at the timestamp of the SBOM), one without, and a
@@ -284,26 +285,90 @@ public class ApiSubsystemWaiverTests
             "schema: sbommark-decoration/1\noverrides:\n  - { match: { name: \"Declared.*\" }, supplier: unknown }\n",
             "test.yaml",
             null);
-        var result = SbomGenerator.Generate(Options(
-            fixture,
-            [Supplier("Declared.Pkg", until), Supplier("Declared.Transitive"), Supplier("subject")],
-            decoration,
-            profile: Ntia));
-
-        // Act: write the SBOM, load it, and check it
+        IReadOnlyList<SbomWaiver> waivers = [Supplier("Declared.Pkg", until), Supplier("Declared.Transitive"), Supplier("subject")];
+        var result = SbomGenerator.Generate(Options(fixture, waivers, decoration, profile: Ntia));
         var loaded = TestSupport.Load(TestSupport.Save(result.Document, format).Bytes);
-        var checkedLoaded = loaded.CheckDetailed(new SbomCheckOptions { Profiles = [Ntia] });
 
-        // Assert: the same waived findings, and the same findings about the rule and its waivers
+        // Act: check the written SBOM as it is, and with the waivers of the generation (the decoration overrides are not
+        // applied by a check, and are in the SBOM already)
+        var asWritten = loaded.CheckDetailed(new SbomCheckOptions { Profiles = [Ntia] });
+        var withWaivers = loaded.CheckDetailed(new SbomCheckOptions { Profiles = [Ntia], Waivers = waivers });
+
+        // Assert: the generation run applied what it recorded and has nothing that is only recorded
+        Assert.Empty(result.Conformance.RecordedWaivers);
+
+        // Assert: the check as written applies nothing: both gaps stay, no stale or expired warning, three records listed
+        Assert.Empty(asWritten.Waived);
+        Assert.Contains("2 affected (Declared.Pkg, Declared.Transitive)", Assert.Single(asWritten.Findings, f => f.Code == "SBM7001").Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(asWritten.Findings, f => f.Code is "SBM7312" or "SBM7313");
+        Assert.Equal(
+            ["Declared.Pkg", "Declared.Transitive", "Fixture.Lib"],
+            asWritten.RecordedWaivers.Select(r => r.Component).Order(StringComparer.Ordinal));
+        Assert.Equal(until, asWritten.RecordedWaivers.Single(r => r.Component == "Declared.Pkg").Until);
+
+        // Assert: with the same waivers, the same waived findings, and the same findings about the rule and its waivers
         var profile = result.Conformance.Profiles[0];
         Assert.Equal(
             profile.Waived.Select(w => (w.Code, w.Severity, w.Message, w.Clause, w.Component, w.Reason, w.ReviewedBy, w.Until)),
-            checkedLoaded.Waived.Select(w => (w.Code, w.Severity, w.Message, w.Clause, w.Component, w.Reason, w.ReviewedBy, w.Until)));
+            withWaivers.Waived.Select(w => (w.Code, w.Severity, w.Message, w.Clause, w.Component, w.Reason, w.ReviewedBy, w.Until)));
         Assert.Equal(
             profile.Findings.Where(f => f.Code is "SBM7001" or "SBM7312" or "SBM7313").Select(f => f.Code + ":" + f.Message),
-            checkedLoaded.Findings.Where(f => f.Code is "SBM7001" or "SBM7312" or "SBM7313").Select(f => f.Code + ":" + f.Message));
-        Assert.Contains(checkedLoaded.Findings, f => f.Code == "SBM7312" && f.Message.Contains("'Fixture.Lib'", StringComparison.Ordinal));
-        Assert.Equal(until == "2026-01-01", checkedLoaded.Findings.Any(f => f.Code == "SBM7313"));
-        Assert.Equal(until == "2026-01-01" ? 1 : 2, checkedLoaded.Waived.Count);
+            withWaivers.Findings.Where(f => f.Code is "SBM7001" or "SBM7312" or "SBM7313").Select(f => f.Code + ":" + f.Message));
+        Assert.Contains(withWaivers.Findings, f => f.Code == "SBM7312" && f.Message.Contains("'Fixture.Lib'", StringComparison.Ordinal));
+        Assert.Equal(until == "2026-01-01", withWaivers.Findings.Any(f => f.Code == "SBM7313"));
+        Assert.Equal(until == "2026-01-01" ? 1 : 2, withWaivers.Waived.Count);
+        Assert.Empty(withWaivers.RecordedWaivers);
+    }
+
+    /// <summary>
+    ///     Proves that a check that is given the decoration of the generation (its <c>waivers</c> list) gives the result of
+    ///     the generation, in both formats, and that the id of a decoration component is found in the SBOM that the
+    ///     generation wrote.
+    /// </summary>
+    /// <param name="format">The format that is written and read.</param>
+    [Theory]
+    [InlineData(SbomFormat.CycloneDx)]
+    [InlineData(SbomFormat.Spdx)]
+    public void ApiSubsystem_Generate_ThenCheckWithTheSameDecoration_Agree(SbomFormat format)
+    {
+        // Arrange: a decoration that adds a component without a supplier and waives it by its id, waives a package by its
+        // package URL, and the subject by its name, and overrides the suppliers of the declared packages
+        using var fixture = new PackageFixture();
+        var decoration = SbomDecoration.Parse(
+            """
+            schema: sbommark-decoration/1
+            components:
+              - id: native
+                name: Native.Core
+                version: "1.0"
+                kind: library
+            overrides:
+              - { match: { name: "Declared.*" }, supplier: unknown }
+            waivers:
+              - { rule: SBM7001, component: native, reason: "system library", reviewed-by: me }
+              - { rule: SBM7001, component: "purl:pkg:nuget/Declared.Pkg@1.0.0", reason: "by purl" }
+              - { rule: SBM7205, component: subject, reason: "stale on purpose" }
+            """,
+            "extras.decoration.yaml",
+            null);
+        var result = SbomGenerator.Generate(Options(fixture, [], decoration, profile: Ntia));
+        var loaded = TestSupport.Load(TestSupport.Save(result.Document, format).Bytes);
+
+        // Act
+        var asWritten = loaded.CheckDetailed(new SbomCheckOptions { Profiles = [Ntia] });
+        var withDecoration = loaded.CheckDetailed(new SbomCheckOptions { Profiles = [Ntia], Decorations = [decoration] });
+
+        // Assert: as written, the records are only listed; with the decoration the result is the generation's
+        Assert.Empty(asWritten.Waived);
+        Assert.Equal(3, asWritten.RecordedWaivers.Count);
+        var profile = result.Conformance.Profiles[0];
+        Assert.Equal(["Declared.Pkg", "Native.Core"], profile.Waived.Select(w => w.Component).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            profile.Waived.Select(w => (w.Code, w.Component, w.Reason, w.ReviewedBy, w.Until)),
+            withDecoration.Waived.Select(w => (w.Code, w.Component, w.Reason, w.ReviewedBy, w.Until)));
+        Assert.Equal(
+            profile.Findings.Select(f => f.Code + ":" + f.Message).Where(m => m.StartsWith("SBM7001", StringComparison.Ordinal)),
+            withDecoration.Findings.Select(f => f.Code + ":" + f.Message).Where(m => m.StartsWith("SBM7001", StringComparison.Ordinal)));
+        Assert.Empty(withDecoration.RecordedWaivers);
     }
 }

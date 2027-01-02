@@ -104,4 +104,50 @@ public sealed class SbomCheckOptions
     /// </code>
     /// </summary>
     public string? LicensePolicyPath { get; init; }
+
+    /// <summary>
+    ///     Gets the conformance waivers that the caller applies to this check (issue 101); the default is none. Each
+    ///     accepts the finding of one component-level conformance rule for one component, with a reason, and optionally a
+    ///     reviewer and an expiry date, exactly as <see cref="SbomGenerationOptions.Waivers"/> does for a generation: the
+    ///     component is <c>subject</c>, <c>purl:pkg:...</c>, the local id of a decoration component (found in the
+    ///     <c>sbommark:decorationId</c> property that a generation recorded) or the unique name of a component. A check
+    ///     applies these waivers and the waivers of <see cref="Decorations"/> only; the waivers that the checked SBOM
+    ///     records are shown (<see cref="SbomCheckResult.RecordedWaivers"/>) and never applied, because a record in an SBOM
+    ///     is the statement of whoever produced it. To reproduce the result of a generation, pass it the same waivers and
+    ///     decorations. An invalid waiver or a component that cannot be resolved throws SBM4005, SBM4006 or SBM4009. See
+    ///     <see cref="SbomWaiver"/>. The names are copied when the property is set.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomWaiver> Waivers
+    {
+        get => _waivers;
+        init => _waivers = SbomGenerationOptions.Snapshot(value, nameof(Waivers));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="Waivers"/>.
+    /// </summary>
+    private IReadOnlyList<SbomWaiver> _waivers = [];
+
+    /// <summary>
+    ///     Gets the decorations whose <c>waivers</c> list the caller applies to this check (issue 101); the default is
+    ///     none. Only the <c>waivers</c> are used: a check never adds components, changes suppliers or licenses or adds
+    ///     relationships, so the same decoration file that a generation used can be passed unchanged. A waiver names
+    ///     <c>subject</c>, a <c>purl:</c> reference, or the local id of a component of the decoration; in a loaded SBOM the
+    ///     id is found in the <c>sbommark:decorationId</c> property that the generation recorded on the component that the
+    ///     decoration added, so an id that the SBOM does not record is SBM4005. The same rule for the same component stated
+    ///     by two sources must say the same thing, otherwise it is SBM4006. The decorations are copied when the property
+    ///     is set.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomDecoration> Decorations
+    {
+        get => _decorations;
+        init => _decorations = SbomGenerationOptions.Snapshot(value, nameof(Decorations));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="Decorations"/>.
+    /// </summary>
+    private IReadOnlyList<SbomDecoration> _decorations = [];
 }

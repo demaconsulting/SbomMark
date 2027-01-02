@@ -831,11 +831,12 @@ public class CommandsSubsystemTests
 
     /// <summary>
     ///     Proves the conformance waivers through the commands (issue 101): the generate command accepts a waiver from
-    ///     <c>--waive</c>, leaves it out of a <c>--conformance-fail-on warning</c> gate and names it in the summary, and
-    ///     the check command reads the waiver back from both written SBOMs with the same waived finding and no failure.
+    ///     <c>--waive</c>, leaves it out of a <c>--conformance-fail-on warning</c> gate and names it in the summary; the
+    ///     check command shows the waiver that the written SBOMs record as not applied and fails on the finding, and
+    ///     applies it, with the same waived finding and no failure, only when it is given the same waiver.
     /// </summary>
     [Fact]
-    public void CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckReadsItBack()
+    public void CommandsSubsystem_Waivers_GenerateWaiveOption_GateIgnoresItAndCheckNeedsTheSameWaiver()
     {
         // Arrange: a decoration that makes the supplier of Fixture.Dep unknown (SBM7001), waived by the package id
         using var folder = new TestFolder();
@@ -845,26 +846,42 @@ public class CommandsSubsystemTests
         var output = folder.Combine("out");
         var waive = "rule=SBM7001&component=Fixture.Dep&reason=Supplier%20cannot%20be%20identified&reviewed-by=build-team&until=2027-06-30";
 
-        // Act: generate with the waiver and the strictest gate, then check both written SBOMs
+        // Act: generate with the waiver and the strictest gate, then check both written SBOMs as they are and with the waiver
         var generated = InProcessTool.Run(
             out var stdout,
             out _,
             fixture.GenerateArguments(output, "--decoration", decoration, "--conformance", "ntia-2021", "--conformance-fail-on", "warning", "--waive", waive));
-        var checks = new[] { ".cdx.json", ".spdx.json" }
+        var asRecorded = new[] { ".cdx.json", ".spdx.json" }
             .Select(extension => CheckCommandTests.Run("check", Path.Join(output, GenerationFixture.BaseName + extension), "--profile", "ntia-2021"))
             .ToList();
+        var withWaiver = new[] { ".cdx.json", ".spdx.json" }
+            .Select(extension => CheckCommandTests.Run("check", Path.Join(output, GenerationFixture.BaseName + extension), "--profile", "ntia-2021", "--waive", waive))
+            .ToList();
 
-        // Assert: the gate passes, the summary names the waived finding, and every check agrees
+        // Assert: the gate passes and the summary names the waived finding
         Assert.Equal(0, generated);
         Assert.Contains("Conformance ntia-2021: No findings, 1 waived.", stdout, StringComparison.Ordinal);
-        Assert.All(checks, c =>
+
+        // Assert: a check of the written SBOM applies nothing: the finding fails it and the record is named as not applied
+        Assert.All(asRecorded, c =>
+        {
+            Assert.Equal(1, c.ExitCode);
+            Assert.Contains("warning SBM7001:", c.Output, StringComparison.Ordinal);
+            Assert.Contains("recorded waiver, not applied, SBM7001: ", c.Output, StringComparison.Ordinal);
+            Assert.Contains("1 finding(s): 0 error(s), 1 warning(s), 1 recorded waiver(s) not applied.", c.Output, StringComparison.Ordinal);
+        });
+
+        // Assert: a check that is given the same waiver agrees with generate
+        Assert.All(withWaiver, c =>
         {
             Assert.Equal(0, c.ExitCode);
             Assert.Contains("waived SBM7001: ", c.Output, StringComparison.Ordinal);
             Assert.Contains("reviewed by build-team; until 2027-06-30", c.Output, StringComparison.Ordinal);
             Assert.Contains("No findings, 1 waived.", c.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain("recorded waiver", c.Output, StringComparison.Ordinal);
         });
     }
+
     /// <summary>
     ///     Proves that the check command fails on a finding that reaches <c>--fail-on</c>, and passes below it.
     /// </summary>

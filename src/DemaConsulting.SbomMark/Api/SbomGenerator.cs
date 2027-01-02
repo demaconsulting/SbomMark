@@ -136,6 +136,10 @@ public static class SbomGenerator
 
             var decorations = options.GetAllDecorations();
             var attributed = new HashSet<string>(StringComparer.Ordinal);
+
+            // The waivers that this run applies: those of its decorations and of its options, and nothing else. Whatever an
+            // input SBOM or a dependency records as a waiver is never applied here, and is not imported either
+            var applied = new List<AppliedWaiver>();
             if (decorations.Count > 0)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model
@@ -143,7 +147,8 @@ public static class SbomGenerator
                     model,
                     [.. decorations.Select(d => (d.Data, d.SourceName))],
                     attributed,
-                    PackageTextFiles.Create(options.PackagePath, options.PayloadDirectory));
+                    PackageTextFiles.Create(options.PackagePath, options.PayloadDirectory),
+                    applied);
                 diagnostics = [.. diagnostics, .. warnings];
             }
 
@@ -151,7 +156,7 @@ public static class SbomGenerator
             // so that a waiver can name a component that a decoration added (issue 101)
             if (options.Waivers.Count > 0)
             {
-                WaiverEngine.ApplyOptions(model, options.Waivers);
+                applied.AddRange(WaiverEngine.ApplyOptions(model, options.Waivers));
             }
 
             // The completeness that an embedded SBOM stated for its package, and the completeness that the build states for
@@ -205,10 +210,12 @@ public static class SbomGenerator
                 document.Model,
                 options.ConformanceProfiles,
                 options.ConformanceIncludeExcluded,
-                options.UpstreamConformance);
+                options.UpstreamConformance,
+                applied);
             var summary = new SbomConformanceSummary(
                 [.. conformance.Profiles.Select(p => new SbomProfileResult(p.Profile, p.Findings, p.Waived))],
-                conformance.Notes);
+                conformance.Notes,
+                conformance.RecordedWaivers);
             return new SbomGenerationResult(document, [.. diagnostics, .. conformance.All], summary);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))

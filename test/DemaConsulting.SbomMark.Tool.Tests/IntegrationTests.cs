@@ -683,11 +683,12 @@ public class IntegrationTests
 
     /// <summary>
     ///     Test that the built tool honors a waiver of a decoration end to end: without the waiver the finding fails the
-    ///     gate, with it the run passes the gate and names the waived finding in the summary, and the check of both
-    ///     written SBOMs gives the same result (the waived line, no finding and exit code 0).
+    ///     gate, with it the run passes the gate and names the waived finding in the summary; the check of both written
+    ///     SBOMs shows the waiver as recorded and not applied (exit code 1) and gives the same result as generate (the
+    ///     waived line, no finding and exit code 0) when it is given the decoration.
     /// </summary>
     [Fact]
-    public void SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckOfTheFilesAgrees()
+    public void SbomMarkTool_Generate_DecorationWaiver_GateIgnoresItAndCheckNeedsTheDecoration()
     {
         // Arrange: a decoration that makes the supplier of Fixture.Dep unknown (SBM7001), with and without a waiver
         using var folder = new TestFolder();
@@ -704,11 +705,12 @@ public class IntegrationTests
         string[] gate = ["--conformance", "ntia-2021", "--conformance-fail-on", "warning"];
         var output = folder.Combine("waived");
 
-        // Act: generate without the waiver, then with it, then check both written SBOMs
+        // Act: generate without the waiver, then with it, then check both written SBOMs as they are and with the decoration
         var plainExit = Runner.Run(out var plainText, "dotnet", [_dllPath, .. fixture.GenerateArguments(folder.Combine("plain"), ["--decoration", plain, .. gate])]);
         var waivedExit = Runner.Run(out var waivedText, "dotnet", [_dllPath, .. fixture.GenerateArguments(output, ["--decoration", waived, .. gate])]);
-        var cdxExit = Runner.Run(out var cdxText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".cdx.json"), "--profile", "ntia-2021");
-        var spdxExit = Runner.Run(out var spdxText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".spdx.json"), "--profile", "ntia-2021");
+        var cdxExit = Runner.Run(out var cdxText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".cdx.json"), "--profile", "ntia-2021", "--decoration", waived);
+        var spdxExit = Runner.Run(out var spdxText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".spdx.json"), "--profile", "ntia-2021", "--decoration", waived);
+        var asRecordedExit = Runner.Run(out var asRecordedText, "dotnet", _dllPath, "check", Path.Join(output, GenerationFixture.BaseName + ".cdx.json"), "--profile", "ntia-2021");
 
         // Assert: the finding fails the gate without the waiver, and the waived run passes and says so
         Assert.Equal(1, plainExit);
@@ -716,13 +718,17 @@ public class IntegrationTests
         Assert.True(waivedExit == 0, waivedText);
         Assert.Contains("Conformance ntia-2021: No findings, 1 waived.", waivedText, StringComparison.Ordinal);
 
-        // Assert: the check of each format gives the waived line and no finding
+        // Assert: the check of each format that is given the decoration gives the waived line and no finding
         foreach (var (exit, text) in new[] { (cdxExit, cdxText), (spdxExit, spdxText) })
         {
             Assert.True(exit == 0, text);
             Assert.Contains("waived SBM7001: Components have no supplier: Fixture.Dep; reason: ", text, StringComparison.Ordinal);
             Assert.Contains("No findings, 1 waived.", text, StringComparison.Ordinal);
         }
+
+        // Assert: the check that is not given the decoration applies nothing and fails on the finding
+        Assert.Equal(1, asRecordedExit);
+        Assert.Contains("recorded waiver, not applied, SBM7001: Fixture.Dep", asRecordedText, StringComparison.Ordinal);
     }
 
     /// <summary>
