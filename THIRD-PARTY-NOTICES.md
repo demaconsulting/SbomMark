@@ -20,7 +20,7 @@ generates its third-party notices from its own SBOMs.
 | Newtonsoft.Json | the tool package only | MIT | `Copyright (c) James Newton-King 2008` |
 | CycloneDX JSON schemas | the tool package only | Apache-2.0 | The OWASP Foundation |
 | SPDX JSON schemas | the tool package only | CC-BY-3.0 | The Linux Foundation |
-| SPDX License List (identifiers only) | every package that contains the core library | CC-BY-3.0 | The SPDX project |
+| SPDX License List data | every package that contains the core library | CC-BY-3.0 | The SPDX project |
 
 Polyfill is source code compiled into the task assembly of the MSBuild extension rather than a separate assembly.
 FileScope is the DEMA Consulting library that confines the reads of untrusted package paths. SharpYaml is the YAML
@@ -69,10 +69,14 @@ SOFTWARE.
 
 ## SPDX License List
 
-The core library embeds the identifiers of the SPDX License List to validate license expressions. The SPDX License
-List is published by the SPDX project (<https://spdx.org/licenses/>) under the Creative Commons Attribution 3.0 license
-(CC-BY-3.0, <https://creativecommons.org/licenses/by/3.0/>). Only the license and exception identifiers are used; no
-license names or texts are embedded.
+The core library embeds data of the SPDX License List: the license and exception identifiers, which validate license
+expressions, and the standard texts that the third-party notices print, namely the texts of MIT, Apache-2.0,
+BSD-2-Clause, BSD-3-Clause and ISC, and the texts of the license exceptions of the list (for example
+`LLVM-exception`), all from the release 3.29.0. The SPDX License List is published by the SPDX project
+(<https://spdx.org/licenses/>, <https://github.com/spdx/license-list-data>) under the Creative Commons Attribution 3.0
+license (CC-BY-3.0, <https://creativecommons.org/licenses/by/3.0/>). The texts are used without change, except that a
+copyright placeholder line is left out when the notices print a text; the license names and the other data of the list
+are not embedded.
 
 ## CycloneDX and SPDX JSON Schemas
 

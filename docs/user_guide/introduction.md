@@ -376,7 +376,13 @@ writes the third-party notices instead (every redistributed component, without v
 `--output` apply to it. A package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a
 zip archive is `SBM3007`. For each license the notices print the license text that the SBOM holds (the text of a
 `LicenseRef-` license, or the text that a decoration took from a license file of the package with `license-text-file`),
-else the standard text of the five embedded licenses, else a link to the license list.
+else the standard text of the five embedded licenses, else a link to the license list. For each license exception of a
+`WITH` expression (`Apache-2.0 WITH LLVM-exception`) the notices also print the text of the exception, under its own
+heading (`### LLVM-exception`) after the licenses, with its own "Used by" list: the library embeds the text of every
+exception on the SPDX License List, so the notices of `report --notices`, `generate --notices-file`,
+`generate --embed-notices` and `SbomMarkEmbedNotices` carry them without network access. An exception that is not on
+the list makes the license expression invalid (`SBM1104`, and the license is `NOASSERTION`), as an unknown license does.
+**Change after 0.3.0**: before, the notices left the exception text out.
 
 With `--group license` or `--group supplier` the report has one table per license or per supplier, under a heading that
 names it, and the tables leave out the column of the grouped-by field: no License column when you group by license, and
@@ -808,7 +814,8 @@ of the package under its `lib/` folder like any other payload file, and raise no
 
 A nuspec lists what its author declared, not what the package holds: vendored headers or sources are common, and an
 empty dependency group proves nothing. So the dependencies of the package and of the packages found this way have
-unknown completeness (an SPDX `DEPENDS_ON NOASSERTION`), and the information `SBM3035` says so, next to `SBM3034`, which
+unknown completeness (stated by no SPDX relationship and by an `unknown` CycloneDX composition), and the information
+`SBM3035` says so, next to `SBM3034`, which
 says that the restore graph was skipped because no assets file was given. A decoration states what you know:
 
 ```yaml
@@ -1372,7 +1379,8 @@ Each profile is a set of rules, and each rule has a code and cites the clause of
 
 - **`ntia-2021`** (SBM7001 to SBM7008): the NTIA 2021 minimum elements: supplier, component name, version, unique
   identifier, dependency relationship, author, timestamp, and known unknowns (a component that lists no dependency must
-  state whether that is complete).
+  state whether that is complete). A component that lists a contained component counts as listing a dependency, in
+  CycloneDX and in SPDX alike (see *Completeness in CycloneDX and SPDX*).
 - **`cisa-2025`** (SBM7101 to SBM7104): the four elements that the CISA 2025 draft adds: hash, license, tool name and
   generation context. Name `ntia-2021` as well to check the whole draft. The name changes if the final version differs.
 - **`bsi-tr-03183-2`** (SBM7201 to SBM7216): BSI TR-03183-2 v2.1.0, the baseline for the EU Cyber Resilience Act:
@@ -1650,7 +1658,9 @@ one or a variable regenerates the SBOMs, and an invalid file fails the pack with
 
 The report and the notices are generated from the SBOM, so they are written by `dotnet pack`, after the package; a
 documentation build that includes them runs after the pack. The notices cover every redistributed component and name no
-version, so a dependency update cannot make them stale. Several packages from one project give one report, from the
+version, so a dependency update cannot make them stale, and they carry the text of each license exception of a `WITH`
+expression next to the license texts (see *Dependency Report and Notices*). Several packages from one project give one
+report, from the
 package that is named after the project (otherwise the first). The same properties work in a `Directory.Build.props`.
 
 Projects of one repository that bundle each other (a tool that ships an internal library and a published library, for
@@ -2784,6 +2794,31 @@ JSON object or a VersionMark capture, which `Load` takes as its `variables`. The
 `declared`. When build-time packages are left out of the SBOM, an override that names one by purl (or by name together
 with a `scope`), or a relationship that names it by `purl:`, keeps that package so that the decoration can promote it to
 shipped. The decoration properties of the MSBuild extension arrive with the MSBuild integration.
+
+### Completeness in CycloneDX and SPDX
+
+The key `dependencies-complete` sets one of three states for the dependencies of a component, and both formats write
+and read the same three:
+
+- **`true` (complete)**: CycloneDX lists the component in a `complete` composition; SPDX writes
+  `DEPENDS_ON NONE` for a component without a runtime dependency (a component with dependencies states them and nothing
+  more, because SPDX has no statement for complete dependencies that are listed).
+- **`false` (incomplete)**: CycloneDX lists it in an `incomplete` composition; SPDX writes `DEPENDS_ON NOASSERTION`,
+  the explicit SPDX statement of known unknowns, whether or not the component has other dependencies.
+- **Not set (unknown)**: CycloneDX lists it in an `unknown` composition; SPDX writes no statement, because nothing was
+  stated. A file that SbomMark reads gives the same states back: `NOASSERTION` is incomplete, `NONE` is complete, and
+  a component with neither statement is unknown, with or without listed dependencies (SPDX clause 11.1: omitting both
+  asserts neither the presence nor the absence of more relationships), so SbomMark never reads more completeness than
+  the file states.
+
+The NTIA 2021 check (`SBM7008`) therefore agrees for the two formats of one SBOM: it reports a component of unknown
+completeness that has no dependency and contains nothing, and it does not report an incomplete one, in CycloneDX and in
+SPDX alike. **Change after 0.3.0**: before, SbomMark wrote `DEPENDS_ON NOASSERTION` for an unknown component as well, so
+an SPDX file said "incomplete" where the source said nothing, and a component that you declared `false` with no
+dependency of its own read back as unknown and failed `SBM7008` in SPDX only. One case is lost in SPDX, in the safe
+direction: a complete component that lists dependencies is written as those relationships alone and reads back
+unknown from the SPDX file (the CycloneDX file keeps it complete), so a check that requires complete dependencies
+(BSI `SBM7206`) reports it on the SPDX form.
 
 ### YAML Version and Limits
 

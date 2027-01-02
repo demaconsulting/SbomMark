@@ -99,9 +99,18 @@ and first-party components are not listed. A package that redistributes nothing 
 - one section per license identifier, with the license identifiers of compound expressions split. A license text is the
   extracted text of a `LicenseRef-` license (a license file that the package carried), or the standard text of an
   SPDX-listed license when the SBOM holds no package text: the library embeds the standard texts of MIT, Apache-2.0,
-  BSD-2-Clause, BSD-3-Clause and ISC (SPDX License List data, which is CC0-1.0, without the copyright line), and any
+  BSD-2-Clause, BSD-3-Clause and ISC (SPDX License List data, published under CC-BY-3.0 and attributed in
+  `THIRD-PARTY-NOTICES.md`, without the copyright line), and any
   other license is a link to its SPDX License List page. Each text is written once, followed by the list of components
   that use it;
+- one subsection per license exception of a `WITH` expression (for example `LLVM-exception` of
+  `Apache-2.0 WITH LLVM-exception`), after the licenses, because the exception is part of the terms under which the
+  component is redistributed: the standard text of the exception, which the library embeds for every exception of
+  the SPDX License List of the release that the identifiers come from (same source as the license data, without the
+  copyright line), written once, followed by its own list of the components that use it. An exception that is not on
+  the list is not a valid expression (SBM1104 on load, and the license of the component is `NOASSERTION`), as an unknown
+  license is, so no text is ever made up for it; a listed exception without an embedded text would be a link to its
+  page, as for a license, and a test keeps the texts and the list in step;
 - the upstream `NOTICE` text of a component when the SBOM has one (Apache-2.0 section 4(d)).
 
 The document states, near its top, that the exact versions are in the SBOMs embedded in the package

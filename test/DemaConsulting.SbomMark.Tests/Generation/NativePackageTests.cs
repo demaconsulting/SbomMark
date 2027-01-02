@@ -85,7 +85,7 @@ public class NativePackageTests
 
     /// <summary>
     ///     Proves that the SBOM of a package that is described from its nuspec alone is written in both formats, and
-    ///     says in SPDX that the dependencies of the subject are not asserted.
+    ///     states nothing in SPDX about the dependencies of the subject, which are unknown (GitHub issue #97).
     /// </summary>
     [Fact]
     public void NativePackage_PlatformWindows_BothFormatsAreWritten()
@@ -102,7 +102,7 @@ public class NativePackageTests
 
         // Assert
         Assert.Contains(Corpus.TestSupport.AllCdxComponents(cdx), c => Corpus.TestSupport.Text(c, "name") == HeadersId);
-        Assert.Contains(Corpus.TestSupport.Array(spdx, "relationships"), r =>
+        Assert.DoesNotContain(Corpus.TestSupport.Array(spdx, "relationships"), r =>
             Corpus.TestSupport.Text(r, "relationshipType") == "DEPENDS_ON" &&
             Corpus.TestSupport.Text(r, "relatedSpdxElement") == "NOASSERTION");
     }
@@ -316,7 +316,7 @@ public class NativePackageTests
     /// <summary>
     ///     Proves, through the public API, that a package without an assets file is described from its nuspec in both
     ///     formats: the dependency and the component that its SBOM carries are in both, the build tool of that SBOM is in
-    ///     neither, and the dependencies of the subject are not asserted in SPDX.
+    ///     neither, and the dependencies of the subject, which are unknown, are not stated in SPDX (GitHub issue #97).
     /// </summary>
     [Fact]
     public void SbomMarkCore_Generate_NativePackageWithoutAssets_NuspecDependencyMerged()
@@ -336,7 +336,7 @@ public class NativePackageTests
         Assert.DoesNotContain(Corpus.TestSupport.AllCdxComponents(cdx), c => Corpus.TestSupport.Text(c, "name") == "Example ARM Compiler");
         Assert.Equal("Vendored HAL", Corpus.TestSupport.Text(Corpus.TestSupport.SpdxPackage(spdx, "Vendored HAL"), "name"));
         Assert.DoesNotContain(Corpus.TestSupport.Array(spdx, "packages"), p => Corpus.TestSupport.Text(p, "name") == "Example ARM Compiler");
-        Assert.Contains(Corpus.TestSupport.Array(spdx, "relationships"), r =>
+        Assert.DoesNotContain(Corpus.TestSupport.Array(spdx, "relationships"), r =>
             Corpus.TestSupport.Text(r, "relationshipType") == "DEPENDS_ON" && Corpus.TestSupport.Text(r, "relatedSpdxElement") == "NOASSERTION");
     }
 

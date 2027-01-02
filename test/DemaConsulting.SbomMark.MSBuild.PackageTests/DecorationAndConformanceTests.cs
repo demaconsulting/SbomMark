@@ -133,6 +133,40 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
+    ///     Proves that a component that the decoration declares under <c>Apache-2.0 WITH LLVM-exception</c> and that the
+    ///     package contains gets the text of the exception in the notices, both in the notices file and in the entry that
+    ///     <c>SbomMarkEmbedNotices</c> adds to the package (GitHub issue #98).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText()
+    {
+        // Arrange: Pandoc, contained by the package, under a license with an exception
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(
+            workspace.PathOf("pandoc.decoration.yaml"),
+            Decoration
+                .Replace("GPL-2.0-or-later", "Apache-2.0 WITH LLVM-exception", StringComparison.Ordinal)
+                .Replace("{ from: subject, type: depends-on, scope: runtime, to: pandoc }", "{ from: subject, type: contains, to: pandoc }", StringComparison.Ordinal));
+        var notices = workspace.PathOf("docs/THIRD-PARTY-NOTICES.md");
+
+        // Act
+        workspace.Pack(
+            "SampleLib.csproj",
+            "-p:SbomMarkDecorationFile=pandoc.decoration.yaml",
+            "-p:SbomMarkDecorationVariables=pandoc-version=3.9",
+            "-p:SbomMarkEmbedNotices=true",
+            $"-p:SbomMarkNoticesFile={notices}").Succeeded();
+
+        // Assert: the exception has its own subsection and text in the file and in the embedded entry, which agree
+        var embedded = PackageTestHarness.EntryText(workspace.OnlyPackage("SampleLib.*.nupkg"), SbomJson.NoticesEntry);
+        Assert.Equal(File.ReadAllText(notices).Replace("\r\n", "\n", StringComparison.Ordinal), embedded.Replace("\r\n", "\n", StringComparison.Ordinal));
+        Assert.Contains("### Apache-2.0\n", embedded, StringComparison.Ordinal);
+        Assert.Contains("### LLVM-exception\n", embedded, StringComparison.Ordinal);
+        Assert.Contains("---- LLVM Exceptions to the Apache 2.0 License ----", embedded, StringComparison.Ordinal);
+        Assert.Contains("Used by: Pandoc.", embedded[embedded.IndexOf("### LLVM-exception\n", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that an invalid decoration file fails the pack with its <c>SBM40xx</c> code and leaves no package without
     ///     SBOMs in the output folder (decision D51).
     /// </summary>

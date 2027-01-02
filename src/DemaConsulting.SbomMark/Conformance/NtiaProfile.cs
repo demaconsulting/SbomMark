@@ -84,8 +84,24 @@ internal static class NtiaProfile
             "SBM7008",
             "NTIA 2021, Data Fields: Dependency Relationship (known unknowns)",
             (model, component) => component.DependencyCompleteness == Completeness.Unknown &&
-                                  !model.Relationships.Any(r => r.Kind == RelationshipKind.DependsOn && r.From == component.Key)),
+                                  !model.Relationships.Any(r => r.From == component.Key && StatesDependency(model, r))),
     ];
+
+    /// <summary>
+    ///     Checks whether a relationship states a dependency of its source: a depends-on relationship, or a contains
+    ///     relationship to a component (a file is no dependency).
+    /// </summary>
+    /// <remarks>
+    ///     CycloneDX has no containment between the components of a document (it lists what a component contains in
+    ///     <c>dependsOn</c>), so a loaded CycloneDX file holds a depends-on relationship where the same SBOM in SPDX
+    ///     holds <c>CONTAINS</c>. Both state what the component includes, so both count (GitHub issue #97).
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="relationship">The relationship.</param>
+    /// <returns>True when the relationship states a dependency of its source.</returns>
+    private static bool StatesDependency(SbomModel model, Relationship relationship) =>
+        relationship.Kind == RelationshipKind.DependsOn ||
+        (relationship.Kind == RelationshipKind.Contains && model.Components.ContainsKey(relationship.To));
 
     /// <summary>
     ///     Checks whether any relationship includes a component, as a dependency or as contained content.

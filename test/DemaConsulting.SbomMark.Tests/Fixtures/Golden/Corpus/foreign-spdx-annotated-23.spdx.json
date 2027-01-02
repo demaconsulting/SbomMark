@@ -160,11 +160,6 @@
       "relatedSpdxElement": "SPDXRef-Package-app"
     },
     {
-      "spdxElementId": "SPDXRef-Package-build-tool",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NONE"
-    },
-    {
       "spdxElementId": "SPDXRef-Package-devtool",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "NOASSERTION"

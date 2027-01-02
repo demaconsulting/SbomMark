@@ -793,17 +793,7 @@
       "relatedSpdxElement": "SPDXRef-File-Text.bin-0a6493e6"
     },
     {
-      "spdxElementId": "SPDXRef-Package-Plain.Component-3.0.0-f378ac98",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
       "spdxElementId": "SPDXRef-Package-Demo.Every.Field-5.0.0-950d6891",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Every.Bundled-4.0.0-157f2b8f",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "NOASSERTION"
     },
@@ -811,81 +801,6 @@
       "spdxElementId": "SPDXRef-Package-Every.Hash-2.0.0-1e6e3eee",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "NONE"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Application-1.0.0-995e6046",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Archive-1.0.0-a2305fe6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Container-1.0.0-8590bbdc",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.CryptographicAsset-1.0.0-0e25f2de",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Data-1.0.0-93821aca",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Device-1.0.0-065b52e2",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.DeviceDriver-1.0.0-2cf42959",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.File-1.0.0-7e79c487",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Firmware-1.0.0-a362d215",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Framework-1.0.0-c93a335a",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Library-1.0.0-faceab00",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.MachineLearningModel-1.0.0-f961b85c",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.OperatingSystem-1.0.0-06e01dff",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Other-1.0.0-a0574132",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Kind.Platform-1.0.0-17f6f311",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

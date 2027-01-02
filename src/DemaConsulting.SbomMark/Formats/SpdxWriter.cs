@@ -764,15 +764,18 @@ internal static class SpdxWriter
                 StringComparer.Ordinal);
 
     /// <summary>
-    ///     Adds the completeness statements: known-empty is DEPENDS_ON NONE, unknown or incomplete is DEPENDS_ON
-    ///     NOASSERTION (decision D20).
+    ///     Adds the completeness statements: known-empty is DEPENDS_ON NONE, incomplete is DEPENDS_ON NOASSERTION
+    ///     (decision D20); unknown dependencies get no statement.
     /// </summary>
     /// <remarks>
     ///     Known-empty means that no written relationship states a dependency of the component: a component whose
     ///     dependencies are complete and that only build tools and development dependencies reach through
     ///     <c>BUILD_TOOL_OF</c> and <c>DEV_DEPENDENCY_OF</c> depends on nothing at run time, so it gets
     ///     <c>DEPENDS_ON NONE</c>, as CycloneDX states its complete dependencies in a composition (decision D70).
-    ///     Without it an SPDX consumer could not tell "no dependencies" from "not known".
+    ///     Without it an SPDX consumer could not tell "no dependencies" from "not known". <c>DEPENDS_ON NOASSERTION</c>
+    ///     is the explicit SPDX statement of known unknowns, which is the <c>incomplete</c> composition of CycloneDX;
+    ///     a component whose dependencies are unknown says nothing, so that nothing stated stays nothing stated
+    ///     (GitHub issue #97).
     /// </remarks>
     /// <param name="result">The relationships, extended in place.</param>
     /// <param name="model">The model.</param>
@@ -790,7 +793,7 @@ internal static class SpdxWriter
             {
                 result.Add(Edge(ids[component.Key], DependsOn, None, null));
             }
-            else if (component.DependencyCompleteness != Completeness.Complete)
+            else if (component.DependencyCompleteness == Completeness.Incomplete)
             {
                 result.Add(Edge(ids[component.Key], DependsOn, NoAssertion, null));
             }

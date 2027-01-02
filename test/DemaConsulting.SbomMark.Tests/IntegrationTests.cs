@@ -111,7 +111,8 @@ public partial class IntegrationTests
 
     /// <summary>
     ///     Proves that both formats written from one document carry the same components, versions, identifiers,
-    ///     hashes, licenses, suppliers, dependency relationships and completeness statements.
+    ///     hashes, licenses, suppliers, dependency relationships and completeness statements (complete dependencies that
+    ///     are listed come back unknown from SPDX, which has no statement for them).
     /// </summary>
     [Fact]
     public void SbomMarkCore_Save_BothFormats_SameNtiaContent()
@@ -138,7 +139,12 @@ public partial class IntegrationTests
             Assert.Equal(a.Hashes.ToList(), b.Hashes.ToList());
             Assert.Equal(a.DeclaredLicense, b.DeclaredLicense);
             Assert.Equal(a.ConcludedLicense, b.ConcludedLicense);
-            Assert.Equal(a.DependencyCompleteness, b.DependencyCompleteness);
+            // SPDX has no statement for complete dependencies that are listed, so they come back unknown, and never
+            // more complete than written
+            var listed = Dependencies(fromCycloneDx, a).Any();
+            Assert.Equal(
+                a.DependencyCompleteness == Completeness.Complete && listed ? Completeness.Unknown : a.DependencyCompleteness,
+                b.DependencyCompleteness);
             Assert.Equal(Dependencies(fromCycloneDx, a), Dependencies(fromSpdx, b));
         }
 

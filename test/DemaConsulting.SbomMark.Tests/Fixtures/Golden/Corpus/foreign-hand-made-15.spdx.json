@@ -118,19 +118,9 @@
       "relatedSpdxElement": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde"
     },
     {
-      "spdxElementId": "SPDXRef-Package-Build.Tool-3.0.0-3dc3280e",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
       "spdxElementId": "SPDXRef-Package-Bundled.Dep-1.0.0-539d46f6",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "NONE"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

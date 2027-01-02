@@ -1135,10 +1135,10 @@ public class GenerationIntegrationTests
         var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
         var spdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes);
 
-        // Assert: CycloneDX has an unknown aggregate for the dependency, SPDX DEPENDS_ON NOASSERTION
+        // Assert: CycloneDX has an unknown aggregate for the dependency, SPDX states nothing (GitHub issue #97)
         var missingRef = TestSupport.Text(TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Missing.Pkg"), "bom-ref");
         Assert.Contains(TestSupport.Array(cdx, "compositions"), c => TestSupport.Text(c, "aggregate") == "unknown" && TestSupport.Array(c, "dependencies").Any(d => d.GetString() == missingRef));
-        Assert.Contains(TestSupport.Array(spdx, "relationships"), r => TestSupport.Text(r, "relationshipType") == "DEPENDS_ON" && TestSupport.Text(r, "relatedSpdxElement") == "NOASSERTION");
+        Assert.DoesNotContain(TestSupport.Array(spdx, "relationships"), r => TestSupport.Text(r, "relationshipType") == "DEPENDS_ON" && TestSupport.Text(r, "relatedSpdxElement") == "NOASSERTION");
     }
 
     /// <summary>

@@ -92,21 +92,6 @@
       "spdxElementId": "SPDXRef-Package-Demo.Cycle-1.0.0-4f75eb5e",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Cycle.A-1.0.0-136d2163"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Cycle.A-1.0.0-136d2163",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Cycle.B-1.0.0-8376a8fe",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Demo.Cycle-1.0.0-4f75eb5e",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

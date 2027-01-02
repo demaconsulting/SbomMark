@@ -173,31 +173,6 @@
       "spdxElementId": "SPDXRef-Package-x-1-db6d6117",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Microsoft.Build.Tasks.Git-10.0.403-1ed6022e",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.Common-10.0.403-f9ccadd9",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-System.IO.Hashing-10.0.14-ace33092",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-x-1-db6d6117",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

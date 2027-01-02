@@ -35,8 +35,9 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 - `DEV_DEPENDENCY_OF`, `BUILD_TOOL_OF` and `BUILD_DEPENDENCY_OF` read as the development, build and runtime scopes.
 - A plain `DEPENDS_ON` to a package with the comment line `sbommark:dependencyScope` reads with the scope of that line,
   a link type keeps the runtime scope, and the line is not kept as a property (decision D70).
-- `DEPENDS_ON NONE` reads as known-empty and `DEPENDS_ON NOASSERTION` as unknown; in a document with such statements
-  unmarked components read as complete, and in a document without any statement every component stays unknown; a
+- `DEPENDS_ON NONE` reads as known-empty (complete) and `DEPENDS_ON NOASSERTION` as incomplete, with or without other
+  dependencies; a component without a statement stays unknown, with or without listed dependencies, in a document with
+  or without statements for other components (completeness is never overstated, SPDX clause 11.1); a
   `DEPENDS_ON NONE` next to a `BUILD_TOOL_OF` toward the component reads as complete with the build relationship kept.
 - Duplicate SPDXIDs (SBM1102) and dangling references (SBM1101) are reported, and the model stays consistent.
 - Annotations, unsupported checksum algorithms and unmapped relationship types are counted.
@@ -76,13 +77,20 @@ link keeps the runtime scope, and the library has neither the property nor a kep
 `SpdxReader_Read_DependencyScopeComment_ScopesDependsOn`.
 
 **SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness**: The annotated fixture is read; the runtime package with
-`DEPENDS_ON NONE` is complete, the development tool with `DEPENDS_ON NOASSERTION` is unknown, and the application,
-which has no statement, is complete by the known-unknowns convention. This scenario is tested by
+`DEPENDS_ON NONE` is complete, the development tool with `DEPENDS_ON NOASSERTION` is incomplete, and the application,
+which has no statement but lists dependencies, and the build tool, which has no statement and no dependency, are
+unknown. This scenario is tested by
 `SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness`.
+
+**SpdxReader_Read_DependsOnNoAssertion_IncompleteWithOrWithoutDependencies**: An inline document with a component that
+has only `DEPENDS_ON NOASSERTION`, one that has the statement and a dependency, a leaf that states `NONE`, an unmarked
+component that lists dependencies and an unmarked leaf is read; the first two are incomplete, the leaf is complete, and
+both unmarked components are unknown. This scenario is tested by
+`SpdxReader_Read_DependsOnNoAssertion_IncompleteWithOrWithoutDependencies`.
 
 **SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge**: An inline document with `App DEPENDS_ON NONE`,
 `Tool BUILD_TOOL_OF App` and `Tool DEPENDS_ON NOASSERTION` is read; the application has complete dependencies and keeps
-the build depends-on relationship to the tool, and the tool is unknown. This scenario is tested by
+the build depends-on relationship to the tool, and the tool is incomplete. This scenario is tested by
 `SpdxReader_Read_DependsOnNoneWithBuildTool_CompleteWithBuildEdge`.
 
 **SpdxReader_Read_NoStatements_UnknownCompleteness**: The SPDX 2.2 Microsoft manifest, which states no completeness,

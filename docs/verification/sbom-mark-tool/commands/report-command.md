@@ -41,6 +41,12 @@ dependency `Fixture.Transitive`; `--dependencies all` does. This scenario is tes
 **ReportCommand_Run_NoticesFlag_WritesNotices**: `--notices` writes a document that differs from the report and names
 `Fixture.Dep`. This scenario is tested by `ReportCommand_Run_NoticesFlag_WritesNotices`.
 
+**ReportCommand_Run_NoticesFlag_ExceptionLicense_PrintsExceptionText**: `--notices` is run on a CycloneDX file, on an
+SPDX file and on a `.nupkg` that embeds a CycloneDX SBOM, each with a bundled component `Native` under
+`Apache-2.0 WITH LLVM-exception` (GitHub issue #98); every notices output has the subsections `### Apache-2.0` and
+`### LLVM-exception`, the text of the exception and `Used by: Native.`. This scenario is tested by the test of the same
+name (a theory over the three inputs).
+
 **ReportCommand_Run_NupkgInput_ReadsEmbeddedSbom**: a `.nupkg` that holds the SPDX SBOM under `_manifest/` is
 reported; the report names `Fixture.Dep`. This scenario is tested by `ReportCommand_Run_NupkgInput_ReadsEmbeddedSbom`.
 

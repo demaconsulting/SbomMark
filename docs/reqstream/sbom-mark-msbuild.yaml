@@ -323,14 +323,17 @@ sections:
 
       - id: SbomMarkMsbuild-System-EmbedNotices
         title: >-
-          SbomMarkMsbuild shall embed the third-party notices into the package only when the project asks for it.
+          SbomMarkMsbuild shall embed the third-party notices into the package only when the project asks for it, with
+          the texts of the license exceptions of WITH expressions.
         tags: [system]
         justification: |
           A package that redistributes third-party components carries their notices, and a package that does not ask
-          for them must not change.
+          for them must not change. A component under Apache-2.0 WITH LLVM-exception carries the text of the exception
+          (GitHub issue #98).
         tests:
           - SbomMarkMsbuild_Pack_EmbedNotices_PackageHasNotices
           - SbomMarkMsbuild_Pack_EmbedNoticesOff_PackageHasNoNotices
+          - SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText
 
       - id: SbomMarkMsbuild-System-ReportDependencies
         title: >-

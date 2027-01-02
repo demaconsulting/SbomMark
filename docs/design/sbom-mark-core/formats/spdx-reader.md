@@ -149,8 +149,8 @@ Each item names the SPDX relationship and the model data that it gives:
 - `B DEV_DEPENDENCY_OF A`, `B TEST_DEPENDENCY_OF A`, `B DEV_TOOL_OF A`, `B TEST_TOOL_OF A`: *depends-on* A to B,
   `Development`.
 - `B BUILD_TOOL_OF A`: *depends-on* A to B, `Build` [D6].
-- `X DEPENDS_ON NONE`: completeness statement: X known-empty.
-- `X DEPENDS_ON NOASSERTION`: completeness statement: X not known.
+- `X DEPENDS_ON NONE`: completeness statement: X known-empty (`Complete`).
+- `X DEPENDS_ON NOASSERTION`: completeness statement: X has known unknowns (`Incomplete`).
 - Any other type, or another type with the document, `NONE` or `NOASSERTION`: counted as `relationship types` (SBM2001
   on save).
 - An endpoint `DocumentRef-...`: counted as `external document relationships`.
@@ -171,10 +171,12 @@ counted as `file relationships` instead.
 - **Completeness** [D20]: `X DEPENDS_ON NONE` gives X `Complete` dependencies (known-empty); a `BUILD_TOOL_OF` or
   `DEV_DEPENDENCY_OF` toward X is kept as its build or development *depends-on*, because the writer states
   `DEPENDS_ON NONE` for a complete component that only tools relate to [D70]. `X DEPENDS_ON NOASSERTION`
-  gives `Incomplete` when X has *depends-on* relationships, else `Unknown`. For the components without a statement,
-  the reader applies the "known unknowns" convention of SPDX clause 11.1: in a document that has at least one
-  `DEPENDS_ON NONE` or `DEPENDS_ON NOASSERTION` statement, the author has marked what is not known, so every unmarked
-  component reads as `Complete`; in a document without any such statement, the components keep `Unknown`.
+  gives `Incomplete`, the explicit statement of known unknowns, whether or not X has *depends-on* relationships. A
+  component without either statement keeps `Unknown`, with or without *depends-on* relationships and in every document:
+  omitting `NONE` and `NOASSERTION` asserts neither the presence nor the absence of more relationships (SPDX clause
+  11.1), so the reader never overstates completeness. The writer states nothing for an `Unknown` component, so that
+  state, and `Incomplete` and a `Complete` component without dependencies, come back as written; the one exception
+  is a `Complete` component with dependencies, which SPDX cannot state and which reads back `Unknown` (decision D20).
 
 ##### Document-level unmapped data
 

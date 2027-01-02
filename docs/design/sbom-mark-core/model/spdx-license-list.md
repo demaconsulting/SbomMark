@@ -71,6 +71,9 @@ All members are thread-safe: `Lazy<T>` loads the list once, and the tables are n
 - **Adopted on**: 2026-12-17 (SbomMark 0.1.6); the previous snapshot was `v3.27.0` (699 licenses, 79 exceptions).
 - **Schema check**: the 826 identifiers equal the enumeration of the vendored CycloneDX `spdx.schema.json` (`$comment`
   `v1.1-3.29.0`).
+- **Exception texts**: the 86 files `text/{licenseExceptionId}.txt` of the same tag (87,349 bytes), embedded by the
+  Reporting subsystem for the third-party notices (see *Exception texts* below). The files are the text of the SPDX data
+  byte for byte; the script below reproduces them.
 
 The adopted release is a tagged release, not the default branch of the data repository: the default branch carries
 unreleased identifiers that the CycloneDX schema does not have yet, and accepting them would write invalid CycloneDX.
@@ -93,8 +96,12 @@ valid listed identifier is rejected (SBM3048 for a reviewed conclusion, SBM4009 
 4. Update the expected version and counts in `SpdxLicenseList_Version_EmbeddedList_Reported`, the expected
    `licenseListVersion` (major and minor part) in `SpdxWriterTests` and in the SPDX golden files under
    `test/DemaConsulting.SbomMark.Tests/Fixtures/Golden` and `Fixtures/Reports`, and the release record above.
-5. Run the `SpdxLicenseList` tests. `SpdxLicenseList_EmbeddedList_EqualsCycloneDxSchemaEnumeration` fails when the list
-   and the vendored schema enumeration differ, so a release that is ahead of or behind the schema is not accepted.
+5. Refresh the exception texts of the notices from the same tag (see *Exception texts* below): an exception that the
+   list gains needs its text, and one that it drops loses its file.
+6. Run the `SpdxLicenseList` tests. `SpdxLicenseList_EmbeddedList_EqualsCycloneDxSchemaEnumeration` fails when the list
+   and the vendored schema enumeration differ, so a release that is ahead of or behind the schema is not accepted, and
+   `StandardLicenseTexts_FindException_EveryListedException_HasTheText` fails when the exception texts and the
+   exceptions of the list differ.
 
 ```powershell
 $tag = 'v3.29.0'
@@ -123,6 +130,34 @@ $lines += $licenses.licenses | ForEach-Object {
 
 The script is run from the repository root, needs network access only for the download (the library and the tests never
 use the network), and reproduces the committed file byte for byte when run at the adopted tag.
+
+#### Exception texts
+
+The third-party notices print the text of the license exception of a `WITH` expression (GitHub issue #98), so the
+library embeds the text of every exception on the list, from the same release as the identifiers: the files
+`text/{licenseExceptionId}.txt` of the `spdx/license-list-data` tag named in the data file header, one file per
+exception of the list (deprecated ones included, because the list accepts them), in
+`src/DemaConsulting.SbomMark/Reporting/exception-texts/` with the logical resource names
+`DemaConsulting.SbomMark.Reporting.exception-texts.{id}.txt`. The texts are data of the SPDX License List, published
+under CC-BY-3.0 (the same license as the identifiers), so the redistribution carries the attribution in
+`THIRD-PARTY-NOTICES.md` (the hand-maintained notice of the packages), which names the identifiers, the five license
+texts and the exception texts; the texts are used without change, and the notices remove a copyright placeholder line,
+as they do for a license
+text (see *MarkdownReporter Design*). The unit `StandardLicenseTexts` reads them; this unit only provides the
+identifiers, so an expression with an exception that is not on the list is invalid (SBM1104) before it reaches the
+notices. The library never downloads a text: the texts are embedded resources, so the notices need no network access.
+The exception texts are refreshed with the same tag as the list, with this script (run from the repository root):
+
+```powershell
+$tag = 'v3.29.0'
+$folder = 'src/DemaConsulting.SbomMark/Reporting/exception-texts'
+$base = "https://raw.githubusercontent.com/spdx/license-list-data/$tag"
+$exceptions = (Invoke-WebRequest "$base/json/exceptions.json").Content | ConvertFrom-Json
+Remove-Item "$folder/*.txt"
+foreach ($e in $exceptions.exceptions) {
+    Invoke-WebRequest "$base/text/$($e.licenseExceptionId).txt" -OutFile "$folder/$($e.licenseExceptionId).txt"
+}
+```
 
 #### Error Handling
 

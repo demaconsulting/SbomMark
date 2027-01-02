@@ -35,12 +35,13 @@ N/A - standard test environment.
   not analyzed and has no verification code or file list.
 - Files carry the `./` path, three checksums, their types and NOASSERTION defaults.
 - The scopes map to `DEPENDS_ON`, `DEV_DEPENDENCY_OF` and `BUILD_TOOL_OF`, contained components to `CONTAINS`, and
-  completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION`.
+  completeness to `DEPENDS_ON NONE` (complete) and `DEPENDS_ON NOASSERTION` (incomplete), with no statement for unknown.
 - `BUILD_TOOL_OF` and `DEV_DEPENDENCY_OF` relate a tool only to a component that ships (the subject or a contained
   project); a dependency of a build tool or a development dependency is `DEPENDS_ON` from it, the dependency carries
   `sbommark:dependencyScope` in its package comment, and the SPDX reader reads the scope back (decision D70).
 - A component with complete dependencies and no runtime dependency has `DEPENDS_ON NONE` even when build tools or
-  development dependencies relate to it; a component with unknown dependencies has `DEPENDS_ON NOASSERTION` only.
+  development dependencies relate to it; a component with incomplete dependencies has `DEPENDS_ON NOASSERTION`, with or
+  without dependencies; a component with unknown dependencies has neither statement (GitHub issue #97).
 - A used license reference gets an extracted-licensing entry with its actual text.
 - SBM2009, SBM2010, SBM2011, SBM2012 and SBM2018 are reported for the corresponding drops; the data kind, which SPDX
   2.3 has no purpose for, is written as `OTHER` with a kind comment line and only the information SBM2019 (decision
@@ -123,8 +124,8 @@ comment line `sbommark:dependencyScope=development`, and `TEST_DEPENDENCY_OF` to
 kept. This scenario is tested by `SpdxWriter_Write_LoadedToolTypeOfBuildOnlyComponent_DependsOn`.
 
 **SpdxWriter_Write_Completeness_NoneAndNoAssertion**: The full package model is written; the known-empty `YamlDotNet`
-has `DEPENDS_ON NONE`, the unknown `xunit.v3` and the incomplete `Bundled.Tool` have `DEPENDS_ON NOASSERTION`, and the
-subject, which has dependencies, has no `DEPENDS_ON NONE`. This scenario is tested by
+has `DEPENDS_ON NONE`, the incomplete `Bundled.Tool` has `DEPENDS_ON NOASSERTION`, the unknown `xunit.v3` has neither,
+and the subject, which has dependencies, has no `DEPENDS_ON NONE`. This scenario is tested by
 `SpdxWriter_Write_Completeness_NoneAndNoAssertion`.
 
 **SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone**: A model whose complete subject has no runtime
@@ -133,10 +134,14 @@ of GitHub issue #63), is written; the subject, the development dependency and th
 tool, which depends on the library, has none, and the subject has no `DEPENDS_ON NOASSERTION`. This scenario is tested
 by `SpdxWriter_Write_CompleteWithOnlyToolRelationships_DependsOnNone`.
 
-**SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone**: A model whose subject has unknown
-dependency completeness and only a build tool is written; the subject has `DEPENDS_ON NOASSERTION` and no
-`DEPENDS_ON NONE`. This scenario is tested by
-`SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoAssertionWithoutNone`.
+**SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoStatement**: A model whose subject has unknown
+dependency completeness and only a build tool is written; the subject has neither `DEPENDS_ON NOASSERTION` nor
+`DEPENDS_ON NONE`. This scenario is tested by `SpdxWriter_Write_UnknownWithOnlyToolRelationships_NoStatement`.
+
+**SpdxWriter_Write_CompletenessStates_NoAssertionOnlyForIncomplete**: A component of each of the three completeness
+states, without and with a dependency of its own, is written; only the incomplete component has
+`DEPENDS_ON NOASSERTION`, in both cases. This scenario is tested by the test of the same name (a theory over the six
+cases).
 
 **SpdxWriter_Write_LicenseRef_ExtractedTextWritten**: The full package model is written; the single extracted-licensing
 entry has the id `LicenseRef-Bundled-Tool`, the name `Bundled Tool License` and the license text of the model. This

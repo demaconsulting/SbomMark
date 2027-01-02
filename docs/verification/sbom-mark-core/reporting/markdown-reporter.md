@@ -3,7 +3,9 @@
 #### Verification Approach
 
 `MarkdownReporter` and its helpers `ReportGraph` and `StandardLicenseTexts` are verified with unit tests in
-`Reporting/MarkdownReporterTests.cs`. The tests generate a real document from the `PackageFixture` scenarios, call the
+`Reporting/MarkdownReporterTests.cs` and `Reporting/MarkdownReporterExceptionTests.cs` (the license exceptions of the
+notices). The tests generate a real document from the `PackageFixture` scenarios (or load a small CycloneDX document),
+call the
 public report methods of `SbomDocument` through the helper `ReportTestSupport`, which renders the report and the notices
 from a document, and call `StandardLicenseTexts` directly. Nothing is mocked. The escaping routine `MarkdownText` has
 its own unit tests (see *MarkdownText Verification*); the hostile-metadata tests below prove that the reporter uses it
@@ -19,6 +21,9 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 - All unit tests pass with zero failures.
 - The notices print the text that the document holds for a license identifier instead of the embedded standard text and
   the link (decision D77).
+- The notices print the standard text of each license exception of a `WITH` expression under its own heading with its
+  own users, for every notices path; an exception that is not on the SPDX License List is an invalid expression
+  (SBM1104); the embedded exception texts are exactly those of the embedded SPDX License List (GitHub issue #98).
 - Grouping gives one table per license or per supplier and leaves out the column of the grouped-by field (an ungrouped
   table keeps all columns), `ThirdPartyOnly` leaves out first-party components, and the Purl column is the last column
   of every table only with `IncludePurl`.
@@ -107,3 +112,38 @@ that redistributes a GPL package and an MIT package gets notices with the link t
 and the embedded standard text for MIT. After the document holds a text for each identifier, the notices print those
 texts, the link and the standard text are gone, and the entry of the GPL license names `Gpl.Pkg` as its user. This
 scenario is tested by the test of the same name (decision D77).
+
+**MarkdownReporter_Notices_ApacheWithLlvmException_ExceptionTextUnderItsOwnHeading**: A loaded SBOM whose bundled
+component `Native` is under `Apache-2.0 WITH LLVM-exception` (the example of GitHub issue #98) gives notices with the
+subsection `### Apache-2.0` and, after it, `### LLVM-exception` with the text of the exception and its own line
+`Used by: Native.`, and no link to the license list. This scenario is tested by the test of the same name.
+
+**MarkdownReporter_Notices_TwoExceptions_EachTextOnceWithItsOwnUsers**: A component with the two exceptions of
+`(GPL-2.0-only WITH Classpath-exception-2.0) AND (Apache-2.0 WITH LLVM-exception)`, a second component that shares the
+Classpath exception, a third with the LLVM exception written in lower case and one under MIT give one subsection and
+one text for each exception, with the users of that exception only (`Both, Java` and `Both, Lower`), and the
+subsections of the licenses keep their own users. This scenario is tested by the test of the same name.
+
+**MarkdownReporter_Notices_ExceptionAtDepth_OneLevelBelowTheSection**: With the depth 2 the section is `###` and the
+exception subsection `####`. This scenario is tested by the test of the same name.
+
+**MarkdownReporter_Notices_UnknownException_Sbm1104AndNoInventedText**: An exception that is not on the SPDX License
+List, an `AdditionRef-` and an unknown exception of a `LicenseRef-` each make the expression invalid: the load reports
+SBM1104, the license of the component is NOASSERTION, and the notices have neither a License Texts section nor an
+exception for it. This scenario is tested by the test of the same name (a theory over the three expressions).
+
+**StandardLicenseTexts_FindException_EveryListedException_HasTheText**: The exception identifiers of the embedded list
+and the embedded exception texts are the same set, every text is found and is not blank, and an unknown identifier and a
+license identifier give null (so an update of the list without its texts fails). This scenario is tested by the test of
+the same name.
+
+**StandardLicenseTexts_FindException_Llvm_NormalizedText**: The text of `LLVM-exception` starts with its title, has LF
+line endings, no run of blank lines and no final line feed. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_NoticesFile_ExceptionTextUnderItsOwnHeading** and
+**GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNotices** (tool unit tests, see *GenerateCommand
+Verification*), **ReportCommand_Run_NoticesFlag_ExceptionLicense_PrintsExceptionText** (see *ReportCommand
+Verification*) and **SbomMarkMsbuild_Pack_EmbedNoticesWithExceptionLicense_NoticesCarryTheExceptionText** (see
+*SbomMarkMsbuild Verification*) prove the same behavior for every notices path: `generate --notices-file`,
+`generate --embed-notices`, `report --notices` and `SbomMarkEmbedNotices`. They are evidence of the requirements of
+those levels, not of this unit.

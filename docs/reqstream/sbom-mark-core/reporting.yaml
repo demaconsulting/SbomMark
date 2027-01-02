@@ -146,6 +146,7 @@ sections:
               - SbomMarkCore-MarkdownReporter-Notices
               - SbomMarkCore-MarkdownReporter-StandardTexts
               - SbomMarkCore-MarkdownReporter-NoticeLicenseTexts
+              - SbomMarkCore-MarkdownReporter-ExceptionTexts
               - SbomMarkCore-MarkdownReporter-Output
             tests:
               - ReportingSubsystem_Notices_CompleteContentAtDepth

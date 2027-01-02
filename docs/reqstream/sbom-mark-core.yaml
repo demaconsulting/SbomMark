@@ -71,6 +71,7 @@ sections:
           - SbomMarkCore-Model-LicenseExpressions
           - SbomMarkCore-Model-UniqueIdentifiers
           - SbomMarkCore-Model-Completeness
+          - SbomMarkCore-Formats-CompletenessRoundTrip
         tests:
           - SbomMarkCore_Save_BothFormats_SameNtiaContent
 

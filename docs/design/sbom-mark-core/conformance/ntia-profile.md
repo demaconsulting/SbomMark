@@ -21,8 +21,11 @@ model, so that the rule engine can evaluate them.
   from another element includes.
 - SBM7006 author of SBOM data: the document names no creating organization and no creating person.
 - SBM7007 timestamp: the document has no timestamp.
-- SBM7008 known unknowns: the component has no depends-on relationship and its dependency completeness is unknown,
-  that is, it states neither that it has no dependencies (complete) nor that its list is incomplete.
+- SBM7008 known unknowns: the component has no depends-on relationship and no contains relationship to a component, and
+  its dependency completeness is unknown, that is, it states neither that it has no dependencies (complete) nor that
+  its list is incomplete. A contains relationship counts because CycloneDX lists the contents of a component in
+  `dependsOn`, where SPDX has `CONTAINS`, so both formats of one SBOM give the same finding (GitHub issue #97). A
+  contains relationship to a file does not count.
 
 The component rules (SBM7001 to SBM7005 and SBM7008) examine the components that ship only: the rule engine skips a
 component outside the scope of delivery (the delivered roots reach it, but by no runtime or contains path, as a build

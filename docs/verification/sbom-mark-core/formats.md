@@ -45,12 +45,13 @@ operating system of the CI build. No other setup is required.
   rule, writes completeness as compositions, and uses the BSI taxonomy literals including
   `bsi:component:effectiveLicense`.
 - SPDX output describes the subject with `DESCRIBES` only, maps the scopes to relationship types that read back to the
-  same scopes, writes `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION`, writes `packageFileName` and the actual extracted
+  same scopes, writes `DEPENDS_ON NONE` (complete) and `DEPENDS_ON NOASSERTION` (incomplete, and nothing for unknown),
+  writes `packageFileName` and the actual extracted
   license text, writes no verification code for packages without files, has a SHA-1 on every file of every corpus
   model, and uses validator-accepted actor and timestamp formats.
 - The CycloneDX reader maps the assembly composition with the containment hint to *contains* and reads the CycloneDX
-  1.4 legacy tools and deprecated manufacture; the SPDX reader reads `DEPENDS_ON NONE` as known-empty and
-  `BUILD_TOOL_OF` as the build scope.
+  1.4 legacy tools and deprecated manufacture; the SPDX reader reads `DEPENDS_ON NONE` as known-empty,
+  `DEPENDS_ON NOASSERTION` as incomplete and `BUILD_TOOL_OF` as the build scope.
 - The output of both writers has LF line endings, no byte order mark and exactly one final newline.
 - Each kind of dropped data gives exactly one warning with its count, with the expected set of codes per format.
 - Duplicate input references are reported (SBM1102), and written references are unique in both formats.
@@ -103,6 +104,13 @@ after the round trip have exactly the runtime, development and build scopes. Thi
 **FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion**: The full package model is written as SPDX; the output
 has both `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` relationships. This scenario is tested by
 `FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion`.
+
+**FormatsSubsystem_Completeness_ThreeStates_RoundTripInBothFormats**: A component of each of the three completeness
+states, without and with a dependency of its own, is written in CycloneDX and SPDX and read back; CycloneDX gives every
+state back, SPDX gives every state back except a complete component with a dependency (read as unknown, the one state
+that SPDX cannot hold; no case reads as more complete than it was written), and the SBM7008 findings of the two read
+models are the same, given exactly for an unknown component without a dependency (GitHub issue #97). This scenario is
+tested by the test of the same name (a theory over the six cases).
 
 **FormatsSubsystem_WriteSpdx_FileName_PackageFileName**: The full package model is written as SPDX; `YamlDotNet` has
 the `packageFileName` `yamldotnet.16.3.0.nupkg`. This scenario is tested by

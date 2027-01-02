@@ -316,7 +316,8 @@ public sealed class SbomDiagnostic
     ///         reads was not supplied: the restore graph without an assets file (the <c>nuspec</c> detector runs in its
     ///         place).</description></item>
     ///         <item><description><c>SBM3035</c> (info): the dependencies of the package come from its nuspec alone, so
-    ///         the completeness of its dependencies is unknown (an SPDX <c>DEPENDS_ON NOASSERTION</c>) unless a
+    ///         the completeness of its dependencies is unknown (no SPDX completeness statement, and an <c>unknown</c>
+    ///         CycloneDX composition) unless a
     ///         decoration asserts <c>dependencies-complete</c>.</description></item>
     ///         <item><description><c>SBM3036</c> (warning): a <c>packages.config</c> file or the folder of its packages
     ///         could not be used completely: the file is missing, too large or not well-formed, an entry has no valid id

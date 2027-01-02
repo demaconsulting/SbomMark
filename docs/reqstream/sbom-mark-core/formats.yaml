@@ -41,8 +41,8 @@ sections:
             title: >-
               The Formats subsystem shall write SPDX 2.3 according to the design mapping table: DESCRIBES
               relationships, and no deprecated `documentDescribes`; `DEPENDS_ON`, `DEV_DEPENDENCY_OF` and
-              `BUILD_TOOL_OF`; `DEPENDS_ON NONE` for known-empty and `DEPENDS_ON NOASSERTION` for unknown
-              dependencies; and `packageFileName`.
+              `BUILD_TOOL_OF`; `DEPENDS_ON NONE` for known-empty and `DEPENDS_ON NOASSERTION` for incomplete
+              dependencies, and no completeness statement for unknown ones; and `packageFileName`.
             justification: |
               The mapping table fixes how each model element is expressed in SPDX 2.3, including the relationship
               types for dependency scopes. The rule follows decision D6 (see the Design Decisions document).
@@ -57,6 +57,20 @@ sections:
               - FormatsSubsystem_WriteSpdx_Scopes_MapToRelationshipTypes
               - FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion
               - FormatsSubsystem_WriteSpdx_FileName_PackageFileName
+
+          - id: SbomMarkCore-Formats-CompletenessRoundTrip
+            title: >-
+              The Formats subsystem shall give the three completeness states of the dependencies of a component (complete,
+              incomplete, unknown) back from a CycloneDX file as written, and from an SPDX file as written or as
+              unknown, never as more complete than written, so that the known-unknowns rule of the NTIA 2021 profile
+              (SBM7008) reports the same components for both formats of one SBOM.
+            justification: |
+              A component that is declared incomplete and has no dependency passed the NTIA check in CycloneDX and
+              failed it in SPDX, and SbomMark rejected the SPDX file that it wrote in the same run (GitHub issue #97).
+              SPDX clause 11.1 says that omitting NONE and NOASSERTION asserts neither the presence nor the absence of
+              more relationships, so an SPDX reader must not read more completeness than the file states (decision D20).
+            tests:
+              - FormatsSubsystem_Completeness_ThreeStates_RoundTripInBothFormats
 
           - id: SbomMarkCore-Formats-SpdxValidity
             title: >-
@@ -102,7 +116,8 @@ sections:
             title: >-
               The Formats subsystem shall read SPDX 2.2 and 2.3 relationships onto the relationship set
               (`BUILD_TOOL_OF` as build, and `BUILD_DEPENDENCY_OF` as runtime per clause 11), including `NONE` and
-              `NOASSERTION` targets as completeness.
+              `NOASSERTION` targets as completeness (known-empty as complete, and the explicit statement of known
+              unknowns as incomplete).
             justification: |
               SPDX relationship types map onto the model's scopes and completeness states, so that loaded SPDX
               documents can be checked, reported and decorated like generated ones.

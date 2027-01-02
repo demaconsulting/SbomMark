@@ -34,11 +34,14 @@ sections:
               - id: SbomMarkTool-ReportCommand-Notices
                 title: >-
                   The ReportCommand class shall write the third-party notices instead of the dependency report with
-                  --notices.
+                  --notices, including the texts of the license exceptions of WITH expressions, for an SBOM file of
+                  either format and for the SBOM that a package embeds.
                 justification: |
-                  A package that redistributes third-party components carries their notices.
+                  A package that redistributes third-party components carries their notices, and a component under
+                  Apache-2.0 WITH LLVM-exception carries the text of the exception (GitHub issue #98).
                 tests:
                   - ReportCommand_Run_NoticesFlag_WritesNotices
+                  - ReportCommand_Run_NoticesFlag_ExceptionLicense_PrintsExceptionText
 
               - id: SbomMarkTool-ReportCommand-Depth
                 title: >-

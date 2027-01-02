@@ -160,6 +160,7 @@ reviews:
       - "docs/design/sbom-mark-core/formats.md"
       - "docs/verification/sbom-mark-core/formats.md"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsSubsystemCompletenessTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsTestSupport.cs"
 
   # SbomMarkCore - Units of the implemented subsystems
@@ -1047,6 +1048,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Reporting/ReportGraph.cs"
       - "src/DemaConsulting.SbomMark/Reporting/StandardLicenseTexts.cs"
       - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterExceptionTests.cs"
 
   - id: SbomMarkCore-Reporting-MarkdownText
     title: Review that SbomMarkCore Reporting MarkdownText Implementation is Correct
@@ -1255,6 +1257,7 @@ reviews:
       - "docs/design/sbom-mark-tool/commands.md"
       - "docs/verification/sbom-mark-tool/commands.md"
       - "test/**/Commands/CommandsSubsystemTests.cs"
+      - "test/**/Commands/CommandsSubsystemCompletenessTests.cs"
       - "test/**/Commands/VerifyExtractSubsystemTests.cs"
       - "test/**/Commands/PackageTools.cs"
 
@@ -1279,6 +1282,7 @@ reviews:
       - "test/**/Commands/GenerateCommandOutputNameTests.cs"
       - "test/**/Commands/GenerateCommandConformanceTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
+      - "test/**/Commands/GenerateCommandExceptionNoticesTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"
       - "test/**/Commands/GenerateCommandInputSbomTests.cs"

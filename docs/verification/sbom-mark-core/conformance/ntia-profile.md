@@ -17,7 +17,9 @@ N/A - standard test environment.
 - The conformant sample has no NTIA finding, and each of the eight defects gives exactly its own finding with the NTIA
   clause.
 - A component with an incomplete dependency set or with listed dependencies passes the known-unknowns rule, and a
-  component that the subject contains counts as included.
+  component that the subject contains counts as included. A component that contains a component passes the rule, and
+  one that contains only a file does not, so that CycloneDX (where contents are `dependsOn`) and SPDX (`CONTAINS`)
+  give the same finding for one SBOM.
 - A component that does not ship is skipped by the component rules by default and evaluated with the strict option; the
   subject is never skipped.
 
@@ -34,6 +36,10 @@ tested by `NtiaProfile_Rules_AllEight_HaveFixtures`.
 **NtiaProfile_KnownUnknowns_IncompleteOrListedDependencies_Pass**: A component with an incomplete dependency set, and
 one with unknown completeness and a listed dependency, produce no finding. This scenario is tested by
 `NtiaProfile_KnownUnknowns_IncompleteOrListedDependencies_Pass`.
+
+**NtiaProfile_KnownUnknowns_ContainedComponent_Passes**: A component of unknown completeness that contains a component
+produces no finding, and one that contains only a file is reported as SBM7008. This scenario is tested by
+`NtiaProfile_KnownUnknowns_ContainedComponent_Passes`.
 
 **NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded**: A component that the subject contains and that nothing
 depends on produces no finding. This scenario is tested by

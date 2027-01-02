@@ -256,6 +256,7 @@ sections:
           command reads a built package or a publish folder; generating from a restored project is not part of it yet.
         children:
           - SbomMarkTool-Commands-Generate
+          - SbomMarkTool-Commands-GenerateCompleteness
           - SbomMarkTool-Program-Commands
         tests:
           - SbomMarkTool_Generate_Nupkg_WritesBothFormats

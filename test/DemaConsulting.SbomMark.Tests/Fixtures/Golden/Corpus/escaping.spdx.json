@@ -71,16 +71,6 @@
       "comment": "Comment Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Escape-Plus-1.0.0-build-86051736"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Escape-Plus-1.0.0-build-86051736",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-Demo.Escaping-1.0.0-65d424f5",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "NOASSERTION"
     }
   ]
 }

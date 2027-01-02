@@ -224,14 +224,16 @@ sections:
                 title: >-
                   The GenerateCommand class shall, with --embed-notices, embed the third-party notices into the package
                   at the heading depth of --notices-depth, with the license texts that the decorations took from files
-                  of the package.
+                  of the package and the texts of the license exceptions of WITH expressions.
                 justification: |
                   A package that ships third-party binaries carries the notices that the same generation produced, and
-                  the notices of a repackaged GPL program carry the license text that the package ships (decision D77).
+                  the notices of a repackaged GPL program carry the license text that the package ships (decision D77);
+                  a component under Apache-2.0 WITH LLVM-exception carries the text of the exception (GitHub issue #98).
                 tests:
                   - GenerateCommand_Run_EmbedNotices_AddsNoticesEntry
                   - GenerateCommand_Run_EmbedNoticesWithDepth_UsesNoticesDepth
                   - GenerateCommand_Run_EmbedNoticesWithTextFiles_NoticesAndReportCarryTheLicenseText
+                  - GenerateCommand_Run_EmbedNotices_ExceptionTextInEmbeddedNotices
 
               - id: SbomMarkTool-GenerateCommand-EmbedNoticesRequireEmbed
                 title: >-
@@ -265,13 +267,15 @@ sections:
               - id: SbomMarkTool-GenerateCommand-Documents
                 title: >-
                   The GenerateCommand class shall write the Markdown dependency report to --report-file and the
-                  third-party notices to --notices-file from the generated document, at the heading depths of --depth
+                  third-party notices, with the texts of the license exceptions of WITH expressions, to --notices-file
+                  from the generated document, at the heading depths of --depth
                   and --notices-depth, as UTF-8 with LF line endings.
                 justification: |
                   The documentation build and the package must include the report and the notices that the same
                   generation produced, identical on every operating system.
                 tests:
                   - GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments
+                  - GenerateCommand_Run_NoticesFile_ExceptionTextUnderItsOwnHeading
 
               - id: SbomMarkTool-GenerateCommand-ReportDefaults
                 title: >-
