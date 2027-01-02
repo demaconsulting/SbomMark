@@ -416,7 +416,9 @@ public class SbomMarkWriteSettingsTests
             "rule=SBM7001&component=Example.Library&reason=" + Uri.EscapeDataString(reason) + "&reviewed-by=build-team&until=2027-06-30",
             arguments[1]);
         Assert.Equal(reason, Uri.UnescapeDataString(arguments[1].Split("&reason=")[1].Split("&reviewed-by=")[0]));
-        Assert.Equal("rule=SBM7004&component=purl%3Apkg%3Anuget%2FExample.Other%401.0.0&reason=Reviewed.", arguments[3]);
+        Assert.Equal(
+            "rule=SBM7004&component=" + Uri.EscapeDataString("purl:pkg:nuget/Example.Other@1.0.0") + "&reason=Reviewed.",
+            arguments[3]);
         Assert.Equal("rule=SBM7008&component=subject&reason=Reviewed.", arguments[5]);
     }
 

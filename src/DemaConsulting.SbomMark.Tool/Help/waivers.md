@@ -60,7 +60,7 @@ examples:
     save-as: check-waivers.sh
     description: Check the written SBOM. The waivers are read back, so the result agrees with generate.
     content: |
-      {{tool}} check sbom/My.Tool.1.0.0.cdx.json --profile bsi-tr-03183-2
+      {{tool}} check sbom/My.Tool.1.0.0.cdx.json --profile ntia-2021
 ---
 A conformance finding that cannot be avoided, such as the supplier of a system library that nobody can identify, would
 fail a `--conformance-fail-on` gate forever. A waiver accepts that one finding for that one component, says why, and
@@ -92,7 +92,7 @@ twice for one component `SBM4006`. In MSBuild, the `SbomMarkWaive` item does the
 the metadata `Rule`, `Reason`, `ReviewedBy` and `Until` are the other keys (`Component` overrides `Include`).
 
 **Summary and gate.** A waived finding leaves the count: the summary says
-`Conformance bsi-tr-03183-2: 3 finding(s): 0 error(s), 3 warning(s), 1 waived.`, `check` and `generate --verbose` print
+`Conformance ntia-2021: 3 finding(s): 0 error(s), 3 warning(s), 1 waived.`, `check` and `generate --verbose` print
 `waived SBM7001: ...: system-libs; reason: ...; reviewed by build-team; until 2027-06-30`, and the JSON report lists it
 under `waivedFindings` (topic `conformance-report`). A waived finding never fails `--conformance-fail-on` or `check
 --fail-on`.

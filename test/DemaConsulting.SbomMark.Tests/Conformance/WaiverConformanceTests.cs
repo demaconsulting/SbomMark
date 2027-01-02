@@ -450,9 +450,9 @@ public class WaiverConformanceTests
         // Arrange: a waived NTIA gap, a waived CISA gap (no hash) and a stale BSI waiver
         var model = ConformanceFixtures.ConformantModel();
         AddWaived(model, "Native.Core");
-        var unhashed = ConformanceFixtures.AddDependency(model, "Unhashed", _ => { }, true, hash: false);
-        WaiverProperties.Write(unhashed, new WaiverRecord("SBM7101", "no hash", null, null));
-        WaiverProperties.Write(unhashed, new WaiverRecord("SBM7208", "no sha-512", null, null));
+        var noHash = ConformanceFixtures.AddDependency(model, "NoHash", _ => { }, true, hash: false);
+        WaiverProperties.Write(noHash, new WaiverRecord("SBM7101", "no hash", null, null));
+        WaiverProperties.Write(noHash, new WaiverRecord("SBM7208", "no sha-512", null, null));
         var clean = ConformanceFixtures.AddDependency(model, "Clean", _ => { }, true, true);
         WaiverProperties.Write(clean, new WaiverRecord("SBM7205", "stale", null, null));
 
