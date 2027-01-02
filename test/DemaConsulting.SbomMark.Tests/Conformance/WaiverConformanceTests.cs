@@ -274,6 +274,79 @@ public class WaiverConformanceTests
     }
 
     /// <summary>
+    ///     Proves that the known-unknowns rule SBM7008 is waivable: a component that lists no dependency and states no
+    ///     completeness is waived, the finding leaves the result, and the waiver is listed with the severity of the rule.
+    /// </summary>
+    [Fact]
+    public void WaiverConformance_CheckDetailed_Sbm7008Waived_LeavesTheFindingAndIsListedWaived()
+    {
+        // Arrange: a component with unknown dependency completeness and no dependency, and a second one that is not waived
+        var model = ConformanceFixtures.ConformantModel();
+        var native = ConformanceFixtures.AddDependency(model, "Native.Core", c => c.DependencyCompleteness = Completeness.Unknown, true, true);
+        WaiverProperties.Write(native, new WaiverRecord("SBM7008", "Vendor does not publish its dependencies", "build-team", new DateOnly(2027, 6, 30)));
+        ConformanceFixtures.AddDependency(model, "Open.Gap", c => c.DependencyCompleteness = Completeness.Unknown, true, true);
+
+        // Act
+        var result = Check(model);
+
+        // Assert: the finding counts the component that is not waived, and the waived one is listed
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal("SBM7008", finding.Code);
+        Assert.Contains("1 affected (Open.Gap)", finding.Message, StringComparison.Ordinal);
+        var waived = Assert.Single(result.Waived);
+        Assert.Equal("SBM7008", waived.Code);
+        Assert.Equal(SbomSeverity.Warning, waived.Severity);
+        Assert.Equal("Native.Core", waived.Component);
+        Assert.Equal("2027-06-30", waived.Until);
+    }
+
+    /// <summary>
+    ///     Proves that a waiver of SBM7008 is waived only while the component really is a known unknown: once the
+    ///     component states that its dependencies are complete or incomplete, or lists a dependency or a contained
+    ///     component (which count as dependencies), the rule is satisfied and the waiver is stale (SBM7312), so it is
+    ///     removed instead of piling up.
+    /// </summary>
+    /// <param name="state">The completeness that the component states.</param>
+    /// <param name="contained">True when the component contains another component.</param>
+    /// <param name="waived">True when the waiver still holds.</param>
+    [Theory]
+    [InlineData(nameof(Completeness.Unknown), false, true)]
+    [InlineData(nameof(Completeness.Incomplete), false, false)]
+    [InlineData(nameof(Completeness.Complete), false, false)]
+    [InlineData(nameof(Completeness.Unknown), true, false)]
+    public void WaiverConformance_CheckDetailed_Sbm7008WaiverAndDependenciesComplete_StaleWhenTheRuleIsSatisfied(string state, bool contained, bool waived)
+    {
+        // Arrange: a component with the waiver and the state of the case
+        var model = ConformanceFixtures.ConformantModel();
+        var native = ConformanceFixtures.AddDependency(model, "Native.Core", c => c.DependencyCompleteness = Enum.Parse<Completeness>(state), true, true);
+        WaiverProperties.Write(native, new WaiverRecord("SBM7008", "Vendor does not publish its dependencies", "build-team", null));
+        if (contained)
+        {
+            var inner = ConformanceFixtures.AddDependency(model, "Inner.Part", _ => { }, false, true);
+            model.Relationships.Add(new Relationship(native.Key, RelationshipKind.Contains, DependencyScope.Runtime, inner.Key));
+        }
+
+        // Act
+        var result = Check(model);
+
+        // Assert: waived and not counted, or stale and the only finding
+        Assert.Equal(waived, result.Waived.Count == 1);
+        if (waived)
+        {
+            Assert.Empty(result.Findings);
+        }
+        else
+        {
+            var stale = Assert.Single(result.Findings);
+            Assert.Equal("SBM7312", stale.Code);
+            Assert.EndsWith(
+                "SBM7008 for 'Native.Core': no finding to waive (reviewed-by build-team; reason: Vendor does not publish its dependencies)",
+                stale.Message,
+                StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     ///     Proves that a waiver of a rule of a profile that the run does not evaluate is not considered, so one
     ///     decoration serves several profiles without noise, and that the waiver is checked once that profile is evaluated.
     /// </summary>

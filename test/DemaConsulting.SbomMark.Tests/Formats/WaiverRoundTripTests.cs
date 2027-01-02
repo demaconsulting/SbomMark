@@ -290,6 +290,74 @@ public class WaiverRoundTripTests
     }
 
     /// <summary>
+    ///     Proves that a waiver of the known-unknowns rule SBM7008 agrees in both formats, with the completeness mapping of
+    ///     the SPDX reader (an unmarked dependency set reads as unknown, decision D20): the waiver of a component that is a
+    ///     known unknown holds after a round trip, and the waiver of a component that states incomplete dependencies is
+    ///     stale (SBM7312) in the model, in CycloneDX and in SPDX alike.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_Sbm7008_WaivedAndStaleAgreeInBothFormats()
+    {
+        // Arrange: a known unknown with a waiver, a component that states "dependencies-complete: false" with a waiver that
+        // therefore matches nothing, and the same two states through the SPDX mapping
+        var model = ConformanceFixtures.ConformantModel();
+        var unknown = ConformanceFixtures.AddDependency(model, "Unknown.Deps", c => c.DependencyCompleteness = Completeness.Unknown, true, true);
+        WaiverProperties.Write(unknown, new WaiverRecord("SBM7008", "Vendor does not publish its dependencies", "build-team", new DateOnly(2027, 6, 30)));
+        var incomplete = ConformanceFixtures.AddDependency(model, "Incomplete.Deps", c => c.DependencyCompleteness = Completeness.Incomplete, true, true);
+        WaiverProperties.Write(incomplete, new WaiverRecord("SBM7008", "Was unknown once", null, null));
+        var original = TestSupport.Document(model);
+        var ntia = new SbomCheckOptions { Profiles = ["ntia-2021"] };
+        var expected = Summarize(original.CheckDetailed(ntia));
+
+        // Act
+        var viaCycloneDx = Summarize(TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.CycloneDx))).CheckDetailed(ntia));
+        var viaSpdx = Summarize(TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.Spdx))).CheckDetailed(ntia));
+
+        // Assert: the model has the waived component and the stale waiver, and both formats give the same result
+        Assert.Single(expected.Waived);
+        Assert.Contains("SBM7008", expected.Waived[0], StringComparison.Ordinal);
+        Assert.Contains("Unknown.Deps", expected.Waived[0], StringComparison.Ordinal);
+        var stale = Assert.Single(expected.Findings);
+        Assert.StartsWith("SBM7312:", stale, StringComparison.Ordinal);
+        Assert.Contains("SBM7008 for 'Incomplete.Deps'", stale, StringComparison.Ordinal);
+        Assert.Equal(expected.Waived, viaCycloneDx.Waived);
+        Assert.Equal(expected.Findings, viaCycloneDx.Findings);
+        Assert.Equal(expected.Waived, viaSpdx.Waived);
+        Assert.Equal(expected.Findings, viaSpdx.Findings);
+    }
+
+    /// <summary>
+    ///     Proves that a waiver of SBM7008 survives the SPDX round trip when the component is a known unknown only because
+    ///     SPDX cannot say that its listed dependencies are complete: a component with a dependency and the state
+    ///     "complete" reads back unknown, has a dependency, satisfies the rule, and its waiver is stale in every format.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_Sbm7008_CompleteWithDependencyReadsUnknownInSpdx_WaiverStaleInBothFormats()
+    {
+        // Arrange: a component that is complete and lists a dependency, with a waiver that does not match
+        var model = ConformanceFixtures.ConformantModel();
+        var native = ConformanceFixtures.AddDependency(model, "Native.Core", c => c.DependencyCompleteness = Completeness.Complete, true, true);
+        WaiverProperties.Write(native, new WaiverRecord("SBM7008", "stale", null, null));
+        var other = ConformanceFixtures.AddDependency(model, "Other.Part", _ => { }, true, true);
+        model.Relationships.Add(new Relationship(native.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, other.Key));
+        var original = TestSupport.Document(model);
+        var ntia = new SbomCheckOptions { Profiles = ["ntia-2021"] };
+
+        // Act
+        var viaCycloneDx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.CycloneDx)));
+        var viaSpdx = TestSupport.Load(Encoding.UTF8.GetBytes(SaveText(original, SbomFormat.Spdx)));
+
+        // Assert: the waiver is stale in the model and in both formats, and SPDX reads the completeness as unknown
+        Assert.Equal(Completeness.Unknown, viaSpdx.Model.Components.Values.Single(c => c.Name == "Native.Core").DependencyCompleteness);
+        foreach (var document in new[] { original, viaCycloneDx, viaSpdx })
+        {
+            var result = document.CheckDetailed(ntia);
+            Assert.Equal(["SBM7312"], result.Findings.Select(f => f.Code));
+            Assert.Empty(result.Waived);
+        }
+    }
+
+    /// <summary>
     ///     Proves that a waiver that is not valid in a loaded SBOM (an unreadable expiry date) is ignored and the finding
     ///     is reported, so that an edited SBOM cannot crash a check or hide a finding by accident.
     /// </summary>
