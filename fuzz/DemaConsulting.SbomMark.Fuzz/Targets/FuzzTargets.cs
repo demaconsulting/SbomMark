@@ -26,32 +26,17 @@ namespace DemaConsulting.SbomMark.Fuzz.Targets;
 /// <remarks>
 ///     The name of a target is the name of its corpus folder (<c>fuzz/corpus/{name}</c>), of its dictionary
 ///     (<c>fuzz/dict/{name}.dict</c>), and of the value of the <c>SBOMMARK_FUZZ_TARGET</c> environment variable that
-///     selects it in the libFuzzer mode.
+///     selects it in the libFuzzer mode. The targets of this folder drive the public and internal code of the core
+///     library and are compiled into the core library tests too; the targets of the tool (the <c>ToolTargets</c>
+///     folder, for the <c>validate</c> command, which the core library does not contain) register themselves through
+///     <see cref="AddToolTargets"/> in the harness, and are compiled into the tool tests.
 /// </remarks>
-internal static class FuzzTargets
+internal static partial class FuzzTargets
 {
     /// <summary>
     ///     The targets, by name.
     /// </summary>
-    private static readonly Dictionary<string, FuzzTargetAction> Registry = new(StringComparer.Ordinal)
-    {
-        ["cyclonedx"] = SbomTarget.Run,
-        ["spdx"] = SbomTarget.Run,
-        ["decoration"] = DecorationTarget.Run,
-        ["variables"] = VariablesTarget.Run,
-        ["license-policy"] = LicensePolicyTarget.Run,
-        ["license-expression"] = LicenseExpressionTarget.Run,
-        ["purl"] = PackageUrlTarget.Run,
-        ["version-range"] = VersionRangeTarget.Run,
-        ["glob"] = GlobTarget.Run,
-        ["nupkg"] = NupkgTarget.Run,
-        ["generate"] = GenerateTarget.Run,
-        ["assets"] = AssetsTarget.Run,
-        ["deps"] = DepsTarget.Run,
-        ["input-sbom"] = InputSbomTarget.Run,
-        ["embedded-sbom"] = EmbeddedSbomTarget.Run,
-        ["xml"] = XmlTarget.Run
-    };
+    private static readonly Dictionary<string, FuzzTargetAction> Registry = CreateRegistry();
 
     /// <summary>
     ///     Gets the names of all targets, in ordinal order.
@@ -76,5 +61,41 @@ internal static class FuzzTargets
         return Registry.TryGetValue(name, out var target)
             ? target
             : throw new ArgumentException($"Unknown fuzz target '{name}'; known targets: {string.Join(", ", Names)}", nameof(name));
+    }
+
+    /// <summary>
+    ///     Adds the targets of the tool to the registry; implemented only in the harness, so an assembly that compiles
+    ///     this file without the <c>ToolTargets</c> folder has none.
+    /// </summary>
+    /// <param name="registry">The registry to add the targets to.</param>
+    static partial void AddToolTargets(Dictionary<string, FuzzTargetAction> registry);
+
+    /// <summary>
+    ///     Creates the registry of the targets of the core library and, in the harness, of the tool.
+    /// </summary>
+    /// <returns>The registry.</returns>
+    private static Dictionary<string, FuzzTargetAction> CreateRegistry()
+    {
+        var registry = new Dictionary<string, FuzzTargetAction>(StringComparer.Ordinal)
+        {
+            ["cyclonedx"] = SbomTarget.Run,
+            ["spdx"] = SbomTarget.Run,
+            ["decoration"] = DecorationTarget.Run,
+            ["variables"] = VariablesTarget.Run,
+            ["license-policy"] = LicensePolicyTarget.Run,
+            ["license-expression"] = LicenseExpressionTarget.Run,
+            ["purl"] = PackageUrlTarget.Run,
+            ["version-range"] = VersionRangeTarget.Run,
+            ["glob"] = GlobTarget.Run,
+            ["nupkg"] = NupkgTarget.Run,
+            ["generate"] = GenerateTarget.Run,
+            ["assets"] = AssetsTarget.Run,
+            ["deps"] = DepsTarget.Run,
+            ["input-sbom"] = InputSbomTarget.Run,
+            ["embedded-sbom"] = EmbeddedSbomTarget.Run,
+            ["xml"] = XmlTarget.Run
+        };
+        AddToolTargets(registry);
+        return registry;
     }
 }

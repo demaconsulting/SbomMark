@@ -17,7 +17,7 @@ sections:
               the MSBuild diagnostic format.
             justification: |
               Running the tool out of process keeps System.Text.Json and the other assemblies of the core library out
-              of Visual Studio's MSBuild (decision D9). The tool prints its diagnostics in the canonical format, so
+              of Visual Studio's MSBuild (decisions D47 and D52). The tool prints its diagnostics in the canonical format, so
               they reach the build log with their codes and the usual warning controls apply.
             tests:
               - SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand
@@ -150,6 +150,40 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
+
+          - id: SbomMarkMsbuild-SbomMarkTask-OutputName
+            title: >-
+              The SbomMarkWriteSettings class shall write the name pattern of its OutputName property as the tool
+              option --output-name, and nothing when the property is empty.
+            justification: |
+              The tool names and checks the SBOM files, so the task only passes the pattern on as written; an empty
+              property leaves the names of the tool (decision D79).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption
+              - SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions
+
+          - id: SbomMarkMsbuild-SbomMarkTask-WrittenFiles
+            title: >-
+              The SbomMarkTask class shall list, as its WrittenFiles output, the file of each Wrote line that the tool
+              prints, in the order of the tool, and no other line.
+            justification: |
+              With a name pattern only the tool knows the names of the sidecar files, so the targets keep the files that
+              the last run reported as the outputs of the incremental build, and a deleted sidecar file regenerates the
+              SBOMs (decision D79).
+            tests:
+              - SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles
+              - SbomMarkTask_RelayToolLine_WroteLineWithTrailingWhiteSpace_KeepsThePathText
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ConformanceOutput
+            title: >-
+              The SbomMarkWriteSettings class shall write its ConformanceVerbose property as the tool flag --verbose
+              when it is true, its ConformanceFailOn and ConformanceReportFile properties as --conformance-fail-on and
+              --conformance-report as written, and nothing for an unset or blank property.
+            justification: |
+              The tool checks the values and uses the path of the report as it is, so the task only passes them on; the
+              targets default the verbose property to true so that the build keeps its warnings (decision D80).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport
 
           - id: SbomMarkMsbuild-SbomMarkTask-EmptyVariables
             title: >-

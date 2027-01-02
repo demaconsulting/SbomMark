@@ -24,7 +24,13 @@ N/A - standard test environment.
   reported with its code and position and writes nothing.
 - `--upstream-conformance` reaches the generator: the default and `warn` print the upstream finding as
   `warning SBM7308:` and exit with 0, `error` prints `error SBM7309:` and exits with 1, `ignore` prints `info SBM7310:`,
-  and another value is an `ArgumentException` (decision D69).
+  and another value is an `ArgumentException` (decision D69; the tests pass `--verbose`, which prints each finding).
+- By default one summary line is printed for each profile and the warnings and the information of the conformance
+  evaluation are not, an error finding is always printed, and the exit code of a run with findings is 0 with and
+  without `--verbose`; `--conformance-report` writes a deterministic JSON report that the embedded schema accepts and
+  whose folder is created, the path being used as it is; `--conformance-fail-on warning|error` fails with SBM7311 and
+  exit code 1 after the report is written and leaves the SBOMs; an unknown gate value, a blank report file and a report
+  or a gate with `--conformance none` are argument errors (decision D80).
 - `--embed` adds the SBOMs, and with `--embed-notices` the notices, to the package; a signed package is refused with
   SBM5007 and left as it was, with no sidecar file; sidecar files are byte copies of the embedded SBOMs.
 - The report and notices files are written with LF line endings and no byte order mark, at the depths that the options
@@ -160,6 +166,180 @@ code 1 and no output folder. This scenario is tested by the test of the same nam
 `--assets` options with one framework each (repeated form) give the packages of both targets in the SBOM of a wrapper
 folder, with no SBM3002; one framework gives that target only. This scenario is tested by the test of the same name
 (decision D74).
+
+**GenerateCommand_Run_FrameworkOption_WritesSameFilesAsTfmPart**: The fixture package is generated with
+`--assets "<file>;tfm=net10.0"` and with `--assets <file> --framework net10.0`; both exit with 0 and write
+byte-identical CycloneDX and SPDX files. `--assets "<file>;bundled" --framework net10.0` is accepted, so the part that
+has no separate option still works beside the option. This scenario is tested by the test of the same name (decision
+D78).
+
+**GenerateCommand_Run_FrameworkList_ReadsEveryTarget**: Defined in `GenerateCommandAssetsTests.cs`. The assets file gets
+the second target `net8.0` as in the folder scenario above, and the wrapper folder is generated with
+`--framework net8.0,net10.0`, `--framework "net8.0;net10.0"` and the same list with blanks around the values; each call
+exits with 0, has no SBM3002 and lists the packages of both targets. This scenario is tested by the test of the same
+name.
+
+**GenerateCommand_Run_FrameworkRepeatedAndSeveralAssets_AppliesToEveryValue**: The same two-target assets file is named
+in two `--assets` options without `tfm=`, with `--framework net8.0 --framework net10.0`. The call exits with 0 and has
+no SBM3002 (each value alone would be ambiguous), so the frameworks apply to every value, and the packages of both
+targets are listed. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_RuntimeOption_ChoosesRuntimeTargetLikeRidPart**: The assets file gets the runtime target
+`net10.0/win-x64` with a package that only that target has. `--framework net10.0 --runtime win-x64` writes the bytes
+that `;tfm=net10.0;rid=win-x64` writes and lists the runtime package; the call with `tfm=net10.0` alone does not list
+it. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_SeparateOptionsWithCombinedParts_ThrowsArgumentException**: `--framework` with `;tfm=`,
+`--runtime` with `;rid=`, `--framework` with `;rid=`, `--runtime` with `;tfm=` and `--framework` with an empty `;tfm=`
+part each throw an `ArgumentException` with the message
+`--framework and --runtime cannot be combined with the tfm= and rid= parts of --assets; use one form`.
+**GenerateCommand_Run_SeparateOptionWithOneCombinedValueOfSeveral_ThrowsArgumentException**: one such value among
+several is enough. These scenarios are tested by the tests of the same names.
+
+**GenerateCommand_Run_SeparateOptionWithoutAssets_ThrowsArgumentException**: `--framework` or `--runtime` without
+`--assets` throws an `ArgumentException` that says `{option} requires --assets <file>`. This scenario is tested by the
+test of the same name.
+
+**GenerateCommand_Run_InvalidSeparateOptions_ThrowsArgumentException**: a second `--runtime`, a `--framework` list with
+an empty element, a blank `--framework` and a blank `--runtime` each throw an `ArgumentException` that names the option.
+This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameFields_WritesNamedFilesWithDefaultBytes**: Defined in
+`GenerateCommandOutputNameTests.cs`. The fixture package is generated with the default names and with
+`--output-name "{subject}-{version}.{format}"`; the second folder holds exactly `Fixture.Lib-1.0.0.cdx.json` and
+`Fixture.Lib-1.0.0.spdx.json`, byte-identical to the default files, and the log has a `Wrote` line with the path. This
+scenario is tested by the test of the same name (decision D79).
+
+**GenerateCommand_Run_OutputNameRuntimeField_UsesRuntimeOptionOrRidPart**: The wrapper folder with an assets file that
+has the runtime target `net10.0/win-x64` is generated with `--runtime win-x64` and with a `rid=win-x64` part, and the
+patterns `{Subject}_{VERSION}_{rid}.{format}` (the field names are not case sensitive) and `{rid}.{format}` with
+`--format spdx`. The files are `DotnetToolWrapper_1.0.0_win-x64.cdx.json` and `.spdx.json`, and `win-x64.spdx.json`.
+This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameLiteral_WritesThatFileForOneFormat**: `--format cyclonedx --output-name bom.json` and
+`--format SPDX --output-name release.spdx` each write that one file, which loads as the format that was asked for. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameLiteralWithBothFormats_ThrowsBeforeAnyWork**: `--output-name bom.json` with the default
+format `all` throws an `ArgumentException` that says
+`--output-name without {format} names one file; give --format cyclonedx or --format spdx, or put {format} in the name`,
+although the package does not exist, and the output folder is not created. This scenario is tested by the test of the
+same name.
+
+**GenerateCommand_Run_OutputNameInvalidPattern_ThrowsArgumentException**: Each pattern throws an `ArgumentException`
+that starts with `--output-name '{pattern}'` and names the problem, and the output folder is not created: an empty and a
+blank name (`is empty`), an unknown field (`{size}`), a `{` without a `}`, a `}` without a `{`, `../x.json`,
+`sub/{subject}.json`, `sub\{subject}.json`, `{subject}\x.json` and `a/../b.json` (`has a path separator`, for both
+separators on every platform), `..` and `.` (`is not a file name`) and `/x.json` (`is a rooted path`). This scenario is
+tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameWithDotsInName_WritesOneFileOfTheFolder**: `a..b.json`, `..a.json`,
+`{subject}..{format}` and `.hidden` are file names: each is written as one file of the output folder, the only entry.
+This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameDrivePath_ThrowsArgumentException**: `C:\x.json` is rejected on every platform: it is
+rooted on Windows and has a separator everywhere. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameRuntimeFieldWithoutRuntime_ThrowsArgumentException**: `{rid}` with an assets file that
+names no runtime identifier throws `--output-name uses {rid} but no runtime identifier is known; give --runtime`. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameWithEmbedAndNoOutput_ThrowsArgumentException**: `--output-name` with `--embed` and no
+`--output` throws an `ArgumentException` that says that `--output` is required, because no file is written. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameHostileSubject_SanitizedInsideOutputFolderOrRejected**: A folder with the subject name
+`..` and the pattern `{subject}` with `--format cyclonedx` throws an `ArgumentException` that names the expansion
+(`gives the file name '..', which is not a file name`) and the output folder is not created. The subject `a/b\c` gives
+`a_b_c.cdx.json` and `a_b_c.spdx.json`, and the subject `../../evil` gives `.._.._evil.cdx.json` and
+`.._.._evil.spdx.json` (a sanitized value with dots inside a larger name is fine): the only entries of their output
+folders. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_OutputNameWithEmbedAndOutput_WritesNamedSidecars**: `--embed --output <folder> --output-name
+"sbom-{version}.{format}"` embeds the SBOMs and writes `sbom-1.0.0.cdx.json` and `sbom-1.0.0.spdx.json` into the folder.
+This scenario is tested by the test of the same name.
+
+**GenerateCommand_OutputName_Expand_ValuesMadeIntoFileNames**: The pattern `{SUBJECT}@{Version}#{rid}.{Format}` expands
+to `My_Lib_Core@1.0.0+build_#linux_x64.cdx.json` for the subject `My/Lib\Core`, the version `1.0.0+build<NUL>` and the
+runtime `linux/x64` (each separator and NUL replaced by `_`, the blanks at the ends trimmed), and to
+`My.Lib@1.0.0#linux-x64.spdx.json` for SPDX; the extensions are `cdx.json` and `spdx.json`. This scenario is tested by
+the test of the same name.
+
+**GenerateCommand_OutputName_Parse_NulCharacterAndMissingVersion_Rejected**: A NUL character in the pattern is rejected
+like any other character that a file name cannot hold (`contains the control character U+0000`), and `{version}` for a
+subject without a version throws `--output-name uses {version} but the subject has no version`. This scenario is tested
+by the test of the same name.
+
+**GenerateCommand_Run_ConformanceDefault_PrintsOneSummaryLineAndNoFindings**: Defined in
+`GenerateCommandConformanceTests.cs`. The fixture package is generated with the default profile; the log has exactly one
+line that starts with `Conformance `, of the form `Conformance bsi-tr-03183-2: N finding(s): 0 error(s), N warning(s).
+Use --verbose or --conformance-report <file> for the findings.`, no `warning SBM7` and no `info SBM7` line, and both
+SBOM files exist, with exit code 0. This scenario is tested by the test of the same name (decision D80).
+
+**GenerateCommand_Run_ConformanceFindings_DefaultExitCodeIsUnchanged**: The same package is generated by default, with
+`--verbose` and with `--conformance-fail-on none`: the findings exist (`warning SBM72` lines with `--verbose`), there is
+no SBM7311, and all three runs exit with 0, as before the summary line existed. This scenario is tested by the test of
+the same name.
+
+**GenerateCommand_Run_ConformanceVerbose_PrintsEachFindingAndSummary**: With `--verbose` every finding is printed as
+`warning SBM72xx:`, and the one summary line counts exactly the findings that were printed, without the hint. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_SeveralProfiles_OneSummaryLineEachInOrder**: `--conformance ntia-2021,cisa-2025` with
+`--conformance-report` gives the line `Conformance ntia-2021: No findings.` and then the CISA line with the hint that
+names the report, and the report lists the two profiles in that order. This scenario is tested by the test of the same
+name.
+
+**GenerateCommand_Run_ErrorFinding_IsPrintedAndFailsByDefault**: A consumer whose upstream SBOM lacks a supplier, with
+`--conformance ntia-2021 --upstream-conformance error`, prints each `error SBM7309:` line without `--verbose`, no
+`warning SBM7` line, a summary line that counts the errors, and no SBM7311, with exit code 1. This scenario is tested by
+the test of the same name.
+
+**GenerateCommand_Run_UpstreamWarning_IsNamedApartAndNotCounted**: The same package with the default upstream setting
+prints `upstream data-quality warning(s) (SBM7308) do not count.` in the summary line and exits with 0; in the report
+the profile's `upstreamWarnings` equals the SBM7308 findings, its `warnings` equals the warning findings without them,
+and the summary has the same upstream count. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_ConformanceNone_PrintsNoConformanceLine**: `--conformance none --verbose --conformance-fail-on
+none` prints no `Conformance ` line and no SBM7xxx code, with exit code 0. This scenario is tested by the test of the
+same name.
+
+**GenerateCommand_Run_FailOnWarning_FailsWithSbm7311AfterWritingReport**: `--conformance-fail-on Warning` (the value is
+not case sensitive) with a report exits with 1 and prints `error SBM7311: Conformance failed: N finding(s) at or above
+warning.` with a positive N; the report exists and says `summary.failed` is true and `options.failOn` is `warning`; the
+SBOM files are written. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_FailOnError_WarningsOnly_ExitsZero** and
+**GenerateCommand_Run_FailOnError_ErrorFinding_FailsWithSbm7311**: `--conformance-fail-on error` on warnings alone exits
+with 0, prints no SBM7311 and leaves `summary.failed` false in the report; on an error finding (SBM7309) it prints the
+error of the finding and `error SBM7311: Conformance failed: N finding(s) at or above error.` with N equal to the number
+of SBM7309 lines, and exits with 1. These scenarios are tested by the tests of the same names.
+
+**GenerateCommand_Run_ConformanceReport_IsDeterministicWithDocumentedMembers**: A package with a build-only analyzer is
+generated twice with a report in a folder that does not exist; the folder is created, the log has `Wrote {path}`, the
+two reports are byte-identical, do not start with a byte order mark, have no CR and end with a line feed. The members of
+the report, of `options`, of a profile and of a finding are those of the user guide in that order, the schema name is
+`sbommark-conformance-report/1`, the tool version is `Program.Version`, the subject is `Fixture.Lib` 1.0.0, the profile
+result is `fail`, the clause of a finding starts with `BSI TR-03183-2 v2.1.0`, and the only note is SBM7307 (`info`,
+with a null clause). This scenario is tested by the test of the same name.
+
+**ConformanceReport_Schema_AcceptsGeneratedReportsAndRejectsInvalidOnes**: The embedded JSON Schema
+`sbommark-conformance-report-1.schema.json` (loaded with NJsonSchema, a test-only dependency) accepts the report of a
+failed gate with a note, and the report of two profiles with SBM7309 errors from an upstream SBOM; it rejects the same
+report with a member that the schema does not know, with the schema name `/2` and with the severity `fatal`. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_InvalidConformanceOutputOptions_ThrowBeforeAnyWork**: With a package that does not exist,
+`--conformance none` with `--conformance-report`, and with `--conformance-fail-on warning`, an unknown gate value
+(`fatal`) and a blank report file each throw an `ArgumentException` with the message
+`--conformance-report requires a conformance profile, but --conformance none evaluates none`, the same for
+`--conformance-fail-on`, `--conformance-fail-on must be none, warning or error, not 'fatal'` and
+`--conformance-report requires a file name`; no report and no output folder is created. This scenario is tested by the
+test of the same name.
+
+**GenerateCommand_Run_ReportPath_IsUsedAsItIs**: A report path with a dot segment, a parent segment and the name
+`r..json` is written where the operating system resolves the path, with exit code 0: no decision depends on the text of
+the path. This scenario is tested by the test of the same name.
 
 **GenerateCommand_Run_FolderSubjectOptions_WritesCompleteSubject**: Defined in `GenerateCommandFolderTests.cs`. The
 folder of a tool wrapper (the wrapper assembly, a bundled `pandoc.exe` and its runtime configuration, with no deps file;

@@ -40,7 +40,8 @@ namespace DemaConsulting.SbomMark;
 ///     build. A folder SBOM (see
 ///     <see cref="SbomGenerationOptions.PayloadDirectory"/>) is described from the <c>*.deps.json</c> files of the
 ///     folder and the packages lists. Warnings and information are returned in <see cref="SbomGenerationResult.Diagnostics"/>, including
-///     the conformance warnings of <see cref="SbomGenerationOptions.ConformanceProfiles"/> (on by default); a
+///     the conformance warnings of <see cref="SbomGenerationOptions.ConformanceProfiles"/> (on by default), which
+///     <see cref="SbomGenerationResult.Conformance"/> also groups by profile; a
 ///     missing or invalid input throws an <see cref="SbomException"/> instead.
 /// </remarks>
 /// <example>
@@ -191,12 +192,15 @@ public static class SbomGenerator
             var document = new SbomDocument(model, []);
 
             // The conformance findings of the finished (decorated) model: one warning per failed rule (decision D22)
-            var conformance = RuleEngine.EvaluateForGeneration(
+            var conformance = RuleEngine.EvaluateForGenerationDetailed(
                 document.Model,
                 options.ConformanceProfiles,
                 options.ConformanceIncludeExcluded,
                 options.UpstreamConformance);
-            return new SbomGenerationResult(document, [.. diagnostics, .. conformance]);
+            var summary = new SbomConformanceSummary(
+                [.. conformance.Profiles.Select(p => new SbomProfileResult(p.Profile, p.Findings))],
+                conformance.Notes);
+            return new SbomGenerationResult(document, [.. diagnostics, .. conformance.All], summary);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))
         {

@@ -44,6 +44,7 @@ public class ValidationNegativeTests
         "SbomMarkTool_CheckRejectsBadInput",
         "SbomMarkTool_CheckAndReportBothFormats",
         "SbomMarkTool_UsageErrors",
+        "SbomMarkTool_ValidateCommand",
     ];
 
     /// <summary>
@@ -77,6 +78,55 @@ public class ValidationNegativeTests
                 File.Delete(logFile);
             }
         }
+    }
+
+    /// <summary>
+    ///     Test that the validate self-test is skipped, not failed, and is recorded as not executed, when the copy of the
+    ///     tool has no schema engine (the tool that the MSBuild package bundles), and that it runs when it has one.
+    /// </summary>
+    [Fact]
+    public void Validation_RunValidateCommandTest_WithoutSchemaEngine_IsSkippedNotFailed()
+    {
+        // Arrange: a unique log file and an empty result collection
+        var logFile = Path.Join(Path.GetTempPath(), $"validation_skip_test_{Guid.NewGuid()}.log");
+        try
+        {
+            var results = new DemaConsulting.TestResults.TestResults { Name = "skip" };
+            int exitCode;
+            using (var context = Context.Create(["--silent", "--log", logFile]))
+            {
+                // Act: run the test as a copy of the tool without the engine would
+                Validation.RunValidateCommandTest(context, results, false);
+                exitCode = context.ExitCode;
+            }
+
+            // Assert: one result, not executed and not failed, and the exit code stays 0
+            var result = Assert.Single(results.Results);
+            Assert.Equal("SbomMarkTool_ValidateCommand", result.Name);
+            Assert.Equal(DemaConsulting.TestResults.TestOutcome.NotExecuted, result.Outcome);
+            Assert.Equal(0, exitCode);
+            var log = File.ReadAllText(logFile);
+            Assert.Contains("SbomMarkTool_ValidateCommand - Skipped", log, StringComparison.Ordinal);
+            Assert.DoesNotContain("✗", log, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(logFile))
+            {
+                File.Delete(logFile);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Test that this copy of the tool, which has the schema engine next to it, reports the engine as available, so
+    ///     that the self-test of the tool package is never skipped.
+    /// </summary>
+    [Fact]
+    public void SchemaValidator_IsEngineAvailable_ToolWithEngine_IsTrue()
+    {
+        // Act and assert: the test host of the tool has NJsonSchema
+        Assert.True(DemaConsulting.SbomMark.Tool.Commands.SchemaValidator.IsEngineAvailable);
     }
 
     /// <summary>

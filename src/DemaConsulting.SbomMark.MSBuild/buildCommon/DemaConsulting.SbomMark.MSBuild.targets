@@ -5,7 +5,7 @@
 
     SbomMark embeds CycloneDX 1.6 and SPDX 2.3 SBOMs into the package that dotnet pack produced. The hook runs after
     Pack and takes the packages from the pack output items of NuGet (decision D2), so it sees what really ships, for
-    every packing style. The bundled tool does the work out of process (decision D9). Sign the package after this
+    every packing style. The bundled tool does the work out of process (decisions D47 and D52). Sign the package after this
     target ran: a signed package is refused (SBM5007).
   -->
   <PropertyGroup>
@@ -70,6 +70,11 @@
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
     <SbomMarkConformanceIncludeExcluded Condition="'$(SbomMarkConformanceIncludeExcluded)' == ''">false</SbomMarkConformanceIncludeExcluded>
     <SbomMarkUpstreamConformance Condition="'$(SbomMarkUpstreamConformance)' == ''">warn</SbomMarkUpstreamConformance>
+    <!-- The build keeps one warning for each conformance finding (decision D80), which NoWarn can suppress; the tool alone
+         prints only one summary line for each profile. SbomMarkConformanceVerbose=false is the quiet build. The report file
+         is resolved against the project folder and is passed as it is. -->
+    <SbomMarkConformanceVerbose Condition="'$(SbomMarkConformanceVerbose)' == ''">true</SbomMarkConformanceVerbose>
+    <_SbomMarkConformanceReportFile Condition="'$(SbomMarkConformanceReportFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkConformanceReportFile)'))</_SbomMarkConformanceReportFile>
     <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
     <SbomMarkProjectAssets Condition="'$(SbomMarkProjectAssets)' == ''">true</SbomMarkProjectAssets>
     <!-- A pack whose SbomMark task failed does not leave a package in the output folder, where a pipeline that ignores the
@@ -114,7 +119,13 @@
                   TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
                   WarningsNotAsErrors="$(WarningsNotAsErrors)"
                   NoWarn="$(NoWarn)"
-                  DeletePackageOnFailure="$(_SbomMarkDeleteOnFailure)" />
+                  DeletePackageOnFailure="$(_SbomMarkDeleteOnFailure)">
+      <Output TaskParameter="WrittenFiles" ItemName="_SbomMarkWritten" />
+    </SbomMarkTask>
+    <!-- With a name pattern only the tool knows the names of the sidecar files, so the files that it reported are kept as
+         outputs for the next build (decision D79); a deleted one then regenerates the SBOMs -->
+    <WriteLinesToFile File="$(_SbomMarkWrittenFile)" Lines="@(_SbomMarkWritten)" Overwrite="true"
+                      Condition="'$(_SbomMarkOutputName)' != ''" />
     <Touch Files="$(_SbomMarkStampFile)" AlwaysCreate="true" />
   </Target>
 
@@ -148,9 +159,14 @@
       <_SbomMarkWorkDir Condition="'$(RuntimeIdentifier)' != ''">$(_SbomMarkWorkDir)$(RuntimeIdentifier)\</_SbomMarkWorkDir>
       <_SbomMarkSettingsFile>$(_SbomMarkWorkDir)settings.rsp</_SbomMarkSettingsFile>
       <_SbomMarkStampFile>$(_SbomMarkWorkDir)generated.stamp</_SbomMarkStampFile>
+      <_SbomMarkWrittenFile>$(_SbomMarkWorkDir)written.txt</_SbomMarkWrittenFile>
       <_SbomMarkTargetFrameworks>$(TargetFrameworks)</_SbomMarkTargetFrameworks>
       <_SbomMarkTargetFrameworks Condition="'$(_SbomMarkTargetFrameworks)' == ''">$(TargetFramework)</_SbomMarkTargetFrameworks>
       <_SbomMarkSidecarDirectory Condition="'$(SbomMarkSidecarDirectory)' != ''">$([MSBuild]::EnsureTrailingSlash('$(SbomMarkSidecarDirectory)'))</_SbomMarkSidecarDirectory>
+      <!-- The name pattern of the sidecar files (decision D79); it has no meaning without a sidecar folder, because the tool
+           writes no file then. The tool computes the names, so with a pattern the sidecar files are not predicted below:
+           the files that the last run reported (written.txt) are the outputs instead. -->
+      <_SbomMarkOutputName Condition="'$(_SbomMarkSidecarDirectory)' != ''">$(SbomMarkOutputName)</_SbomMarkOutputName>
       <_SbomMarkPrimaryName>$(PackageId).$(PackageVersion)</_SbomMarkPrimaryName>
       <_SbomMarkExpectedName>$(SbomGenerationPackageName)</_SbomMarkExpectedName>
       <_SbomMarkExpectedName Condition="'$(_SbomMarkExpectedName)' == ''">$(SBOMPackageName)</_SbomMarkExpectedName>
@@ -337,6 +353,7 @@
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
                            Selection="@(_SbomMarkSelection)"
                            Formats="$(SbomMarkFormats)"
+                           OutputName="$(_SbomMarkOutputName)"
                            Supplier="$(SbomMarkSupplier)"
                            Author="$(SbomMarkAuthor)"
                            AuthorUrl="$(SbomMarkAuthorUrl)"
@@ -367,6 +384,9 @@
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            UpstreamConformance="$(SbomMarkUpstreamConformance)"
+                           ConformanceVerbose="$(SbomMarkConformanceVerbose)"
+                           ConformanceFailOn="$(SbomMarkConformanceFailOn)"
+                           ConformanceReportFile="$(_SbomMarkConformanceReportFile)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
                            VariableFile="$(_SbomMarkVariableFile)"
                            DecorationVariables="$(_SbomMarkDecorationVariables)"
@@ -403,12 +423,19 @@
 
       <_SbomMarkOutput Include="$(_SbomMarkStampFile)" />
       <_SbomMarkOutput Include="@(_SbomMarkPackage->'$(_SbomMarkSidecarDirectory)%(Filename).cdx.json')"
-                       Condition="'$(_SbomMarkSidecarDirectory)' != '' and $(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+                       Condition="'$(_SbomMarkSidecarDirectory)' != '' and '$(_SbomMarkOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkOutput Include="@(_SbomMarkPackage->'$(_SbomMarkSidecarDirectory)%(Filename).spdx.json')"
-                       Condition="'$(_SbomMarkSidecarDirectory)' != '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+                       Condition="'$(_SbomMarkSidecarDirectory)' != '' and '$(_SbomMarkOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
       <_SbomMarkOutput Include="$(SbomMarkReportFile)" Condition="'$(SbomMarkReportFile)' != ''" />
+      <_SbomMarkOutput Include="$(_SbomMarkConformanceReportFile)" Condition="'$(_SbomMarkConformanceReportFile)' != ''" />
       <_SbomMarkOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />
+      <_SbomMarkOutput Include="$(_SbomMarkWrittenFile)" Condition="'$(_SbomMarkOutputName)' != ''" />
     </ItemGroup>
+    <!-- The files that the last run reported writing (decision D79): a missing one makes the target run again. A name
+         that cannot be made into a path stays in the list and makes the target run, which is the safe direction. -->
+    <ReadLinesFromFile File="$(_SbomMarkWrittenFile)" Condition="'$(_SbomMarkOutputName)' != '' and Exists('$(_SbomMarkWrittenFile)')">
+      <Output TaskParameter="Lines" ItemName="_SbomMarkOutput" />
+    </ReadLinesFromFile>
   </Target>
 
   <!--
@@ -458,7 +485,12 @@
                   SidecarDirectory="$(_SbomMarkMsiPayloadSbomDirectory)"
                   TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
                   WarningsNotAsErrors="$(WarningsNotAsErrors)"
-                  NoWarn="$(NoWarn)" />
+                  NoWarn="$(NoWarn)">
+      <Output TaskParameter="WrittenFiles" ItemName="_SbomMarkMsiPayloadWritten" />
+    </SbomMarkTask>
+    <WriteLinesToFile File="$(_SbomMarkMsiPayloadWrittenFile)" Lines="@(_SbomMarkMsiPayloadWritten)" Overwrite="true"
+                      Condition="'$(_SbomMarkMsiOutputName)' != ''" />
+    <Touch Files="$(_SbomMarkMsiPayloadStamp)" AlwaysCreate="true" Condition="'$(_SbomMarkMsiOutputName)' != ''" />
   </Target>
 
   <!-- Defines SbomMarkSbomDirectory on every build, also when the SBOMs are up to date -->
@@ -492,7 +524,12 @@
                   TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
                   WarningsNotAsErrors="$(WarningsNotAsErrors)"
                   NoWarn="$(NoWarn)"
-                  Condition="'$(_SbomMarkMsiSkip)' != 'true'" />
+                  Condition="'$(_SbomMarkMsiSkip)' != 'true'">
+      <Output TaskParameter="WrittenFiles" ItemName="_SbomMarkMsiWritten" />
+    </SbomMarkTask>
+    <WriteLinesToFile File="$(_SbomMarkMsiInstallerWrittenFile)" Lines="@(_SbomMarkMsiWritten)" Overwrite="true"
+                      Condition="'$(_SbomMarkMsiSkip)' != 'true' and '$(_SbomMarkMsiOutputName)' != ''" />
+    <Touch Files="$(_SbomMarkMsiInstallerStamp)" AlwaysCreate="true" Condition="'$(_SbomMarkMsiSkip)' != 'true' and '$(_SbomMarkMsiOutputName)' != ''" />
   </Target>
 
   <!--
@@ -504,6 +541,14 @@
       <_SbomMarkMsiWorkDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'sbommark'))</_SbomMarkMsiWorkDir>
       <_SbomMarkMsiSettingsFile>$(_SbomMarkMsiWorkDir)settings.rsp</_SbomMarkMsiSettingsFile>
       <_SbomMarkMsiPayloadSbomDirectory>$(_SbomMarkMsiWorkDir)payload</_SbomMarkMsiPayloadSbomDirectory>
+      <!-- The name pattern of the SBOM files (decision D79). The tool computes the names, so with a pattern the files are not
+           predicted as outputs: a stamp of each target stands in, outside the folder that the installer harvests, and the
+           files that the last run of each target reported (payload.txt and installer.txt) are outputs too. -->
+      <_SbomMarkMsiOutputName>$(SbomMarkOutputName)</_SbomMarkMsiOutputName>
+      <_SbomMarkMsiPayloadStamp>$(_SbomMarkMsiWorkDir)payload.stamp</_SbomMarkMsiPayloadStamp>
+      <_SbomMarkMsiInstallerStamp>$(_SbomMarkMsiWorkDir)installer.stamp</_SbomMarkMsiInstallerStamp>
+      <_SbomMarkMsiPayloadWrittenFile>$(_SbomMarkMsiWorkDir)payload.txt</_SbomMarkMsiPayloadWrittenFile>
+      <_SbomMarkMsiInstallerWrittenFile>$(_SbomMarkMsiWorkDir)installer.txt</_SbomMarkMsiInstallerWrittenFile>
       <_SbomMarkMsiName>$(SbomMarkMsiName)</_SbomMarkMsiName>
       <_SbomMarkMsiName Condition="'$(_SbomMarkMsiName)' == ''">$(OutputName)</_SbomMarkMsiName>
       <_SbomMarkMsiName Condition="'$(_SbomMarkMsiName)' == ''">$(MSBuildProjectName)</_SbomMarkMsiName>
@@ -559,6 +604,7 @@
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkMsiSettingsFile)"
                            Selection="@(_SbomMarkMsiSelection)"
                            Formats="$(SbomMarkFormats)"
+                           OutputName="$(_SbomMarkMsiOutputName)"
                            Supplier="$(SbomMarkSupplier)"
                            Author="$(SbomMarkAuthor)"
                            AuthorUrl="$(SbomMarkAuthorUrl)"
@@ -576,6 +622,9 @@
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            UpstreamConformance="$(SbomMarkUpstreamConformance)"
+                           ConformanceVerbose="$(SbomMarkConformanceVerbose)"
+                           ConformanceFailOn="$(SbomMarkConformanceFailOn)"
+                           ConformanceReportFile="$(_SbomMarkConformanceReportFile)"
                            PackageFolders="$(SbomMarkMsiPackageFolders);$(NuGetPackageFolders);$(NuGetPackageRoot)"
                            TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
@@ -592,10 +641,15 @@
       <_SbomMarkMsiPayloadFile Include="@(SbomMarkInputSbom)" />
       <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiAssetsFile)" Condition="'$(_SbomMarkMsiAssetsFile)' != ''" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).cdx.json"
-                               Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+                               Condition="'$(_SbomMarkMsiOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).spdx.json"
-                               Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+                               Condition="'$(_SbomMarkMsiOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+      <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadStamp)" Condition="'$(_SbomMarkMsiOutputName)' != ''" />
+      <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadWrittenFile)" Condition="'$(_SbomMarkMsiOutputName)' != ''" />
     </ItemGroup>
+    <ReadLinesFromFile File="$(_SbomMarkMsiPayloadWrittenFile)" Condition="'$(_SbomMarkMsiOutputName)' != '' and Exists('$(_SbomMarkMsiPayloadWrittenFile)')">
+      <Output TaskParameter="Lines" ItemName="_SbomMarkMsiPayloadSbom" />
+    </ReadLinesFromFile>
   </Target>
 
   <!-- Lists the installers that the build produced; the target path is known only once the build has run -->
@@ -604,10 +658,17 @@
       <_SbomMarkMsiCandidate Include="$(TargetPath)" />
       <_SbomMarkMsi Include="@(_SbomMarkMsiCandidate)" Condition="'%(Extension)' == '.msi' and Exists('%(FullPath)')" />
       <_SbomMarkMsiOutput Include="@(_SbomMarkMsi->'%(RootDir)%(Directory)%(Filename).cdx.json')"
-                          Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+                          Condition="'$(_SbomMarkMsiOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkMsiOutput Include="@(_SbomMarkMsi->'%(RootDir)%(Directory)%(Filename).spdx.json')"
-                          Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+                          Condition="'$(_SbomMarkMsiOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+      <_SbomMarkMsiOutput Include="$(_SbomMarkMsiInstallerStamp)" Condition="'$(_SbomMarkMsiOutputName)' != ''" />
+      <_SbomMarkMsiOutput Include="$(_SbomMarkMsiInstallerWrittenFile)" Condition="'$(_SbomMarkMsiOutputName)' != ''" />
+      <!-- The report of the installer run (the payload run of SbomMarkMsiInstallSboms writes the same file first) -->
+      <_SbomMarkMsiOutput Include="$(_SbomMarkConformanceReportFile)" Condition="'$(_SbomMarkConformanceReportFile)' != ''" />
     </ItemGroup>
+    <ReadLinesFromFile File="$(_SbomMarkMsiInstallerWrittenFile)" Condition="'$(_SbomMarkMsiOutputName)' != '' and Exists('$(_SbomMarkMsiInstallerWrittenFile)')">
+      <Output TaskParameter="Lines" ItemName="_SbomMarkMsiOutput" />
+    </ReadLinesFromFile>
   </Target>
 
   <!--
@@ -646,7 +707,11 @@
                   NoticesFile="$(SbomMarkNoticesFile)"
                   TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
                   WarningsNotAsErrors="$(WarningsNotAsErrors)"
-                  NoWarn="$(NoWarn)" />
+                  NoWarn="$(NoWarn)">
+      <Output TaskParameter="WrittenFiles" ItemName="_SbomMarkPcWritten" />
+    </SbomMarkTask>
+    <WriteLinesToFile File="$(_SbomMarkPcWrittenFile)" Lines="@(_SbomMarkPcWritten)" Overwrite="true"
+                      Condition="'$(_SbomMarkPcOutputName)' != ''" />
     <Touch Files="$(_SbomMarkPcStampFile)" AlwaysCreate="true" />
   </Target>
 
@@ -685,6 +750,8 @@
       <_SbomMarkPcWorkDir Condition="$(_SbomMarkPcWorkDir.StartsWith('$(_SbomMarkPcPayload)', System.StringComparison.OrdinalIgnoreCase))">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'obj', 'sbommark', '$(Configuration)', '$(Platform)'))</_SbomMarkPcWorkDir>
       <_SbomMarkPcSettingsFile>$(_SbomMarkPcWorkDir)settings.rsp</_SbomMarkPcSettingsFile>
       <_SbomMarkPcStampFile>$(_SbomMarkPcWorkDir)generated.stamp</_SbomMarkPcStampFile>
+      <_SbomMarkPcWrittenFile>$(_SbomMarkPcWorkDir)written.txt</_SbomMarkPcWrittenFile>
+      <_SbomMarkPcOutputName>$(SbomMarkOutputName)</_SbomMarkPcOutputName>
       <_SbomMarkPcSidecarDirectory>$(_SbomMarkPcWorkDir)</_SbomMarkPcSidecarDirectory>
       <_SbomMarkPcSidecarDirectory Condition="'$(SbomMarkSidecarDirectory)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SbomMarkSidecarDirectory)'))</_SbomMarkPcSidecarDirectory>
       <_SbomMarkPcPackagesDirectory Condition="'$(SbomMarkPackagesDirectory)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SbomMarkPackagesDirectory)'))</_SbomMarkPcPackagesDirectory>
@@ -776,6 +843,7 @@
 
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkPcSettingsFile)"
                            Formats="$(SbomMarkFormats)"
+                           OutputName="$(_SbomMarkPcOutputName)"
                            Supplier="$(SbomMarkSupplier)"
                            Author="$(SbomMarkAuthor)"
                            AuthorUrl="$(SbomMarkAuthorUrl)"
@@ -808,6 +876,9 @@
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            UpstreamConformance="$(SbomMarkUpstreamConformance)"
+                           ConformanceVerbose="$(SbomMarkConformanceVerbose)"
+                           ConformanceFailOn="$(SbomMarkConformanceFailOn)"
+                           ConformanceReportFile="$(_SbomMarkConformanceReportFile)"
                            DecorationFile="$(_SbomMarkPcDecorationFile)"
                            VariableFile="$(_SbomMarkPcVariableFile)"
                            DecorationVariables="$(SbomMarkDecorationVariables)"
@@ -835,11 +906,17 @@
 
       <_SbomMarkPcOutput Include="$(_SbomMarkPcStampFile)" />
       <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcBaseName).cdx.json"
-                         Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+                         Condition="'$(_SbomMarkPcOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcBaseName).spdx.json"
-                         Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+                         Condition="'$(_SbomMarkPcOutputName)' == '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
       <_SbomMarkPcOutput Include="$(SbomMarkReportFile)" Condition="'$(SbomMarkReportFile)' != ''" />
+      <_SbomMarkPcOutput Include="$(_SbomMarkConformanceReportFile)" Condition="'$(_SbomMarkConformanceReportFile)' != ''" />
       <_SbomMarkPcOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />
+      <_SbomMarkPcOutput Include="$(_SbomMarkPcWrittenFile)" Condition="'$(_SbomMarkPcOutputName)' != ''" />
     </ItemGroup>
+    <!-- With a name pattern the tool names the SBOMs, so the files that the last run reported are the outputs (decision D79) -->
+    <ReadLinesFromFile File="$(_SbomMarkPcWrittenFile)" Condition="'$(_SbomMarkPcOutputName)' != '' and Exists('$(_SbomMarkPcWrittenFile)')">
+      <Output TaskParameter="Lines" ItemName="_SbomMarkPcOutput" />
+    </ReadLinesFromFile>
   </Target>
 </Project>

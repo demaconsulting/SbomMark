@@ -56,7 +56,7 @@ internal static class Program
     ///     Main entry point for the SbomMark.
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
-    /// <returns>Exit code: 0 for success, non-zero for failure.</returns>
+    /// <returns>Exit code: 0 for success, non-zero for failure (1; the <c>validate</c> command returns 2 for a usage error).</returns>
     /// <exception cref="Exception">Thrown when an unexpected error occurs; re-thrown after writing to stderr.</exception>
     /// <remarks>
     ///     <para>
@@ -66,7 +66,8 @@ internal static class Program
     ///     </para>
     ///     <para>
     ///         Expected failures (see <see cref="IsExpectedError"/>) have their messages written to
-    ///         stderr as <c>Error: {message}</c>, and exit code 1 is returned without a stack trace. Any
+    ///         stderr as <c>Error: {message}</c>, and exit code 1 (2 for the <c>validate</c> command, see
+    ///         <see cref="ExitCodeOfExpectedError"/>) is returned without a stack trace. Any
     ///         other exception is written to stderr and then re-thrown so that the runtime can record it
     ///         in event logs.
     ///     </para>
@@ -94,7 +95,7 @@ internal static class Program
         {
             // Print expected failures (bad arguments, file or data problems) and return error code
             Console.Error.WriteLine($"Error: {ex.Message}");
-            return 1;
+            return ExitCodeOfExpectedError(args);
         }
         catch (Exception ex)
         {
@@ -130,6 +131,23 @@ internal static class Program
             or NotSupportedException
             or FormatException
             or InvalidDataException;
+
+    /// <summary>
+    ///     Gets the exit code for an expected failure: 2 for a usage error of the <c>validate</c> command, and 1 for every other
+    ///     command and for arguments that name no command.
+    /// </summary>
+    /// <param name="args">The command-line arguments of the run that failed. Must not be null.</param>
+    /// <returns>The exit code.</returns>
+    /// <remarks>
+    ///     The <c>validate</c> command has its own contract (0 valid, 1 invalid, 2 usage error, see decision D81), so it can
+    ///     tell a document that does not conform from a call that was wrong or a file that cannot be read. The choice rests
+    ///     on the command word of the arguments, never on a path or an option value. Self-validation (<c>--validate</c>) and
+    ///     every other command keep exit code 1. Stateless and thread-safe.
+    /// </remarks>
+    internal static int ExitCodeOfExpectedError(string[] args) =>
+        string.Equals(Context.TryFindCommand(args), ValidateCommand.Name, StringComparison.Ordinal)
+            ? ValidateCommand.UsageExitCode
+            : 1;
 
     /// <summary>
     ///     Runs the program logic based on the provided context.
@@ -217,6 +235,10 @@ internal static class Program
                 ExtractCommand.Run(context);
                 break;
 
+            case ValidateCommand.Name:
+                ValidateCommand.Run(context);
+                break;
+
             default:
                 // The parser accepts only the commands above; this guards a command added to it but not here
                 throw new ArgumentException($"Unknown command '{context.Command}'");
@@ -248,11 +270,12 @@ internal static class Program
         }
 
         context.WriteLine($"Usage: {HelpCommand.ToolName} [options]");
-        context.WriteLine($"       {HelpCommand.ToolName} generate --nupkg <file> [--assets <file>[;tfm=<tfm>]] [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} generate --nupkg <file> [--assets <file> [--framework <tfm>] [--runtime <rid>]] [--output <dir> [--output-name <pattern>]] [--verbose] [--conformance-report <file>] [--conformance-fail-on <none|warning|error>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --folder <dir> --subject-name <name> --subject-version <version> [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --msi <file> --subject-name <name> --subject-version <version> [options]");
         context.WriteLine($"       {HelpCommand.ToolName} report <sbom|nupkg> [--output <md>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} check <sbom|nupkg> [--profile <name>] [--policy <file>] [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} validate <file>... [--profile <name>]...");
         context.WriteLine($"       {HelpCommand.ToolName} verify <nupkg> [--sbom <file>]");
         context.WriteLine($"       {HelpCommand.ToolName} extract <nupkg> --output <dir> [--format <cyclonedx|spdx|all>] [--namespace-base <uri>]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
@@ -272,6 +295,7 @@ internal static class Program
         context.WriteLine("  generate                   Write the CycloneDX and SPDX SBOMs of a .nupkg package or a folder");
         context.WriteLine("  report                     Write the dependency report or the third-party notices");
         context.WriteLine("  check                      Check an SBOM against conformance profiles and a license policy");
+        context.WriteLine("  validate                   Validate SBOM files against the official CycloneDX and SPDX schemas");
         context.WriteLine("  verify                     Check that the SBOMs of a package still describe its files");
         context.WriteLine("  extract                    Write the SBOMs of a final package as files with the package hash");
         context.WriteLine("");

@@ -17,6 +17,7 @@ needs-review:
   - "docs/sysml2/**/*.sysml"      # SysML2 architecture model
   - "src/**/Help/**"              # Built-in help cards
   - "src/**/PublicAPI.*.txt"      # Public API declarations of the core library
+  - "src/DemaConsulting.SbomMark.Tool/Commands/sbommark-conformance-report-1.schema.json"  # Schema of the conformance report
   - "src/**/build/**"             # MSBuild props and targets packed into build/
   - "src/**/buildTransitive/**"   # MSBuild props and targets packed into buildTransitive/
   - "src/**/buildMultiTargeting/**"  # MSBuild props and targets packed into buildMultiTargeting/
@@ -224,6 +225,8 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomLicenseConclusion.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomProjectLicense.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomConformanceSummary.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomProfileResult.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomInstallerEvidence.cs"
@@ -625,6 +628,7 @@ reviews:
       - "docs/design/sbom-mark-core/conformance/rule-engine.md"
       - "docs/verification/sbom-mark-core/conformance/rule-engine.md"
       - "src/DemaConsulting.SbomMark/Conformance/RuleEngine.cs"
+      - "src/DemaConsulting.SbomMark/Conformance/RuleEvaluation.cs"
       - "src/DemaConsulting.SbomMark/Conformance/ConformanceRule.cs"
       - "test/DemaConsulting.SbomMark.Tests/Conformance/RuleEngineTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Conformance/UpstreamConformanceTests.cs"
@@ -772,11 +776,13 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
       - "src/DemaConsulting.SbomMark/Generation/PathIdentity.cs"
       - "src/DemaConsulting.SbomMark/Generation/BoundedReader.cs"
+      - "src/DemaConsulting.SbomMark/Generation/Utf8Text.cs"
       - "src/DemaConsulting.SbomMark/Generation/NativeMethods.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesWalkTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesSubfolderTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PathIdentityTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/Utf8TextTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/UntrustedPackageDataTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/LinkSupport.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/TestNativeMethods.cs"
@@ -1265,7 +1271,13 @@ reviews:
       - "docs/verification/sbom-mark-tool/commands/generate-command.md"
       - "src/**/Commands/GenerateCommand.cs"
       - "src/**/Commands/MsiImage.cs"
+      - "src/**/Commands/OutputName.cs"
+      - "src/**/Commands/ConformanceReport.cs"
+      - "src/DemaConsulting.SbomMark.Tool/Commands/sbommark-conformance-report-1.schema.json"
       - "test/**/Commands/GenerateCommandTests.cs"
+      - "test/**/Commands/GenerateCommandAssetsTests.cs"
+      - "test/**/Commands/GenerateCommandOutputNameTests.cs"
+      - "test/**/Commands/GenerateCommandConformanceTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"
@@ -1302,6 +1314,51 @@ reviews:
       - "src/**/Commands/CheckCommand.cs"
       - "test/**/Commands/CheckCommandTests.cs"
       - "test/**/Commands/CheckFixtures.cs"
+
+  - id: SbomMarkTool-Commands-ValidateCommand
+    title: Review that SbomMarkTool Commands ValidateCommand Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/validate-command.yaml"
+      - "docs/design/sbom-mark-tool/commands/validate-command.md"
+      - "docs/verification/sbom-mark-tool/commands/validate-command.md"
+      - "src/**/Commands/ValidateCommand.cs"
+      - "test/**/Commands/ValidateCommandTests.cs"
+
+  - id: SbomMarkTool-Commands-SbomValidator
+    title: Review that SbomMarkTool Commands SbomValidator Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/sbom-validator.yaml"
+      - "docs/design/sbom-mark-tool/commands/sbom-validator.md"
+      - "docs/verification/sbom-mark-tool/commands/sbom-validator.md"
+      - "src/**/Commands/SbomValidator.cs"
+      - "src/**/Commands/SbomValidationResult.cs"
+      - "test/**/Commands/SbomValidatorTests.cs"
+
+  - id: SbomMarkTool-Commands-SchemaValidator
+    title: Review that SbomMarkTool Commands SchemaValidator Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/schema-validator.yaml"
+      - "docs/design/sbom-mark-tool/commands/schema-validator.md"
+      - "docs/verification/sbom-mark-tool/commands/schema-validator.md"
+      - "src/**/Commands/SchemaValidator.cs"
+      - "src/**/Commands/SchemaValidationException.cs"
+      - "src/DemaConsulting.SbomMark.Tool/Commands/Schemas/README.md"
+      - "test/**/Commands/SchemaValidatorTests.cs"
 
   - id: SbomMarkTool-Commands-VerifyCommand
     title: Review that SbomMarkTool Commands VerifyCommand Implementation is Correct
@@ -1433,9 +1490,10 @@ reviews:
   - id: OTS-NJsonSchema
     title: Review that NJsonSchema Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/tools/njsonschema.yaml"
-      - "docs/design/ots/tools/njsonschema.md"
-      - "docs/verification/ots/tools/njsonschema.md"
+      - "docs/reqstream/ots/njsonschema.yaml"
+      - "docs/design/ots/njsonschema.md"
+      - "docs/verification/ots/njsonschema.md"
+      - "test/OtsSoftwareTests/NJsonSchemaTests.cs"
 
   # OTS-ApiMark Review (one per OTS item)
   - id: OTS-ApiMark
@@ -1589,5 +1647,6 @@ reviews:
     paths:
       - "fuzz/**/*.cs"
       - "test/DemaConsulting.SbomMark.Tests/Fuzz/FuzzCorpusReplayTests.cs"
+      - "test/DemaConsulting.SbomMark.Tool.Tests/Fuzz/SchemaFuzzReplayTests.cs"
       - "docs/design/ots/tools/sharpfuzz.md"
       - "docs/verification/ots/tools/sharpfuzz.md"

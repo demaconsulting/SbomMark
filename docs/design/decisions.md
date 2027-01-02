@@ -299,6 +299,38 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   SHA-512 computed when the decoration is applied, path relative to the decoration file, read only and never embedded, a
   missing file is SBM4011), and the MSBuild task skips an empty entry of the `SbomMarkDecorationVariables` property, so
   the `variables:` default of the YAML applies (items and `--variable name=` still pass an empty value).
+- **D78** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #93): `generate` takes the target
+  frameworks and the runtime identifier of the assets files as separate options, `--framework <tfm>[,<tfm>]`
+  (repeatable) and `--runtime <rid>` (once), that apply to every `--assets` value; the combined value
+  `<file>;tfm=..;rid=..;bundled` keeps working unchanged, giving both forms together is an argument error, and either
+  option without `--assets` is an argument error. The command line only changes: the library, the MSBuild extension
+  and the SBOMs are unchanged (refines D45).
+- **D79** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #92): `generate` takes
+  `--output-name <pattern>` for the file names of the SBOMs it writes, with the fields `{subject}`, `{version}`, `{rid}`
+  and `{format}` (`cdx.json` or `spdx.json`); a literal name works, with two formats it needs `{format}`. The name must
+  be a file name, checked by its shape: not empty, not rooted, no `/` or `\`, not exactly `.` or `..`, no character
+  that a file name cannot hold (`a..b.json` is fine); nothing else is checked, because the host names both the output
+  folder and the pattern, and the tool trusts the paths that its host names. The MSBuild property `SbomMarkOutputName`
+  passes it for the sidecar files and tracks the files that the tool wrote as outputs of the incremental build
+  (refines D19).
+- **D80** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #94): `generate` prints one summary
+  line for each conformance profile instead of every finding; `--verbose` prints the findings,
+  `--conformance-report <file>` writes the machine-readable JSON report `sbommark-conformance-report/1` (schema in the
+  user guide and embedded in the tool), and `--conformance-fail-on none|warning|error` (default `none`) is the opt-in
+  gate that fails the run with `SBM7311`. The default exit code does not change, error findings (`SBM7309`) stay printed
+  and failing, and the MSBuild extension keeps one warning for each finding by passing `--verbose` unless
+  `SbomMarkConformanceVerbose` is `false`. The library result groups the findings by profile, additively (refines D22,
+  D69).
+- **D81** (**Accepted (orchestrator, owner-delegated)**, 2027-01-01; GitHub issue #95): the tool has a `validate`
+  command, `sbommark validate <file>... [--profile <name>]...`, that validates CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3
+  JSON files against the official JSON schemas, which are embedded in the tool, so that no network is used at run
+  time. The logic is in the tool (the internal units `SbomValidator` and `SchemaValidator` of the Commands subsystem;
+  SBM8001 to SBM8004, codes of the core catalog that only the tool writes), and NJsonSchema 11.6.2 (MIT) is promoted
+  from a test-only tool to a runtime OTS item of the tool. The core library and the MSBuild package stay free of the
+  schema engine and of its dependencies (owner correction). `validate` exits with 0 (valid), 1 (invalid) and 2 (usage
+  error, including a missing file); every other command keeps exit code 1 for its errors. `validate` is the command
+  word and `--validate` stays the self-test flag; the help card of the self-test no longer claims the alias `validate`
+  (refines D24, D29, D73).
 
 ## Decisions
 
@@ -3795,6 +3827,277 @@ The summary lists every decision, D1 to D76, in order, each with the status that
   that text when it is saved again.
 - **Not changed**: the other decoration keys, the schema version, the override keys (an override has no text keys), and
   the notices code (it already looked up the text by identifier).
+
+### D78. The target frameworks and the runtime of the assets files are separate options
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #93). It adds two options of
+  `generate` and no diagnostic code, public API or output change.
+- **Context**: The `tfm=` and `rid=` parts of an `--assets` value must be quoted (`;` ends a shell command), and a call
+  that repeats `--assets` repeats them too. Continuous integration scripts want to name the framework and the runtime
+  once, in a variable.
+- **Decision**:
+  1. **Options.** `--framework <tfm>[,<tfm>]` names target frameworks; `,` and `;` separate the values of one use and
+     the option may be repeated. `--runtime <rid>` names the runtime identifier and may be given once. Both apply to
+     every `--assets` value and produce exactly the `SbomAssetsBinding` that the same `tfm=` and `rid=` parts produce.
+  2. **One form.** The combined value keeps working, with the `bundled` part, which has no separate option. Giving
+     `--framework` or `--runtime` together with a `tfm=` or `rid=` part of any `--assets` value is an argument error
+     (the strict rule, even `--framework` with `rid=`, gives one clear message instead of rules about which part wins),
+     and so is either option without `--assets`, a second `--runtime`, and an empty value or list element. The checks
+     run before any work, with the other option checks of `generate`. No check compares path text.
+  3. **Scope.** The MSBuild extension has a framework for each assets file and stays on the combined form.
+- **Alternatives considered**: let the separate options fill only the parts that a value leaves out (rejected: two
+  sources for one fact); one option value with both (rejected: that is the combined form).
+- **Consequences**: A script writes `--assets obj/project.assets.json --framework net10.0 --runtime win-x64`. Every
+  existing command line is unchanged.
+- **Not changed**: the library, the MSBuild extension, the SBOMs, and the error SBM3002 for several targets without a
+  framework.
+
+### D79. The file names of the SBOMs that generate writes are a pattern
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #92). It adds one option of
+  `generate` and one MSBuild property, and no diagnostic code, public API or output change.
+- **Context**: `generate` names the files after the package file (`My.Lib.1.0.0.cdx.json`) or the subject of a folder
+  (`MyApp.1.2.3.cdx.json`). A release script that wants `myapp-1.2.3-win-x64.cdx.json` generated into a temporary folder
+  and renamed the files, and the MSBuild extension, which writes its sidecar files through the tool, had no way to
+  choose the names.
+- **Decision**:
+  1. **Option.** `--output-name <pattern>` names the files that `generate` writes into the `--output` folder. The
+     pattern is literal text and the fields `{subject}` and `{version}` (the name and version of the subject: for a
+     package those of the document, for a folder or an MSI the subject options), `{rid}` (`--runtime`, else the `rid=`
+     of the first `--assets` value that has one) and `{format}` (`cdx.json` or `spdx.json`). The field names are not
+     case sensitive. An unknown field, a `{` without a `}` and a `}` without a `{` are errors that list the fields.
+     There is no escape: a brace has no other use in a file name here. The option does not rename the report and the
+     notices files (`--report-file` and `--notices-file` name them) and does not apply to `extract`.
+  2. **Literal names.** A pattern without fields is the file name as given. Because two formats are written by
+     default, a name without `{format}` for two formats is an error before any work: give `--format` or put `{format}`
+     in the name. `{rid}` without a known runtime identifier is an error (never an empty text that would leave `..` or
+     a trailing dot), and so is `--output-name` with `--embed` and no `--output`, because no file is written.
+  3. **The name is a file name, checked by its structure.** The pattern is checked before any work, with each field
+     standing for a harmless text, and the expansion is checked again before anything is embedded or written, because
+     the subject comes from the input. A name is rejected when it is empty or blank, rooted, contains `/` or `\` (on
+     every platform, so a script that works on Windows works on Linux), contains a character that a file name cannot
+     hold (the invalid characters of the platform and NUL), or is **exactly** `.` or `..`, the names of the folder
+     itself and of its parent. Only those two names and the separators are refused: a name that merely contains dots,
+     such as `a..b.json`, `..a` or `{subject}..{format}`, is a file name and is accepted. The values of the fields get
+     `_` for those characters first, so a subject `a/b` gives `a_b`, and a subject `../../x` gives `.._.._x`, which is
+     accepted inside a larger name; a subject `..` with the pattern `{subject}` expands to exactly `..` and is rejected.
+     The written path is the name joined to the output folder, as for the default names; **no check compares the text of
+     the output folder or of the written path, and none follows links or probes the file system**.
+  4. **Host trust.** The `--output` folder and the pattern (the MSBuild property `SbomMarkOutputName`, or the command
+     line of the script) are both named by the host that runs the tool, and the owner's file-access contract trusts the
+     paths that the host names. The name check is therefore only about the shape of the name, so that a subject that
+     comes from the input cannot add a separator to it. Whether the folder holds a link that leads elsewhere is not the
+     tool's concern for a file that the host asked for by name, so the tool neither checks that the file lands inside
+     the folder nor refuses a link at its place, and it creates no probe file. The first draft did probe the folder (a
+     marker file compared the folder that holds the file with the output folder by identity); it is removed, because it
+     guarded against a threat that the contract excludes and it was not atomic with the write. Reading untrusted package
+     data through FileScope is unchanged (D12), and the adoption of FileScope for the files that the tool writes is the
+     subject of issue #89, not of this decision.
+  5. **MSBuild.** The property `SbomMarkOutputName` (empty by default, so the tool's names apply) is written to the
+     settings file as `--output-name` and applies to the sidecar files of the package, installer and native-output
+     hooks, and to the payload SBOMs of the installer. It has no meaning without a sidecar folder and is not passed then
+     (the tool writes no file). The tool computes the names, and computing them in MSBuild as well would duplicate the
+     logic, so the targets do not predict the sidecar files as outputs of the incremental build when the property is
+     set. They track them instead: `SbomMarkTask` returns the files of the `Wrote {path}` lines of the tool as its
+     output `WrittenFiles`, the target writes them to a list file in its work folder (`written.txt`; `payload.txt` and
+     `installer.txt` for the two installer targets), and the prepare target reads the list back as outputs of the next
+     build. The list file is an output too. The existing outputs remain (the stamp, the report and the notices), and the
+     two installer targets, which had none, also get a stamp file of their own in the work folder (an empty list of
+     outputs would make MSBuild skip the target). A change of the pattern changes the settings file and regenerates the
+     files, and a deleted sidecar file regenerates the SBOMs with the next pack (the files of the list are missing
+     outputs, and an entry that cannot be made into a path stays missing and only makes the target run, which is the
+     safe direction).
+- **Alternatives considered**: a fixed set of templates (rejected: the fields are the whole need); escaping a brace
+  (rejected: no use); rejecting every name that contains `..` (rejected: `a..b.json` is a file name, and only the
+  exact names `.` and `..` mean a folder); checking by the identity of the folders that the file lands inside the output
+  folder (rejected by the owner: the host names the folder and the pattern, see item 4); disabling the incremental skip
+  when a pattern is set (rejected: it would embed into the package again on every build); computing the names in
+  MSBuild as well (rejected: it would duplicate the logic and drift from the tool); silently ignoring the option with
+  `--embed` and no `--output` (rejected: an option that does not apply must not be ignored silently).
+- **Consequences**: A script writes `--output-name "{subject}-{version}-{rid}.{format}"` and needs no rename step. The
+  default names are unchanged, so every existing command line and project is unchanged. A value that only differs in
+  a separator is not distinguished from one with `_` (two subjects `a/b` and `a_b` name one file), as for the default
+  names of a folder.
+- **Not changed**: the library, the SBOMs, the report and notices names, and the names inside an embedded package.
+
+### D80. Conformance reporting: a summary line, a JSON report and an opt-in gate
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #94). It adds three options of
+  `generate`, three MSBuild properties, the diagnostic code SBM7311 and additive public API, and changes what `generate`
+  prints by default; the exit code of a run does not change.
+- **Context**: `generate` printed one warning for every failed rule of every profile (about six lines for the default
+  profile, many more with three), which buries the lines of the run that matter, and it offered a pipeline no way to
+  read the result except to parse those lines or to run `check` in a second step. Findings never changed the exit code
+  (only the error finding SBM7309 does, through `WriteDiagnostic`).
+- **Decision**:
+  1. **Quiet by default.** For each evaluated profile `generate` writes one line to the standard output:
+     `Conformance <profile>: N finding(s): E error(s), W warning(s).` (or `No findings.`), with a hint where the
+     findings are. The counts follow `check` (decision D69): warnings and errors only, information not counted, and the
+     upstream data-quality warnings (SBM7308) named apart in the line
+     (`M upstream data-quality warning(s) (SBM7308) do not count.`), never counted as a warning or toward a gate. The
+     warnings and the information of the conformance evaluation (SBM7001 to SBM7310, SBM7307, SBM7308, SBM7310) are not
+     printed one by one unless `--verbose` is given. **Errors stay loud**: an error finding (SBM7309,
+     `--upstream-conformance error`) is written as before, through `WriteDiagnostic`, and exits 1. Every other
+     diagnostic of a run (SBM1xxx to SBM5xxx) is printed as before.
+  2. **The default exit code does not change.** `--conformance-fail-on none` is the default, and then the exit code is
+     that of earlier versions: 0 with warnings, 1 with an error finding. `warning` fails the run when any profile has a
+     warning or an error finding and `error` only on an error finding, the upstream warnings not counted, with
+     `error SBM7311: Conformance failed: N finding(s) at or above <severity>.` SBM7311 is written by the tool (it is in
+     the catalog, documented in the remarks of `SbomDiagnostic`, and not returned by the library). The gate does not
+     stop the command: the report and the SBOMs are written, as they are for any other error finding, and the exit code
+     is 1. `--conformance none` evaluates nothing, so a report or a gate with it is an argument error (a report would
+     list no profile and a gate could never fail), which the tool reports before any work.
+  3. **The report.** `--conformance-report <file>` writes `sbommark-conformance-report/1`, a JSON object with the tool,
+     the subject, the options of the run, the findings of every profile with a `pass` or `fail` result, the notes that
+     belong to no profile (SBM7307, SBM7310) and the totals. It has no time stamp, its members are in a fixed order and
+     it is written with `Utf8JsonWriter` (UTF-8 without a byte order mark, two-space indentation, LF), so the same
+     inputs give the same bytes. `summary.failed` is the result of the opt-in gate only; an error finding that fails the
+     run by default does not set it. The JSON Schema (draft-07, `additionalProperties: false`) is embedded in the tool
+     as a resource and documented in the user guide, and the tests validate generated reports against it. A change that
+     is not compatible is the schema `/2`. The report is written before the gate decides. **The path of the report is
+     used as it is**: the folder is created and the file written, and no decision depends on comparing its text.
+  4. **Library.** `SbomGenerationResult.Conformance` (an `SbomConformanceSummary` with an `SbomProfileResult` for each
+     profile, and the notes) groups the same `SbomDiagnostic` objects that `Diagnostics` holds, which is unchanged in
+     content and order. The profile of a finding cannot be derived from its code, because the upstream findings carry
+     SBM7308 to SBM7310 whatever the rule, so `RuleEngine.EvaluateDetailed` attributes them through the rule that
+     produced them and `Evaluate` returns the flat list that it always did.
+  5. **MSBuild.** The properties `SbomMarkConformanceVerbose`, `SbomMarkConformanceFailOn` and
+     `SbomMarkConformanceReportFile` pass `--verbose`, `--conformance-fail-on` and `--conformance-report`. **The
+     extension keeps its warnings by default**: `SbomMarkConformanceVerbose` is `true` unless the project sets it,
+     because a build user names a code in `NoWarn`, `WarningsAsErrors` or an analyzer configuration, which works on the
+     warning of each finding, and a build that lost them would change silently. The report file is resolved against the
+     project folder and is an output of the incremental build; an installer writes its report in the run for the
+     installer, after that of its payload.
+- **Alternatives considered**: a quiet default for the extension too (rejected: it would remove the warnings that
+  `NoWarn` and `WarningsAsErrors` address; one default flips it); making `--conformance-fail-on warning` the default
+  (rejected: a change of the exit code of every existing build, which the owner excluded); a line per finding with
+  `--verbose` and no summary (rejected: the counts are the point of a quiet default); a report of the findings that
+  `check` writes (rejected: `check` has the Markdown report for people, and the tool's JSON report needs the run's
+  context, such as the upstream setting); printing SBM7307 in the quiet default (rejected: it is information that the
+  report and `--verbose` carry).
+- **Consequences**: A CI step reads one line, or the JSON report, and opts in to a gate. A build log of the tool has
+  fewer lines, and a script that grepped the tool's output for `warning SBM72` adds `--verbose`. The summary line
+  contains the word `error(s)`, as the summary of `check` does, so a script that searches for `error` in the whole
+  output must search for the line start `error SBM` instead. The MSBuild build is unchanged apart from one added message
+  line for each profile.
+- **Not changed**: the SBOMs, the conformance rules, the codes of the findings, the exit code of a default run, `check`
+  and its options.
+
+### D81. The validate command: the official schemas, embedded, with a three-valued exit code
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2027-01-01 (GitHub issue #95). It adds a command, the codes
+  SBM8001 to SBM8004 to the catalog, the embedded official schemas, one runtime dependency closure of the tool
+  and one fuzz target; it adds no public API, and the behavior of every existing command is unchanged. The first version
+  of this decision put the
+  validator in the core library; the owner ruled that the core library and the MSBuild package must stay free of the
+  dependency tree of the schema engine, and the decision was corrected accordingly.
+- **Context**: SbomMark writes CycloneDX 1.6 and SPDX 2.3 and reads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, and its
+  own tests already prove that what it writes is valid against the official schemas with an independent engine
+  (NJsonSchema, a test-only tool). A release pipeline and a consumer of an SBOM had no way to ask the same question of a
+  file: `check` evaluates conformance profiles, not the schema, and a file that the readers accept can still violate the
+  schema. The issue asks for a command that is offline, says which versions it validates, and tells a document that does
+  not conform from a wrong call. The schema engine brings Newtonsoft.Json, Namotion.Reflection and
+  NJsonSchema.Annotations with it, and the consumers of the library, which read and write SBOMs, do not need them.
+- **Decision**:
+  1. **The command.** `sbommark validate <file>... [--profile <name>]...` validates each file (JSON, not a `.nupkg`).
+     The format and version come from the content (decision D24). It prints one line per file on the standard output and
+     one indented line for each finding: SBM8001 for a schema violation with the location (`#/components[0].type`), the
+     kind and the line, at most 100 for a file and then the number of the others; SBM1002 to SBM1004 when the content is
+     not a supported SBOM (SBM1004 names the versions that are validated); SBM8002 when the file is larger than 16 MiB
+     (the limit of every SBOM that SbomMark reads, decision D73), the engine cannot parse it or it cannot convert a
+     number (an integer beyond 64 bits). `--profile` (the
+     profiles of `check`, repeated or separated by `;` or `,`) also checks a valid document with `SbomDocument.Check`; a
+     finding of warning severity or higher makes it invalid, except the upstream warning SBM7308 (decision D69); a
+     document that does not conform to its schema is not checked, and the output says so. The options and the policy of
+     `check` are not repeated: a gate with a fail-on threshold or a license policy is `check`.
+  2. **Exit codes.** 0 when every file is valid (and clean for every profile), 1 when at least one file is invalid
+     (not JSON, not an SBOM, an unsupported version, a schema violation, a profile finding), 2 for a usage error: no
+     file, an unknown option, an unknown or blank profile name, a file that does not exist or cannot be read. The
+     usage errors are found before any file is validated, so a usage error prints no result. `Program.Main` maps every
+     expected failure to 2 when the command word of the arguments (`Context.TryFindCommand`, which follows global
+     options and response files and never fails) is `validate`, and to 1 for every other command, the self-test flag and
+     arguments that name no command. **The choice rests on the command word and never on a path or an option value.**
+     This is the one exception to the tool-wide exit code 1 of decision D18; `help` keeps 2 for an unknown topic.
+  3. **`validate` and `--validate`.** `--validate` is the global self-test flag and stays so. The command word and the
+     flag are kept apart in the help (the card `validate`, a sentence in `command-line`, `self-validation` and the
+     source card), the user guide and the tests. The help card `self-validation` had the alias `validate`; it is now
+     `self-test`, because `sbommark help validate` must show the command. This changes what `sbommark help validate`
+     prints.
+  4. **Where the logic lives.** In the tool, in the Commands subsystem, and not in the core library (the owner's
+     correction): the internal classes `SbomValidator` and `SchemaValidator`, with `SbomValidationResult` (`Format`,
+     `FormatVersion`, `IsValid`, `Findings`, `ViolationCount`) and the exception `SchemaValidationException`, none of
+     them public API. `Findings` are `ValidationFinding` records (code, message, location) of errors only, because the
+     public API cannot construct a `SbomDiagnostic`. A document that does not conform is a result and never an
+     exception; a missing file is a `FileNotFoundException` (a usage error of the command), and SBM8004 and SBM9001 are
+     thrown as `SchemaValidationException`. The tool uses only the public API of the core library (the core has no
+     `InternalsVisibleTo` for the tool), so it repeats the few detection rules of the internal `FormatDetector` locally
+     (SBM1002 not JSON, SBM1003 not an SBOM, SBM1004 unsupported version, the last with the validated versions named);
+     `--profile` still uses the public `SbomDocument.Load` and `Check`. The unit `SchemaValidator` is the only code of
+     the tool that references the schema engine (the architecture test
+     `CommandsSubsystem_NJsonSchema_ReferencedOnlyBySchemaValidator`), and a core test
+     (`FormatsSubsystem_NJsonSchema_NotReferencedByTheCoreLibrary`) proves that the core assembly references none of
+     NJsonSchema, NJsonSchema.Annotations, Newtonsoft.Json and Namotion.Reflection. The codes SBM8001 to SBM8004 stay in
+     the diagnostic catalog of the core library, like SBM7311: a code that the tool writes and the library never
+     returns. The fuzz target `schema` applies the validator to arbitrary bytes: its source is in the harness under
+     `ToolTargets/`, the harness sees the internals of the tool through `InternalsVisibleTo`, and the tool tests compile
+     and replay it (the core tests replay the other 16 targets). The replay found an integer beyond 64 bits that made
+     the schema engine throw an `InvalidCastException`, reported as SBM9001; it is now SBM8002.
+  5. **The schemas.** The official files are embedded, byte-identical, in the tool assembly under
+     `Commands/Schemas/`: CycloneDX 1.4, 1.5, 1.6 and 1.7 with `jsf-0.82`, `spdx` and (for 1.7) `cryptography-defs`, and
+     SPDX 2.2 (tag `v2.2.2`) and 2.3 (tag `v2.3`). The README of the folder records the source, the commit or tag, the
+     SHA-256 and the license of each file, and a test compares the SHA-256 of each embedded file. They are the files
+     that the schema tests and `build.ps1 -Validators` already used (moved with their history; the core test project
+     links the same files as fixtures, not duplicated). CycloneDX 1.3 and older and SPDX 3 are not embedded: SbomMark
+     neither reads nor writes them. The schemas are Apache-2.0 (CycloneDX) and CC-BY-3.0 (SPDX), and
+     `THIRD-PARTY-NOTICES.md` says so.
+  6. **No network.** A schema that is loaded from text has no folder, so NJsonSchema resolves its relative references
+     against the current folder; the resolver of `SchemaValidator` overrides `ResolveFileReferenceAsync` to serve the
+     file from the embedded resources by its file name (the references come from the embedded schemas only) and
+     `ResolveUrlReferenceAsync` to refuse every URL. A test proves both. The schemas are parsed once per process on
+     first use (about half a second for CycloneDX) and shared across threads.
+  7. **The OTS item.** NJsonSchema 11.6.2 is promoted to a runtime OTS item of the tool system (`SbomMarkTool`) with a
+     plain version (no range). It was evaluated against the alternatives: JsonSchema.Net 9.7.3 is under the Open Source
+     Maintenance Fee EULA, which decision D29 forbids and the license allow-list of `lint.ps1` rejects;
+     Corvus.Json.Validator 5.8.20 (Apache-2.0) generates and compiles C# at run time with Roslyn and a far larger
+     dependency closure; Python `jsonschema` cannot ship in a .NET tool and stays the build-time cross-check.
+     NJsonSchema and its dependencies (NJsonSchema.Annotations, Namotion.Reflection and Newtonsoft.Json) are MIT. Its
+     requirement IDs stay `SbomMark-OTS-NJsonSchema-*`; its requirements, design and verification move from the OTS
+     tools to the runtime OTS items, with requirements for the validation, the reference handling and the limits, and
+     integration tests in `test/OtsSoftwareTests`. The core tests keep a test-only reference to NJsonSchema, as before
+     this decision, for the independent proof that what the writers write is valid; it is a dependency of no package.
+  8. **The packages.** The nuspec of `DemaConsulting.SbomMark` lists only DemaConsulting.FileScope and SharpYaml. The
+     tool package `DemaConsulting.SbomMark.Tool` bundles NJsonSchema.dll, NJsonSchema.Annotations.dll,
+     Namotion.Reflection.dll and Newtonsoft.Json.dll under `tools/net10.0/any` and `tools/net11.0/any`. The MSBuild
+     package bundles the published tool under `tools/net10.0/` because its task runs the tool out of process (decision
+     D9); its pack target leaves out those four assemblies and the `*.deps.json` of the tool, which lists them and
+     would make the .NET host refuse to start (without a manifest the host resolves the assemblies of the folder). The
+     bundled tool of the MSBuild package therefore cannot run `validate` (it fails with SBM9001 that names the missing
+     assembly) and runs `generate`, `check`, `report`, `verify` and `extract` as before; the SBOM of the package lists
+     the NJsonSchema family only as excluded (development-scope) evidence of the restore data of the tool, not as
+     shipped.
+- **Alternatives considered**: the validator in the core library (decided first and rejected by the owner: it gives the
+  library package the engine, its three dependencies and 0.9 MB of schemas, which every consumer of the library and of
+  the MSBuild package would carry although only the command needs them; its advantages were a thin command, the reach
+  of the existing fuzz harness and library callers, and the harness now reaches the tool through
+  `InternalsVisibleTo`); a public API for validation in the tool (rejected: the tool is not a library); keeping the
+  `*.deps.json` and the four assemblies in the MSBuild bundle (rejected: it ships the engine in the extension for a
+  command that the task never runs); exit code 1 for a usage error as for every other command
+  (rejected: the issue asks a pipeline to tell a document that does not conform from a wrong call); validating `.nupkg`
+  files (out of scope, a follow-up: the embedded SBOMs of a package are `verify` and `check`); policy and `--fail-on`
+  options for `validate` (rejected: that is `check`); reporting only the first violation (rejected: the list is the
+  point, capped at 100 for a log); fetching the schemas at run time (rejected: the tools run in pipelines without
+  network, and a schema that changes under a document is not a validation).
+- **Consequences**: The core library package and the MSBuild package gain no dependency and no schema; the tool package
+  gains four MIT assemblies (about 1.0 MB, 0.4 MB compressed) and 0.9 MB of schemas inside the tool assembly; the
+  notices, the SBOM and the license lint cover them. The detection rules exist twice (in the core and in the tool), and
+  the tests of the tool keep them equal to the documented behavior. NJsonSchema parses with Newtonsoft.Json and the
+  readers with System.Text.Json, which differ in corner cases (comments, repeated names, very large numbers), so a
+  document that the schema accepts can still be refused by a reader; `validate --profile` reports that with the code of
+  the load. The first validation of a process takes about half a second. A script that called `sbommark help validate`
+  for the self-test now reads the command card. A build that wants `validate` in a pipeline uses the tool package, not
+  the MSBuild package.
+- **Not changed**: the SBOMs, the readers and writers, the public API of the core library, the conformance rules,
+  `check` and its options, the exit codes of every other command, the self-test flag.
 
 ## Review Disposition
 

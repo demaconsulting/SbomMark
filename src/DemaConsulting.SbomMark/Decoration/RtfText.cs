@@ -20,6 +20,7 @@
 
 
 using System.Text;
+using DemaConsulting.SbomMark.Generation;
 
 namespace DemaConsulting.SbomMark.Decoration;
 
@@ -84,12 +85,7 @@ internal static class RtfText
     /// <returns>True when the file is RTF, whatever its name.</returns>
     public static bool IsRtf(ReadOnlySpan<byte> content)
     {
-        var i = 0;
-        if (content.Length >= 3 && content[0] == 0xEF && content[1] == 0xBB && content[2] == 0xBF)
-        {
-            i = 3;
-        }
-
+        var i = Utf8Text.ByteOrderMarkLength(content);
         while (i < content.Length && content[i] is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')
         {
             i++;

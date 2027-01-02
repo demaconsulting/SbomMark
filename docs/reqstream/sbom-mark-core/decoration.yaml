@@ -176,6 +176,8 @@ sections:
             children:
               - SbomMarkCore-DecorationFileReader-LinkageKey
               - SbomMarkCore-DecorationFileReader-VariableFile
+              - SbomMarkCore-DecorationFileReader-VariableFileByteOrderMark
+              - SbomMarkCore-ConfinedFiles-ByteOrderMark
               - SbomMarkCore-DecorationEngine-MultipleDecorations
               - SbomMarkCore-DecorationEngine-Linkage
               - SbomMarkCore-DecorationEngine-OverrideFiles

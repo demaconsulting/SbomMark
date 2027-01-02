@@ -722,6 +722,52 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
+    ///     Proves that the task lists the files that the tool reported with <c>Wrote {path}</c> lines in
+    ///     <see cref="SbomMarkTask.WrittenFiles"/>, which the targets keep as the outputs of the incremental build when
+    ///     <c>SbomMarkOutputName</c> names the sidecar files (decision D79), and that other lines are not listed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles()
+    {
+        // Arrange
+        var engine = new RecordingBuildEngine();
+        var task = new SbomMarkTask { BuildEngine = engine };
+        var cyclonedx = Path.Join(Path.GetTempPath(), "out dir", "My.Lib-1.0.0.cdx.json");
+        var spdx = Path.Join(Path.GetTempPath(), "out dir", "My.Lib-1.0.0.spdx.json");
+
+        // Act
+        task.RelayToolLine("Wrote " + cyclonedx, MessageImportance.Normal);
+        task.RelayToolLine("Wrote " + spdx, MessageImportance.Normal);
+        task.RelayToolLine("Wrote ", MessageImportance.Normal);
+        task.RelayToolLine("Embedded the SBOMs into " + cyclonedx, MessageImportance.Normal);
+
+        // Assert: the two files in the order of the tool, and nothing else
+        Assert.Equal([cyclonedx, spdx], task.WrittenFiles.Select(item => item.ItemSpec).ToArray());
+        Assert.Empty(engine.Errors);
+    }
+
+    /// <summary>
+    ///     Proves that the path of a <c>Wrote {path}</c> line is kept exactly after the fixed prefix (only the line
+    ///     terminator is removed), so that a literal output name with trailing white space is tracked under the path that
+    ///     was written.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_RelayToolLine_WroteLineWithTrailingWhiteSpace_KeepsThePathText()
+    {
+        // Arrange: a literal output name that ends in a space, and the same name with a line terminator
+        var engine = new RecordingBuildEngine();
+        var task = new SbomMarkTask { BuildEngine = engine };
+        var spaced = Path.Join(Path.GetTempPath(), "out", "My Lib .cdx.json ");
+
+        // Act
+        task.RelayToolLine("Wrote " + spaced, MessageImportance.Normal);
+        task.RelayToolLine("Wrote " + spaced + "\r\n", MessageImportance.Normal);
+
+        // Assert: the trailing space is part of the path, and the terminator is not
+        Assert.Equal([spaced, spaced], task.WrittenFiles.Select(item => item.ItemSpec).ToArray());
+    }
+
+    /// <summary>
     ///     Proves decision D69 in the task: the upstream data-quality warning (SBM7308) stays a warning under
     ///     <c>TreatWarningsAsErrors</c> (it is a conformance finding), and the error that the setting <c>error</c> gives
     ///     (SBM7309) is logged as an error, so that the pack fails.

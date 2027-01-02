@@ -62,6 +62,8 @@ operating system of the CI build. No other setup is required.
   every unmapped category.
 - Every readable version is read through the format registry and written back through the registry's writer of its
   family, whose output is detected as the writer's version and reads back with the same components.
+- No type of the library assembly uses, and the assembly does not reference, NJsonSchema or the libraries it brings
+  (the schema validation is a command of the tool, decision D81).
 
 ### Test Scenarios
 
@@ -220,3 +222,10 @@ that its subject names. It is written as CycloneDX and as SPDX, each is read bac
 models hold the text under the listed identifier (and none under the carrier name), and the second CycloneDX document
 has the text and the second SPDX document has the carrier entry with it. This scenario is tested by the test of the same
 name (decision D77).
+
+**FormatsSubsystem_NJsonSchema_NotReferencedByTheCoreLibrary**: The library assembly is examined for a reference to
+NJsonSchema, NJsonSchema.Annotations, Newtonsoft.Json or Namotion.Reflection, in its list of referenced assemblies and,
+for every type, in its base type, interfaces, fields, properties, signatures and the member references of its compiled
+code; none is referenced and no type uses one of them. The test project references NJsonSchema itself (to apply the
+official schemas to what the writers write), so the assemblies can be loaded and the check is on the library. This
+scenario is tested by the test of the same name (decision D81).

@@ -18,6 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.SbomMark.Tests.Corpus;
+using DemaConsulting.SbomMark.Tool.Commands;
+
 namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
 
 /// <summary>
@@ -79,6 +82,123 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate takes the target framework and the runtime identifier of the assets file as separate options
+    ///     (the SBOMs equal those of the combined value), and that the two forms together and either option without
+    ///     --assets fail with an error and write nothing (decision D78).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var combined = folder.Combine("combined");
+        var separate = folder.Combine("separate");
+        var mixed = folder.Combine("mixed");
+        var without = folder.Combine("without");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp];
+
+        // Act: the combined value, the separate option, both together, and the option without an assets file
+        var combinedExit = InProcessTool.Run(out _, out _, [.. common, "--output", combined, "--assets", fixture.AssetsArgument]);
+        var separateExit = InProcessTool.Run(out _, out var separateError, [.. common, "--output", separate, "--assets", fixture.Assets, "--framework", "net10.0"]);
+        var mixedExit = InProcessTool.Run(out _, out var mixedError, [.. common, "--output", mixed, "--assets", fixture.AssetsArgument, "--framework", "net10.0"]);
+        var withoutExit = InProcessTool.Run(out _, out var withoutError, [.. common, "--output", without, "--runtime", "win-x64"]);
+
+        // Assert: the separate form writes the bytes of the combined form, and the rejected calls write nothing
+        Assert.Equal(0, combinedExit);
+        Assert.Equal(0, separateExit);
+        Assert.Equal(string.Empty, separateError);
+        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Join(combined, name)), File.ReadAllBytes(Path.Join(separate, name)));
+        }
+
+        Assert.Equal(1, mixedExit);
+        Assert.Contains("use one form", mixedError, StringComparison.Ordinal);
+        Assert.Equal(1, withoutExit);
+        Assert.Contains("--runtime requires --assets <file>", withoutError, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(mixed));
+        Assert.False(Directory.Exists(without));
+    }
+
+    /// <summary>
+    ///     Test that generate through the Commands subsystem summarizes the conformance by default (one line, exit 0 with
+    ///     findings), prints the findings with --verbose, writes the JSON report, and fails with SBM7311 only when
+    ///     --conformance-fail-on asks for it, while an error finding keeps failing the run (decision D80).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged()
+    {
+        // Arrange: the fixture package, and one with an upstream error finding
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var upstream = GenerationFixture.Create(folder.Combine("upstream")).WithUpstreamSbom();
+        var report = folder.Combine("reports/conformance.json");
+
+        // Act
+        var quiet = InProcessTool.Run(out var quietOutput, out var quietError, fixture.GenerateArguments(folder.Combine("quiet"), "--conformance-report", report));
+        var verbose = InProcessTool.Run(out var verboseOutput, out _, fixture.GenerateArguments(folder.Combine("verbose"), "--verbose"));
+        var gate = InProcessTool.Run(out _, out var gateError, fixture.GenerateArguments(folder.Combine("gate"), "--conformance-fail-on", "warning"));
+        var error = InProcessTool.Run(
+            out _, out var errorError,
+            upstream.GenerateArguments(folder.Combine("error"), "--conformance", "ntia-2021", "--upstream-conformance", "error"));
+
+        // Assert: the default exit code is 0 with findings, and the findings are in the report and not in the output
+        Assert.Equal(0, quiet);
+        Assert.Equal(string.Empty, quietError);
+        Assert.DoesNotContain("warning SBM72", quietOutput, StringComparison.Ordinal);
+        Assert.Contains("Conformance bsi-tr-03183-2: ", quietOutput, StringComparison.Ordinal);
+        Assert.True(File.Exists(report));
+        Assert.Equal(0, verbose);
+        Assert.Contains("warning SBM72", verboseOutput, StringComparison.Ordinal);
+
+        // Assert: the gate and an error finding fail, with their codes
+        Assert.Equal(1, gate);
+        Assert.Contains("error SBM7311: Conformance failed:", gateError, StringComparison.Ordinal);
+        Assert.Equal(1, error);
+        Assert.Contains("error SBM7309:", errorError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that generate names the files with --output-name (the fields and a literal name), and that a name that is
+    ///     not a file name or a literal name for two formats fails with an error and writes nothing (decision D79).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var named = folder.Combine("named");
+        var literal = folder.Combine("literal");
+        var path = folder.Combine("path");
+        var both = folder.Combine("both");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, "--assets", fixture.AssetsArgument];
+
+        // Act: a pattern, a literal name for one format, a path, and a literal name for two formats
+        var namedExit = InProcessTool.Run(out _, out var namedError, [.. common, "--output", named, "--output-name", "{subject}_{version}.{format}"]);
+        var literalExit = InProcessTool.Run(out _, out var literalError, [.. common, "--output", literal, "--format", "spdx", "--output-name", "bom.spdx.json"]);
+        var pathExit = InProcessTool.Run(out _, out var pathError, [.. common, "--output", path, "--output-name", "../{subject}.{format}"]);
+        var bothExit = InProcessTool.Run(out _, out var bothError, [.. common, "--output", both, "--output-name", "bom.json"]);
+
+        // Assert: the files carry the names, and the rejected calls exit 1 with a message and write nothing
+        Assert.Equal(0, namedExit);
+        Assert.Equal(string.Empty, namedError);
+        Assert.Equal(
+            ["Fixture.Lib_1.0.0.cdx.json", "Fixture.Lib_1.0.0.spdx.json"],
+            Directory.GetFiles(named).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(0, literalExit);
+        Assert.Equal(string.Empty, literalError);
+        Assert.Equal(["bom.spdx.json"], Directory.GetFiles(literal).Select(Path.GetFileName));
+        Assert.Equal(1, pathExit);
+        Assert.Contains("has a path separator", pathError, StringComparison.Ordinal);
+        Assert.Equal(1, bothExit);
+        Assert.Contains("--output-name without {format} names one file", bothError, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(path));
+        Assert.False(Directory.Exists(both));
+    }
+
+    /// <summary>
     ///     Test that generate without --assets describes a package that was packed by hand: the SBOMs are written with
     ///     the dependency of the nuspec and its provenance, and the restore graph is not an error.
     /// </summary>
@@ -102,7 +222,7 @@ public class CommandsSubsystemTests
 
         // Assert: both formats list the dependency, and no error is printed
         Assert.Equal(0, exitCode);
-        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?m)^error ", stdout + stderr);
         Assert.Contains("Fixture.Dep", SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")).Components.Select(c => c.Name));
         Assert.Contains("Fixture.Dep", SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")).Components.Select(c => c.Name));
     }
@@ -133,7 +253,7 @@ public class CommandsSubsystemTests
 
         // Assert
         Assert.Equal(0, exitCode);
-        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?m)^error ", stdout + stderr);
         Assert.Contains("Contoso.Platform.arm", SbomDocument.Load(Path.Join(output, "contoso.firmware.1.0.0.cdx.json")).Components.Select(c => c.Name));
         Assert.Contains("Contoso.Platform.headers", SbomDocument.Load(Path.Join(output, "contoso.firmware.1.0.0.spdx.json")).Components.Select(c => c.Name));
     }
@@ -276,8 +396,8 @@ public class CommandsSubsystemTests
         var fixture = GenerationFixture.Create(folder.Path).WithBuildOnlyAnalyzer();
 
         // Act: generate with the default, and with the strict flag
-        var byDefault = InProcessTool.Run(out var defaultOutput, out _, fixture.GenerateArguments(folder.Combine("out")));
-        var strict = InProcessTool.Run(out var strictOutput, out _, fixture.GenerateArguments(folder.Combine("out-strict"), "--conformance-include-excluded"));
+        var byDefault = InProcessTool.Run(out var defaultOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--verbose"));
+        var strict = InProcessTool.Run(out var strictOutput, out _, fixture.GenerateArguments(folder.Combine("out-strict"), "--verbose", "--conformance-include-excluded"));
 
         // Assert: skipped by default with the information, named by a warning when strict; the SBOM lists it both times
         Assert.Equal(0, byDefault);
@@ -346,8 +466,8 @@ public class CommandsSubsystemTests
         const string changed = "id=Fixture.Dep&declared=Apache-2.0&license=Apache-2.0&reason=Reviewed%20the%20license%20file.";
 
         // Act
-        var plain = InProcessTool.Run(out var plainOutput, out _, fixture.GenerateArguments(folder.Combine("plain")));
-        var concluded = InProcessTool.Run(out var concludedOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--conclude-license", conclusion));
+        var plain = InProcessTool.Run(out var plainOutput, out _, fixture.GenerateArguments(folder.Combine("plain"), "--verbose"));
+        var concluded = InProcessTool.Run(out var concludedOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--verbose", "--conclude-license", conclusion));
         var stale = InProcessTool.Run(out var staleOutput, out _, fixture.GenerateArguments(folder.Combine("stale"), "--conclude-license", changed));
         var invalid = InProcessTool.Run(out var invalidOutput, out var invalidErrors, fixture.GenerateArguments(folder.Combine("bad"), "--conclude-license", "id=Fixture.Dep&license=Apache-2.0"));
 
@@ -450,8 +570,8 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
-    ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
-    ///     that --conformance none prints none.
+    ///     Test that generate --verbose prints the aggregated BSI conformance findings as warnings, one line per failed
+    ///     rule, and that --conformance none prints none.
     /// </summary>
     [Fact]
     public void CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule()
@@ -461,8 +581,8 @@ public class CommandsSubsystemTests
         var fixture = GenerationFixture.Create(folder.Path);
 
         // Act: generate with the default profile, and with none
-        var exitCode = InProcessTool.Run(out var stdout, out _, fixture.GenerateArguments(folder.Combine("out")));
-        InProcessTool.Run(out var quiet, out _, fixture.GenerateArguments(folder.Combine("out-none"), "--conformance", "none"));
+        var exitCode = InProcessTool.Run(out var stdout, out _, fixture.GenerateArguments(folder.Combine("out"), "--verbose"));
+        InProcessTool.Run(out var quiet, out _, fixture.GenerateArguments(folder.Combine("out-none"), "--conformance", "none", "--verbose"));
 
         // Assert: warnings with the SBM72xx codes and their clauses, each code once, and none with the option
         Assert.Equal(0, exitCode);
@@ -788,9 +908,150 @@ public class CommandsSubsystemTests
 
         // Assert
         Assert.Equal(0, exitCode);
-        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?m)^error ", stdout + stderr);
         var components = SbomDocument.Load(Path.Join(output, "MyApp.1.2.3.spdx.json")).Components;
         Assert.Contains(components, c => c.Name == "Vendored RTOS");
         Assert.Contains(components, c => c.Name == "Example ARM Compiler" && c.Version == "9.60.2");
+    }
+
+    /// <summary>
+    ///     Test that validate accepts the SBOMs that generate writes (CycloneDX 1.6 and SPDX 2.3, exit 0), rejects a
+    ///     corrupted copy with the code of a schema violation (exit 1), and separates a wrong call (exit 2) from an invalid
+    ///     document, while check still exits 1 for its errors (decision D81).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo()
+    {
+        // Arrange: the fixture package, both SBOMs generated, and a corrupted copy of the CycloneDX SBOM
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+        Assert.Equal(0, InProcessTool.Run(out _, out _, fixture.GenerateArguments(output)));
+        var cyclonedx = Path.Join(output, GenerationFixture.BaseName + ".cdx.json");
+        var spdx = Path.Join(output, GenerationFixture.BaseName + ".spdx.json");
+        var corrupted = folder.Combine("corrupted.cdx.json");
+        File.WriteAllText(corrupted, File.ReadAllText(cyclonedx).Replace("\"type\": \"library\"", "\"type\": \"gadget\"", StringComparison.Ordinal));
+
+        // Act: validate the generated files, the corrupted copy, a call without a file and a missing file, and a wrong check
+        var valid = InProcessTool.Run(out var validOutput, out var validError, "validate", cyclonedx, spdx);
+        var invalid = InProcessTool.Run(out var invalidOutput, out _, "validate", corrupted);
+        var usage = InProcessTool.Run(out _, out var usageError, "validate");
+        var missing = InProcessTool.Run(out _, out _, "validate", folder.Combine("missing.json"));
+        var check = InProcessTool.Run(out _, out _, "check");
+
+        // Assert: 0 for the generated files (CycloneDX 1.6 and SPDX 2.3), 1 for the corrupted copy, 2 for the wrong calls
+        Assert.Equal(0, valid);
+        Assert.Equal(string.Empty, validError);
+        Assert.Contains(": valid (CycloneDX 1.6)", validOutput, StringComparison.Ordinal);
+        Assert.Contains(": valid (SPDX 2.3)", validOutput, StringComparison.Ordinal);
+        Assert.Equal(1, invalid);
+        Assert.Contains("error SBM8001:", invalidOutput, StringComparison.Ordinal);
+        Assert.Equal(2, usage);
+        Assert.Contains("validate requires at least one SBOM file", usageError, StringComparison.Ordinal);
+        Assert.Equal(2, missing);
+        Assert.Equal(1, check);
+    }
+
+    /// <summary>
+    ///     Test that only the command word decides the exit code of a usage error: validate exits 2 for every kind of usage
+    ///     error (an unknown option, a missing value, an unknown profile, a response file with the command), while every
+    ///     other command and a line without a command exit 1.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_UsageErrors_OnlyValidateExitsTwo()
+    {
+        // Arrange: a response file that holds the validate command alone
+        using var folder = new TestFolder();
+        var response = folder.Combine("args.rsp");
+        File.WriteAllText(response, "validate\n");
+
+        // Act
+        var validateCases = new[]
+        {
+            CheckCommandTests.Run("validate", "--unknown"),
+            CheckCommandTests.Run("validate", "a.json", "--profile"),
+            CheckCommandTests.Run("validate", "a.json", "--profile", "nope"),
+            CheckCommandTests.Run("--silent", "validate"),
+            CheckCommandTests.Run("@" + response),
+        };
+        var otherCases = new[]
+        {
+            CheckCommandTests.Run("check"),
+            CheckCommandTests.Run("verify"),
+            CheckCommandTests.Run("report"),
+            CheckCommandTests.Run("extract"),
+            CheckCommandTests.Run("generate"),
+            CheckCommandTests.Run("--unknown"),
+            CheckCommandTests.Run("@missing-response.rsp"),
+            CheckCommandTests.Run("--results", "validation.trx"),
+        };
+
+        // Assert: 2 for validate, 1 for everything else
+        Assert.All(validateCases, result => Assert.Equal(2, result.ExitCode));
+        Assert.All(otherCases, result => Assert.Equal(1, result.ExitCode));
+    }
+
+    /// <summary>
+    ///     Test that the official JSON schemas are applied in one place only: the SchemaValidator unit is the only code
+    ///     of the tool that references NJsonSchema and the libraries it brings (an architecture rule of the NJsonSchema
+    ///     design, decision D81), so no other type uses one of their types in a signature, a field, a base type or a
+    ///     call in its compiled code, while the validator does.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_NJsonSchema_ReferencedOnlyBySchemaValidator()
+    {
+        // Arrange: every type of the tool assembly, with the validator (and its nested and compiler-generated types)
+        // set apart
+        var validator = typeof(SchemaValidator).FullName!;
+        bool IsValidator(Type type)
+        {
+            var name = type.FullName ?? string.Empty;
+            return name == validator || name.StartsWith(validator + "+", StringComparison.Ordinal);
+        }
+
+        string[] assemblies = ["NJsonSchema", "NJsonSchema.Annotations", "Newtonsoft.Json", "Namotion.Reflection"];
+
+        // Act: find the types that use one of the assemblies
+        var users = typeof(SchemaValidator).Assembly.GetTypes()
+            .Where(type => assemblies.Any(assembly => AssemblyUsage.Uses(type, assembly)))
+            .ToList();
+
+        // Assert: the validator does, and nothing else does
+        Assert.Contains(users, IsValidator);
+        Assert.Empty(users.Where(t => !IsValidator(t)).Select(t => t.FullName));
+    }
+
+    /// <summary>
+    ///     Test that the documents that the core library saves validate against the official schemas through the
+    ///     subsystem: a document that the library writes in each format is valid, and a tampered copy is not.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_SchemaValidation_SavedDocuments_ValidAndTamperedInvalid()
+    {
+        // Arrange: a foreign document that the core library loads and saves in both formats
+        var document = SbomDocument.Load(SbomValidatorTests.Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json"));
+
+        // Act and assert: the saved CycloneDX 1.6 and SPDX 2.3 documents are valid; a tampered copy of each is not
+        foreach (var (format, version, original, tampered) in new[]
+                 {
+                     (SbomFormat.CycloneDx, "1.6", "\"type\": \"library\"", "\"type\": \"gadget\""),
+                     (SbomFormat.Spdx, "2.3", "\"dataLicense\": \"CC0-1.0\"", "\"dataLicense\": 5"),
+                 })
+        {
+            using var buffer = new MemoryStream();
+            document.Save(buffer, format);
+            var text = System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+            Assert.Contains(original, text, StringComparison.Ordinal);
+
+            using var validBytes = new MemoryStream(buffer.ToArray());
+            using var invalidBytes = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text.Replace(original, tampered, StringComparison.Ordinal)));
+            var valid = SbomValidator.Validate(validBytes);
+            var invalid = SbomValidator.Validate(invalidBytes);
+
+            Assert.True(valid.IsValid, string.Join("; ", valid.Findings.Select(f => f.Message)));
+            Assert.Equal((format, version), (valid.Format, valid.FormatVersion));
+            Assert.False(invalid.IsValid);
+            Assert.All(invalid.Findings, f => Assert.Equal("SBM8001", f.Code));
+        }
     }
 }

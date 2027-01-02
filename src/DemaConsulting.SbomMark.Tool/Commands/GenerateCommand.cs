@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using DemaConsulting.SbomMark.Tool.Cli;
@@ -56,6 +57,11 @@ internal static class GenerateCommand
     ///     The keys of a <c>--conclude-license</c> value.
     /// </summary>
     private static readonly string[] ConclusionKeys = ["id", "version", "declared", "license", "reason"];
+
+    /// <summary>
+    ///     The characters that separate the target frameworks of a <c>--framework</c> value.
+    /// </summary>
+    private static readonly char[] FrameworkSeparators = [',', ';'];
 
     /// <summary>
     ///     The keys of a <c>--project-license</c> value.
@@ -117,6 +123,9 @@ internal static class GenerateCommand
         }
 
         var documents = ParseDocumentOptions(context);
+        var assets = ParseAssetsOptions(context);
+        var outputName = ParseOutputName(context, formats, assets, embed);
+        var conformanceOutput = ParseConformanceOutput(context);
 
         // An MSI is described through its administrative image, which lives until the documents are written
         using var image = PrepareInstaller(context, ref folder, msi, out var evidence);
@@ -138,7 +147,7 @@ internal static class GenerateCommand
             AuthorUrl = context.GetOption("--author-url"),
             AuthorEmail = context.GetOption("--author-email"),
             ManufacturerUrl = context.GetOption("--manufacturer-url"),
-            Assets = [.. context.GetOptions("--assets").Select(ParseAssets)],
+            Assets = assets,
             PublishedProjects = context.GetOptions("--published-project"),
             Detectors = context.GetOptions("--detector"),
             PackageFolders = context.GetOptions("--package-folder"),
@@ -176,10 +185,19 @@ internal static class GenerateCommand
             return;
         }
 
-        foreach (var diagnostic in result.Diagnostics)
+        // The conformance warnings and information are summarized unless --verbose asks for each one; an error is always
+        // written, so that the exit code and the errors that a user sees do not depend on the option (decision D80)
+        var quieted = QuietedConformance(result, conformanceOutput);
+        foreach (var diagnostic in result.Diagnostics.Where(d => !quieted.Contains(d)))
         {
             context.WriteDiagnostic(diagnostic);
         }
+
+        WriteConformance(context, result, options, conformanceOutput);
+
+        // The file names are decided before anything is embedded or written, so that a name that does not expand to a
+        // file name leaves the package and the output folder as they were
+        var files = PlanFiles(options, nupkg ?? msi, result.Document, formats, outputFolder, outputName);
 
         // Embed into the package first, so that no sidecar describes a package that was not changed
         if (embed && !Embed(context, nupkg!, result.Document, formats, documents.Notices))
@@ -191,18 +209,8 @@ internal static class GenerateCommand
         WriteDocuments(context, result.Document, documents);
 
         // Write one file per format, named after the package file or the subject of the folder
-        if (outputFolder == null)
+        foreach (var (format, path) in files)
         {
-            return;
-        }
-
-        var baseName = nupkg ?? msi;
-        baseName = baseName != null
-            ? Path.GetFileNameWithoutExtension(baseName)
-            : FileNameOf(options.SubjectName!.Trim() + "." + options.SubjectVersion!.Trim());
-        foreach (var format in formats)
-        {
-            var path = Path.Join(outputFolder, baseName + (format == SbomFormat.CycloneDx ? ".cdx.json" : ".spdx.json"));
             PathHelpers.CreateParentDirectory(path);
             foreach (var diagnostic in result.Document.Save(path, format))
             {
@@ -212,6 +220,221 @@ internal static class GenerateCommand
             context.WriteLine($"Wrote {path}");
         }
     }
+
+    /// <summary>
+    ///     The options of <c>generate</c> that control the conformance output.
+    /// </summary>
+    /// <param name="Verbose">Whether each conformance finding is written (<c>--verbose</c>).</param>
+    /// <param name="ReportFile">The file of <c>--conformance-report</c>, or null.</param>
+    /// <param name="FailOn">The severity of <c>--conformance-fail-on</c>.</param>
+    private sealed record ConformanceOutput(bool Verbose, string? ReportFile, ConformanceFailOn FailOn);
+
+    /// <summary>
+    ///     Reads <c>--verbose</c>, <c>--conformance-report</c> and <c>--conformance-fail-on</c> and checks them before any
+    ///     work is done.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <returns>The options.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the report file is blank, the gate is not <c>none</c>, <c>warning</c> or <c>error</c>, or a report or
+    ///     a gate is asked for while <c>--conformance none</c> evaluates no profile (the report would be an empty file
+    ///     and the gate could never fail, so the request is a mistake).
+    /// </exception>
+    private static ConformanceOutput ParseConformanceOutput(Context context)
+    {
+        var reportFile = context.GetOption("--conformance-report");
+        if (reportFile != null && string.IsNullOrWhiteSpace(reportFile))
+        {
+            throw new ArgumentException("--conformance-report requires a file name");
+        }
+
+        var failOn = context.GetOption("--conformance-fail-on")?.ToLowerInvariant() switch
+        {
+            null or "none" => ConformanceFailOn.None,
+            "warning" => ConformanceFailOn.Warning,
+            "error" => ConformanceFailOn.Error,
+            var other => throw new ArgumentException($"--conformance-fail-on must be none, warning or error, not '{other}'")
+        };
+
+        // With --conformance none nothing is evaluated: a report would list no profile and a gate could never fail
+        if (ParseConformance(context.GetOption("--conformance")).Length == 0)
+        {
+            if (reportFile != null)
+            {
+                throw new ArgumentException("--conformance-report requires a conformance profile, but --conformance none evaluates none");
+            }
+
+            if (failOn != ConformanceFailOn.None)
+            {
+                throw new ArgumentException("--conformance-fail-on requires a conformance profile, but --conformance none evaluates none");
+            }
+        }
+
+        return new ConformanceOutput(context.HasFlag("--verbose"), reportFile, failOn);
+    }
+
+    /// <summary>
+    ///     Finds the conformance diagnostics that the summary line replaces: the warnings and the information of every
+    ///     profile and the notes, unless <c>--verbose</c> is given. Errors are never quieted.
+    /// </summary>
+    /// <param name="result">The result of the generation.</param>
+    /// <param name="output">The conformance output options.</param>
+    /// <returns>The diagnostics (compared by reference) that are not written one by one.</returns>
+    private static HashSet<SbomDiagnostic> QuietedConformance(SbomGenerationResult result, ConformanceOutput output) =>
+        output.Verbose
+            ? []
+            : new HashSet<SbomDiagnostic>(
+                result.Conformance.Profiles.SelectMany(profile => profile.Findings)
+                    .Concat(result.Conformance.Notes)
+                    .Where(d => d.Severity != SbomSeverity.Error),
+                ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    ///     Writes the conformance summary line of each profile, the JSON report when it is asked for, and the error of the
+    ///     gate when it fails.
+    /// </summary>
+    /// <param name="context">The context that receives the output.</param>
+    /// <param name="result">The result of the generation.</param>
+    /// <param name="options">The generation options.</param>
+    /// <param name="output">The conformance output options.</param>
+    /// <remarks>
+    ///     The report is written before the gate decides, so that a failed gate leaves the report that explains it. The gate
+    ///     does not stop the command: the SBOMs are still written, as they are for any other error finding, and the exit code
+    ///     is 1. The path of the report is used as it is: no decision depends on its text.
+    /// </remarks>
+    /// <exception cref="IOException">Thrown when the report file cannot be written.</exception>
+    private static void WriteConformance(
+        Context context,
+        SbomGenerationResult result,
+        SbomGenerationOptions options,
+        ConformanceOutput output)
+    {
+        var hint = " Use --verbose or --conformance-report <file> for the findings.";
+        if (output.ReportFile != null)
+        {
+            hint = " See the report or use --verbose for the findings.";
+        }
+
+        if (output.Verbose)
+        {
+            hint = string.Empty;
+        }
+        foreach (var profile in result.Conformance.Profiles)
+        {
+            context.WriteLine(ConformanceReport.Line(profile, hint));
+        }
+
+        if (output.ReportFile != null)
+        {
+            PathHelpers.CreateParentDirectory(output.ReportFile);
+            File.WriteAllBytes(
+                output.ReportFile,
+                ConformanceReport.Build(result, options.ConformanceIncludeExcluded, options.UpstreamConformance, output.FailOn));
+            context.WriteLine($"Wrote {output.ReportFile}");
+        }
+
+        var failing = ConformanceReport.Failing(result.Conformance, output.FailOn);
+        if (failing > 0)
+        {
+            context.WriteCodedError(
+                "SBM7311",
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Conformance failed: {0} finding(s) at or above {1}.",
+                    failing,
+                    ConformanceReport.Name(output.FailOn)));
+        }
+    }
+
+    /// <summary>
+    ///     Decides the path of the file of each format, before anything is embedded or written.
+    /// </summary>
+    /// <param name="options">The generation options.</param>
+    /// <param name="inputFile">The package or the MSI that is described, or null for a folder.</param>
+    /// <param name="document">The generated document.</param>
+    /// <param name="formats">The formats to write.</param>
+    /// <param name="outputFolder">The output folder, or null when no file is written.</param>
+    /// <param name="outputName">The pattern of <c>--output-name</c>, or null for the default names.</param>
+    /// <returns>The format and path of each file; empty when no file is written.</returns>
+    /// <remarks>
+    ///     The default name is the package file name without its extension, or the subject name and version of a folder
+    ///     or an MSI with each character that a file name cannot hold replaced by <c>_</c>, followed by the extension of
+    ///     the format. The pattern expands the name and the version of the subject (the options for a folder or an MSI,
+    ///     the document for a package), the runtime identifier of the first <c>--assets</c> value that has one and the
+    ///     extension. The path is the name joined to the output folder; the name is a file name by the structural check of
+    ///     <see cref="OutputName"/>, and nothing else is checked: the host names the folder and the pattern (decision
+    ///     D79).
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when the pattern expands to something that is not a file name.</exception>
+    private static List<(SbomFormat Format, string Path)> PlanFiles(
+        SbomGenerationOptions options,
+        string? inputFile,
+        SbomDocument document,
+        SbomFormat[] formats,
+        string? outputFolder,
+        OutputName? outputName)
+    {
+        if (outputFolder == null)
+        {
+            return [];
+        }
+
+        var name = options.SubjectName?.Trim();
+        var version = options.SubjectVersion?.Trim();
+        if (options.PackagePath != null)
+        {
+            name = document.Subject?.Name;
+            version = document.Subject?.Version;
+        }
+
+        var baseName = inputFile != null
+            ? Path.GetFileNameWithoutExtension(inputFile)
+            : FileNameOf(name + "." + version);
+        return
+        [
+            .. formats.Select(format => (format, Path.Join(
+                outputFolder,
+                outputName != null
+                    ? outputName.Expand(name ?? string.Empty, version, RuntimeOf(options.Assets), format)
+                    : baseName + "." + OutputName.Extension(format))))
+        ];
+    }
+
+    /// <summary>
+    ///     Reads <c>--output-name</c> and checks it before any work is done.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <param name="formats">The formats to write.</param>
+    /// <param name="assets">The bindings of the <c>--assets</c> values, which may name the runtime identifier.</param>
+    /// <param name="embed">Whether <c>--embed</c> is given.</param>
+    /// <returns>The pattern, or null when the option is not given.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the pattern is invalid, names one file for several formats, uses <c>{rid}</c> without a runtime
+    ///     identifier, or no file is written because <c>--embed</c> is given without <c>--output</c>.
+    /// </exception>
+    private static OutputName? ParseOutputName(Context context, SbomFormat[] formats, IReadOnlyList<SbomAssetsBinding> assets, bool embed)
+    {
+        var value = context.GetOption("--output-name");
+        if (value == null)
+        {
+            return null;
+        }
+
+        if (embed && context.GetOption("--output") == null)
+        {
+            throw new ArgumentException("--output-name requires --output when --embed is given, because no file is written without it");
+        }
+
+        return OutputName.Parse(value, formats.Length, RuntimeOf(assets));
+    }
+
+    /// <summary>
+    ///     Finds the runtime identifier of the run: that of the first <c>--assets</c> value that has one.
+    /// </summary>
+    /// <param name="assets">The bindings of the <c>--assets</c> values.</param>
+    /// <returns>The runtime identifier, or null when no value has one.</returns>
+    private static string? RuntimeOf(IReadOnlyList<SbomAssetsBinding> assets) =>
+        assets.Select(binding => binding.RuntimeIdentifier).FirstOrDefault(rid => !string.IsNullOrWhiteSpace(rid));
 
     /// <summary>
     ///     Checks the options that choose and describe the input: a package, or a folder or an MSI with a subject.
@@ -771,6 +994,120 @@ internal static class GenerateCommand
             "exclude" => false,
             _ => throw new ArgumentException($"--build-dependencies must be include or exclude, not '{value}'")
         };
+
+    /// <summary>
+    ///     Reads the <c>--assets</c> values together with <c>--framework</c> and <c>--runtime</c>.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <returns>The bindings, one for each <c>--assets</c> value; empty when the option is not given.</returns>
+    /// <remarks>
+    ///     <c>--framework</c> and <c>--runtime</c> apply to every <c>--assets</c> value. The separate options and the
+    ///     <c>tfm=</c> and <c>rid=</c> parts of a value are two forms of the same information, so giving both is an
+    ///     error rather than a silent choice of one.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when a value is invalid, <c>--framework</c> or <c>--runtime</c> is given without <c>--assets</c> or
+    ///     together with a <c>tfm=</c> or <c>rid=</c> part, or <c>--runtime</c> is given more than once.
+    /// </exception>
+    private static List<SbomAssetsBinding> ParseAssetsOptions(Context context)
+    {
+        var specs = context.GetOptions("--assets");
+        var frameworkValues = context.GetOptions("--framework");
+        var runtimeValues = context.GetOptions("--runtime");
+        var separate = frameworkValues.Count > 0 ? "--framework" : null;
+        separate ??= runtimeValues.Count > 0 ? "--runtime" : null;
+
+        if (runtimeValues.Count > 1)
+        {
+            throw new ArgumentException("--runtime can be given only once");
+        }
+
+        if (separate == null)
+        {
+            return [.. specs.Select(ParseAssets)];
+        }
+
+        if (specs.Count == 0)
+        {
+            throw new ArgumentException($"{separate} requires --assets <file>");
+        }
+
+        // The separate options are read first, so that an empty value is reported as such
+        var frameworks = ParseFrameworks(frameworkValues);
+        var runtime = ParseRuntime(runtimeValues);
+        var bindings = new List<SbomAssetsBinding>();
+        foreach (var spec in specs)
+        {
+            var binding = ParseAssets(spec);
+            if (HasBindingPart(spec))
+            {
+                throw new ArgumentException(
+                    "--framework and --runtime cannot be combined with the tfm= and rid= parts of --assets; use one form");
+            }
+
+            bindings.Add(new SbomAssetsBinding
+            {
+                Path = binding.Path,
+                TargetFrameworks = frameworks,
+                RuntimeIdentifier = runtime,
+                Bundled = binding.Bundled
+            });
+        }
+
+        return bindings;
+    }
+
+    /// <summary>
+    ///     Parses the values of <c>--framework</c>: target framework monikers separated by <c>,</c> or <c>;</c>.
+    /// </summary>
+    /// <param name="values">The values, one for each use of the option.</param>
+    /// <returns>The target frameworks in the order given; empty when the option is not given.</returns>
+    /// <exception cref="ArgumentException">Thrown when a value or an element of a list is empty.</exception>
+    private static List<string> ParseFrameworks(IReadOnlyList<string> values)
+    {
+        var frameworks = new List<string>();
+        foreach (var value in values)
+        {
+            foreach (var framework in value.Split(FrameworkSeparators, StringSplitOptions.TrimEntries))
+            {
+                if (framework.Length == 0)
+                {
+                    throw new ArgumentException($"--framework requires target framework monikers, not '{value}'");
+                }
+
+                frameworks.Add(framework);
+            }
+        }
+
+        return frameworks;
+    }
+
+    /// <summary>
+    ///     Parses the value of <c>--runtime</c>.
+    /// </summary>
+    /// <param name="values">The values, one for each use of the option.</param>
+    /// <returns>The runtime identifier, or null when the option is not given.</returns>
+    /// <exception cref="ArgumentException">Thrown when the value is empty.</exception>
+    private static string? ParseRuntime(IReadOnlyList<string> values)
+    {
+        if (values.Count == 0)
+        {
+            return null;
+        }
+
+        var runtime = values[0].Trim();
+        return runtime.Length > 0 ? runtime : throw new ArgumentException("--runtime requires a runtime identifier");
+    }
+
+    /// <summary>
+    ///     Determines whether an <c>--assets</c> value has a <c>tfm=</c> or <c>rid=</c> part, even an empty one.
+    /// </summary>
+    /// <param name="spec">The value.</param>
+    /// <returns><see langword="true"/> when a part names a framework or a runtime identifier.</returns>
+    private static bool HasBindingPart(string spec) =>
+        spec.Split(';').Skip(1).Select(part => part.Trim()).Any(part =>
+            part.StartsWith("tfm=", StringComparison.OrdinalIgnoreCase) ||
+            part.StartsWith("rid=", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     ///     Parses an <c>--assets</c> value: <c>path[;tfm=a[,b]][;rid=r][;bundled]</c>.

@@ -19,7 +19,6 @@
 // SOFTWARE.
 
 
-using System.Reflection;
 using System.Text.Json;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -560,115 +559,11 @@ public class DecorationSubsystemTests
         }
 
         // Act: find the types that use SharpYaml
-        var users = types.Where(UsesSharpYaml).ToList();
+        var users = types.Where(type => AssemblyUsage.Uses(type, "SharpYaml")).ToList();
 
         // Assert: the loader does, and nothing else does
         Assert.Contains(users, IsYamlLoader);
         Assert.Empty(users.Where(t => !IsYamlLoader(t)).Select(t => t.FullName));
-    }
-
-    /// <summary>
-    ///     Checks whether a type uses a SharpYaml type in its base type, interfaces, fields, signatures or the
-    ///     member references of its compiled code.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>True when it does.</returns>
-    private static bool UsesSharpYaml(Type type)
-    {
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
-                                 BindingFlags.Static | BindingFlags.DeclaredOnly;
-        if (IsYaml(type.BaseType) || type.GetInterfaces().Any(IsYaml))
-        {
-            return true;
-        }
-
-        if (type.GetFields(all).Any(f => IsYaml(f.FieldType)) || type.GetProperties(all).Any(p => IsYaml(p.PropertyType)))
-        {
-            return true;
-        }
-
-        var methods = type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all));
-        return methods.Any(m => m.GetParameters().Any(p => IsYaml(p.ParameterType)) ||
-                                (m is MethodInfo info && IsYaml(info.ReturnType)) ||
-                                CallsSharpYaml(m));
-    }
-
-    /// <summary>
-    ///     Checks whether a type, or a type argument of it, comes from the SharpYaml assembly.
-    /// </summary>
-    /// <param name="type">The type, or null.</param>
-    /// <returns>True when it does.</returns>
-    private static bool IsYaml(Type? type) =>
-        type != null && (IsYamlAssembly(type) || HasYamlElementType(type) || HasYamlTypeArgument(type));
-
-    /// <summary>
-    ///     Checks whether a type is declared in the SharpYaml assembly.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>True when it is.</returns>
-    private static bool IsYamlAssembly(Type type) =>
-        string.Equals(type.Assembly.GetName().Name, "SharpYaml", StringComparison.Ordinal);
-
-    /// <summary>
-    ///     Checks whether the element type of an array, pointer or reference type comes from SharpYaml.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>True when it has an element type from SharpYaml.</returns>
-    private static bool HasYamlElementType(Type type) => type.HasElementType && IsYaml(type.GetElementType());
-
-    /// <summary>
-    ///     Checks whether a type argument of a generic type comes from SharpYaml.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>True when it has a type argument from SharpYaml.</returns>
-    private static bool HasYamlTypeArgument(Type type) => type.IsGenericType && type.GetGenericArguments().Any(IsYaml);
-
-    /// <summary>
-    ///     Scans the IL of a method for member tokens (calls, object creation, field and type access) that resolve
-    ///     to a SharpYaml member.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <returns>True when a token resolves to SharpYaml.</returns>
-    private static bool CallsSharpYaml(MethodBase method)
-    {
-        var il = method.GetMethodBody()?.GetILAsByteArray();
-        if (il == null)
-        {
-            return false;
-        }
-
-        // A metadata token follows an opcode that takes one, in four bytes, little endian, with the table in the last byte
-        // (0x01 TypeRef, 0x02 TypeDef, 0x04 Field, 0x06 MethodDef, 0x0A MemberRef, 0x1B TypeSpec, 0x2B MethodSpec). The
-        // opcode is checked too (the calls, object creation, casts, field access, boxing, array and type token opcodes,
-        // and the opcodes that follow the 0xFE prefix), because bytes of other operands can look like a token and
-        // resolve to a SharpYaml member by chance when the metadata changes
-        var tables = new byte[] { 0x01, 0x02, 0x04, 0x06, 0x0A, 0x1B, 0x2B };
-        var tokenOpcodes = new byte[] { 0x27, 0x28, 0x6F, 0x70, 0x71, 0x73, 0x74, 0x75, 0x79, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x8C, 0x8D, 0x8F, 0xA3, 0xA4, 0xA5, 0xC2, 0xC6, 0xD0 };
-        var prefixedTokenOpcodes = new byte[] { 0x06, 0x07, 0x15, 0x16, 0x1C };
-        for (var i = 0; i + 4 < il.Length; i++)
-        {
-            var takesToken = tokenOpcodes.Contains(il[i]) || (i > 0 && il[i - 1] == 0xFE && prefixedTokenOpcodes.Contains(il[i]));
-            if (!takesToken || !tables.Contains(il[i + 4]))
-            {
-                continue;
-            }
-
-            var token = BitConverter.ToInt32(il, i + 1);
-            try
-            {
-                var member = method.Module.ResolveMember(token, method.DeclaringType?.GetGenericArguments(), null);
-                if (member != null && (IsYaml(member.DeclaringType) || (member is Type resolved && IsYaml(resolved))))
-                {
-                    return true;
-                }
-            }
-            catch (Exception ex) when (ex is ArgumentException or BadImageFormatException or NotSupportedException)
-            {
-                // A byte pattern that is not a token
-            }
-        }
-
-        return false;
     }
 
     /// <summary>

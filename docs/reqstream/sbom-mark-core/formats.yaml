@@ -299,3 +299,16 @@ sections:
               - SbomMarkCore-SpdxReader-ListedLicenseText
             tests:
               - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+
+          - id: SbomMarkCore-Formats-NoSchemaEngine
+            title: >-
+              The Formats subsystem, like the rest of the library, shall not reference a JSON Schema engine: no type of
+              the library assembly shall use NJsonSchema, NJsonSchema.Annotations, Newtonsoft.Json or Namotion.Reflection,
+              and the assembly shall not reference them.
+            justification: |
+              The validation of a document against the official schemas is a command of the tool and its dependencies
+              belong to the tool, so the core library package and the MSBuild extension that uses the library do not
+              depend on them (decision D81, see the Design Decisions document). The tests of the library apply the
+              official schemas to what the writers write with NJsonSchema, which is a test-only dependency.
+            tests:
+              - FormatsSubsystem_NJsonSchema_NotReferencedByTheCoreLibrary

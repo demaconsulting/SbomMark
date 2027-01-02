@@ -1,0 +1,75 @@
+---
+# NJsonSchema OTS Software Requirements
+#
+# Requirements for the NJsonSchema library functionality consumed by SbomMarkTool (the SchemaValidator unit of its
+# Commands subsystem): the validation of a JSON document
+# against a draft-07 JSON schema that is loaded from memory, with the location, kind and line of each violation; the
+# resolution of the references between schema files through an overridable resolver, so that nothing is read from the
+# file system or fetched from the network; and the refusal of text that is not JSON or is nested beyond the limit of
+# the parser. It ships in the tool package only, bundled with the tool (MIT, with Newtonsoft.Json, Namotion.Reflection
+# and NJsonSchema.Annotations); the core library and the MSBuild package do not carry it (decision D81). The version is
+# a plain version; the tests in test/OtsSoftwareTests/NJsonSchemaTests.cs (net10.0 and net11.0) record the behavior
+# SbomMark depends on, so a library release that changes it fails them first. The core library tests, which reference
+# NJsonSchema as a test-only dependency of no package, also apply the official CycloneDX and SPDX schemas to everything
+# that SbomMark writes, each with a negative control, as independent evidence; the `SbomMarkCore_Save_*` tests listed
+# under SbomMark-OTS-NJsonSchema-Validate are that evidence.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: NJsonSchema Requirements
+        requirements:
+          - id: SbomMark-OTS-NJsonSchema-Validate
+            title: >-
+              NJsonSchema shall validate JSON text in process against a draft-07 JSON schema that is loaded from
+              memory, including the official CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 schemas with their referenced
+              schemas, offline, and report every violation with its location, kind and line, a violation inside an
+              array item as a child error that holds the violation at the member that is wrong, and a string that does
+              not match its declared format, from several threads at once.
+            justification: |
+              The written SBOMs must be valid against the official schemas, and an engine that is independent of the
+              code that writes them applies the official schema files on every target framework of the tests, so a
+              writer cannot pass by checking its own assumptions (the core library tests use it as a test-only
+              reference for that). The same engine answers the validate command of the tool (consumed by
+              SbomMarkTool), which needs the location and kind of each violation. The engine is MIT-licensed and is
+              not under a fee agreement or EULA (decision D29).
+            tags: [ots]
+            tests:
+              - NJsonSchema_Assembly_IsTheExpectedPackage
+              - NJsonSchema_Validate_Draft07FromMemory_ReportsLocationKindAndLine
+              - NJsonSchema_Validate_ArrayItemViolation_IsChildErrorWithLeafPath
+              - NJsonSchema_Validate_DateTimeFormat_IsChecked
+              - NJsonSchema_Validate_SeveralThreads_SameResults
+              - net10.0@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
+              - net11.0@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
+              - net10.0@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
+              - net11.0@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
+
+          - id: SbomMark-OTS-NJsonSchema-References
+            title: >-
+              NJsonSchema shall hand a relative file reference of a schema to the overridable
+              ResolveFileReferenceAsync method of its reference resolver and a URL reference to ResolveUrlReferenceAsync,
+              so that a host can serve the first from memory and refuse the second, and shall pass the failure of the
+              resolver to the caller.
+            justification: |
+              The validation must never read a file that the caller did not choose or fetch a schema from the network.
+              A schema that is loaded from text has no folder, so the tool resolves the relative references of the
+              embedded schemas through the override, and the URL override refuses every other reference (decision D81,
+              see the Design Decisions document).
+            tags: [ots]
+            tests:
+              - NJsonSchema_Load_RelativeFileReference_ReachesResolveFileReferenceAsyncOnly
+              - NJsonSchema_Load_UrlReference_ReachesResolveUrlReferenceAsync
+
+          - id: SbomMark-OTS-NJsonSchema-Limits
+            title: >-
+              NJsonSchema shall refuse text that is not JSON, and a document nested beyond 64 levels, with a
+              JsonReaderException instead of exhausting the stack.
+            justification: |
+              The document that is validated is untrusted input (decision D73). A nesting that overflows the stack
+              ends the process and cannot be caught, so the limit of the parser is pinned here and the tool reports
+              the refusal as SBM8002.
+            tags: [ots]
+            tests:
+              - NJsonSchema_Validate_NestingBeyondSixtyFour_ThrowsJsonReaderException
+              - NJsonSchema_Validate_NotJson_ThrowsJsonReaderException

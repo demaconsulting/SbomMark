@@ -27,7 +27,8 @@ sections:
           reference the package (the outer build of a multi-targeting project is where pack runs), and those in
           buildTransitive/ reach the projects that reference them. The task assembly outside lib/ is not compiled
           against by the consumer, and netstandard2.0 loads in both the .NET Framework MSBuild of Visual Studio and
-          the .NET SDK MSBuild. The tool, with the core library and its dependencies, is bundled and run out of
+          the .NET SDK MSBuild. The tool, with the core library and its dependencies other than the JSON Schema
+          engine of its validate command (which only the tool package carries), is bundled and run out of
           process, so none of those assemblies is loaded into MSBuild.
         children:
           - SbomMark-OTS-Polyfill-Compile
@@ -547,6 +548,41 @@ sections:
           - SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat
           - SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms
 
+      - id: SbomMarkMsbuild-System-OutputName
+        title: >-
+          SbomMarkMsbuild shall let the SbomMarkOutputName property choose the file names of the SBOM files in the
+          SbomMarkSidecarDirectory folder, write a deleted sidecar file again with the next pack, and fail the build for
+          a name that is not a file name.
+        tags: [system]
+        justification: |
+          A release pipeline needs the sidecar files under its own names, such as the subject, the version and the
+          runtime identifier, without a step that renames them (decision D79). The tool computes and checks the names,
+          so the build fails with the message of the tool for a name with a path or with the name `..`, and the files
+          that the tool reported are the outputs of the incremental build, so that a deleted one is not left missing.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-OutputName
+          - SbomMarkMsbuild-SbomMarkTask-WrittenFiles
+        tests:
+          - SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles
+          - SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt
+
+      - id: SbomMarkMsbuild-System-ConformanceOutput
+        title: >-
+          SbomMarkMsbuild shall keep one build warning for each conformance finding by default, and let the
+          SbomMarkConformanceVerbose, SbomMarkConformanceReportFile and SbomMarkConformanceFailOn properties choose the
+          quiet output, the JSON report file and an opt-in failure with the code SBM7311.
+        tags: [system]
+        justification: |
+          Build users name the code of a finding in NoWarn and WarningsAsErrors, so the build keeps the warnings that the
+          tool no longer prints by default; the report and the gate are opt-in and leave the result of a default pack
+          unchanged (decision D80, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ConformanceOutput
+        tests:
+          - SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest
+          - SbomMarkMsbuild_Pack_ConformanceReportFileProperty_WritesReportAndRegeneratesWhenMissing
+          - SbomMarkMsbuild_Pack_ConformanceFailOnProperty_FailsOnlyWhenAsked
+
       - id: SbomMarkMsbuild-System-Decoration
         title: >-
           SbomMarkMsbuild shall apply the decoration file that the SbomMarkDecorationFile property names, with the
@@ -784,6 +820,7 @@ sections:
           - SbomMarkMsbuild-SbomMarkTask-WriteSettings
         tests:
           - SbomMarkMsbuild_Pack_SeveralDecorationFilesAndVariableFile_Combined
+          - SbomMarkMsbuild_Pack_VariableFileWithByteOrderMark_VersionReachesTheSbom
 
       - id: SbomMarkMsbuild-System-InputSbom
         title: >-

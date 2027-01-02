@@ -148,6 +148,27 @@ not read as literal arguments, and a malformed literal line is ignored. This sce
 fixed order, with the formats as `all` and the supplier without its prefix. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions`.
 
+**SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption**: The name pattern `OutputName` maps to
+`--output-name` with its fields as written and its blanks trimmed, a literal name maps as it is, and an empty or blank
+value gives no option (decision D79). The all-settings scenario above also has it, right after `--format`. This scenario
+is tested by `SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption`.
+
+**SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles**: Two `Wrote {path}` lines of the tool (a path with a
+space) give the two files in `WrittenFiles`, in that order; a `Wrote` line without a path and another line give nothing,
+and no error is logged (decision D79). This scenario is tested by
+`SbomMarkTask_RelayToolLine_WroteLines_ListedAsWrittenFiles`.
+
+**SbomMarkTask_RelayToolLine_WroteLineWithTrailingWhiteSpace_KeepsThePathText**: A `Wrote {path}` line whose path ends
+in a space, and the same line with a CR LF terminator, both give that path exactly, trailing space included and
+terminator removed. This scenario is tested by
+`SbomMarkTask_RelayToolLine_WroteLineWithTrailingWhiteSpace_KeepsThePathText`.
+
+**SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport**: `ConformanceVerbose` `TRUE`
+maps to `--verbose`, `ConformanceFailOn` to `--conformance-fail-on` and `ConformanceReportFile` to
+`--conformance-report`, trimmed, right after `--conformance`; an unset property, `ConformanceVerbose` `false` and a
+blank value give no argument; and each property changes the content of the settings file (decision D80). This scenario
+is tested by `SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport`.
+
 **SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag**: The trust option of the package folders
 maps to `--trust-assets-package-folders`; the package folders and the assembly name of the all-settings scenario map to
 `--package-folder` (each folder once) and `--assembly-name`. This scenario is tested by

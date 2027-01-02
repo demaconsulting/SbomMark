@@ -59,6 +59,13 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? Formats { get; set; }
 
     /// <summary>
+    ///     Gets or sets the pattern of the file names of the SBOMs that the tool writes to the sidecar folder, with the
+    ///     fields <c>{subject}</c>, <c>{version}</c>, <c>{rid}</c> and <c>{format}</c>; empty for the names that the tool
+    ///     chooses. The tool checks the pattern.
+    /// </summary>
+    public string? OutputName { get; set; }
+
+    /// <summary>
     ///     Gets or sets the supplier of the subject, with or without an <c>Organization:</c> prefix.
     /// </summary>
     public string? Supplier { get; set; }
@@ -218,6 +225,27 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     ///     default to the tool.
     /// </summary>
     public string? UpstreamConformance { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the tool writes each conformance finding (<c>SbomMarkConformanceVerbose</c>, <c>--verbose</c>)
+    ///     instead of one summary line for each profile; anything but <c>true</c> leaves the flag out. The targets default
+    ///     it to <c>true</c>, so that the build logs one warning for each finding, which <c>NoWarn</c> can suppress
+    ///     (decision D80).
+    /// </summary>
+    public string? ConformanceVerbose { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the severity at which the conformance gate fails the run (<c>SbomMarkConformanceFailOn</c>,
+    ///     <c>--conformance-fail-on</c>): <c>none</c>, <c>warning</c> or <c>error</c>. Empty leaves the default (<c>none</c>)
+    ///     to the tool. The tool checks the value.
+    /// </summary>
+    public string? ConformanceFailOn { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the file that receives the JSON conformance report (<c>SbomMarkConformanceReportFile</c>,
+    ///     <c>--conformance-report</c>), or empty for none. The path is passed as it is.
+    /// </summary>
+    public string? ConformanceReportFile { get; set; }
 
     /// <summary>
     ///     Gets or sets the paths of the decoration files, separated by semicolons; they are applied in this order.
@@ -487,6 +515,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     {
         var arguments = new List<ToolSetting>();
         Add(arguments, "--format", FormatArgument());
+        Add(arguments, "--output-name", OutputName);
         Add(arguments, "--supplier", StripSupplierPrefix(Supplier));
         Add(arguments, "--author", Author);
         Add(arguments, "--author-url", AuthorUrl);
@@ -499,6 +528,9 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         Add(arguments, "--conformance", Conformance);
         AddFlag(arguments, "--conformance-include-excluded", IsTrue(ConformanceIncludeExcluded));
         Add(arguments, "--upstream-conformance", UpstreamConformance);
+        AddFlag(arguments, "--verbose", IsTrue(ConformanceVerbose));
+        Add(arguments, "--conformance-fail-on", ConformanceFailOn);
+        Add(arguments, "--conformance-report", ConformanceReportFile);
         foreach (var file in Split(DecorationFile))
         {
             Add(arguments, "--decoration", file);

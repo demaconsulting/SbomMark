@@ -151,6 +151,7 @@ its automaton: a pattern with about a thousand wildcards cannot be compiled (`No
 
 - **SbomModel**, **Component**, **Relationship**, **PackageUrl**, **LicenseValue** (Model subsystem).
 - **BoundedReader** and `PayloadReader.MaxTextBytes` (Generation subsystem) — the bounded read of a text file.
+- **Utf8Text** (Generation subsystem) — the length of a leading byte order mark, which `RtfText.IsRtf` skips.
 - **DiagnosticCatalog** and **DiagnosticList** (Api subsystem) — diagnostics with fixed severity and aggregation.
 
 #### Callers

@@ -1,0 +1,82 @@
+---
+# Software Unit Requirements for the SchemaValidator Unit
+#
+# The SchemaValidator class validates the JSON text of an SBOM against the official JSON schema of its format and
+# version, which the tool assembly embeds, without network access. It is the only code of the tool that references
+# NJsonSchema and the libraries that NJsonSchema brings, and the core library and the MSBuild extension do not contain
+# it (decision D81).
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: SchemaValidator Unit Requirements
+            requirements:
+              - id: SbomMarkTool-SchemaValidator-EmbeddedSchemas
+                title: >-
+                  The SchemaValidator class shall validate a document against the unmodified official JSON schema of
+                  CycloneDX 1.4, 1.5, 1.6 and 1.7 and of SPDX 2.2 and 2.3, which are the versions that the core library
+                  reads, embedded in the tool assembly, and shall accept a conforming document of each version.
+                justification: |
+                  A schema that differs from the published one would accept or reject documents that the format does
+                  not, so the official files are embedded byte for byte and their SHA-256 values are checked. Every
+                  version that SbomMark reads needs a schema, or a document of that version could not be validated
+                  (decision D81, see the Design Decisions document).
+                children:
+                  - SbomMark-OTS-NJsonSchema-Validate
+                tests:
+                  - SchemaValidator_Versions_NamesTheSixVersions
+                  - SchemaValidator_Versions_EqualTheVersionsOfTheReaders
+                  - SchemaValidator_ResourceNames_EqualTheEmbeddedResources
+                  - SchemaValidator_EmbeddedSchema_IsTheOfficialFile
+                  - SchemaValidator_Validate_ValidDocument_NoViolations
+
+              - id: SbomMarkTool-SchemaValidator-Violations
+                title: >-
+                  The SchemaValidator class shall report each violation of the schema with the location in the
+                  document where it occurs (for example the member of the item that is wrong and not the item), the
+                  kind of violation and the line, and shall report a choice between schemas as one violation at the
+                  place of the choice.
+                justification: |
+                  A violation without a location cannot be fixed in a document of thousands of lines. The schema engine
+                  wraps a violation inside an array item in an error of the item, which names the item and not the
+                  member, so the wrapper is replaced by the violation it holds.
+                children:
+                  - SbomMark-OTS-NJsonSchema-Validate
+                tests:
+                  - SchemaValidator_Validate_InvalidDocument_ReportsLocationAndKind
+
+              - id: SbomMarkTool-SchemaValidator-Offline
+                title: >-
+                  The SchemaValidator class shall resolve the references between the embedded schemas from the embedded
+                  resources by file name, shall refuse a reference to a URL, and shall report a schema resource that is
+                  missing as SBM8004, so that a validation never reads the file system or the network.
+                justification: |
+                  The SBOM tools run in build pipelines without network access, and a schema fetched at run time could
+                  change what a document is validated against. A relative reference that is resolved against the
+                  current folder would read a file that the caller did not choose.
+                children:
+                  - SbomMark-OTS-NJsonSchema-References
+                tests:
+                  - SchemaValidator_Resolver_UrlReference_IsRefused
+                  - SchemaValidator_Resolver_FileReference_ServedFromResourcesOrSbm8004
+
+              - id: SbomMarkTool-SchemaValidator-Limits
+                title: >-
+                  The SchemaValidator class shall report a document that the schema engine cannot parse, such as one
+                  nested beyond its limit, or cannot convert, such as an integer beyond 64 bits, as SBM8002 and a
+                  format or version without a schema as SBM8003, shall accept no null argument, and shall validate from
+                  several threads at once against the shared schemas.
+                justification: |
+                  The document is untrusted input (decision D73): a hostile nesting or number must be a coded finding
+                  and never a crash, and the schemas are parsed once per process, so the validation of many documents
+                  runs in parallel.
+                children:
+                  - SbomMark-OTS-NJsonSchema-Limits
+                tests:
+                  - SchemaValidator_Validate_TooDeeplyNested_Sbm8002
+                  - SchemaValidator_Validate_IntegerBeyond64Bits_Sbm8002
+                  - SchemaValidator_Validate_VersionWithoutSchema_Sbm8003
+                  - SchemaValidator_Validate_SeveralThreads_SameResults
+                  - SchemaValidator_Validate_NullArguments_Throw

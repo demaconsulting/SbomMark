@@ -397,6 +397,123 @@ sections:
                 tests:
                   - GenerateCommand_Run_FolderAssetsSeveralFrameworks_BothTargetsRead
 
+              - id: SbomMarkTool-GenerateCommand-AssetsFrameworkRuntime
+                title: >-
+                  The GenerateCommand class shall accept the options `--framework <tfm>[,<tfm>]` (repeatable) and
+                  `--runtime <rid>` and apply them to every --assets value exactly as the parts `tfm=` and `rid=` do.
+                justification: |
+                  A build script names the target framework and the runtime identifier once, without quoting a `;`
+                  value for each assets file (decision D78, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_FrameworkOption_WritesSameFilesAsTfmPart
+                  - GenerateCommand_Run_FrameworkList_ReadsEveryTarget
+                  - GenerateCommand_Run_FrameworkRepeatedAndSeveralAssets_AppliesToEveryValue
+                  - GenerateCommand_Run_RuntimeOption_ChoosesRuntimeTargetLikeRidPart
+
+              - id: SbomMarkTool-GenerateCommand-AssetsFormsExclusive
+                title: >-
+                  The GenerateCommand class shall reject `--framework` or `--runtime` together with a `tfm=` or `rid=`
+                  part of an --assets value, without --assets, a second `--runtime`, and an empty value, each with a
+                  message that names the problem, before any work is done.
+                justification: |
+                  The two forms state the same fact, so a call that gives both must fail with a clear message instead
+                  of silently preferring one of them (decision D78).
+                tests:
+                  - GenerateCommand_Run_SeparateOptionsWithCombinedParts_ThrowsArgumentException
+                  - GenerateCommand_Run_SeparateOptionWithOneCombinedValueOfSeveral_ThrowsArgumentException
+                  - GenerateCommand_Run_SeparateOptionWithoutAssets_ThrowsArgumentException
+                  - GenerateCommand_Run_InvalidSeparateOptions_ThrowsArgumentException
+
+              - id: SbomMarkTool-GenerateCommand-OutputName
+                title: >-
+                  The GenerateCommand class shall name the files that it writes into the output folder with the
+                  --output-name pattern: literal text and the fields {subject}, {version}, {rid} and {format}, where
+                  {format} is cdx.json or spdx.json.
+                justification: |
+                  A release script chooses the file names of its SBOMs without a rename step (decision D79, see the
+                  Design Decisions document). A literal name works for one format; the values of the fields are made
+                  into file names so that a subject cannot change the folder of a file.
+                tests:
+                  - GenerateCommand_Run_OutputNameFields_WritesNamedFilesWithDefaultBytes
+                  - GenerateCommand_Run_OutputNameRuntimeField_UsesRuntimeOptionOrRidPart
+                  - GenerateCommand_Run_OutputNameLiteral_WritesThatFileForOneFormat
+                  - GenerateCommand_Run_OutputNameWithEmbedAndOutput_WritesNamedSidecars
+                  - GenerateCommand_OutputName_Expand_ValuesMadeIntoFileNames
+
+              - id: SbomMarkTool-GenerateCommand-OutputNameRejected
+                title: >-
+                  The GenerateCommand class shall reject an --output-name that is empty, rooted, has a path separator
+                  (/ or \ on every platform), is exactly . or .., has a character that a file name cannot hold, has an
+                  unknown, unclosed or stray field, names one file for two formats, uses {rid} without a runtime
+                  identifier or comes with --embed and no --output, each with a message that names the problem, shall
+                  accept a name that merely contains dots such as a..b.json, and do so for an expansion too, before
+                  anything is embedded or written.
+                justification: |
+                  The name is one file name. It is checked by its structure only, and a subject taken from the input
+                  cannot add a separator to it. The host names the output folder and the pattern, and the tool trusts
+                  the paths that its host names (decision D79).
+                tests:
+                  - GenerateCommand_Run_OutputNameInvalidPattern_ThrowsArgumentException
+                  - GenerateCommand_Run_OutputNameWithDotsInName_WritesOneFileOfTheFolder
+                  - GenerateCommand_Run_OutputNameDrivePath_ThrowsArgumentException
+                  - GenerateCommand_Run_OutputNameLiteralWithBothFormats_ThrowsBeforeAnyWork
+                  - GenerateCommand_Run_OutputNameRuntimeFieldWithoutRuntime_ThrowsArgumentException
+                  - GenerateCommand_Run_OutputNameWithEmbedAndNoOutput_ThrowsArgumentException
+                  - GenerateCommand_Run_OutputNameHostileSubject_SanitizedInsideOutputFolderOrRejected
+                  - GenerateCommand_OutputName_Parse_NulCharacterAndMissingVersion_Rejected
+
+              - id: SbomMarkTool-GenerateCommand-ConformanceSummary
+                title: >-
+                  The GenerateCommand class shall print, for each evaluated profile, one line with the number of
+                  findings, errors and warnings (the upstream warnings SBM7308 named apart and not counted, the
+                  information not counted) and where the findings are, print the warnings and the information of the
+                  conformance evaluation only with --verbose, always print an error finding, and print no conformance
+                  line for --conformance none.
+                justification: |
+                  The findings of three profiles buried the lines of the run that matter. The counts follow the check
+                  command, and an error finding (SBM7309) stays loud so that what fails the run is always visible
+                  (decision D80, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_ConformanceDefault_PrintsOneSummaryLineAndNoFindings
+                  - GenerateCommand_Run_ConformanceVerbose_PrintsEachFindingAndSummary
+                  - GenerateCommand_Run_SeveralProfiles_OneSummaryLineEachInOrder
+                  - GenerateCommand_Run_ErrorFinding_IsPrintedAndFailsByDefault
+                  - GenerateCommand_Run_UpstreamWarning_IsNamedApartAndNotCounted
+                  - GenerateCommand_Run_ConformanceNone_PrintsNoConformanceLine
+                  - GenerateCommand_Run_ConformanceFindings_DefaultExitCodeIsUnchanged
+
+              - id: SbomMarkTool-GenerateCommand-ConformanceReport
+                title: >-
+                  The GenerateCommand class shall write the JSON report `sbommark-conformance-report/1` to the file of
+                  --conformance-report, with the tool, the subject, the options of the run, the findings and the counts
+                  of each profile, the notes and the totals, in a fixed order without a time stamp, so that the same
+                  inputs give the same bytes (UTF-8 without a byte order mark, LF), create the folder of the file, use
+                  the path as it is, and write a report that the embedded JSON Schema accepts.
+                justification: |
+                  A pipeline reads the result of a conformance evaluation without parsing text, and a published schema
+                  lets it validate the file (decision D80). No decision depends on the text of the path.
+                tests:
+                  - GenerateCommand_Run_ConformanceReport_IsDeterministicWithDocumentedMembers
+                  - ConformanceReport_Schema_AcceptsGeneratedReportsAndRejectsInvalidOnes
+                  - GenerateCommand_Run_ReportPath_IsUsedAsItIs
+
+              - id: SbomMarkTool-GenerateCommand-ConformanceGate
+                title: >-
+                  The GenerateCommand class shall leave the exit code alone by default (--conformance-fail-on none),
+                  fail the run with the error SBM7311 and exit code 1 when a profile has a finding at or above the
+                  severity of --conformance-fail-on warning or error (the upstream warnings not counted), write the
+                  report and the SBOMs all the same, and reject an unknown value, a blank report file, and a report or a
+                  gate together with --conformance none, before any work.
+                justification: |
+                  A gate that changed the default exit code would break every existing build, so it is opt-in; a report
+                  that lists no profile or a gate that cannot fail is a mistake that must not pass silently (decision
+                  D80).
+                tests:
+                  - GenerateCommand_Run_FailOnWarning_FailsWithSbm7311AfterWritingReport
+                  - GenerateCommand_Run_FailOnError_WarningsOnly_ExitsZero
+                  - GenerateCommand_Run_FailOnError_ErrorFinding_FailsWithSbm7311
+                  - GenerateCommand_Run_InvalidConformanceOutputOptions_ThrowBeforeAnyWork
+
               - id: SbomMarkTool-GenerateCommand-FolderSubject
                 title: >-
                   The GenerateCommand class shall pass `--subject-license`, `--subject-purl` and `--subject-url` of a

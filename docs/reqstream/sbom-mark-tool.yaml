@@ -309,6 +309,47 @@ sections:
           - SbomMarkTool-Commands-GenerateDetectorsUnknown
         tests:
           - SbomMarkTool_Generate_Detector_StandardWorksUnknownFails
+
+      - id: SbomMarkTool-System-GenerateAssetsOptions
+        title: >-
+          The tool shall let the generate command take the target frameworks and the runtime identifier of its assets
+          files as the separate options `--framework` and `--runtime`, and reject both forms together.
+        tags: [system]
+        justification: |
+          A continuous integration script names the framework and the runtime once and needs no quoting (decision D78).
+        children:
+          - SbomMarkTool-Commands-GenerateAssetsOptions
+        tests:
+          - SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedFormAndMixtureFails
+
+      - id: SbomMarkTool-System-GenerateOutputName
+        title: >-
+          The tool shall let the generate command name the SBOM files it writes with the --output-name pattern, and
+          reject a name that is not a file name.
+        tags: [system]
+        justification: |
+          A release script wants the SBOM files under its own names (subject, version, runtime identifier and format)
+          without writing them to a temporary folder and renaming them (decision D79).
+        children:
+          - SbomMarkTool-Commands-GenerateOutputName
+        tests:
+          - SbomMarkTool_Generate_OutputName_WritesNamedFilesAndRejectsPath
+
+      - id: SbomMarkTool-System-GenerateConformanceOutput
+        title: >-
+          The tool shall let the generate command summarize the conformance of the SBOMs it writes with one line for
+          each profile, print the findings only on request, write a machine-readable report that matches a published
+          JSON Schema, and fail the run on findings only when asked, leaving the exit code of a default run as it was.
+        tags: [system]
+        justification: |
+          A build that evaluates three profiles printed a line for every failed rule and could not gate on the result
+          except by parsing those lines. The summary, the report and the opt-in gate serve a pipeline, while the exit
+          code of every existing command line is unchanged (decision D80, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-GenerateConformanceOutput
+        tests:
+          - SbomMarkTool_Generate_ConformanceReportAndGate_WritesValidReportAndFailsOnRequest
+
       - id: SbomMarkTool-System-GenerateEmbed
         title: >-
           The tool shall embed the SBOMs of a .nupkg package into the package when the generate command is given with
@@ -748,3 +789,34 @@ sections:
           - SbomMarkTool-Commands-InputSbomAndToolchain
         tests:
           - SbomMarkTool_Generate_InputSbomAndToolchain_WritesMergedSboms
+          - SbomMarkTool_Generate_VariableFileWithByteOrderMark_VersionsReachTheSboms
+
+      - id: SbomMarkTool-System-ValidateCommand
+        title: >-
+          The tool shall validate CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 JSON files against the official JSON schemas
+          of their formats, without a network, when the validate command is given, and report each violation, and it
+          shall check a valid file against the conformance profiles that --profile names.
+        tags: [system]
+        justification: |
+          A release pipeline needs to know that the SBOMs it produced conform to the published schemas before it sends
+          them to a recipient, and a consumer needs the same for the SBOMs it receives. The command is not the flag
+          --validate, which runs the self-tests of the tool (decision D81, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-Validate
+          - SbomMarkTool-Commands-SchemaValidation
+        tests:
+          - SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo
+
+      - id: SbomMarkTool-System-ValidateExitCodes
+        title: >-
+          The tool shall exit with 0 when the validate command finds every file valid, with 1 when a file is invalid,
+          and with 2 for a usage error (no file, an unknown option or profile, a file that does not exist or cannot be
+          read), while every other command keeps exit code 1 for its errors.
+        tags: [system]
+        justification: |
+          A pipeline must be able to tell a document that does not conform from a wrong call, and the exit codes of the
+          existing commands must not change (decision D81, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-ValidateExitCodes
+        tests:
+          - SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo

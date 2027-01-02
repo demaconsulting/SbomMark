@@ -10,6 +10,7 @@ tags:
   - reference
 order: 4
 see-also:
+  - validate
   - command-line
 examples:
   - name: no-input
@@ -54,7 +55,8 @@ examples:
 | `--include-excluded` | Also evaluate the components that do not ship (see below). |
 | `--upstream-conformance <mode>` | `warn` (the default), `error` or `ignore`: the gate of upstream findings (below). |
 
-Without `--profile` and `--policy` the tool checks `bsi-tr-03183-2`.
+Without `--profile` and `--policy` the tool checks `bsi-tr-03183-2`. `generate` evaluates the same profiles on the SBOM
+it writes (topic `conformance-report`).
 
 **Scope of delivery.** The component rules of every profile evaluate the components that ship. Skipping requires
 positive evidence: a component is not shipped when the subject reaches it through some path, but through no runtime

@@ -265,6 +265,8 @@ internal static class DiagnosticCatalog
                 "Components that only the SBOM of a dependency package describes fail a conformance rule, which the upstream conformance setting forbids"),
             ["SBM7310"] = (SbomSeverity.Info,
                 "Upstream data-quality findings were not reported because the upstream conformance setting is ignore"),
+            ["SBM7311"] = (SbomSeverity.Error,
+                "The conformance gate failed: findings at or above the severity of the conformance fail-on setting"),
 
             // MSBuild and packaging (5xxx)
             ["SBM5001"] = (SbomSeverity.Error, "The pack produced no .nupkg package"),
@@ -290,6 +292,12 @@ internal static class DiagnosticCatalog
             ["SBM6003"] = (SbomSeverity.Error, "The package contains files that the SBOM does not list"),
             ["SBM6004"] = (SbomSeverity.Error, "The SBOM lists files that the package does not contain"),
             ["SBM6005"] = (SbomSeverity.Error, "The embedded CycloneDX and SPDX SBOMs disagree"),
+
+            // Schema validation (8xxx)
+            ["SBM8001"] = (SbomSeverity.Error, "The document violates its JSON schema"),
+            ["SBM8002"] = (SbomSeverity.Error, "The document is too large or cannot be read for validation"),
+            ["SBM8003"] = (SbomSeverity.Error, "No JSON schema is embedded for the format or version"),
+            ["SBM8004"] = (SbomSeverity.Error, "An embedded JSON schema resource is missing"),
 
             // Internal (9xxx)
             ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),

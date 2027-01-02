@@ -21,6 +21,7 @@
 
 using System.Text;
 using System.Text.Json;
+using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Formats;
@@ -64,8 +65,7 @@ internal static class FormatDetector
         ArgumentNullException.ThrowIfNull(content);
 
         // Decode the text after an optional UTF-8 byte order mark; the JSON parser rejects anything that is not JSON
-        var offset = content.Length >= 3 && content[0] == 0xEF && content[1] == 0xBB && content[2] == 0xBF ? 3 : 0;
-        var json = new UTF8Encoding(false, false).GetString(content, offset, content.Length - offset);
+        var json = Utf8Text.Decode(content);
         JsonDocument document;
         try
         {

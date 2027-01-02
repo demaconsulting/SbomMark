@@ -18,6 +18,10 @@ declare none):
 - SharpYaml (*sharpyaml.md*) — YAML 1.2 parsing events and bounded node tree with source marks, used only by the
   `YamlLoader` unit of the Decoration subsystem, which reads the decoration files and, for the Conformance subsystem,
   the license policy files within fixed limits (decision D71)
+- NJsonSchema (*njsonschema.md*) — JSON Schema engine, used only by the `SchemaValidator` unit of the Commands subsystem
+  of the tool (SbomMarkTool) to validate CycloneDX and SPDX documents against the embedded official schemas without
+  network access (decision D81). It ships in the tool package only: the core package and the MSBuild package do not
+  carry it. The core library tests use it, as a test-only reference, to validate everything that SbomMark writes
 - Polyfill (*polyfill.md*) — source-only language support compiled into the MSBuild task assembly for
   `netstandard2.0`, so it ships as embedded code
 - FileScope (*filescope.md*) — confined file access for the untrusted paths of package folders, a package dependency of
@@ -42,8 +46,6 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - FileAssert (*fileassert.md*) — document assertion tool
 - LibFuzzer (*libfuzzer.md*) — fuzzing driver (`libfuzzer-dotnet`) of the scheduled fuzz campaign
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
-- NJsonSchema (*njsonschema.md*) — JSON Schema engine that validates the written CycloneDX and SPDX documents in process
-  against the vendored official schemas (test only)
 - PrintMark (*printmark.md*) — Markdown-to-PDF document compiler
 - PythonJsonSchema (*python-jsonschema.md*) — the Python `jsonschema` package, which applies the official CycloneDX
   1.6 schema to the generated CycloneDX documents

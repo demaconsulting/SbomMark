@@ -6,10 +6,10 @@ package SbomMarkCore_RuleEngine {
     private import SbomMarkCore_BsiProfile::*;
 
     part def RuleEngine {
-        doc /* Evaluates conformance profiles over a model and aggregates the findings into one diagnostic per failed rule; its component-level rules skip the components that do not ship unless the caller includes excluded components, and one information reports the skipped ones. A rule that fails for the components that only the SBOM of a dependency package describes is evaluated apart and reported as SBM7308, SBM7309 or one SBM7310 by the upstream conformance setting (decision D69). */
+        doc /* Evaluates conformance profiles over a model and aggregates the findings into one diagnostic per failed rule; its component-level rules skip the components that do not ship unless the caller includes excluded components, and one information reports the skipped ones. A rule that fails for the components that only the SBOM of a dependency package describes is evaluated apart and reported as SBM7308, SBM7309 or one SBM7310 by the upstream conformance setting (decision D69). The detailed evaluation (RuleEvaluation) keeps the findings of each profile apart from the notes that belong to no profile (decision D80). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Conformance/RuleEngine.cs", "src/DemaConsulting.SbomMark/Conformance/ConformanceRule.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Conformance/RuleEngine.cs", "src/DemaConsulting.SbomMark/Conformance/RuleEvaluation.cs", "src/DemaConsulting.SbomMark/Conformance/ConformanceRule.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Conformance/RuleEngineTests.cs", "test/DemaConsulting.SbomMark.Tests/Conformance/UpstreamConformanceTests.cs");
             designFiles = ("docs/design/sbom-mark-core/conformance/rule-engine.md");
             verificationFiles = ("docs/verification/sbom-mark-core/conformance/rule-engine.md");

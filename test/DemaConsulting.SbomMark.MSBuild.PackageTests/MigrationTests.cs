@@ -288,4 +288,64 @@ public class MigrationTests
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Join(sidecars, "SampleLib.1.0.0.cdx.json")));
         Assert.Equal("CycloneDX", json.RootElement.GetProperty("bomFormat").GetString());
     }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkOutputName</c> names the sidecar files (the tool fills the fields), that the sidecars are
+    ///     still byte copies of the embedded SBOMs, that a changed pattern regenerates the SBOMs under the new names, and
+    ///     that a name that is a path fails the build with the message of the tool (decision D79).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var sidecars = workspace.PathOf("sidecars");
+
+        // Act: a pattern with fields, then another pattern
+        workspace.Pack("SampleLib.csproj", $"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName={subject}_{version}.{format}").Succeeded();
+        var first = Directory.GetFiles(sidecars).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
+        workspace.Pack("SampleLib.csproj", $"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName=bom-{version}.{format}").Succeeded();
+        var both = Directory.GetFiles(sidecars).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
+
+        // Assert: each pattern names the files of its pack, and they are byte copies of the embedded SBOMs
+        Assert.Equal(["SampleLib_1.0.0.cdx.json", "SampleLib_1.0.0.spdx.json"], first);
+        Assert.Equal(["SampleLib_1.0.0.cdx.json", "SampleLib_1.0.0.spdx.json", "bom-1.0.0.cdx.json", "bom-1.0.0.spdx.json"], both);
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        Assert.Equal(PackageTestHarness.EntryBytes(package, SbomJson.CycloneDxEntry), File.ReadAllBytes(Path.Join(sidecars, "bom-1.0.0.cdx.json")));
+        Assert.Equal(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry), File.ReadAllBytes(Path.Join(sidecars, "bom-1.0.0.spdx.json")));
+
+        // Act and assert: a name with a path fails the pack with the message of the tool (and deletes the package)
+        var refused = workspace.Pack("SampleLib.csproj", $"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName=sub/{subject}.{format}");
+        Assert.NotEqual(0, refused.ExitCode);
+        Assert.Contains("has a path separator", refused.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the sidecar files that <c>SbomMarkOutputName</c> names are outputs of the incremental build although
+    ///     only the tool knows their names: a pack with nothing changed is skipped, and a sidecar file that was deleted is
+    ///     written again by the next pack (decision D79).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt()
+    {
+        // Arrange: pack once with a pattern, and pack again with nothing changed
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var sidecars = workspace.PathOf("sidecars");
+        string[] arguments = [$"-p:SbomMarkSidecarDirectory={sidecars}", "-p:SbomMarkOutputName={subject}_{version}.{format}", "-p:SbomMarkTimestamp=2026-01-02T03:04:05Z", "-v:n"];
+        workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+        var cyclonedx = Path.Join(sidecars, "SampleLib_1.0.0.cdx.json");
+        var spdx = Path.Join(sidecars, "SampleLib_1.0.0.spdx.json");
+        var unchanged = workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+        var bytes = File.ReadAllBytes(cyclonedx);
+
+        // Act: delete one sidecar file and pack again
+        File.Delete(cyclonedx);
+        var deleted = workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+
+        // Assert: the unchanged pack was skipped, and the deleted file is back, as it was, next to the other one
+        Assert.Contains("Skipping target \"SbomMarkGenerate\"", unchanged.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Skipping target \"SbomMarkGenerate\"", deleted.Output, StringComparison.Ordinal);
+        Assert.Equal(bytes, File.ReadAllBytes(cyclonedx));
+        Assert.True(File.Exists(spdx));
+    }
 }

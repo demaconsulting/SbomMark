@@ -109,6 +109,49 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the conformance output properties (decision D80) map to <c>--verbose</c> (only when <c>true</c>),
+    ///     <c>--conformance-fail-on</c> and <c>--conformance-report</c> (as written, trimmed, and only when not blank),
+    ///     that nothing is passed when they are not set, and that each changes the settings content.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ConformanceOutput_MapsToVerboseFailOnAndReport()
+    {
+        // Arrange: all three set, none set, and values that map to nothing
+        var all = new SbomMarkWriteSettings
+        {
+            Conformance = "ntia-2021",
+            ConformanceVerbose = "TRUE",
+            ConformanceFailOn = " warning ",
+            ConformanceReportFile = @" C:\reports\conformance.json ",
+        };
+        var none = new SbomMarkWriteSettings { Conformance = "ntia-2021" };
+        var quiet = new SbomMarkWriteSettings { Conformance = "ntia-2021", ConformanceVerbose = "false", ConformanceFailOn = " ", ConformanceReportFile = "" };
+
+        // Act
+        var content = all.BuildContent(null);
+        all.ConformanceFailOn = "error";
+        var failOnChanged = all.BuildContent(null);
+        all.ConformanceReportFile = "other.json";
+        var reportChanged = all.BuildContent(null);
+        all.ConformanceVerbose = "false";
+        var verboseChanged = all.BuildContent(null);
+
+        // Assert: the options follow the upstream conformance option, in a fixed order; unset or blank values pass nothing
+        Assert.Equal(
+            ["--conformance", "ntia-2021", "--verbose", "--conformance-fail-on", "warning", "--conformance-report", @"C:\reports\conformance.json"],
+            new SbomMarkWriteSettings
+            {
+                Conformance = "ntia-2021",
+                ConformanceVerbose = "TRUE",
+                ConformanceFailOn = " warning ",
+                ConformanceReportFile = @" C:\reports\conformance.json ",
+            }.BuildArguments());
+        Assert.Equal(["--conformance", "ntia-2021"], none.BuildArguments());
+        Assert.Equal(["--conformance", "ntia-2021"], quiet.BuildArguments());
+        Assert.Equal(4, new[] { content, failOnChanged, reportChanged, verboseChanged }.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>
     ///     Proves that the <c>SbomMarkExcludePackage</c> items map to <c>--exclude-package</c>, once for each distinct id
     ///     in a fixed order that does not depend on the order of the items, that the implicit-package property maps to its
     ///     flag only when it is true, that nothing set gives no argument, and that a changed list changes the settings
@@ -533,6 +576,7 @@ public class SbomMarkWriteSettingsTests
         var task = new SbomMarkWriteSettings
         {
             Formats = "SPDX;CycloneDX",
+            OutputName = "{subject}-{version}-{rid}.{format}",
             Supplier = "Organization: Sample Corp",
             Author = "Author Org",
             AuthorUrl = "https://example.org/author",
@@ -569,6 +613,7 @@ public class SbomMarkWriteSettingsTests
         Assert.Equal(
             [
                 "--format", "all",
+                "--output-name", "{subject}-{version}-{rid}.{format}",
                 "--supplier", "Sample Corp",
                 "--author", "Author Org",
                 "--author-url", "https://example.org/author",
@@ -599,6 +644,23 @@ public class SbomMarkWriteSettingsTests
                 "--report-purl"
             ],
             arguments);
+    }
+
+    /// <summary>
+    ///     Proves that the name pattern of the sidecar files maps to <c>--output-name</c> as written (the fields stay for
+    ///     the tool to fill, the value is trimmed), and that an empty or blank value gives no option, so that the tool's
+    ///     names apply (decision D79).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_OutputName_MapsToOutputNameOption()
+    {
+        // Assert: a pattern with every field, a literal name, and nothing
+        Assert.Equal(
+            ["--output-name", "{subject}-{version}-{rid}.{format}"],
+            new SbomMarkWriteSettings { OutputName = " {subject}-{version}-{rid}.{format} " }.BuildArguments());
+        Assert.Equal(["--output-name", "bom.json"], new SbomMarkWriteSettings { OutputName = "bom.json" }.BuildArguments());
+        Assert.Empty(new SbomMarkWriteSettings { OutputName = string.Empty }.BuildArguments());
+        Assert.Empty(new SbomMarkWriteSettings { OutputName = "  " }.BuildArguments());
     }
 
     /// <summary>

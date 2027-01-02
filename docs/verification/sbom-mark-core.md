@@ -35,12 +35,15 @@ Model and Formats subsystems; nothing is mocked. Their inputs are:
   `Fixtures/Golden/Corpus` the bytes and the load and save diagnostics of every corpus document in both formats. The
   corpus golden files were generated with the CycloneDX library implementation of the formats, before SbomMark's own
   format types replaced it (decision D29), so they prove that the output did not change.
-- **The official schemas** (`Fixtures/Schemas`): vendored, byte-identical copies of the official CycloneDX 1.6 and SPDX
-  2.3 JSON schemas, with their sources, versions, SHA-256 values and licenses in the README of the folder.
+- **The official schemas** (`Fixtures/Schemas`): the byte-identical copies of the official CycloneDX 1.4 to 1.7 and SPDX
+  2.2 and 2.3 JSON schemas that the tool embeds for its `validate` command (the `Commands/Schemas` folder of the tool
+  project), linked into the test project, with their sources, versions, SHA-256 values and licenses in the README of
+  that folder. The library tests use the CycloneDX 1.6 and SPDX 2.3 files.
 
 In-process, every written CycloneDX document is validated against the official CycloneDX 1.6 schema, and every written
 SPDX document against the official SPDX 2.3 schema and the semantic rules that the official SPDX validator checks; the
-schemas are applied by NJsonSchema, a JSON Schema engine independent of the writers, offline from the vendored files,
+schemas are applied by NJsonSchema, a JSON Schema engine independent of the writers, offline from the linked files
+(a dependency of the test project only: the library does not use it, decision D81),
 and each schema test also checks that a negative control is rejected. Independent validators then check the same
 documents: with the opt-in `build.ps1 -Validators`
 switch, the system tests export the corpus (every corpus model and every re-saved foreign fixture, in both formats, for
@@ -94,6 +97,8 @@ and checks its target frameworks, its dependencies, its third-party notices, its
   not on Polyfill or System.Text.Json), and holds
   `THIRD-PARTY-NOTICES.md`, its readme and an SPDX SBOM under `_manifest/`.
 - Generation evaluates the BSI profile on the generated SBOM and reports each failed rule once, as a warning.
+- The generation result groups the conformance findings by profile, as the same diagnostics, without changing them
+  (decision D80).
 - A decoration file nested beyond 64 levels (even 100,000 levels) is SBM4001 at its position and a license policy file
   whose aliases expand beyond 100,000 nodes is SBM7305 with the limit and a line and column; the test process survives.
 - Checking an SBOM against the BSI profile reports an SPDX 2.3 document by format only (SBM7210), the NTIA profile
@@ -277,6 +282,12 @@ dependency is generated with the default profile; the diagnostics hold exactly o
 **SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown**: The same package is generated with no profile (no
 SBM7xxx diagnostic), with `ntia-2021` (no SBM72xx diagnostic) and with an unknown profile (SBM7306). This scenario is
 tested by `SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown`.
+
+**SbomMarkCore_Generate_ConformanceSummary_ListsFindingsOfTheDefaultProfile**: The package with a declared third-party
+dependency is generated with the default profile and with no profile. The first result has one profile,
+`bsi-tr-03183-2`, whose findings hold the SBM7207 warning of the diagnostics (the same object), with no error and as
+many warnings as findings; the second has a summary that is not null, without profiles and without notes (decision
+D80). This scenario is tested by `SbomMarkCore_Generate_ConformanceSummary_ListsFindingsOfTheDefaultProfile`.
 
 **SbomMarkCore_Check_BsiOnSpdx23_FormatFinding**: The SPDX 2.3 fixture `spdx-annotated-23.spdx.json` is loaded and
 checked against the BSI profile; the only finding is SBM7210, naming SPDX 2.3 and citing clause 4 of the guideline. This

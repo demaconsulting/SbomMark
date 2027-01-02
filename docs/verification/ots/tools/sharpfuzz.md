@@ -194,6 +194,17 @@ the internal error SBM9001, and every invariant of the target holds.
 
 **Requirement coverage**: `SbomMark-OTS-SharpFuzz-Instrumentation`, `SbomMark-OTS-LibFuzzer-CrashDetection`.
 
+#### SchemaFuzzReplay_SchemaTarget_EverySeed_IsHandled
+
+**Scenario**: Every seed of `fuzz/corpus/schema` is run through the schema target, which validates each seed as a
+CycloneDX or SPDX document with the `validate` command's validator. The target is compiled into the tool tests (it needs
+the tool), which replay this corpus; the core library tests replay the other corpora.
+
+**Expected**: Every seed is handled: the validator returns a result and never an internal error, and every invariant of
+the target holds.
+
+**Requirement coverage**: `SbomMark-OTS-SharpFuzz-Instrumentation`, `SbomMark-OTS-LibFuzzer-CrashDetection`.
+
 #### FuzzCorpusReplay_Seeds_EveryTarget_HasAtLeastOneSeed
 
 **Scenario**: The seed files of every registered target are counted.

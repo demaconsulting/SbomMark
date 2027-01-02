@@ -33,6 +33,9 @@ N/A - standard test environment. The fixture is created in a unique temporary fo
   information, and evaluate it when `ConformanceIncludeExcluded` is true.
 - The findings that only an upstream SBOM causes are SBM7308 warnings by default, SBM7309 errors or one SBM7310
   information by `UpstreamConformance` (decision D69).
+- The result groups the conformance findings by profile in the order of the options, as the same diagnostic objects,
+  with counts that match the findings, leaves the diagnostics as they were, and has an empty summary, never null, for an
+  empty list of profiles (decision D80).
 
 #### Test Scenarios
 
@@ -83,6 +86,13 @@ SBM4006. These scenarios are tested by the two tests of the same names.
 **SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown**: No profile gives no conformance finding, the NTIA
 profile gives only its findings, and an unknown profile is rejected with SBM7306. This scenario is tested by
 `SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown`.
+
+**ApiSubsystem_Generate_ConformanceSummary_GroupsDiagnosticsByProfile**: The fixture package is generated with the
+profiles `bsi-tr-03183-2` and `ntia-2021`, and with none. The summary lists the two profiles in that order; the errors
+and the warnings of each profile equal the findings of that severity; the BSI profile has findings; every finding and
+note is one of the diagnostics of the result (the same object), and the SBM7xxx codes of the diagnostics equal those of
+the findings and the notes together. With no profile the summary has no profile and no note, and the diagnostics hold no
+SBM7xxx code. This scenario is tested by the test of the same name (decision D80).
 
 **SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault**: A tool whose restore graph has build-only
 analyzers is generated with all three profiles. By default both formats list `SonarAnalyzer.CSharp` (CycloneDX

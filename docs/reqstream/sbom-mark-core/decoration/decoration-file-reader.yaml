@@ -125,6 +125,17 @@ sections:
                   - VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused
                   - VariableFileReader_Variables_SubstituteIntoDecoration
 
+              - id: SbomMarkCore-DecorationFileReader-VariableFileByteOrderMark
+                title: >-
+                  The DecorationFileReader class shall read a variable file that starts with a UTF-8 byte order mark
+                  like the same file without it, skipping exactly one mark.
+                justification: |
+                  VersionMark 2.1.1 writes its capture with a byte order mark, and a mark that reaches the JSON parser
+                  makes the file invalid (issue 96).
+                tests:
+                  - VariableFileReader_CaptureWithByteOrderMark_ReadsVersionsMap
+                  - VariableFileReader_FlatObjectWithByteOrderMark_ReadsStringsAndSkipsOneMark
+
               - id: SbomMarkCore-DecorationFileReader-OverrideFiles
                 title: >-
                   The DecorationFileReader class shall accept a files list in an override, with the rules of the files

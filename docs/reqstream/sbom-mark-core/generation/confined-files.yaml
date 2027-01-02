@@ -46,6 +46,20 @@ sections:
                   - NuspecInfo_Parse_AboveLimit_Refused
                   - PayloadReader_ReadText_AboveLimit_Null
 
+              - id: SbomMarkCore-ConfinedFiles-ByteOrderMark
+                title: >-
+                  The readers that decode the bytes of a UTF-8 text input themselves (a variable file, an RTF license
+                  text and an SBOM) shall skip exactly one byte order mark at the start of the content, through one
+                  shared decoder.
+                justification: |
+                  Some tools write UTF-8 files with a byte order mark, and text that starts with U+FEFF is not JSON
+                  (issue 96); one decoder keeps the inputs of SbomMark alike.
+                tests:
+                  - Utf8Text_Decode_LeadingByteOrderMark_SkippedOnce
+                  - Utf8Text_ByteOrderMarkLength_MarkedPartialAndEmpty
+                  - FormatDetector_Detect_CycloneDx15_ReturnsFamilyAndVersion
+                  - RtfText_IsRtf_SignatureAfterWhiteSpaceOrBom_Accepted
+
               - id: SbomMarkCore-ConfinedFiles-Identity
                 title: >-
                   The ConfinedFiles unit shall decide whether a folder path is the same folder as another and whether

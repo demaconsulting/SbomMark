@@ -21,17 +21,18 @@ locally.
 **Main**: Entry point for the tool process.
 
 - *Parameters*: `string[] args` — command-line arguments from the host environment.
-- *Returns*: `int` — exit code; 0 for success, 1 for expected errors; for the `help` command,
-  the exit code of `HelpCommand` (see *Help Command* in the system design).
+- *Returns*: `int` — exit code; 0 for success, 1 for expected errors (2 for an expected error of the `validate`
+  command, see **ExitCodeOfExpectedError**); for the `help` command, the exit code of `HelpCommand` (see *Help Command*
+  in the system design).
 - *Preconditions*: None.
 - *Postconditions*: Exit code reflects whether any errors were reported during execution.
 
-First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command is not an
-option, so `Context.Create` would reject it; when the help command answers, `Main` returns its
-exit code. Otherwise creates a `Context` using `Context.Create(args)`, calls `Run(context)`,
-and returns `context.ExitCode`. Catches any exception for which `IsExpectedError` returns true
-— writes `"Error: {message}"` to stderr and returns 1. Catches any other `Exception` — writes
-`"Unexpected error: {message}"` to stderr and re-throws so the runtime can record it.
+First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command is not an option, so `Context.Create`
+would reject it; when the help command answers, `Main` returns its exit code. Otherwise creates a `Context` using
+`Context.Create(args)`, calls `Run(context)`, and returns `context.ExitCode`. Catches any exception for which
+`IsExpectedError` returns true — writes `"Error: {message}"` to stderr and returns `ExitCodeOfExpectedError(args)`.
+Catches any other `Exception` — writes `"Unexpected error: {message}"` to stderr and re-throws so the runtime can record
+it.
 
 **IsExpectedError**: Classifies an exception that reached `Main`.
 
@@ -48,6 +49,20 @@ are reported as a plain error rather than as a defect. The template parses no JS
 YAML and has no network code; a tool that does adds the parser exceptions it uses and
 `HttpRequestException` to this single list.
 
+**ExitCodeOfExpectedError**: Chooses the exit code of an expected failure (decision D81).
+
+- *Parameters*: `string[] args` — the arguments of the run that failed; not null.
+- *Returns*: `int` — 2 when `Context.TryFindCommand(args)` is `validate`, otherwise 1.
+- *Preconditions*: None.
+- *Postconditions*: None; the method has no side effects.
+
+The `validate` command has three outcomes (valid, invalid, usage error), so an expected failure of it is a usage error:
+no file, an option that the command does not have, an unknown profile, a file that does not exist or cannot be read. The
+choice rests on the command word that `TryFindCommand` finds in the arguments (global options and response files
+followed, never failing) and on nothing else; a path or an option value never decides it. Every other command, the
+self-test flag and arguments that name no command keep exit code 1. An invalid document is not a failure of the run: it
+is reported by the command through the context, and the exit code of the context is 1.
+
 **Run**: Dispatches execution based on parsed flags.
 
 - *Parameters*: `Context context` — the parsed context.
@@ -62,7 +77,7 @@ true, calls `context.WriteLine(Version)` and returns; (2) calls `PrintBanner`, u
 `--help` or `--validate` (a command may write a document to standard output); (3) if `context.Help` is true, calls
 `PrintHelp` and returns; (4) if `context.Validate` is true, calls `Validation.Run(context)`; (5) if `context.Command` is
 set, calls the `Run` method of the command that it names (`GenerateCommand`, `ReportCommand`, `CheckCommand`,
-`VerifyCommand` or `ExtractCommand`); (6) otherwise calls `RunToolLogic(context)`.
+`ValidateCommand`, `VerifyCommand` or `ExtractCommand`); (6) otherwise calls `RunToolLogic(context)`.
 
 **PrintBanner**: Writes the tool name, version, and copyright line to `context`.
 
@@ -87,7 +102,7 @@ from `SbomMarkLibrary.Version`, and a line that points to `sbommark help` to `co
 
 `Main` handles errors at two levels. Expected errors (those for which `IsExpectedError` returns
 true: argument, operation, file-system, and bad-data exceptions) are written to stderr as
-`"Error: {message}"` and cause exit code 1 without a stack trace. Unexpected errors
+`"Error: {message}"` and cause exit code 1 (2 for the `validate` command) without a stack trace. Unexpected errors
 (`Exception`) are written to stderr as `"Unexpected error: {message}"` and re-thrown so the
 runtime can record them in event logs.
 `Run`, `PrintBanner`, `PrintHelp`, and `RunToolLogic` do not catch exceptions; all errors

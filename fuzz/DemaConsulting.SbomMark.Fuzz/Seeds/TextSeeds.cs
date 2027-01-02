@@ -77,13 +77,31 @@ internal static partial class TextSeeds
             var stem = Path.GetFileName(Path.GetDirectoryName(path)!).ToLowerInvariant() + "-" + name[..name.IndexOf('.', StringComparison.Ordinal)];
             yield return new Seed(Known(target), stem, File.ReadAllBytes(path));
 
-            // The small fixtures also seed the targets that read an SBOM of another tool
+            // The small fixtures also seed the targets that read an SBOM of another tool, and the schema validation,
+            // which takes the unsupported documents too (it reports them)
+            if (new FileInfo(path).Length <= 16 * 1024)
+            {
+                yield return new Seed(Known("schema"), stem, File.ReadAllBytes(path));
+            }
+
             if (new FileInfo(path).Length <= 16 * 1024 && !path.Contains("Unsupported", StringComparison.Ordinal))
             {
                 yield return new Seed(Known("input-sbom"), stem, File.ReadAllBytes(path));
                 yield return new Seed(Known("embedded-sbom"), stem, File.ReadAllBytes(path));
             }
         }
+
+        // Hostile probes of the schema validation: each one is a document that a schema or the parser of the schema engine
+        // has to handle (a violation in a deep place, nesting beyond the parser limit, comments and duplicate names that the
+        // two parsers treat differently, a huge number, and many violations)
+        yield return FromText("schema", "probe-deep-nesting", "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"x\":" + new string('[', 200) + new string(']', 200) + "}");
+        yield return FromText("schema", "probe-comments", "{/* c */\"bomFormat\":\"CycloneDX\",// c\n\"specVersion\":\"1.6\",\"version\":1}");
+        yield return FromText("schema", "probe-duplicate-names", """{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"version":"x","components":[{"type":"library","name":"a","type":"gadget"}]}""");
+        yield return FromText("schema", "probe-huge-number", """{"bomFormat":"CycloneDX","specVersion":"1.6","version":1e999,"components":[{"type":"library","name":"a","version":123456789012345678901234567890}]}""");
+        yield return FromText("schema", "probe-many-violations", "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,\"components\":[" + string.Join(",", Enumerable.Range(0, 200).Select(i => "{\"type\":\"gadget\",\"name\":\"c" + i + "\"}")) + "]}");
+        yield return FromText("schema", "probe-wrong-kinds-spdx", """{"spdxVersion":"SPDX-2.3","SPDXID":7,"packages":{},"relationships":"x","creationInfo":[],"name":null}""");
+        yield return FromText("schema", "probe-lone-surrogate", """{"spdxVersion":"SPDX-2.2","SPDXID":"SPDXRef-DOCUMENT","name":"\uD800","dataLicense":"CC0-1.0","documentNamespace":"https://x/n","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: x"]}}""");
+        yield return FromText("schema", "probe-cyclonedx-17-crypto", """{"bomFormat":"CycloneDX","specVersion":"1.7","version":1,"components":[{"type":"cryptographic-asset","name":"k","cryptoProperties":{"assetType":"key"}}]}""");
 
         // Hostile probes of the readers
         yield return FromText("cyclonedx", "probe-lone-surrogate", """{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"library","name":"\uD800","version":"1"}],"metadata":{"component":{"type":"library","name":"x\uDFFF"}}}""");

@@ -15,7 +15,11 @@ see *PackageFolderTrust Design*) and `BoundedReader` (in `BoundedReader.cs`: rea
 byte, so that no file that the unit or its callers read can force an unbounded allocation, decision D46) belong to this
 unit, and so does `NativeMethods` (in `NativeMethods.cs`), the one unmanaged call of the library: the Windows-only
 `GetLongPathNameW` that expands an 8.3 short name, called only on Windows for an existing path that holds a tilde,
-loaded from the system folder, and giving the caller its path back on any failure. The paths that reach the unit are the
+loaded from the system folder, and giving the caller its path back on any failure. The helper `Utf8Text` (in
+`Utf8Text.cs`: the length of a UTF-8 byte order mark at the start of a content and the decoding of a content without it)
+is shared by the readers that decode the bytes of a text input themselves (`VariableFileReader`, `RtfText` and
+`FormatDetector`), so that all of them accept the mark that some tools write (issue 96); it opens nothing and is in
+this folder because the readers of the bounded bytes are. The paths that reach the unit are the
 package path of the assets file, the nuspec, the license file, the notice file and `.nupkg.metadata`
 (`PackageMetadataResolver` reads through it, and so does `DependencyClassifier`, to hash the package files that
 attribute payload files).

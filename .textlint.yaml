@@ -115,8 +115,11 @@ words:
   # The json-everything Open Source Maintenance Fee and its license file name (decision D29)
   - osmf
   - osmfeula
-  # The test-only JSON Schema engine (package NJsonSchema; its artifact files are named njsonschema)
+  # The JSON Schema engine (package NJsonSchema; its artifact files are named njsonschema)
   - njsonschema
+  # The library and the author of NJsonSchema and its libraries (package and copyright names)
+  - Namotion
+  - Suter
   # Names in the package tests of the MSBuild extension: the Newtonsoft.Json package that a fixture references, the
   # runtimeconfig.json file of a published tool, the apphost pack that a tool fixture restores, the MSBuild switch
   # -warnaserror that turns a warning code into an error, and the .NET SDK error code NETSDK1004 of a missing assets
@@ -227,4 +230,8 @@ ignorePaths:
 overrides:
   # Skipped: the test fixtures are machine-written SBOM data (hashes, SPDXIDs, purls and third-party names)
   - filename: test/**/Fixtures/**
+    enabled: false
+  # Skipped: the official CycloneDX and SPDX JSON schemas are vendored, unmodified third-party files (their spelling is
+  # not ours to change; the README of the folder is still checked)
+  - filename: src/**/Commands/Schemas/**/*.json
     enabled: false

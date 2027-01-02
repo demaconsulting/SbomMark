@@ -379,7 +379,7 @@ public class GenerateCommandFolderTests
     ///     Adds a <c>net8.0</c> target with a package that the <c>net10.0</c> target lacks to the assets file of the fixture.
     /// </summary>
     /// <param name="assets">The path of the assets file.</param>
-    private static void AddNet8Target(string assets)
+    internal static void AddNet8Target(string assets)
     {
         var root = JsonNode.Parse(File.ReadAllText(assets))!;
         root["targets"]!["net8.0"] = new JsonObject { ["Fixture.Legacy/2.0.0"] = new JsonObject { ["type"] = "package" } };

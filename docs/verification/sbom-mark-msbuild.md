@@ -107,7 +107,10 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
 ## Test Scenarios
 
 **SbomMarkMsbuild_Package_Layout**: FileAssert opens the packed package and checks its entries and its manifest against
-the first acceptance criterion. This scenario is tested by the FileAssert test `SbomMarkMsbuild_Package_Layout` in
+the first acceptance criterion, including the absence of the JSON Schema engine: no `NJsonSchema*.dll`,
+`Namotion.Reflection.dll`, `Newtonsoft.Json.dll` and no `*.deps.json` under `tools/` (decision D81), so that the bundled
+tool stays free of the engine that only the tool package carries. This scenario is tested by the FileAssert test
+`SbomMarkMsbuild_Package_Layout` in
 `.fileassert.yaml`. **SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout** reads the same entries from the
 package that the tests use. This scenario is tested by `SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout`.
 
@@ -428,6 +431,38 @@ This scenario is tested by `SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNa
 **SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms**: The sidecar folder holds both SBOMs,
 byte-identical to the embedded ones. This scenario is tested by
 `SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms`.
+
+**SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles**: A pack with `SbomMarkSidecarDirectory` and
+`SbomMarkOutputName={subject}_{version}.{format}` writes `SampleLib_1.0.0.cdx.json` and `SampleLib_1.0.0.spdx.json`; a
+second pack with `bom-{version}.{format}` changes the settings file, regenerates the SBOMs, and adds
+`bom-1.0.0.cdx.json` and `bom-1.0.0.spdx.json`, which are byte-identical to the
+embedded SBOMs; a third pack with `sub/{subject}.{format}` fails with the message of the tool (`has a path separator`)
+and, as any failed pack does, deletes the package. This scenario is tested by
+`SbomMarkMsbuild_Pack_OutputNameProperty_NamesSidecarFiles` (decision D79).
+
+**SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt**: A pack with `SbomMarkSidecarDirectory` and
+`SbomMarkOutputName={subject}_{version}.{format}` is followed by a pack with nothing changed, which skips the target
+`SbomMarkGenerate` (the files that the tool reported are its outputs). After `SampleLib_1.0.0.cdx.json` is deleted, the
+next pack does not skip the target and writes the file again, byte-identical to the first one (the timestamp is fixed),
+next to the other sidecar. This scenario is tested by `SbomMarkMsbuild_Pack_OutputNameSidecarDeleted_RegeneratesIt`
+(decision D79).
+
+**SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest**: A pack at normal verbosity
+has the `warning SBM72xx` lines of the findings and the summary line `Conformance bsi-tr-03183-2: `; a pack with
+`SbomMarkConformanceVerbose=false` has the summary line with its counts and no `warning SBM7xxx` line, and both succeed.
+This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest`
+(decision D80).
+
+**SbomMarkMsbuild_Pack_ConformanceReportFileProperty_WritesReportAndRegeneratesWhenMissing**: A pack with
+`SbomMarkConformanceReportFile=reports/conformance.json` writes the report in the folder of the project, which names
+`sbommark-conformance-report/1` and the profile `bsi-tr-03183-2`; after the file is deleted, a pack with unchanged
+inputs writes it again with the same content, because the file is an output of the target. This scenario is tested by
+`SbomMarkMsbuild_Pack_ConformanceReportFileProperty_WritesReportAndRegeneratesWhenMissing`.
+
+**SbomMarkMsbuild_Pack_ConformanceFailOnProperty_FailsOnlyWhenAsked**: A pack with no gate and one with
+`SbomMarkConformanceFailOn=error` succeed with the warnings of the sample; a pack with
+`SbomMarkConformanceFailOn=warning` fails with `error SBM7311` after it wrote the report, which says `"failed": true`.
+This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceFailOnProperty_FailsOnlyWhenAsked`.
 
 **SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent**: The decoration file, given relative to the project
 with the variable property, adds the Pandoc component with the version of the variable. This scenario is tested by

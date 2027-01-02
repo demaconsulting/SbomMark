@@ -70,6 +70,27 @@
     <ProjectReference Include="..\..\src\DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj" />
   </ItemGroup>
 
+  <!-- Test fixtures of the validate command: the foreign, unsupported and golden SBOM files of the core library tests
+       are linked as fixtures of the output folder, so nothing is duplicated -->
+  <ItemGroup>
+    <None Include="..\DemaConsulting.SbomMark.Tests\Fixtures\Foreign\*" Link="Fixtures\Foreign\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\DemaConsulting.SbomMark.Tests\Fixtures\Unsupported\*" Link="Fixtures\Unsupported\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\DemaConsulting.SbomMark.Tests\Fixtures\Golden\full-package.*" Link="Fixtures\Golden\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Fuzz Corpus Replay of the schema target: the target of the fuzz harness that drives the validate command is
+       compiled into this assembly from its source files (with the shared helpers of the harness that it uses), so the
+       seeds of the schema corpus are replayed on every test run through the same code the fuzzer drives, without a
+       dependency on the fuzzing libraries. The architecture helper of the core library tests is linked too. -->
+  <ItemGroup>
+    <Compile Include="..\..\fuzz\DemaConsulting.SbomMark.Fuzz\ToolTargets\SchemaTarget.cs" LinkBase="Fuzz\Targets" />
+    <Compile Include="..\..\fuzz\DemaConsulting.SbomMark.Fuzz\Targets\TargetSupport.cs" LinkBase="Fuzz\Targets" />
+    <Compile Include="..\..\fuzz\DemaConsulting.SbomMark.Fuzz\Targets\FuzzCrashException.cs" LinkBase="Fuzz\Targets" />
+    <Compile Include="..\..\fuzz\DemaConsulting.SbomMark.Fuzz\Targets\FuzzTargetAction.cs" LinkBase="Fuzz\Targets" />
+    <None Include="..\..\fuzz\corpus\schema\*.seed" Link="Fuzz\Corpus\schema\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\DemaConsulting.SbomMark.Tests\Corpus\AssemblyUsage.cs" LinkBase="Utilities" />
+  </ItemGroup>
+
   <!-- Banned-API analyzer (build-only): BannedSymbols.txt bans Path.Combine (CodeQL cs/path-combine) -->
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">

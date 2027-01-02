@@ -1,0 +1,111 @@
+---
+# Software Unit Requirements for the ValidateCommand Class
+#
+# The ValidateCommand class is the validate command: it validates SBOM files against the official JSON schemas of their
+# formats with the tool's own validator, and optionally checks a valid document against conformance profiles with the
+# core library. Its exit codes
+# are 0 (valid), 1 (invalid) and 2 (usage error), decision D81.
+#
+# Each requirement states one observable behavior.
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: ValidateCommand Unit Requirements
+            requirements:
+              - id: SbomMarkTool-ValidateCommand-Validate
+                title: >-
+                  The ValidateCommand class shall validate each file it is given against the official JSON schema of its
+                  format and version, for CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, print one line that names the
+                  format and version for a file that conforms, and exit with code 0 when every file conforms.
+                justification: |
+                  A release pipeline needs to know that the SBOMs it produced conform to the published schemas before
+                  they are sent to a recipient, whatever the files are called (decision D81).
+                tests:
+                  - ValidateCommand_Run_ValidDocument_ExitsZeroWithFormatAndVersion
+                  - ValidateCommand_Run_MisnamedFile_DetectedFromContent
+                  - ValidateCommand_Run_WrittenGoodDocument_IsValid
+
+              - id: SbomMarkTool-ValidateCommand-Violations
+                title: >-
+                  The ValidateCommand class shall print for a file that does not conform one error SBM8001 line per
+                  violation with its location, kind and line, at most 100 for a file followed by the number of the
+                  others, and exit with code 1.
+                justification: |
+                  The violations tell the producer of a document what to fix, and a document with thousands of
+                  violations must not flood a build log.
+                tests:
+                  - ValidateCommand_Run_InvalidCycloneDx_ExitsOneWithViolation
+                  - ValidateCommand_Run_InvalidSpdx_ExitsOneWithViolation
+                  - ValidateCommand_Run_ManyViolations_PrintsOneHundredAndCountsTheRest
+
+              - id: SbomMarkTool-ValidateCommand-Unsupported
+                title: >-
+                  The ValidateCommand class shall report a file that is not JSON, JSON that is not an SBOM, and an SBOM of
+                  a format or version that has no schema as an invalid file with the code of the reason, naming the
+                  versions that are validated, and exit with code 1.
+                justification: |
+                  A file that cannot be validated must never look like a file that passed, and the reader of the
+                  message needs to know what to convert to.
+                tests:
+                  - ValidateCommand_Run_NotASupportedDocument_ExitsOneWithLoadCode
+
+              - id: SbomMarkTool-ValidateCommand-Files
+                title: >-
+                  The ValidateCommand class shall validate every file that is given, in the order given, print the
+                  result of each, and exit with code 1 when at least one file is invalid, with a summary that counts the
+                  invalid files.
+                justification: |
+                  A release step validates all its SBOMs in one call, and one invalid file must fail the step without
+                  hiding the result of the others.
+                tests:
+                  - ValidateCommand_Run_SeveralFiles_ReportsEachInOrder
+
+              - id: SbomMarkTool-ValidateCommand-Profiles
+                title: >-
+                  The ValidateCommand class shall, for each file that conforms to its schema, check it against the
+                  conformance profiles that --profile names (repeated, or separated by semicolons or commas), treat a
+                  finding of warning severity or higher as invalid except the upstream data-quality warning, print the
+                  findings, and not check a file that does not conform, saying so.
+                justification: |
+                  One call answers both questions of a release gate: is the document well formed, and does it have the
+                  data that a standard asks for. The upstream warning does not fail, as in the check command (decision
+                  D69).
+                tests:
+                  - ValidateCommand_Run_Profile_FindingsMakeTheDocumentInvalid
+                  - ValidateCommand_Run_ProfilesPassed_ExitsZero
+                  - ValidateCommand_Run_InvalidDocumentWithProfile_SkipsTheProfiles
+                  - ValidateCommand_Run_ProfileNames_RepeatedAndSeparatedAreAllChecked
+
+              - id: SbomMarkTool-ValidateCommand-UsageErrors
+                title: >-
+                  The ValidateCommand class shall treat a call without a file, a file that does not exist or is not a
+                  file, a file that cannot be read, an unknown or blank profile name, and an option that the command
+                  does not have as a usage error that is found before any file is validated, and shall exit with code 2.
+                  It shall read every file once, at most 16 MiB, before any result is printed, and validate and check
+                  profiles from those bytes.
+                justification: |
+                  A pipeline must be able to tell a wrong call (2) from a document that is invalid (1), and a wrong call
+                  must not produce results that look like evidence (decision D81). Reading each file once, bounded, also
+                  keeps a file that grows afterwards from being read without the limit.
+                tests:
+                  - ValidateCommand_Run_NoFile_ExitsTwo
+                  - ValidateCommand_Run_MissingFile_ExitsTwoBeforeAnyValidation
+                  - ValidateCommand_Run_Folder_ExitsTwo
+                  - ValidateCommand_Run_UnreadableFile_ExitsTwoBeforeAnyResult
+                  - ValidateCommand_Run_FileLargerThanLimitWithProfile_IsInvalidSbm8002
+                  - ValidateCommand_Run_UnknownProfile_ExitsTwoBeforeReadingFiles
+                  - ValidateCommand_Run_BlankProfile_ExitsTwo
+                  - ValidateCommand_Run_OptionOfAnotherCommand_ExitsTwo
+
+              - id: SbomMarkTool-ValidateCommand-Output
+                title: >-
+                  The ValidateCommand class shall write its results through the context, so that --silent hides them and
+                  --log keeps them, and the exit code does not depend on either.
+                justification: |
+                  Pipelines that use --silent or --log need the same exit code as an interactive run.
+                tests:
+                  - ValidateCommand_Run_Silent_HidesOutputKeepsExitCode
+                  - ValidateCommand_Run_Log_WritesTheResults

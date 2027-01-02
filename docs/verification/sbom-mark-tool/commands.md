@@ -25,6 +25,14 @@ collection.
 - Diagnostics are written with their severity and code, in the MSBuild canonical format when requested, and an
   error diagnostic gives exit code 1.
 - An unknown command is an error with exit code 1.
+- `generate` takes `--framework` and `--runtime` as the separate form of the `tfm=` and `rid=` parts of `--assets`,
+  writes the same SBOMs, and rejects both forms together and either option without `--assets` with an error.
+- `generate` names the SBOM files with `--output-name` (literal text and the fields `{subject}`, `{version}`, `{rid}`
+  and `{format}`), and rejects with an error, before anything is written, a name that is not one file name or that names
+  one file for two formats.
+- The Commands subsystem prints one conformance summary line for each profile and the findings only with `--verbose`,
+  writes the JSON report of `--conformance-report`, and fails with SBM7311 only when `--conformance-fail-on` asks for
+  it; a default run with findings exits with 0, and an error finding exits with 1 as before (decision D80).
 - A detector selection that cannot apply to a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
@@ -34,6 +42,12 @@ collection.
   default, as SBM7309 errors that fail it with `--upstream-conformance error`, and as one SBM7310 information with
   `ignore` (decision D69).
 - An unknown command and an option of another command are errors with exit code 1.
+- `validate` validates the generated SBOMs of both formats (exit code 0), reports a corrupted copy with SBM8001 (exit
+  code 1) and refuses a call without a file and a missing file as usage errors (exit code 2), and only the usage errors
+  of `validate` exit with 2 (decision D81).
+- The documents that the core library saves validate against the embedded official schemas, and a tampered copy is
+  reported with SBM8001; no type of the tool but the `SchemaValidator` unit references NJsonSchema or the libraries it
+  brings (decision D81).
 - `extract` writes the SPDX file under the namespace base of the embedded SPDX document, or under the base of
   `--namespace-base`, and an invalid base is SBM3011 with exit code 1.
 - The report and notices files of generate, the payload and fallback evidence of an MSI, the report of an embedded SBOM,
@@ -151,6 +165,30 @@ subject name and version; the exit code is 0, standard error is empty, and the o
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`, which load as their formats. This scenario is tested by
 `CommandsSubsystem_Generate_Folder_WritesBothFormats`.
 
+**CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails**: `generate` is run on the
+fixture package with `--assets "<file>;tfm=net10.0"` and with `--assets <file> --framework net10.0`; both exit with 0
+and write byte-identical files. With `--framework net10.0` beside `;tfm=net10.0` the tool exits with 1, prints a message
+that says `use one form` and writes no folder, and `--runtime win-x64` without `--assets` exits with 1 with
+`--runtime requires --assets <file>` and writes no folder. This scenario is tested by
+`CommandsSubsystem_Generate_FrameworkAndRuntime_SameSbomAsCombinedFormAndMixtureFails`.
+
+**CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames**: `generate` is run on the fixture package
+with `--output-name "{subject}_{version}.{format}"`, which writes `Fixture.Lib_1.0.0.cdx.json` and
+`Fixture.Lib_1.0.0.spdx.json` and nothing else; with `--format spdx --output-name bom.spdx.json`, which writes only that
+file; with `../{subject}.{format}`, which exits with 1 and prints `has a path separator`; and with `bom.json` and both
+formats, which exits with 1 and prints `--output-name without {format} names one file`. The two rejected calls create no
+output folder. This scenario is tested by `CommandsSubsystem_Generate_OutputName_WritesNamedFilesAndRejectsBadNames`
+(decision D79).
+
+**CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged**: `generate` is run through
+`Program.Main` on the fixture package with `--conformance-report reports/conformance.json`, which exits with 0, prints
+`Conformance bsi-tr-03183-2: ` and no `warning SBM72` line, writes nothing to standard error and creates the report and
+its folder; with `--verbose`, which exits with 0 and prints `warning SBM72` lines; with `--conformance-fail-on warning`,
+which exits with 1 and prints `error SBM7311: Conformance failed:` on standard error; and, for a package whose embedded
+upstream SBOM lacks a supplier, with `--conformance ntia-2021 --upstream-conformance error`, which exits with 1 and
+prints `error SBM7309:`. This scenario is tested by
+`CommandsSubsystem_Generate_ConformanceSummaryReportAndGate_AreOptInAndExitCodeIsUnchanged` (decision D80).
+
 **CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails**: `generate --detector project-assets`
 writes SBOMs whose dependencies record `sbommark:detector`, and `--detector vendor-list` exits with 1, prints SBM3024
 and creates no output folder. This scenario is tested by
@@ -200,3 +238,27 @@ the same name.
 `--decoration` and `--variable-file` runs through `Program.Main`; the exit code is 0, no error is printed and the SPDX
 SBOM lists the vendored component and the compiler at the version of the capture. This scenario is tested by the test of
 the same name.
+
+**CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo**: `generate` writes both SBOMs of
+the fixture package, and `validate` is run through `Program.Main` on them (exit code 0, `valid (CycloneDX 1.6)` and
+`valid (SPDX 2.3)`, nothing on standard error), on a copy with a component of an unknown type (exit code 1,
+`error SBM8001:`), without a file (exit code 2) and on a file that does not exist (exit code 2), and `check` without its
+input (exit code 1). This scenario is tested by
+`CommandsSubsystem_Validate_GeneratedSbomsAndCorruptedCopy_ExitCodesZeroOneAndTwo` (decision D81).
+
+**CommandsSubsystem_UsageErrors_OnlyValidateExitsTwo**: Usage errors of `validate` (an unknown option, an option without
+its value, an unknown profile, the command behind `--silent`, the command inside a response file) exit with 2, and the
+usage errors of `check`, `verify`, `report`, `extract` and `generate`, an unknown option, a missing response file and a
+results file without `--validate` exit with 1. This scenario is tested by
+`CommandsSubsystem_UsageErrors_OnlyValidateExitsTwo`.
+
+**CommandsSubsystem_SchemaValidation_SavedDocuments_ValidAndTamperedInvalid**: A foreign CycloneDX document is loaded
+through the public API of the core library and saved in both formats; `SbomValidator` reports the CycloneDX 1.6 and the
+SPDX 2.3 document as valid with that format and version, and a copy of each with a component of an unknown type or a
+data license that is not a string as invalid with SBM8001 findings only. This scenario is tested by
+`CommandsSubsystem_SchemaValidation_SavedDocuments_ValidAndTamperedInvalid` (decision D81).
+
+**CommandsSubsystem_NJsonSchema_ReferencedOnlyBySchemaValidator**: Every type of the tool assembly is examined for a
+reference to NJsonSchema, NJsonSchema.Annotations, Newtonsoft.Json or Namotion.Reflection in its base type, interfaces,
+fields, properties, signatures and the member references of its compiled code; the `SchemaValidator` unit does, and no
+other type does. This scenario is tested by the test of the same name (decision D81).

@@ -86,6 +86,9 @@ includes:
   - docs/reqstream/sbom-mark-tool/commands/check-command.yaml
   - docs/reqstream/sbom-mark-tool/commands/verify-command.yaml
   - docs/reqstream/sbom-mark-tool/commands/extract-command.yaml
+  - docs/reqstream/sbom-mark-tool/commands/validate-command.yaml
+  - docs/reqstream/sbom-mark-tool/commands/sbom-validator.yaml
+  - docs/reqstream/sbom-mark-tool/commands/schema-validator.yaml
   - docs/reqstream/sbom-mark-tool/self-test.yaml
   - docs/reqstream/sbom-mark-tool/self-test/validation.yaml
   - docs/reqstream/sbom-mark-tool/utilities.yaml
@@ -94,6 +97,7 @@ includes:
   - docs/reqstream/ots/polyfill.yaml
   - docs/reqstream/ots/sharpyaml.yaml
   - docs/reqstream/ots/filescope.yaml
+  - docs/reqstream/ots/njsonschema.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/tools/xunit.yaml
@@ -115,6 +119,5 @@ includes:
   - docs/reqstream/ots/tools/spdx-tools.yaml
   - docs/reqstream/ots/tools/sbomqs.yaml
   - docs/reqstream/ots/tools/python-jsonschema.yaml
-  - docs/reqstream/ots/tools/njsonschema.yaml
   - docs/reqstream/ots/tools/sharpfuzz.yaml
   - docs/reqstream/ots/tools/libfuzzer.yaml

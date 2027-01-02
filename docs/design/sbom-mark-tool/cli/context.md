@@ -33,12 +33,12 @@ supplied via `--depth`.
 **MsbuildDiagnostics**: `bool` — `true` when `--msbuild-diagnostics` was present; diagnostics are
 then written in the MSBuild canonical format.
 
-**Command**: `string?` — The command (`generate`, `report`, `check`, `verify` or `extract`), or `null` when the
-arguments name none. The command is the first argument that is neither an option nor the value of a global option
+**Command**: `string?` — The command (`generate`, `report`, `check`, `validate`, `verify` or `extract`), or `null` when
+the arguments name none. The command is the first argument that is neither an option nor the value of a global option
 (`--log`, `--results`, `--result`, `--depth`); any other word is an `ArgumentException` ("Unknown command '{word}'").
 
 **Arguments**: `IReadOnlyList<string>` — The positional arguments after the command; `report`, `check`, `verify` and
-`extract` take one (their input).
+`extract` take one (their input), and `validate` takes one or more (its files).
 
 **_optionValues**: dictionary of option name to the values given, in order, and **_flags**: the set of
 options given without a value. They hold the options of the command, which the parser accepts only for the
@@ -66,6 +66,18 @@ calling `OpenLogFile` if `--log` was present. `OpenLogFile` first calls
 be written. Throws `ArgumentException` for unknown or
 malformed arguments or a missing response file; throws `InvalidOperationException` if the folder cannot be
 created or the log file cannot be opened.
+
+**TryFindCommand**: Finds the command that arguments name, without a context and without failing.
+
+- *Parameters*: `string[] args` — raw command-line argument array.
+- *Returns*: `string?` — the command, or null when the arguments name none or cannot be read.
+- *Preconditions*: `args` is not null.
+- *Postconditions*: None; nothing is opened or written.
+
+Expands the response files and runs the same search as the parser (the first argument that is neither an option nor the
+value of a global option), and returns null for an unknown command, an option before the command that is not a global
+option, and a missing or unreadable response file; `Create` reports why. `Program.Main` uses it to choose the exit code
+of an expected failure (decision D81): the choice rests on the command word and not on a path or an option value.
 
 **Response files**: A response file holds one argument per line, exactly as the line reads after leading
 and trailing blanks are removed, so values with blanks need no quoting. Empty lines and lines that start with
@@ -163,9 +175,12 @@ command is found before any option is parsed.
 
 #### Callers
 
-- **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`.
+- **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`, and calls
+  `TryFindCommand` to choose the exit code of an expected failure.
 - **CheckCommand** — reads the command, its input and options, and calls `WriteLine`, `WriteError`, `WriteDiagnostic`
   and `FormatDiagnostic`.
+- **ValidateCommand** — reads the command, its files and `--profile` values, and calls `WriteLine`, `WriteError`,
+  `WriteFailure` and `FormatDiagnostic`.
 - **Validation** — receives `Context` from `Program` and calls `WriteLine` and `WriteError`.
 - **GenerateCommand** and **ReportCommand** — read the command's options and positional arguments, and call
   `WriteLine`, `WriteText`, `WriteDiagnostic` and `WriteFailure`.

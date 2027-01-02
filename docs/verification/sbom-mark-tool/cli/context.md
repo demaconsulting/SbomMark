@@ -262,6 +262,24 @@ around `--exclude-implicit-packages` keeps both values in order and sees the fla
 there are no values and no flag, and `--exclude-package` without a value is an argument error (decision D75). This
 scenario is tested by the test of the same name.
 
+**Context_Create_GenerateFrameworkAndRuntime_ParsesValueOptionsOfGenerateOnly**: `generate` with two `--framework`
+values around `--runtime win-x64` keeps the frameworks in order and the runtime; without them there are no values;
+`--runtime` at the end of the line and `--framework` before another option are argument errors that say `requires a
+value`; and `report` with `--framework` is `Unsupported argument '--framework'` (decision D78). This scenario is tested
+by the test of the same name.
+
+**Context_Create_GenerateOutputName_ParsesValueOptionOfGenerateOnly**: `generate` with `--output-name
+{subject}-{version}.{format}` keeps the value exactly as given, next to `--output`; without it there is no value;
+`--output-name` at the end of the line is an argument error that says `requires a value`; and `extract` with it is
+`Unsupported argument '--output-name'` (decision D79). This scenario is tested by the test of the same name.
+
+**Context_Create_GenerateConformanceOutput_ParsesOptionsOfGenerateOnly**: `generate` with `--verbose`,
+`--conformance-report r.json` and `--conformance-fail-on warning` keeps the flag and the two values; without them the
+flag is not set and the values are null; `--conformance-report` at the end of the line is an argument error that says
+`requires a value`; `check` with `--verbose` is `Unsupported argument '--verbose'`, and `report` with
+`--conformance-fail-on` is `Unsupported argument '--conformance-fail-on'` (decision D80). This scenario is tested by the
+test of the same name.
+
 **Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption**: `generate` with two `--conclude-license` values
 around `--format spdx` keeps both values exactly as given (they hold `&` and `=` as separators and `%3B`-style escapes)
 in the order of the options and keeps the other option; `check` rejects the option, and the option without a value is an
@@ -284,3 +302,14 @@ another command. This scenario is tested by `Context_Create_VerifyCommand_Parses
 **Context_Create_ExtractCommand_ParsesInputAndOptions**: an `extract` command line with a package, `--output`,
 `--format` and `--namespace-base` exposes the command, the package and the three option values; `--sbom` is rejected as
 an option of another command. This scenario is tested by `Context_Create_ExtractCommand_ParsesInputAndOptions`.
+
+**Context_Create_ValidateCommand_ParsesFilesAndProfiles**: a `validate` command line with two files and two `--profile`
+values exposes the command, the files in order and the profile values in order; `--policy` is rejected as an option of
+another command, `--profile` without a value is an error and `--profile` is rejected for `generate`. This scenario is
+tested by `Context_Create_ValidateCommand_ParsesFilesAndProfiles`.
+
+**Context_TryFindCommand_Arguments_ReturnsCommandOrNull** and **Context_TryFindCommand_ResponseFile_FollowsTheFile**:
+the command is found behind global options (`--silent`, `--log run.log`) and inside a response file, the first command
+word wins, and an unknown command, an unknown option before the command, the self-test flag and a missing response file
+give null without an exception. These scenarios are tested by `Context_TryFindCommand_Arguments_ReturnsCommandOrNull`
+and `Context_TryFindCommand_ResponseFile_FollowsTheFile`.

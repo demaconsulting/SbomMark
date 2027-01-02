@@ -1,15 +1,17 @@
 # SbomMark Fuzz Testing
 
-This folder holds the fuzz testing of SbomMark: a harness with sixteen targets, the seed corpora, the libFuzzer
+This folder holds the fuzz testing of SbomMark: a harness with seventeen targets, the seed corpora, the libFuzzer
 dictionaries, and `run-fuzz.ps1`, which builds, instruments, and runs them. The harness is in `SbomMark.slnx` (so that
 Dependabot sees it) but outside the project roots of `build.ps1`, so the normal test runs never run it. What the normal
-build does run is the replay of every committed seed (`Fuzz/FuzzCorpusReplayTests.cs` of the core library tests).
+build does run is the replay of every committed seed: `Fuzz/FuzzCorpusReplayTests.cs` of the core library tests replays
+the sixteen targets of the core library, and `Fuzz/SchemaFuzzReplayTests.cs` of the tool tests replays the `schema`
+target of the tool.
 
 ## Approach
 
 SbomMark reads files that it does not control: the SBOMs and packages of suppliers, the restore files of a build, and
 decoration, variable and license policy files from shared repositories. A *target* is one real code path of the core
-library driven by one input:
+library (or, for `schema`, of the tool) driven by one input:
 
 - A target returns normally when the input was handled, including when SbomMark refused it with a coded diagnostic
   (an `SbomException` or a returned finding), which is the documented outcome for a bad input.
@@ -27,7 +29,8 @@ An input is at most 256 KiB (`-max_len`, see *Running*), so the campaign does no
 package can still expand to gigabytes, which the `nupkg` target covers; the size limits of decision D73 are proven by
 unit tests, and the reads that are not size-limited yet are listed under *Open Items*.
 
-**SharpFuzz** instruments the assemblies under test (the SbomMark core library, SharpYaml, FileScope), so that
+**SharpFuzz** instruments the assemblies under test (the SbomMark core library and tool, SharpYaml, FileScope and the
+libraries of the schema engine), so that
 **libFuzzer** (`libfuzzer-dotnet`) can mutate inputs toward new branches. The assembly that holds the loop
 (`DemaConsulting.SbomMark.Fuzz`) must never be instrumented: that crashes the process at start-up. The target code is
 therefore in the harness and the code under test is in the instrumented libraries. The .NET framework assemblies
@@ -71,6 +74,15 @@ becomes a path. Every target is stateless, so an input reproduces in every mode.
 - `input-sbom`: the generation of a fixed folder with the input as an input SBOM (role `contained`).
 - `embedded-sbom`: the generation of a fixed folder whose restored dependency carries the input in `_manifest/`.
 - `xml`: the nuspec reader and the `packages.config` reader. Handled by design: `XmlException` (nuspec).
+- `schema`: the `validate` command of the tool: `SbomValidator.Validate` (the embedded official JSON schemas, applied
+  with NJsonSchema, which parses with Newtonsoft.Json). The validator is internal to the tool, which exposes its
+  internals to the harness (`InternalsVisibleTo`), and the target source is in `ToolTargets/SchemaTarget.cs`, registered
+  by `ToolTargets/FuzzTargets.Tool.cs`; the tool tests compile and replay it, and the core tests compile the other
+  sixteen targets. A validation never throws for a document, so any exception is a defect; the target checks the
+  promises of the result (valid exactly when it has no finding, errors only, a valid result names its format and
+  version, at most 100 violations listed and the count not smaller than the list), and that a document the schema
+  accepts loads without an internal error. Handled by design: every finding of the result (SBM1002 to SBM1004 and
+  SBM8001 to SBM8003).
 
 For the five generation targets, any diagnostic code except SBM9001 is handled by design.
 
@@ -131,7 +143,7 @@ Where to run it:
 The libFuzzer limits are fixed in the script: an input that runs for 30 seconds is a hang (above the regular expression
 timeouts of SbomMark), and the .NET heap is capped at 4 GiB so that a runaway allocation is an exception (a crash
 artifact) instead of a stalled machine. The longest input is 4 KiB for `purl`, `version-range` and `glob`, 256 KiB for
-`cyclonedx`, `spdx`, `nupkg`, `generate`, `input-sbom` and `embedded-sbom`, and 64 KiB for the others.
+`cyclonedx`, `spdx`, `schema`, `nupkg`, `generate`, `input-sbom` and `embedded-sbom`, and 64 KiB for the others.
 
 ## Without the Script
 
@@ -230,6 +242,12 @@ Found by the review of the pull request (fixed, then the affected targets were r
   selected by name first and at most 32 SBOMs and 32 MiB in total are read (SBM3007). Seed:
   `nupkg/many-manifest-sboms.seed`.
 
+Found by the replay of the seeds of the `schema` target (fixed in the validator of the tool, issue #95):
+
+- `InvalidCastException` (SBM9001) of the schema engine for an integer beyond 64 bits (for example
+  `123456789012345678901234567890`), which it cannot convert. Now SBM8002. Repro: `schema/probe-huge-number.seed`,
+  with a unit test of the `SchemaValidator` unit.
+
 ## Open Items
 
 These items were found while hardening SbomMark against hostile input and need more than a local fix. They are
@@ -246,6 +264,10 @@ tracked in GitHub issue #71, after 0.2.0 (decision D73, item 9):
   hashed whole.
 
 ## Campaign Results
+
+The campaign below ran before the `schema` target (the validation of issue #95) existed, so its results cover the
+other sixteen targets; the seeds of `schema` are replayed by the tests of every build, and its first libFuzzer run is
+the next scheduled one.
 
 The campaign ran in WSL (Ubuntu 24.04 on WSL2, 28 cores, the .NET 11.0.101 SDK, the harness rolled forward to the .NET
 11.0.1 runtime, a copy of the repository on the ext4 file system), with SharpFuzz 2.3.0 instrumenting the SbomMark core

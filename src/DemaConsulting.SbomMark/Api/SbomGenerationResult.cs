@@ -34,10 +34,12 @@ public sealed class SbomGenerationResult
     /// </summary>
     /// <param name="document">The generated document.</param>
     /// <param name="diagnostics">The diagnostics of the run.</param>
-    internal SbomGenerationResult(SbomDocument document, IReadOnlyList<SbomDiagnostic> diagnostics)
+    /// <param name="conformance">The conformance findings of the run, grouped by profile.</param>
+    internal SbomGenerationResult(SbomDocument document, IReadOnlyList<SbomDiagnostic> diagnostics, SbomConformanceSummary conformance)
     {
         Document = document;
         Diagnostics = diagnostics;
+        Conformance = conformance;
     }
 
     /// <summary>
@@ -49,4 +51,15 @@ public sealed class SbomGenerationResult
     ///     Gets the warnings and information diagnostics of the run, ordered by code.
     /// </summary>
     public IReadOnlyList<SbomDiagnostic> Diagnostics { get; }
+
+    /// <summary>
+    ///     Gets the conformance findings of the run grouped by profile; never null, and without profiles when
+    ///     <see cref="SbomGenerationOptions.ConformanceProfiles"/> is empty.
+    /// </summary>
+    /// <remarks>
+    ///     The findings are the conformance diagnostics of <see cref="Diagnostics"/> (the same objects, and
+    ///     <see cref="Diagnostics"/> is unchanged), so that a caller can report one line for each profile without
+    ///     deriving the profile from the code of a diagnostic.
+    /// </remarks>
+    public SbomConformanceSummary Conformance { get; }
 }

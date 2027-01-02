@@ -181,6 +181,34 @@ internal sealed class Context : IDisposable
     public bool HasFlag(string name) => _flags.Contains(name);
 
     /// <summary>
+    ///     Finds the command that arguments name without creating a context, and without failing.
+    /// </summary>
+    /// <param name="args">The command-line arguments, response files included.</param>
+    /// <returns>
+    ///     The command, or null when the arguments name none or cannot be read (an unknown command, an option before the
+    ///     command that is not a global option, a response file that is missing).
+    /// </returns>
+    /// <remarks>
+    ///     <see cref="Program.Main"/> uses it to choose the exit code of a usage error, which the <c>validate</c>
+    ///     command reports as 2 while every other command reports 1. It makes that choice from the command word and not
+    ///     from any path or option value, and it reads the same arguments that <see cref="Create"/> parses.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="args"/> is null.</exception>
+    public static string? TryFindCommand(string[] args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        try
+        {
+            return ArgumentParser.FindCommand(ExpandResponseFiles(args));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // The arguments are invalid: Create reports why, and no command decides the exit code
+            return null;
+        }
+    }
+
+    /// <summary>
     ///     Replaces every argument that starts with <c>@</c> by the arguments of the response file it names.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>
@@ -339,20 +367,20 @@ internal sealed class Context : IDisposable
                 ["generate"] = (
                     new HashSet<string>(StringComparer.Ordinal)
                     {
-                        "--nupkg", "--assets", "--kind", "--supplier", "--author", "--author-url", "--author-email",
-                        "--manufacturer-url", "--published-project", "--detector", "--package-folder", "--assembly-name", "--format", "--output", "--timestamp",
+                        "--nupkg", "--assets", "--framework", "--runtime", "--kind", "--supplier", "--author", "--author-url", "--author-email",
+                        "--manufacturer-url", "--published-project", "--detector", "--package-folder", "--assembly-name", "--format", "--output", "--output-name", "--timestamp",
                         "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",
                         "--report-group", "--report-dependencies", "--notices-depth",
                         "--folder", "--subject-name", "--subject-version", "--subject-license", "--subject-purl", "--subject-url", "--msi", "--fallback-folder",
                         "--packages-config", "--packages-dir", "--input-sbom", "--variable-file", "--conclude-license",
-                        "--project-license", "--upstream-conformance", "--exclude-package"
+                        "--project-license", "--upstream-conformance", "--exclude-package", "--conformance-report", "--conformance-fail-on"
                     },
                     new HashSet<string>(StringComparer.Ordinal)
                     {
                         "--random-identity", "--conclude-from-declared", "--embed", "--embed-notices", "--msi-payload",
                         "--report-third-party-only", "--report-build-dependencies", "--report-purl", "--trust-assets-package-folders",
-                        "--conformance-include-excluded", "--exclude-implicit-packages"
+                        "--conformance-include-excluded", "--exclude-implicit-packages", "--verbose"
                     }),
                 ["report"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--title", "--group", "--dependencies" },
@@ -365,6 +393,9 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal)),
                 ["extract"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--format", "--namespace-base" },
+                    new HashSet<string>(StringComparer.Ordinal)),
+                ["validate"] = (
+                    new HashSet<string>(StringComparer.Ordinal) { "--profile" },
                     new HashSet<string>(StringComparer.Ordinal))
             };
 
@@ -490,7 +521,7 @@ internal sealed class Context : IDisposable
         /// <exception cref="ArgumentException">
         ///     Thrown when that argument is not a known command, or an option before it is not a global option.
         /// </exception>
-        private static string? FindCommand(string[] args)
+        internal static string? FindCommand(string[] args)
         {
             var i = 0;
             while (i < args.Length)
@@ -592,7 +623,7 @@ internal sealed class Context : IDisposable
                     return index;
                 }
 
-                if (Command is "report" or "check" or "verify" or "extract")
+                if (Command is "report" or "check" or "verify" or "extract" or "validate")
                 {
                     Arguments.Add(arg);
                     return index;

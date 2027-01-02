@@ -52,6 +52,12 @@
   <ItemGroup>
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
+    <!-- NJsonSchema (MIT) validates documents against the embedded official JSON schemas through the SchemaValidator
+         unit only (decision D81), for the validate command; it brings Newtonsoft.Json, Namotion.Reflection and
+         NJsonSchema.Annotations (all MIT) as its own dependencies. They are dependencies of the tool only: the core
+         library and the MSBuild extension neither contain nor depend on them. The OTS tests in
+         test/OtsSoftwareTests prove the behavior that SbomMark relies on, so a release that changes it fails them. -->
+    <PackageReference Include="NJsonSchema" Version="11.6.2" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
@@ -81,8 +87,25 @@
     <ProjectReference Include="..\DemaConsulting.SbomMark\DemaConsulting.SbomMark.csproj" />
   </ItemGroup>
 
+  <!-- Only the tests and the fuzz harness see the internals of the tool (the fuzz target schema drives SbomValidator) -->
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.SbomMark.Tool.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.SbomMark.Fuzz" />
+  </ItemGroup>
+
+  <!-- The JSON Schema of the conformance report that the conformance-report option of generate writes (schema version 1) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Commands\sbommark-conformance-report-1.schema.json" LogicalName="DemaConsulting.SbomMark.Tool.Commands.sbommark-conformance-report-1.schema.json" />
+  </ItemGroup>
+
+  <!-- Embedded Resources: the official CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 JSON schemas that the validate
+       command applies, unmodified and without network access (Commands/Schemas/README.md records the source,
+       commit, SHA-256 and license of each file). The core test project links the same files, so nothing is
+       duplicated. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Commands\Schemas\cyclonedx\*.json" LogicalName="DemaConsulting.SbomMark.Tool.Commands.Schemas.cyclonedx.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Commands\Schemas\spdx-2.2\*.json" LogicalName="DemaConsulting.SbomMark.Tool.Commands.Schemas.spdx-2.2.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Commands\Schemas\spdx-2.3\*.json" LogicalName="DemaConsulting.SbomMark.Tool.Commands.Schemas.spdx-2.3.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- The tool uses only the public API of the core library, so it compiles its own copy of the Markdown escaping

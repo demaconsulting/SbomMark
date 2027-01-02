@@ -19,8 +19,8 @@
 // SOFTWARE.
 
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
+using DemaConsulting.SbomMark.Generation;
 
 namespace DemaConsulting.SbomMark.Decoration;
 
@@ -80,7 +80,7 @@ internal static class VariableFileReader
                     null);
             }
 
-            text = new UTF8Encoding(false).GetString(bytes);
+            text = Utf8Text.Decode(bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

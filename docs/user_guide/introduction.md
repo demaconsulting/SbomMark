@@ -145,9 +145,22 @@ for; repeat it for more files, and quote the value because `;` ends a shell comm
 of a project whose output the package ships (a tool published into `tools/`): that project becomes a component of the
 package, with its packages and projects beneath it, and the files that it ships belong to them. The files are named
 after the package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A package that was packed by hand has no assets
-file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further options:
+file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Instead of the `tfm=` and `rid=` parts,
+`--framework <tfm>[,<tfm>]` (repeatable) and `--runtime <rid>` give the target frameworks and the runtime identifier to
+every `--assets` value, so that a call that repeats `--assets` names them once:
+
+```bash
+sbommark generate --nupkg artifacts/My.Tool.1.0.0.nupkg --assets obj/project.assets.json \
+  --framework net10.0 --runtime win-x64 --output sbom
+```
+
+Use one form: `--framework` or `--runtime` together with a `tfm=` or `rid=` part of any `--assets` value is an argument
+error, and so is either option without `--assets`. Assets files that need different frameworks keep the combined form,
+which also has the `bundled` part. Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
+- `--output-name <pattern>` names the files that `--output` receives, for a script that wants its own names (see
+  *File Names of the SBOMs* below)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package;
   without `--kind` the package is an application when its nuspec declares the package type `DotnetTool`, else a library
 - `--subject-license`, `--subject-purl` and `--subject-url` describe the subject of a folder or an installer, which
@@ -195,11 +208,15 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 - `--input-sbom <file>[;role=<role>][;scope=<scope>]` (repeatable) merges an SBOM that another tool wrote, such as the
   manifest of vendored code (see *Vendored Code, Toolchains and Variables*)
 - `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
-  SBOM; each failed rule is printed as one warning with the number of affected components (see
-  *Checking an SBOM*). The component rules skip the components that do not ship, and one information `SBM7307` counts
-  them; `--conformance-include-excluded` evaluates them as well. `--upstream-conformance warn|error|ignore` (default
-  `warn`) sets what the findings do that only the SBOM of a dependency package causes: `SBM7308` warnings, `SBM7309`
-  errors that fail the run, or one `SBM7310` information (see *Upstream Findings*)
+  SBOM. The tool prints one summary line for each profile (`Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6
+  warning(s).`); `--verbose` prints each finding, and `--conformance-report <file>` writes them as JSON (see
+  *Conformance Output of generate*). The component rules skip the components that do not ship, and one information
+  `SBM7307` counts them; `--conformance-include-excluded` evaluates them as well. `--upstream-conformance
+  warn|error|ignore` (default `warn`) sets what the findings do that only the SBOM of a dependency package causes:
+  `SBM7308` warnings, `SBM7309` errors that fail the run, or one `SBM7310` information (see *Upstream Findings*)
+- `--verbose` prints every conformance finding as `check` does; `--conformance-report <file>` writes the JSON report of
+  the conformance findings and creates its folder; `--conformance-fail-on none|warning|error` (default `none`) fails the
+  run with `SBM7311` when a finding reaches that severity (see *Conformance Output of generate*)
 - `--expected-name <id>` and `--expected-version <version>` cross-check the identity of the package. The identity
   always comes from the nuspec inside the package, so these options never set it: a value that differs from the nuspec
   is the warning `SBM5003` (the nuspec wins), which a build that passes the id and version it expects, as the MSBuild
@@ -213,6 +230,132 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 - `--report-file <file>` and `--notices-file <file>` write the dependency report and the notices, with
   `--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`,
   `--report-purl`, `--depth` (the report) and `--notices-depth`
+
+### File Names of the SBOMs
+
+By default the files are named after the package (`My.Lib.1.0.0.cdx.json`, `My.Lib.1.0.0.spdx.json`), or after the
+subject of a folder or an installer (`MyApp.1.2.3.cdx.json`). `--output-name <pattern>` chooses the names, so that a
+release script needs no step that renames the files. The pattern is literal text and these fields:
+
+| Field | Value |
+| :---------- | :----------------------------------------------------------------------------------------------------- |
+| `{subject}` | The name of the subject: the package id, or `--subject-name` |
+| `{version}` | The version of the subject |
+| `{rid}` | The runtime identifier: `--runtime`, else the `rid=` of the first `--assets` value that has one |
+| `{format}` | The format and the extension: `cdx.json` for CycloneDX, `spdx.json` for SPDX |
+
+```bash
+sbommark generate --nupkg artifacts/My.Tool.1.0.0.nupkg --assets obj/project.assets.json \
+  --framework net10.0 --runtime win-x64 --output sbom --output-name "{subject}-{version}-{rid}.{format}"
+```
+
+writes `sbom/My.Tool-1.0.0-win-x64.cdx.json` and `sbom/My.Tool-1.0.0-win-x64.spdx.json`. Use `{format}` when both
+formats are written, which is the default: a name without it names one file, so it needs `--format cyclonedx` or
+`--format spdx`, and `--output-name bom.json` with both formats is an error that says so. `{rid}` without a runtime
+identifier is an error, not an empty text. The field names are not case sensitive, and another `{...}`, a `{` without
+a `}` and a `}` without a `{` are errors that list the fields. With `--embed` the option needs `--output`, because it
+names only the files that are written.
+
+The name must be a file name inside the `--output` folder (the option names the folder). It is checked by its
+structure, before anything is written, and rejected when it is empty or blank, rooted, has a `/` or `\` (on every
+platform), is exactly `.` or `..`, or has a character that a file name cannot hold. A name with dots in it, such as
+`a..b.json`, is a file name. The values of the fields are made into file names first, with `_` for those characters, so
+a package id `a/b` gives `a_b` and an id `../x` gives `.._x`; a name that is exactly `..` after the expansion is
+rejected. Nothing else about the name is checked: the host names both the `--output` folder and the name, and the tool
+trusts the paths that its host names (decision D79). The report and the notices files are
+named with `--report-file` and `--notices-file`, and `extract` keeps naming its files after the package. The MSBuild
+property `SbomMarkOutputName` does the same for the sidecar files (see *Properties*).
+
+### Conformance Output of generate
+
+`generate` evaluates the profiles of `--conformance` (see *Profiles*) on the SBOM that it writes. Since a build can have
+many findings that nobody reads, the output is short by default:
+
+```text
+Conformance bsi-tr-03183-2: 6 finding(s): 0 error(s), 6 warning(s). Use --verbose or --conformance-report <file> for the findings.
+```
+
+There is one such line for each profile, in the order of `--conformance`. A profile without a finding says
+`No findings.`. As in `check`, the counts are warnings and errors only: the information `SBM7307` is not counted, and
+the upstream data-quality warnings (`SBM7308`, decision D69) are named apart in the line and count as neither warnings
+nor failures. The findings themselves are not printed, with two exceptions: an error finding (`SBM7309`, from
+`--upstream-conformance error`) is always printed and exits 1, as it did before, and every other diagnostic of the run
+(`SBM1xxx` to `SBM5xxx`) is printed as before.
+
+- `--verbose` prints every finding, `warning SBM7205: ...`, in front of the summary lines, as earlier versions did.
+- `--conformance-report <file>` writes the JSON report below and creates the folder of the file; the path is used as it
+  is.
+- `--conformance-fail-on none|warning|error` is the opt-in gate. `none` (default) leaves the exit code alone; `warning`
+  exits 1 when a profile has a warning or an error finding; `error` only on an error finding.
+
+**The exit code does not change unless you ask.** A run with findings exits 0, with or without `--verbose`, and an
+error finding exits 1, as before. With `--conformance-fail-on warning` or `error` the tool prints
+`error SBM7311: Conformance failed: N finding(s) at or above warning.`, exits 1 and still writes the report and the
+SBOMs (the report is written before the gate decides, so that a failed build leaves the file that explains it). The
+upstream warnings `SBM7308` never count toward the gate. `--conformance none` evaluates nothing, so it rejects
+`--conformance-report` and `--conformance-fail-on` (other than `none`) with an error instead of writing an empty report
+or a gate that cannot fail.
+
+```bash
+sbommark generate --nupkg artifacts/My.Lib.1.0.0.nupkg --assets obj/project.assets.json --output sbom \
+  --conformance bsi-tr-03183-2 --conformance-report sbom/conformance.json --conformance-fail-on error
+```
+
+The MSBuild extension keeps its per-finding warnings: it passes `--verbose` unless `SbomMarkConformanceVerbose` is
+`false`, because `NoWarn` and `WarningsAsErrors` work on the warning of each finding (see *Properties*). The properties
+`SbomMarkConformanceReportFile` and `SbomMarkConformanceFailOn` pass the other two options.
+
+#### The Conformance Report
+
+The report is a JSON object with the schema name `sbommark-conformance-report/1`. It has no time stamp, so the same
+inputs give the same bytes: UTF-8 without a byte order mark, two-space indentation, LF line ends, a final line feed,
+the members in the order of this list and the arrays in the order of the library (profiles in the order of
+`--conformance`, findings by code). A change that is not compatible would be the schema `/2`.
+
+- `schema` (string): always `sbommark-conformance-report/1`.
+- `tool` (object): `name` (`SbomMark`) and `version` of the tool that wrote the report.
+- `subject` (object or null): `name` and `version` (a string or null) of the subject of the SBOM; null when it has none.
+- `options` (object): `includeExcluded` (boolean), `upstreamConformance` (`warn`, `error` or `ignore`) and `failOn`
+  (`none`, `warning` or `error`) of the run.
+- `profiles` (array): one object for each evaluated profile, below.
+- `notes` (array): the findings that belong to no single profile, `SBM7307` and `SBM7310` (information).
+- `summary` (object): `errors`, `warnings` and `upstreamWarnings`, the totals over all profiles, and `failed`, whether
+  the opt-in gate of `--conformance-fail-on` failed the run.
+
+A profile object has `name`, `result` (`pass` when the profile has no error and no counted warning, else `fail`),
+`errors`, `warnings` (without the upstream warnings), `upstreamWarnings` and `findings`. A finding, and a note, has
+`code` (`SBM7205`), `severity` (`error`, `warning` or `info`), `message` and `clause` (the clause of the specification
+as a string, or null). `summary.failed` describes the opt-in gate only: an error finding that fails the run by
+default (`SBM7309`) does not set it, because the default gate is `none`.
+
+```json
+{
+  "schema": "sbommark-conformance-report/1",
+  "tool": { "name": "SbomMark", "version": "0.4.0" },
+  "subject": { "name": "Contoso.Widgets", "version": "1.2.0" },
+  "options": { "includeExcluded": false, "upstreamConformance": "warn", "failOn": "none" },
+  "profiles": [
+    {
+      "name": "bsi-tr-03183-2",
+      "result": "fail",
+      "errors": 0,
+      "warnings": 1,
+      "upstreamWarnings": 0,
+      "findings": [
+        { "code": "SBM7205", "severity": "warning", "message": "2 affected (Contoso.Widgets.Native, Contoso.Widgets.Data)", "clause": "BSI TR-03183-2 v2.1.0, 5.2.2" }
+      ]
+    }
+  ],
+  "notes": [],
+  "summary": { "errors": 0, "warnings": 1, "upstreamWarnings": 0, "failed": false }
+}
+```
+
+The JSON Schema (draft-07, `additionalProperties: false` for every object) is the file
+`src/DemaConsulting.SbomMark.Tool/Commands/sbommark-conformance-report-1.schema.json` of the repository; the tool embeds
+it as the resource `DemaConsulting.SbomMark.Tool.Commands.sbommark-conformance-report-1.schema.json`, and the tests
+validate every report that they generate against it. A consumer validates a report with any draft-07 validator, for
+example to fail a pipeline on a malformed file before it reads the counts.
 
 ## Dependency Report and Notices
 
@@ -383,9 +526,10 @@ Example validation report:
 ✓ SbomMarkTool_CheckRejectsBadInput - Passed
 ✓ SbomMarkTool_CheckAndReportBothFormats - Passed
 ✓ SbomMarkTool_UsageErrors - Passed
+✓ SbomMarkTool_ValidateCommand - Passed
 
-Total Tests: 17
-Passed: 17
+Total Tests: 18
+Passed: 18
 Failed: 0
 ```
 
@@ -423,16 +567,21 @@ small fixture package in a temporary folder, so they need no network access and 
 - **`SbomMarkTool_UsageErrors`** - an unknown command, an unknown option, a command without its input, a missing
   option value, an unknown format and `--results` without `--validate` are refused as argument errors, and a refused
   command line leaves no file behind.
+- **`SbomMarkTool_ValidateCommand`** - `validate` accepts the generated CycloneDX and SPDX SBOMs (exit code 0), rejects
+  a copy with a component of an unknown type with `SBM8001` (exit code 1), and a call without a file and a missing file
+  are usage errors that exit with 2, while another command exits with 1. The test is skipped, and reported as skipped
+  (`Skipped: 1` in the summary), by a copy of the tool that has no schema engine, such as the tool that the MSBuild
+  package bundles.
 
 The failure tests check the exit code and the code of the error that the run logged, so a command that fails for
 another reason does not pass.
 
-The coverage boundary is these seventeen tests: the main paths and the failure paths of `generate`, `verify`,
-`extract`, `check` and `report` for a package, in both formats. They do not exercise folder and installer generation,
+The coverage boundary is these eighteen tests: the main paths and the failure paths of `generate`, `verify`, `extract`,
+`check`, `validate` and `report` for a package, in both formats. They do not exercise folder and installer generation,
 the Windows Installer fallback, response files or the help-card catalog; the test suite of the repository covers those
 (decision D61), so cite it where you need them. A passing run shows that the installed tool works for the package
-workflow and fails where it should. This list changes with the validation suite; the report of your installed version
-is the authority.
+workflow and fails where it should. This list changes with the validation suite; the report of your installed version is
+the authority.
 
 ## Silent Mode
 
@@ -455,8 +604,9 @@ The folder of the log file is created when it does not exist, for example with
 
 ## Error Handling
 
-Unrecognized arguments cause the tool to print an error message to standard error and exit
-with a non-zero exit code. For example:
+The exit code is 0 for success and 1 for an error, with one exception: the `validate` command exits with 2 for a usage
+error (see *Validating an SBOM*). Unrecognized arguments cause the tool to print an error message to standard error and
+exit with a non-zero exit code. For example:
 
 ```text
 Error: Unsupported argument '--unknown'
@@ -482,8 +632,10 @@ The following command-line options are supported:
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 | `--log <file>` | Write output to log file |
 
-The `check` command takes its own options after the command; see *Checking an SBOM*. The `verify` and
-`extract` commands are described in *Verifying and Extracting*.
+The `check` command takes its own options after the command; see *Checking an SBOM*. The `validate` command, which
+validates SBOM files against the official schemas, is described in *Validating an SBOM*; it is not the flag
+`--validate`, which runs the self-validation. The `verify` and `extract` commands are described in *Verifying and
+Extracting*.
 
 # Verifying and Extracting
 
@@ -609,13 +761,15 @@ build-time or development dependency (`SBM3013` when `--build-dependencies exclu
 says in `sbommark:detector` that the restore graph found it.
 
 - **The target framework** is optional here. A file with one target needs no `tfm=`; a publish for a runtime identifier
-  has the targets `net10.0` and `net10.0/win-x64`, and `;rid=win-x64` chooses the second. Several targets without a
-  choice are the error `SBM3002`: name one, for example `"obj/project.assets.json;tfm=net10.0"`. The assets file is
-  restore output of one project, so a stale file gives a wrong graph; restore before you publish.
+  has the targets `net10.0` and `net10.0/win-x64`, and `;rid=win-x64` (or `--runtime win-x64`) chooses the second.
+  Several targets without a choice are the error `SBM3002`: name one, for example
+  `"obj/project.assets.json;tfm=net10.0"` or `--framework net10.0`. The assets file is restore output of one project, so
+  a stale file gives a wrong graph; restore before you publish.
 - **Several frameworks.** A project that targets several frameworks (a wrapper that is released as one zip for each) has
   one target for each in its one `project.assets.json`. Name the frameworks in one value,
-  `--assets "obj/project.assets.json;tfm=net8.0,net10.0"`, or repeat `--assets` with one framework each; the SBOM lists
-  the packages of all the named targets, once each. Name one framework to describe one zip.
+  `--assets "obj/project.assets.json;tfm=net8.0,net10.0"` (or
+  `--assets obj/project.assets.json --framework net8.0,net10.0`), or repeat `--assets` with one framework each; the SBOM
+  lists the packages of all the named targets, once each. Name one framework to describe one zip.
 - **Without a deps file** the graph is the only statement of what ships, so a package that the project references
   directly and does not mark as a development dependency is a runtime dependency, and so are its dependencies.
 - **Native projects** that restore with `PackageReference` have the target `native,Version=v0.0` (the tool treats
@@ -997,8 +1151,9 @@ sbommark generate --nupkg pack/Contoso.Platform.arm/Contoso.Platform.arm.$VERSIO
 in a later file sees what an earlier file added, and a relationship refers to a component of another file by `purl:`.
 `--variable-file` reads a flat JSON object of names to strings (`{"arm": "9.60.2"}`) or a VersionMark capture (the
 members of its `Versions` object); a name has letters, digits, `.`, `_` and `-`. Several files merge, a later one
-winning, and `--variable name=value` wins over every file (`--variable name=` passes the empty string). A file that is
-not valid is `SBM4010`, and a variable that a
+winning, and `--variable name=value` wins over every file (`--variable name=` passes the empty string). A UTF-8 byte
+order mark at the start of a file is skipped, so the capture of VersionMark 2.1.1, which starts with one, works as it
+is. A file that is not valid is `SBM4010`, and a variable that a
 decoration uses and nothing defines is `SBM4004`. In the MSBuild extension `SbomMarkDecorationFile` and
 `SbomMarkVariableFile` take a list separated by semicolons. An entry of the `SbomMarkDecorationVariables` property with
 an empty value is skipped, so a build can pass `channel=$(Channel)` and the default of the decoration file applies while
@@ -1159,7 +1314,9 @@ sbommark check MyLibrary.1.0.0.nupkg --profile bsi-tr-03183-2 --profile ntia-202
 | `--upstream-conformance <mode>` | `warn` (default), `error` or `ignore` (see *Upstream Findings*) |
 
 With only `--policy`, no profile is checked. The tool prints one line per finding, as `severity CODE: message [clause]`,
-then a summary, and exits with 0 when no finding reaches the severity of `--fail-on`, and with 1 otherwise. It also
+then a summary, and exits with 0 when no finding reaches the severity of `--fail-on`, and with 1 otherwise. (`generate`
+prints only the summary of each profile by default, and takes `--verbose`, `--conformance-report` and
+`--conformance-fail-on`; see *Conformance Output of generate*.) It also
 exits with 1, with the reason, when the input cannot be loaded, a profile name is unknown (SBM7306) or the policy file
 is invalid (SBM7305). The information `SBM7307` is listed but is not a finding: the summary counts warnings and errors
 only, and "No findings." means that there is none of them. The upstream data-quality warning `SBM7308` is printed but
@@ -1286,6 +1443,62 @@ exceptions:
 
 The concluded license of a component is checked when it has one, and its declared license otherwise.
 
+# Validating an SBOM
+
+`sbommark validate <file>...` validates SBOM files against the official JSON schemas of their formats, without a
+network: the schemas are part of the tool. It answers a different question from `check`: a schema says whether a
+document is well formed (its members, types and allowed values), and a profile says whether it has the data that a
+standard asks for. `validate` is the command word; `--validate` (two dashes) is the self-validation of the tool.
+
+```bash
+sbommark validate My.Lib.1.0.0.cdx.json My.Lib.1.0.0.spdx.json
+```
+
+The format and the version come from the content, never from the file name. These versions are validated, each against
+the unmodified official schema that ships in the tool:
+
+| Format | Versions |
+| ------ | -------- |
+| CycloneDX JSON | 1.4, 1.5, 1.6, 1.7 |
+| SPDX JSON | 2.2, 2.3 |
+
+Any other version (CycloneDX 1.3 and earlier, SPDX 3) is reported as invalid with `SBM1004`, which names the version
+that was found and the versions above. The input is an SBOM file, not a `.nupkg` (use `check` or `report` for the SBOM
+that a package embeds), and a file of more than 16 MiB is not validated (`SBM8002`).
+
+The tool prints one line per file on the standard output. A valid file gives `{file}: valid (CycloneDX 1.6)`. An invalid
+file gives `{file}: invalid (CycloneDX 1.6): 2 violation(s)`, then one indented line per violation: `error SBM8001`, the
+location in the document (`#/components[0].type`), the kind of violation (`NotInEnumeration`) and the line. At most 100
+violations are printed for a file, followed by the number of the others. A file that is not JSON (`SBM1002`), not an
+SBOM (`SBM1003`) or of another version (`SBM1004`) is invalid in the same way, and the last line says how many files
+were invalid.
+
+`--profile <name>` also checks each file that conforms to its schema against a conformance profile of `check`
+(`ntia-2021`, `cisa-2025` or `bsi-tr-03183-2`); repeat the option, or separate the names with `;` or `,`. A finding of
+warning severity or higher then makes the file invalid, except the upstream data-quality warning `SBM7308`, as in
+`check`. A file that does not conform to its schema is not checked against the profiles, and the output says so. The
+options and the license policy of `check` (`--fail-on`, `--policy` and the others) are not available: use `check` for a
+gate of that kind.
+
+```bash
+sbommark validate sbom/*.cdx.json --profile bsi-tr-03183-2
+```
+
+The exit code is 0 when every file is valid and clean for every profile, and 1 when at least one file is invalid (not
+JSON, not an SBOM, an unsupported version, a schema violation or a profile finding). It is 2 for a usage error: no file,
+an unknown option, an unknown or blank profile name, or a file that does not exist or cannot be read; nothing is
+validated then, because every file is read once (at most 16 MiB, the same limit as for every SBOM; a larger file is an
+invalid document, `SBM8002`, not a usage error) before the first result is printed.
+
+Every other command exits with 1 for its errors; only `validate` keeps a document that does not conform (1) apart from a
+wrong call (2). The validation is a command of the tool only: the core library has no validator (its package depends on
+DemaConsulting.FileScope and SharpYaml alone), and the tool package carries the schema engine (NJsonSchema with
+Newtonsoft.Json, Namotion.Reflection and NJsonSchema.Annotations) and the schemas. The copy of the tool that the
+`DemaConsulting.SbomMark.MSBuild` package bundles leaves the schema engine out, so it runs the other commands but not
+`validate` (it fails with `SBM9001`, which names the missing assembly): install the tool package to validate. Its
+self-test (`--validate`) skips the test of the `validate` command there: the test is listed as skipped and not as
+failed, and the exit code stays 0.
+
 # MSBuild Extension
 
 The `DemaConsulting.SbomMark.MSBuild` package makes `dotnet pack` embed a CycloneDX 1.6 and an SPDX 2.3 SBOM in the
@@ -1358,6 +1571,13 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   `sbommark extract` keeps the namespace base in the SPDX sidecar
 - `SbomMarkSidecarDirectory` (default: none; for a project that is not SDK-style see *Visual C++ and Other Non-SDK
   Projects*): write byte copies of the embedded SBOMs to this folder
+- `SbomMarkOutputName` (default: none, so the files are named after the package): the pattern of the file names in
+  `SbomMarkSidecarDirectory`, for example `{subject}-{version}-{rid}.{format}`, with the fields and the rules of
+  `sbommark generate --output-name` (see *File Names of the SBOMs*); `{rid}` is the `RuntimeIdentifier` of the project.
+  The tool chooses the names, so the build keeps the list of the files that the tool wrote (`written.txt` in the
+  `obj/sbommark/` folder of the project) as the outputs of the pack: a change of the pattern regenerates the files, and
+  so does a sidecar file that you delete. The property does nothing without a sidecar folder. A name that is not a file
+  name (a path, or exactly `.` or `..`) fails the pack with the message of the tool
 - `SbomMarkEmbedNotices` (default: `false`): also embed `_manifest/notices/THIRD-PARTY-NOTICES.md`
 - `SbomMarkReportFile`, `SbomMarkNoticesFile` (default: none): write the dependency report and the notices to these
   files
@@ -1371,6 +1591,18 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkConformanceIncludeExcluded` (default: `false`): `true` also evaluates the components that do not ship (build
   and development dependencies); by default the component rules skip them and one information `SBM7307` counts them
   (see *Scope of Delivery*)
+- `SbomMarkConformanceVerbose` (default: `true`): `true` passes `--verbose`, so the build logs one warning with its
+  `SBM7xxx` code for each finding, which `NoWarn` and `WarningsAsErrors` can name; `false` logs the summary line of each
+  profile only (decision D80). The default differs from that of the tool, whose output is quiet without `--verbose`,
+  because a build that names a code in `NoWarn` needs the warning of each finding
+- `SbomMarkConformanceReportFile` (default: none): the file that receives the JSON conformance report (see *The
+  Conformance Report*). A relative path is relative to the project folder; its folder is created. The file is an output
+  of the incremental build: deleting it regenerates the SBOMs. With an installer (`SbomMarkMsiInstallSboms`) the run for
+  the installer writes the last report
+- `SbomMarkConformanceFailOn` (default: empty, which is `none`): `warning` or `error` fails the pack with `SBM7311` when
+  a finding reaches that severity, after the report is written; `SbomMarkConformance=none` rejects it.
+  `TreatWarningsAsErrors` does not promote conformance findings, so this is the gate of the build itself
+  (`sbommark check --fail-on` gates a package that is already built)
 - `SbomMarkUpstreamConformance` (default: `warn`): what the findings do that only the SBOM of a dependency package
   causes (the components that no other detector produced): `warn` reports one `SBM7308` warning for each failed rule,
   which does not fail the pack (`TreatWarningsAsErrors` does not promote it) or `sbommark check`; `error` reports
@@ -1407,8 +1639,10 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   *Reviewed License Conclusions*); `Include` is the package id, the metadata are `Version` (a version or a NuGet version
   range; a bare version means exactly that version), `Declared`, `License` and `Reason`
 
-Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
-build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror`; the property
+Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components (the
+default `SbomMarkConformanceVerbose=true`; `false` keeps the summary line of each profile only); the
+build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror` or sets
+`SbomMarkConformanceFailOn`; the property
 `TreatWarningsAsErrors` does not promote conformance findings, and `sbommark check --fail-on` is the gate of a pipeline
 (see the chapter *Migrating to SbomMark*). A profile name that is not known fails the pack
 (SBM7306). The decoration files, the variable files and the input SBOMs are inputs of the incremental build, so changing
@@ -1756,6 +1990,11 @@ builds, written after the MSI is bound from its administrative image (see *SBOMs
   files that the installer is built to install and cannot list themselves; the SBOMs next to the MSI are the authority
 - `SbomMarkMsiSubjectKind` (default: `application`); the other `SbomMark*` properties of the package hook (formats,
   supplier, timestamp, decoration, conformance) apply too
+- `SbomMarkOutputName` (default: none, so the SBOMs are named after the installer): the file name pattern of the
+  sidecar SBOMs next to the MSI and of the payload SBOMs (see *File Names of the SBOMs*); `{subject}` and `{version}`
+  are `SbomMarkMsiName` and `SbomMarkMsiVersion`, and `{rid}` is `SbomMarkMsiAssetsRuntimeIdentifier`. With a pattern
+  the files are not predicted as outputs: a stamp file and the list of the files that the tool wrote, both in the
+  intermediate folder, stand in for them, so that a deleted SBOM file is written again
 - `SbomMarkMsiAssetsFile` (default: none): the `project.assets.json` of the project that the payload was published from,
   relative to the WiX project, for example `..\App\obj\project.assets.json`. Its restore graph adds the licenses,
   suppliers, scopes and dependencies of the packages to the SBOMs of the installer (see *The Restore Graph of a Folder
@@ -1811,6 +2050,11 @@ the files that the build wrote are the subject, attributed by the name of the pr
   describe, because the next build would hash them. A single-project solution often has one folder for `OutDir` and
   `IntDir`; the default then moves to `obj\sbommark\{Configuration}\{Platform}\` of the project, and a folder that you
   name inside the output folder is the error `SBM5014`. An installer project harvests the SBOMs from this folder
+- `SbomMarkOutputName` (default: none): the file name pattern of the SBOMs in the sidecar folder, as for the pack hook
+  (`{subject}` is `SbomMarkSubjectName`, `{version}` is `SbomMarkSubjectVersion`; a C++ project has no runtime
+  identifier, so `{rid}` is an error there). With a pattern the files are not predicted as outputs: the list of the
+  files that the tool wrote stands in for them, so the hook runs when an input or the settings changed, or when one of
+  those files is missing
 - `SbomMarkRecordBuildTools` (default: `false`): records the MSBuild version and the toolset of the build (the
   `VCToolsVersion`, else the `PlatformToolset`, of a C++ project) as build-time components of the subject, from the
   properties of the build, without typing a version. A property that the build does not define records nothing
@@ -2391,7 +2635,9 @@ names what the SBOM lacks, and SbomMark never invents it.
 
 The core library, package `DemaConsulting.SbomMark`, is the engine that the tool and the MSBuild extension share, and
 other tools can embed it. It targets `net10.0` and `net11.0`, so the process that embeds it needs .NET 10 or later,
-while the SBOMs that it builds can describe any kind of software. Add it to a project with the .NET CLI:
+while the SBOMs that it builds can describe any kind of software. Its package depends on DemaConsulting.FileScope and
+SharpYaml only; the validation against the JSON schemas is a command of the tool (see *Validating an SBOM*), not part
+of the library. Add it to a project with the .NET CLI:
 
 ```bash
 dotnet add package DemaConsulting.SbomMark
@@ -2846,6 +3092,8 @@ var result = SbomGenerator.Generate(new SbomGenerationOptions
   still loads.
 - **Not supported**: CycloneDX 1.3 and earlier, SPDX 2.1 and earlier, and SPDX 3.0 are rejected with SBM1004, which
   names the detected format and version.
+- **Validation**: every supported version can be validated against its official JSON schema with the `validate`
+  command of the tool (see *Validating an SBOM*); the library has no validator.
 - **Round trip**: a loaded document that is saved in its own format keeps the data that the library does not
   interpret (services, vulnerabilities, annotations, pedigree, properties, relationship types and similar). A save in
   the other format reports what that format cannot carry.
@@ -2867,7 +3115,13 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
 
 - **SBM7001 to SBM7310**: conformance and license policy findings, returned by `SbomDocument.Check` (see below). The
   information `SBM7307` says that the component rules skipped components that do not ship, and `SBM7308` to `SBM7310`
-  are the findings that only an upstream SBOM causes.
+  are the findings that only an upstream SBOM causes. `SbomGenerationResult.Conformance` groups the conformance
+  diagnostics of a generation by profile (`SbomConformanceSummary`, `SbomProfileResult`); `SBM7311` is written by the
+  tool when its opt-in conformance gate fails and is not returned by the library.
+- **SBM8001 to SBM8004**: schema validation findings of the `validate` command of the tool, never returned by the
+  library: a violation of the official schema (`SBM8001`), a document that is too large or cannot be read for
+  validation (`SBM8002`), no schema for the version (`SBM8003`), and a missing schema resource (`SBM8004`, which stops
+  the command).
 - **SBM1001 to SBM1004** (errors, thrown by `Load`): the file was not found, the input is not valid JSON, the input is
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102, SBM1104 and SBM1107** (warnings, in `LoadDiagnostics`): dangling references were dropped,
@@ -3427,6 +3681,26 @@ as `SBM7308` (see *Upstream Findings*) instead of its own code.
   fails `check`, `generate` and the pack. Remedy: as for `SBM7308`.
 - **SBM7310** (info): with `ignore` the upstream findings are not reported, and this information gives their number and
   the codes of the rules, so nothing is dropped without a trace. Remedy: none.
+- **SBM7311** (error, written by the tool): the conformance gate failed: `generate --conformance-fail-on warning|error`
+  (the MSBuild property `SbomMarkConformanceFailOn`) found that many findings at or above the severity, the upstream
+  warnings `SBM7308` not counted. The report file is written first and the SBOMs are written too. Remedy: fix the
+  findings (see the report or `--verbose`), or leave the gate at `none`.
+
+## Schema Validation (SBM8xxx)
+
+The findings of `sbommark validate`, written by the tool and never returned by the library. `SBM8001` to `SBM8003` are
+printed for the file, and the tool exits with 1 for a file with one of them; `SBM8004` stops the command.
+
+- **SBM8001** (error): the document violates the official JSON schema of its format and version. One finding for each
+  violation, with the location in the document (`#/components[0].type`), the kind of violation and the line; the tool
+  prints at most 100 for a file. Remedy: fix the producer of the document; the location says which member is wrong.
+- **SBM8002** (error): the document is larger than 16 MiB, or cannot be read for validation: the schema engine cannot
+  parse it (for example it is nested more than 64 levels deep) or cannot convert a number (for example an integer
+  beyond 64 bits). Remedy: validate a smaller document, or fix the producer.
+- **SBM8003** (error): no schema is embedded for the format or version. A guard: a version that SbomMark does not read
+  is refused earlier with `SBM1004`. Remedy: none; report it.
+- **SBM8004** (error): an embedded schema resource is missing, which means that the package is damaged. Remedy:
+  reinstall the package, or report it as an issue.
 
 ## Internal (SBM9xxx)
 

@@ -133,6 +133,18 @@ sections:
                   - SbomGenerator_Generate_SupplierDecorationOnUpstreamComponent_ResolvesTheFinding
                   - RuleEngine_Evaluate_DefaultMode_IsWarn
 
+              - id: SbomMarkCore-SbomGenerator-ConformanceByProfile
+                title: >-
+                  The SbomGenerator class shall return, with the diagnostics of the run, the conformance findings grouped
+                  by profile in the order of `SbomGenerationOptions.ConformanceProfiles` (the notes that belong to no
+                  profile apart), as the same diagnostic objects, leave the content and the order of the diagnostics
+                  unchanged, and return an empty summary, never null, for an empty list of profiles.
+                justification: |
+                  A caller reports one line and one entry of a report for each profile, and a library caller of an
+                  earlier version still reads the same diagnostics (decision D80, see the Design Decisions document).
+                tests:
+                  - ApiSubsystem_Generate_ConformanceSummary_GroupsDiagnosticsByProfile
+
               - id: SbomMarkCore-SbomGenerator-ReviewedConclusions
                 title: >-
                   The SbomGenerator class shall take the reviewed license conclusions of

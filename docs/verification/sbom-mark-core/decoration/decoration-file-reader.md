@@ -171,6 +171,12 @@ repeated name, a missing file and a file larger than 1 MiB are SBM4010 with the 
 **VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused**: A variable file of exactly 1 MiB is read and one byte
 more is SBM4010; the limit is on the bytes that are read. This scenario is tested by the test of the same name.
 
+**VariableFileReader_CaptureWithByteOrderMark_ReadsVersionsMap** and
+**VariableFileReader_FlatObjectWithByteOrderMark_ReadsStringsAndSkipsOneMark**: A VersionMark capture as version 2.1.1
+writes it (indented, starting with the bytes `EF BB BF`) gives the same variables as the capture without the mark; a
+flat object with the mark is read; a file with two marks, and a file that holds only the mark, are SBM4010, because
+exactly one mark is skipped (issue 96). These scenarios are tested by the tests of the same names.
+
 **DecorationFileReader_Read_OverrideFiles_AcceptedAndValidated**: An override with a files list is read with its globs,
 counts as something to set, and an absolute glob is SBM4009. This scenario is tested by the test of the same name
 (decision D48).

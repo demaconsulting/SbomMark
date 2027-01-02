@@ -598,6 +598,79 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --framework (repeatable) and --runtime are value options of generate only: they take the next
+    ///     argument, repeat in order, and are unsupported for the other commands (decision D78).
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateFrameworkAndRuntime_ParsesValueOptionsOfGenerateOnly()
+    {
+        // Act
+        using var context = Context.Create(
+            ["generate", "--nupkg", "a.nupkg", "--assets", "x.json", "--framework", "net8.0", "--runtime", "win-x64", "--framework", "net10.0,net9.0"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--runtime"]));
+        var beforeOption = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--framework", "--format", "spdx"]));
+        var report = Assert.Throws<ArgumentException>(() => Context.Create(["report", "sbom.cdx.json", "--framework", "net10.0"]));
+
+        // Assert
+        Assert.Equal(["net8.0", "net10.0,net9.0"], context.GetOptions("--framework"));
+        Assert.Equal("win-x64", context.GetOption("--runtime"));
+        Assert.Empty(absent.GetOptions("--framework"));
+        Assert.Null(absent.GetOption("--runtime"));
+        Assert.Equal("--runtime requires a value", atEnd.Message);
+        Assert.Equal("--framework requires a value", beforeOption.Message);
+        Assert.Equal("Unsupported argument '--framework'", report.Message);
+    }
+
+    /// <summary>
+    ///     Test that --output-name is a value option of generate only: it takes the next argument exactly as given
+    ///     (braces included), and is unsupported for the other commands, including extract (decision D79).
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateOutputName_ParsesValueOptionOfGenerateOnly()
+    {
+        // Act
+        using var context = Context.Create(["generate", "--nupkg", "a.nupkg", "--output-name", "{subject}-{version}.{format}", "--output", "out"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--output-name"]));
+        var extract = Assert.Throws<ArgumentException>(() => Context.Create(["extract", "a.nupkg", "--output", "out", "--output-name", "x.json"]));
+
+        // Assert
+        Assert.Equal("{subject}-{version}.{format}", context.GetOption("--output-name"));
+        Assert.Equal("out", context.GetOption("--output"));
+        Assert.Null(absent.GetOption("--output-name"));
+        Assert.Equal("--output-name requires a value", atEnd.Message);
+        Assert.Equal("Unsupported argument '--output-name'", extract.Message);
+    }
+
+    /// <summary>
+    ///     Test that --verbose is a flag and --conformance-report and --conformance-fail-on are value options of generate
+    ///     only, so that they are unsupported for the other commands, including check, which prints every finding anyway
+    ///     (decision D80).
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateConformanceOutput_ParsesOptionsOfGenerateOnly()
+    {
+        // Act
+        using var context = Context.Create(["generate", "--nupkg", "a.nupkg", "--verbose", "--conformance-report", "r.json", "--conformance-fail-on", "warning"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--conformance-report"]));
+        var check = Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--verbose"]));
+        var report = Assert.Throws<ArgumentException>(() => Context.Create(["report", "a.json", "--conformance-fail-on", "error"]));
+
+        // Assert
+        Assert.True(context.HasFlag("--verbose"));
+        Assert.Equal("r.json", context.GetOption("--conformance-report"));
+        Assert.Equal("warning", context.GetOption("--conformance-fail-on"));
+        Assert.False(absent.HasFlag("--verbose"));
+        Assert.Null(absent.GetOption("--conformance-report"));
+        Assert.Null(absent.GetOption("--conformance-fail-on"));
+        Assert.Equal("--conformance-report requires a value", atEnd.Message);
+        Assert.Equal("Unsupported argument '--verbose'", check.Message);
+        Assert.Equal("Unsupported argument '--conformance-fail-on'", report.Message);
+    }
+
+    /// <summary>
     ///     Test that --exclude-package is a value option that repeats in order and --exclude-implicit-packages is a flag
     ///     that takes no value, so the package list that follows it is not swallowed (decision D75).
     /// </summary>
@@ -1165,6 +1238,66 @@ public class ContextTests
         Assert.StartsWith("error SBM1001:", Context.FormatDiagnostic(error), StringComparison.Ordinal);
         Assert.EndsWith(")", Context.FormatDiagnostic(error), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that the validate command takes its files as positional arguments and <c>--profile</c> as a repeatable
+    ///     value option, and that the options of the other commands are not accepted.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ValidateCommand_ParsesFilesAndProfiles()
+    {
+        // Act: parse a validate command with two files and two profile values
+        using var context = Context.Create(["validate", "a.cdx.json", "--profile", "ntia-2021", "b.spdx.json", "--profile", "cisa-2025;bsi-tr-03183-2"]);
+
+        // Assert: the command, the files in order and the profile values in order
+        Assert.Equal("validate", context.Command);
+        Assert.Equal(["a.cdx.json", "b.spdx.json"], context.Arguments);
+        Assert.Equal(["ntia-2021", "cisa-2025;bsi-tr-03183-2"], context.GetOptions("--profile"));
+        Assert.Equal(0, context.ExitCode);
+        Assert.Throws<ArgumentException>(() => Context.Create(["validate", "a.json", "--policy", "p.yaml"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["validate", "a.json", "--profile"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--profile", "ntia-2021"]));
+    }
+
+    /// <summary>
+    ///     Test that the command of arguments is found without a context and without failing: the command word decides,
+    ///     global options and response files are followed, and invalid arguments name no command.
+    /// </summary>
+    /// <param name="expected">The expected command, or null.</param>
+    /// <param name="arguments">The arguments.</param>
+    [Theory]
+    [InlineData("validate", "validate")]
+    [InlineData("validate", "validate", "--unknown")]
+    [InlineData("validate", "--silent", "validate", "a.json")]
+    [InlineData("validate", "--log", "run.log", "validate")]
+    [InlineData("check", "check", "validate")]
+    [InlineData(null, "--unknown", "validate")]
+    [InlineData(null, "transmogrify", "validate")]
+    [InlineData(null, "--validate")]
+    [InlineData(null, "@missing-response-file.rsp")]
+    public void Context_TryFindCommand_Arguments_ReturnsCommandOrNull(string? expected, params string[] arguments)
+    {
+        // Act and assert: the command word, or null when the arguments name none or are invalid
+        Assert.Equal(expected, Context.TryFindCommand(arguments));
+    }
+
+    /// <summary>
+    ///     Test that the command inside a response file is found.
+    /// </summary>
+    [Fact]
+    public void Context_TryFindCommand_ResponseFile_FollowsTheFile()
+    {
+        // Arrange: a response file with the validate command
+        var file = Path.Join(Path.GetTempPath(), $"context_test_{Guid.NewGuid()}.rsp");
+        File.WriteAllText(file, "--silent\nvalidate\na.json\n");
+        try
+        {
+            // Act and assert: the command is found in the file
+            Assert.Equal("validate", Context.TryFindCommand(["@" + file]));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }
-
-

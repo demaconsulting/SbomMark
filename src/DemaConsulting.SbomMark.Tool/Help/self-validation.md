@@ -2,12 +2,13 @@
 title: Self-validation
 summary: Prove that the installed tool works, and save the evidence as test results.
 aliases:
-  - validate
+  - self-test
 tags:
   - reference
 order: 8
 see-also:
   - command-line
+  - validate
 examples:
   - name: run
     kind: command
@@ -75,4 +76,5 @@ paths: a package that verifies until a file is added, replaced or removed, the
 extracted SBOMs that verify against their package, a package without an
 embedded SBOM (`SBM6001` from `verify`, `check`, `report` and `extract`), a
 `check` that fails (exit 1) or passes (exit 0) on a license policy, bad input to
-`check`, both formats, and command lines that are refused as usage errors.
+`check`, both formats, a `validate` that accepts the generated SBOMs and rejects a corrupted one, and command lines
+that are refused as usage errors. `validate` is the command ([[validate]]); `--validate` is this self-test.

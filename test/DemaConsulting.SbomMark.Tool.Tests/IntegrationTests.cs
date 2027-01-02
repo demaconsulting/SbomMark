@@ -563,6 +563,13 @@ public class IntegrationTests
         // user does not author copies them from the test project into invocation.WorkingDirectory here first.
         var report = HelpExampleRunner.Run(catalog, invocation =>
         {
+            // The examples of the validate card read two small SBOMs that the reader of the card would write themselves
+            File.WriteAllText(
+                Path.Join(invocation.WorkingDirectory, "good.cdx.json"),
+                "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,\"components\":[{\"type\":\"library\",\"name\":\"x\"}]}");
+            File.WriteAllText(
+                Path.Join(invocation.WorkingDirectory, "bad.cdx.json"),
+                "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,\"components\":[{\"type\":\"gadget\",\"name\":\"x\"}]}");
             var exitCode = Runner.RunInDirectory(
                 out var output,
                 invocation.WorkingDirectory,
@@ -612,6 +619,93 @@ public class IntegrationTests
         Assert.Equal(
             SbomFormat.Spdx,
             SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")).Format);
+    }
+
+    /// <summary>
+    ///     Test that the built tool takes --framework and --runtime for --assets: the SBOM equals that of the combined
+    ///     value, and both forms together exit 1 with a message.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_FrameworkOption_SameSbomAsCombinedFormAndMixtureFails()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var combined = folder.Combine("combined");
+        var separate = folder.Combine("separate");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp];
+
+        // Act: the combined value, the separate option, and both together
+        var combinedExit = Runner.Run(out var combinedText, "dotnet", [_dllPath, .. common, "--output", combined, "--assets", fixture.AssetsArgument]);
+        var separateExit = Runner.Run(out var separateText, "dotnet", [_dllPath, .. common, "--output", separate, "--assets", fixture.Assets, "--framework", "net10.0"]);
+        var mixedExit = Runner.Run(out var mixedText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("mixed"), "--assets", fixture.AssetsArgument, "--framework", "net10.0"]);
+
+        // Assert: identical files for the two forms, and an error for the mixture
+        Assert.True(combinedExit == 0, combinedText);
+        Assert.True(separateExit == 0, separateText);
+        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Join(combined, name)), File.ReadAllBytes(Path.Join(separate, name)));
+        }
+
+        Assert.Equal(1, mixedExit);
+        Assert.Contains("use one form", mixedText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the built tool prints one conformance summary line and exits 0 with findings by default, writes the
+    ///     JSON report that its embedded schema accepts, and exits 1 with SBM7311 when --conformance-fail-on asks for it.
+    /// </summary>
+    [Fact]
+    public async Task SbomMarkTool_Generate_ConformanceReportAndGate_WritesValidReportAndFailsOnRequest()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var report = folder.Combine("conformance.json");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, "--assets", fixture.AssetsArgument];
+
+        // Act: the default exit code with a report, then the gate
+        var defaultExit = Runner.Run(out var defaultText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("a"), "--conformance-report", report]);
+        var gateExit = Runner.Run(out var gateText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("b"), "--conformance-fail-on", "warning"]);
+
+        // Assert: exit 0 with one summary line and no finding lines, and a report that matches the schema
+        Assert.True(defaultExit == 0, defaultText);
+        Assert.Contains("Conformance bsi-tr-03183-2: ", defaultText, StringComparison.Ordinal);
+        Assert.DoesNotContain("warning SBM72", defaultText, StringComparison.Ordinal);
+        var schema = await NJsonSchema.JsonSchema.FromJsonAsync(Commands.GenerateCommandConformanceTests.ReadEmbeddedSchema(), TestContext.Current.CancellationToken);
+        Assert.Empty(schema.Validate(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken)));
+
+        // Assert: the gate fails the run
+        Assert.Equal(1, gateExit);
+        Assert.Contains("error SBM7311: Conformance failed:", gateText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the built tool names the SBOM files with --output-name: a CI name with the version and the format,
+    ///     and a path in the name exits 1 with a message.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_OutputName_WritesNamedFilesAndRejectsPath()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("named");
+        string[] common = ["generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, "--assets", fixture.AssetsArgument];
+
+        // Act: a name with fields, and a name with a path
+        var namedExit = Runner.Run(out var namedText, "dotnet", [_dllPath, .. common, "--output", output, "--output-name", "{subject}-{version}.{format}"]);
+        var pathExit = Runner.Run(out var pathText, "dotnet", [_dllPath, .. common, "--output", folder.Combine("path"), "--output-name", "a\\{subject}.{format}"]);
+
+        // Assert: the files have the names and load as their formats, and the path is refused
+        Assert.True(namedExit == 0, namedText);
+        Assert.Equal(SbomFormat.CycloneDx, SbomDocument.Load(Path.Join(output, "Fixture.Lib-1.0.0.cdx.json")).Format);
+        Assert.Equal(SbomFormat.Spdx, SbomDocument.Load(Path.Join(output, "Fixture.Lib-1.0.0.spdx.json")).Format);
+        Assert.False(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        Assert.Equal(1, pathExit);
+        Assert.Contains("has a path separator", pathText, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(folder.Combine("path")));
     }
 
     /// <summary>
@@ -730,6 +824,43 @@ public class IntegrationTests
         Assert.Contains("pkg:github/contoso/vendored-rtos@11.2.0", cyclonedx, StringComparison.Ordinal);
         Assert.Contains("\"9.60.2\"", cyclonedx, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that --variable-file accepts a VersionMark capture that starts with a UTF-8 byte order mark, as
+    ///     VersionMark 2.1.1 writes it, and the versions of the capture reach the SBOMs (issue 96).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_VariableFileWithByteOrderMark_VersionsReachTheSboms()
+    {
+        // Arrange: the capture of the usual fixture, rewritten with the mark in front of the JSON
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var (sbom, toolchain, capture) = GenerateCommandInputSbomTests.WriteFiles(folder);
+        File.WriteAllBytes(capture, [0xEF, 0xBB, 0xBF, .. File.ReadAllBytes(capture)]);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            _dllPath,
+            "generate",
+            "--folder", publish,
+            "--subject-name", "MyApp",
+            "--subject-version", "1.2.3",
+            "--supplier", "Contoso Ltd.",
+            "--input-sbom", sbom,
+            "--decoration", toolchain,
+            "--variable-file", capture,
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert: no SBM4010, and the version of the capture is in the SBOM
+        Assert.True(exitCode == 0, text);
+        Assert.DoesNotContain("SBM4010", text, StringComparison.Ordinal);
+        Assert.Contains("\"9.60.2\"", File.ReadAllText(Path.Join(output, "MyApp.1.2.3.cdx.json")), StringComparison.Ordinal);
+    }
+
     /// <summary>
     ///     Test that the report command writes Markdown with its title at the heading depth that --depth gives.
     /// </summary>
@@ -1091,13 +1222,13 @@ public class IntegrationTests
                  {
                      "GenerateSingleFormats", "VerifyDetectsModifiedFile", "VerifyDetectsRemovedFile", "ExtractRoundTrip",
                      "NoEmbeddedSbom", "CheckFailsOnFinding", "CheckPassesCleanDocument", "CheckRejectsBadInput",
-                     "CheckAndReportBothFormats", "UsageErrors"
+                     "CheckAndReportBothFormats", "UsageErrors", "ValidateCommand"
                  })
         {
             Assert.Contains($"SbomMarkTool_{name} - Passed", output);
         }
 
-        Assert.Contains("Total Tests: 17", output);
+        Assert.Contains("Total Tests: 18", output);
     }
 
     /// <summary>
@@ -1420,5 +1551,48 @@ public class IntegrationTests
         // Assert: warnings fail the first run and pass the second
         Assert.Equal(1, onWarning);
         Assert.Equal(0, onError);
+    }
+
+    /// <summary>
+    ///     Test that the built tool validates the SBOMs that it generates (exit code 0, CycloneDX 1.6 and SPDX 2.3), rejects a
+    ///     corrupted copy (exit code 1, with the code and the location of the violation), an SBOM of an unsupported version
+    ///     (exit code 1), and a call without a file, a missing file and an unknown profile (exit code 2), with the real exit
+    ///     codes of the process, and that the self-test flag still exits 0 (decision D81).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Validate_GeneratedSbomsAndCorruptedCopies_ExitCodesZeroOneAndTwo()
+    {
+        // Arrange: the SBOMs of the fixture package, a corrupted copy and a CycloneDX 1.3 file
+        using var folder = new TestFolder();
+        var (cyclonedx, _) = GenerateFixtureSbom(folder);
+        var spdx = Path.Join(Path.GetDirectoryName(cyclonedx)!, GenerationFixture.BaseName + ".spdx.json");
+        var corrupted = folder.Combine("corrupted.cdx.json");
+        File.WriteAllText(corrupted, File.ReadAllText(cyclonedx).Replace("\"type\": \"library\"", "\"type\": \"gadget\"", StringComparison.Ordinal));
+        var old = folder.Combine("old.cdx.json");
+        File.WriteAllText(old, "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.3\",\"version\":1}");
+
+        // Act: run the built tool for each case
+        var valid = Runner.Run(out var validOutput, "dotnet", _dllPath, "validate", cyclonedx, spdx);
+        var invalid = Runner.Run(out var invalidOutput, "dotnet", _dllPath, "validate", corrupted);
+        var unsupported = Runner.Run(out var unsupportedOutput, "dotnet", _dllPath, "validate", old);
+        var noFile = Runner.Run(out var noFileOutput, "dotnet", _dllPath, "validate");
+        var missing = Runner.Run(out _, "dotnet", _dllPath, "validate", folder.Combine("missing.json"));
+        var profile = Runner.Run(out _, "dotnet", _dllPath, "validate", cyclonedx, "--profile", "no-such-profile");
+        var selfTest = Runner.Run(out _, "dotnet", _dllPath, "--validate", "--silent");
+
+        // Assert: the documented exit codes, and the output that explains each
+        Assert.True(valid == 0, validOutput);
+        Assert.Contains(": valid (CycloneDX 1.6)", validOutput);
+        Assert.Contains(": valid (SPDX 2.3)", validOutput);
+        Assert.Equal(1, invalid);
+        Assert.Contains("error SBM8001:", invalidOutput);
+        Assert.Contains("#/components[", invalidOutput);
+        Assert.Equal(1, unsupported);
+        Assert.Contains("error SBM1004:", unsupportedOutput);
+        Assert.Equal(2, noFile);
+        Assert.Contains("validate requires at least one SBOM file", noFileOutput);
+        Assert.Equal(2, missing);
+        Assert.Equal(2, profile);
+        Assert.Equal(0, selfTest);
     }
 }

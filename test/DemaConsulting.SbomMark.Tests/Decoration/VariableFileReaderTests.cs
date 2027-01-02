@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
 using DemaConsulting.SbomMark.Tests.Generation;
 
 namespace DemaConsulting.SbomMark.Tests.Decoration;
@@ -82,6 +83,57 @@ public class VariableFileReaderTests
         Assert.Equal(["arm", "msbuild", "nuget"], variables.Keys.ToList());
         Assert.Equal("9.60.2.399", variables["arm"]);
         Assert.DoesNotContain("JobId", variables.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that a capture that starts with a UTF-8 byte order mark is read like the same capture without it:
+    ///     VersionMark 2.1.1 writes its capture with the mark, and the mark is not part of the JSON (issue 96).
+    /// </summary>
+    [Fact]
+    public void VariableFileReader_CaptureWithByteOrderMark_ReadsVersionsMap()
+    {
+        // Arrange: the capture as VersionMark writes it (indented, with the mark), and the same capture without the mark
+        using var fixture = new PackageFixture();
+        const string capture = "{\n  \"JobId\": \"build-windows\",\n  \"Versions\": {\n    \"doxygen\": \"1.14.0\",\n    \"dotnet\": \"10.0.100\"\n  }\n}\n";
+        var withMark = Path.Join(fixture.Root, "with-mark.json");
+        File.WriteAllBytes(withMark, [.. new UTF8Encoding(true).GetPreamble(), .. Encoding.UTF8.GetBytes(capture)]);
+
+        // Act
+        var variables = SbomDecoration.LoadVariables(withMark);
+
+        // Assert: the same variables as without the mark, and no character of the mark in a name
+        Assert.Equal(SbomDecoration.LoadVariables(Write(fixture, capture)), variables);
+        Assert.Equal(["dotnet", "doxygen"], variables.Keys.ToList());
+        Assert.Equal("1.14.0", variables["doxygen"]);
+        Assert.DoesNotContain("JobId", variables.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that a flat object that starts with a UTF-8 byte order mark is read, that only one mark is skipped,
+    ///     and that a mark alone is not JSON.
+    /// </summary>
+    [Fact]
+    public void VariableFileReader_FlatObjectWithByteOrderMark_ReadsStringsAndSkipsOneMark()
+    {
+        // Arrange: a flat object with the mark, the same with two marks, and a file that holds only the mark
+        using var fixture = new PackageFixture();
+        byte[] mark = [0xEF, 0xBB, 0xBF];
+        var flat = Path.Join(fixture.Root, "flat.json");
+        var twice = Path.Join(fixture.Root, "twice.json");
+        var only = Path.Join(fixture.Root, "only.json");
+        File.WriteAllBytes(flat, [.. mark, .. "{ \"arm\": \"9.60.2\" }"u8.ToArray()]);
+        File.WriteAllBytes(twice, [.. mark, .. mark, .. "{ \"arm\": \"9.60.2\" }"u8.ToArray()]);
+        File.WriteAllBytes(only, mark);
+
+        // Act
+        var variables = SbomDecoration.LoadVariables(flat);
+        var twiceError = Assert.Throws<SbomException>(() => SbomDecoration.LoadVariables(twice));
+        var onlyError = Assert.Throws<SbomException>(() => SbomDecoration.LoadVariables(only));
+
+        // Assert: one mark is skipped, and what remains must still be JSON
+        Assert.Equal("9.60.2", Assert.Single(variables).Value);
+        Assert.Equal("SBM4010", Assert.Single(twiceError.Diagnostics).Code);
+        Assert.Equal("SBM4010", Assert.Single(onlyError.Diagnostics).Code);
     }
 
     /// <summary>

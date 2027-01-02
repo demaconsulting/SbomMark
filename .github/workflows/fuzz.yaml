@@ -29,6 +29,7 @@ on:
           - license-policy
           - nupkg
           - purl
+          - schema
           - spdx
           - variables
           - version-range
@@ -62,7 +63,7 @@ jobs:
         run: |
           $all = @(
             'assets', 'cyclonedx', 'decoration', 'deps', 'embedded-sbom', 'generate', 'glob', 'input-sbom',
-            'license-expression', 'license-policy', 'nupkg', 'purl', 'spdx', 'variables', 'version-range', 'xml')
+            'license-expression', 'license-policy', 'nupkg', 'purl', 'schema', 'spdx', 'variables', 'version-range', 'xml')
           $targets = if ($env:INPUT_TARGET -eq 'all') { $all } else { @($env:INPUT_TARGET) }
           if ($targets | Where-Object { $_ -notin $all }) { throw "Unknown fuzz target '$($env:INPUT_TARGET)'" }
 

@@ -99,7 +99,16 @@ DemaConsulting.SbomMark.SbomGenerationOptions.Supplier.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.Supplier.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.Timestamp.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.Timestamp.init -> void
+DemaConsulting.SbomMark.SbomConformanceSummary
+DemaConsulting.SbomMark.SbomConformanceSummary.Notes.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomConformanceSummary.Profiles.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomProfileResult!>!
+DemaConsulting.SbomMark.SbomProfileResult
+DemaConsulting.SbomMark.SbomProfileResult.Errors.get -> int
+DemaConsulting.SbomMark.SbomProfileResult.Findings.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomProfileResult.Profile.get -> string!
+DemaConsulting.SbomMark.SbomProfileResult.Warnings.get -> int
 DemaConsulting.SbomMark.SbomGenerationResult
+DemaConsulting.SbomMark.SbomGenerationResult.Conformance.get -> DemaConsulting.SbomMark.SbomConformanceSummary!
 DemaConsulting.SbomMark.SbomGenerationResult.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 DemaConsulting.SbomMark.SbomGenerationResult.Document.get -> DemaConsulting.SbomMark.SbomDocument!
 DemaConsulting.SbomMark.SbomGenerator

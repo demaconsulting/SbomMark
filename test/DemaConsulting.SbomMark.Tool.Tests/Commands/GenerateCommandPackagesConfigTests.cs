@@ -55,7 +55,7 @@ public class GenerateCommandPackagesConfigTests
 
         // Assert
         Assert.Equal(0, exitCode);
-        Assert.DoesNotContain("error", log, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?m)^error ", log);
         var cyclonedx = SbomDocument.Load(Path.Join(output, "contoso.firmware.1.0.0.cdx.json"));
         Assert.Contains(cyclonedx.Components, c => c.Name == "Contoso.Platform.arm" && c.Version == "1.1.0");
         Assert.Contains(cyclonedx.Components, c => c.Name == "Contoso.Platform.headers");

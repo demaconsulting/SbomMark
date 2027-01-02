@@ -14,6 +14,17 @@ package OtsDependencies {
         }
     }
 
+    part def NJsonSchema {
+        doc /* OTS: NJsonSchema (MIT), used by the tool (SbomMarkTool) and not by the core library: the JSON Schema engine that validates CycloneDX and SPDX documents against the embedded official schemas, loaded from memory with a resolver that serves the referenced schemas from the embedded resources and refuses every URL. The core library tests use it as a test-only reference to validate everything that SbomMark writes. */
+
+        metadata info : SoftwareInfo {
+            testFiles = ("test/OtsSoftwareTests/NJsonSchemaTests.cs");
+            designFiles = ("docs/design/ots/njsonschema.md");
+            verificationFiles = ("docs/verification/ots/njsonschema.md");
+            requirementFiles = ("docs/reqstream/ots/njsonschema.yaml");
+        }
+    }
+
     part def Polyfill {
         doc /* OTS: Polyfill, source-only language support compiled into the netstandard2.0 assembly of the SbomMarkMsbuild task. */
 

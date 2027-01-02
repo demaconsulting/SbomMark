@@ -91,6 +91,9 @@ parts:
       - sbom-mark-tool/commands/check-command.md
       - sbom-mark-tool/commands/verify-command.md
       - sbom-mark-tool/commands/extract-command.md
+      - sbom-mark-tool/commands/validate-command.md
+      - sbom-mark-tool/commands/sbom-validator.md
+      - sbom-mark-tool/commands/schema-validator.md
       - sbom-mark-tool/self-test.md
       - sbom-mark-tool/self-test/validation.md
       - sbom-mark-tool/utilities.md
@@ -99,6 +102,7 @@ parts:
       - ots/sharpyaml.md
       - ots/polyfill.md
       - ots/filescope.md
+      - ots/njsonschema.md
       - ots/help-cards.md
       - ots/test-results.md
       - ots/tools/apimark.md
@@ -109,7 +113,6 @@ parts:
       - ots/tools/lintmark.md
       - ots/tools/printmark.md
       - ots/tools/python-jsonschema.md
-      - ots/tools/njsonschema.md
       - ots/tools/reqstream.md
       - ots/tools/reviewmark.md
       - ots/tools/sarifmark.md

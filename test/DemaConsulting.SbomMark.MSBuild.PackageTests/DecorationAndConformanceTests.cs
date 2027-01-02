@@ -221,6 +221,74 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
+    ///     Proves that the build keeps one warning per finding by default (<c>SbomMarkConformanceVerbose</c> is <c>true</c>),
+    ///     and that <c>SbomMarkConformanceVerbose=false</c> gives the quiet output of the tool instead: one summary line
+    ///     and no finding warnings, with the same pack result (decision D80).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceVerboseProperty_KeepsWarningsByDefaultAndQuietsOnRequest()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act: the default, and the quiet build (normal verbosity shows the summary line)
+        var verbose = workspace.Pack("SampleLib.csproj", "-v:n").Succeeded();
+        var quiet = workspace.Pack("SampleLib.csproj", "-v:n", "-p:SbomMarkConformanceVerbose=false").Succeeded();
+
+        // Assert: warnings and one summary line by default, the summary line alone when quiet
+        Assert.Matches(@"warning SBM72\d\d", verbose.Output);
+        Assert.Contains("Conformance bsi-tr-03183-2: ", verbose.Output, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"warning SBM7\d{3}", quiet.Output);
+        Assert.Matches(@"Conformance bsi-tr-03183-2: \d+ finding\(s\)", quiet.Output);
+    }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkConformanceReportFile</c> writes the JSON report of the pack, relative to the project
+    ///     folder with its folder created, that the file is an output of the incremental build (deleting it regenerates it),
+    ///     and that the report names the schema of decision D80.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceReportFileProperty_WritesReportAndRegeneratesWhenMissing()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var report = workspace.PathOf("reports/conformance.json");
+
+        // Act: write it, delete it, pack again with unchanged inputs
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformanceReportFile=reports/conformance.json").Succeeded();
+        var first = File.ReadAllText(report);
+        File.Delete(report);
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformanceReportFile=reports/conformance.json").Succeeded();
+
+        // Assert: the report is there again with the same content
+        Assert.Contains("\"schema\": \"sbommark-conformance-report/1\"", first, StringComparison.Ordinal);
+        Assert.Contains("\"name\": \"bsi-tr-03183-2\"", first, StringComparison.Ordinal);
+        Assert.Equal(first, File.ReadAllText(report));
+    }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkConformanceFailOn</c> reaches the tool: <c>warning</c> fails the pack with the code SBM7311
+    ///     after the report is written, <c>error</c> passes with warnings alone, and the default never fails on findings.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceFailOnProperty_FailsOnlyWhenAsked()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var report = workspace.PathOf("gate.json");
+
+        // Act
+        workspace.Pack("SampleLib.csproj").Succeeded();
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformanceFailOn=error").Succeeded();
+        var failed = workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformanceFailOn=warning", "-p:SbomMarkConformanceReportFile=gate.json");
+
+        // Assert: the failure has the code and the report says that the gate failed
+        Assert.NotEqual(0, failed.ExitCode);
+        Assert.Contains("error SBM7311", failed.Output, StringComparison.Ordinal);
+        Assert.Contains("\"failed\": true", File.ReadAllText(report), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that <c>SbomMarkConformance=none</c> turns the conformance warnings off without changing the SBOMs.
     /// </summary>
     [Fact]
@@ -326,6 +394,31 @@ public partial class DecorationAndConformanceTests
         Assert.Equal("3.9", PandocVersion(workspace));
         using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
         Assert.Equal("7.3.1", SbomJson.Text(SbomJson.Find(cyclonedx, "Example Packager")!.Value, "version"));
+    }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkVariableFile</c> accepts a VersionMark capture that starts with a UTF-8 byte order mark,
+    ///     as VersionMark 2.1.1 writes it (issue 96): the pack succeeds and the version of the capture is in the SBOM.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_VariableFileWithByteOrderMark_VersionReachesTheSbom()
+    {
+        // Arrange: the decoration declares Pandoc with a default version, and the capture with the mark names another
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(workspace.PathOf("pandoc.decoration.yaml"), Decoration);
+        File.WriteAllBytes(
+            workspace.PathOf("versions.json"),
+            [0xEF, 0xBB, 0xBF, .. "{\n  \"JobId\": \"build\",\n  \"Versions\": {\n    \"pandoc-version\": \"3.9\"\n  }\n}\n"u8.ToArray()]);
+
+        // Act
+        var result = workspace.Pack(
+            "SampleLib.csproj",
+            "-p:SbomMarkDecorationFile=pandoc.decoration.yaml",
+            "-p:SbomMarkVariableFile=versions.json").Succeeded();
+
+        // Assert: no SBM4010, and the version is the one of the capture
+        Assert.DoesNotContain("SBM4010", result.Output, StringComparison.Ordinal);
+        Assert.Equal("3.9", PandocVersion(workspace));
     }
 
     /// <summary>

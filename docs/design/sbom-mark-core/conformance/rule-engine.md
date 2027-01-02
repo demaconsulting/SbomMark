@@ -108,8 +108,25 @@ number of findings and the codes of the rules. Nothing is reported when no upstr
 model is the final, decorated one, so a supplier that a decoration or another detector set has already removed the
 component from the failures. `Warn` is the default.
 
+**EvaluateDetailed** (decision D80): Evaluates like `Evaluate` and keeps the findings of each profile apart.
+
+- *Parameters*: as `Evaluate`.
+- *Returns*: a `RuleEvaluation` (internal record): `Profiles` (the findings of each normalized profile, in the order of
+  the names, an empty list for a profile that passes), `Notes` (the diagnostics that belong to no profile: SBM7307 and
+  SBM7310) and `All` (every diagnostic, in the order that `Evaluate` returns). The diagnostics are the same objects in
+  every list.
+- *Preconditions* and *Postconditions*: as `Evaluate`, which returns `EvaluateDetailed(...).All`, so that its order and
+  content are unchanged.
+
+The engine records each diagnostic with its profile while it evaluates, in the order of the evaluation (the rule
+findings by profile and rule, then the upstream findings, then SBM7307), sorts the entries by code with the stable sort
+that `Evaluate` always used, and then splits them. A finding about upstream-only components (SBM7308, SBM7309) belongs
+to the profile of the rule that produced it, because its code is the upstream code whatever the rule; the SBM7310
+information covers the rules of every profile, so it is a note.
+
 **EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples`, the `includeExcluded` flag and the upstream
-setting; it is the hook that the generation pipeline calls once the model is complete.
+setting; `EvaluateForGenerationDetailed` does the same with `EvaluateDetailed`, and is the hook that the generation
+pipeline calls once the model is complete.
 
 **Aggregate**: Creates the diagnostic of one rule or code.
 
@@ -135,5 +152,5 @@ Null arguments throw `ArgumentNullException`. The engine does not catch exceptio
 
 - **SbomDocument** — `Check` calls `NormalizeProfiles` and `Evaluate`.
 - **LicensePolicy** — calls `Aggregate` for its findings.
-- **SbomGenerator** — calls `EvaluateForGeneration` once the generated model is complete, and returns the warnings with
-  the diagnostics of the generation.
+- **SbomGenerator** — calls `EvaluateForGenerationDetailed` once the generated model is complete, returns the warnings
+  with the diagnostics of the generation and groups them by profile in `SbomGenerationResult.Conformance`.

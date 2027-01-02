@@ -11,6 +11,7 @@ order: 1
 see-also:
   - generate
   - report
+  - validate
   - verify
   - extract
   - command-line
@@ -81,8 +82,9 @@ It reads and writes only the files that options name (creating their folders), a
    when all pass; see [[self-validation]].
 3. **Generate.** [[generate]] writes the CycloneDX and SPDX SBOMs of a
    built `.nupkg` package or a publish folder, and [[report]] turns an SBOM into a Markdown
-   dependency report or third-party notices. [[verify]] checks that the SBOMs of a package still describe its files,
-   and [[extract]] writes them as files with the package hash.
+   dependency report or third-party notices. [[validate]] checks an SBOM file against the official schemas,
+   [[verify]] checks that the SBOMs of a package still describe its files, and [[extract]] writes them as files with
+   the package hash.
 4. **Learn the options.** [[command-line]] lists every option. With no
    arguments, the tool prints a banner and the version of the core library
    it uses, and points to the commands.

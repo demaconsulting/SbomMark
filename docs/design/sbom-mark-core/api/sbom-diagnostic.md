@@ -212,6 +212,13 @@ create them):
 - **SBM7309** (error): The same finding, which the upstream conformance setting makes an error.
 - **SBM7310** (info): Upstream data-quality findings were not reported because the upstream conformance setting is
   ignore.
+- **SBM7311** (error): The conformance gate failed: findings at or above the severity of the conformance fail-on setting
+  (written by the tool and the MSBuild extension, not returned by the library).
+- **SBM8001** (error, written by the tool): The document violates its JSON schema (the `validate` command; one error
+  per violation, with the location, the kind and the line).
+- **SBM8002** (error, written by the tool): The document is too large (over 16 MiB) or cannot be read for validation.
+- **SBM8003** (error, written by the tool): No JSON schema is embedded for the format or version.
+- **SBM8004** (error, written by the tool): An embedded JSON schema resource is missing.
 - **SBM9001** (error): An internal error occurred.
 
 The codes are in ordinal order and have no gaps except SBM5008, which was never assigned. SBM2002 is reserved. The

@@ -41,6 +41,32 @@ public class FormatsSubsystemTests
     private static readonly string[] SamplePackageIds = ["App", "Tool", "Lib", "Test", "Inner"];
 
     /// <summary>
+    ///     Proves that the core library does not use or depend on NJsonSchema and the libraries it brings (an
+    ///     architecture rule of the NJsonSchema design, decision D81: the schema validation is a unit of the tool), so
+    ///     the core package and the MSBuild extension that depends on it stay free of that dependency tree. The test
+    ///     project itself references NJsonSchema (the official schemas are applied to what the writers write), so the
+    ///     assemblies are loadable and the check is on the compiled code and the references of the library.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_NJsonSchema_NotReferencedByTheCoreLibrary()
+    {
+        // Arrange: the library assembly and the assemblies of the NJsonSchema dependency tree
+        var library = typeof(SbomDocument).Assembly;
+        string[] assemblies = ["NJsonSchema", "NJsonSchema.Annotations", "Newtonsoft.Json", "Namotion.Reflection"];
+
+        // Act: the referenced assemblies and the types that use one of the assemblies
+        var referenced = library.GetReferencedAssemblies().Select(name => name.Name).ToList();
+        var users = library.GetTypes()
+            .Where(type => assemblies.Any(assembly => AssemblyUsage.Uses(type, assembly)))
+            .Select(type => type.FullName)
+            .ToList();
+
+        // Assert: none of them is referenced or used
+        Assert.DoesNotContain(referenced, name => assemblies.Contains(name, StringComparer.Ordinal));
+        Assert.Empty(users);
+    }
+
+    /// <summary>
     ///     Proves that files are nested under their container in CycloneDX.
     /// </summary>
     [Fact]
