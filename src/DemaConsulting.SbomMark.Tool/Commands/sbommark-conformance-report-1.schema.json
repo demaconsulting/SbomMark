@@ -54,11 +54,16 @@
     "summary": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["errors", "warnings", "upstreamWarnings", "failed"],
+      "required": ["errors", "warnings", "upstreamWarnings", "waived", "failed"],
       "properties": {
         "errors": { "type": "integer", "minimum": 0 },
         "warnings": { "type": "integer", "minimum": 0 },
         "upstreamWarnings": { "type": "integer", "minimum": 0 },
+        "waived": {
+          "description": "The number of findings that recorded waivers accept, over all profiles. They are not counted in errors and warnings and never fail the gate.",
+          "type": "integer",
+          "minimum": 0
+        },
         "failed": { "type": "boolean" }
       }
     }
@@ -67,14 +72,16 @@
     "profile": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "result", "errors", "warnings", "upstreamWarnings", "findings"],
+      "required": ["name", "result", "errors", "warnings", "upstreamWarnings", "findings", "waived", "waivedFindings"],
       "properties": {
         "name": { "enum": ["ntia-2021", "cisa-2025", "bsi-tr-03183-2"] },
         "result": { "enum": ["pass", "fail"] },
         "errors": { "type": "integer", "minimum": 0 },
         "warnings": { "type": "integer", "minimum": 0 },
         "upstreamWarnings": { "type": "integer", "minimum": 0 },
-        "findings": { "type": "array", "items": { "$ref": "#/definitions/finding" } }
+        "findings": { "type": "array", "items": { "$ref": "#/definitions/finding" } },
+        "waived": { "type": "integer", "minimum": 0 },
+        "waivedFindings": { "type": "array", "items": { "$ref": "#/definitions/waivedFinding" } }
       }
     },
     "finding": {
@@ -86,6 +93,26 @@
         "severity": { "enum": ["error", "warning", "info"] },
         "message": { "type": "string" },
         "clause": { "type": ["string", "null"] }
+      }
+    },
+    "waivedFinding": {
+      "description": "A finding that a recorded waiver accepts: the rule, the component, and the waiver. It is listed so that an accepted gap stays visible; it does not count.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "message", "clause", "component", "reason", "reviewedBy", "until"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^SBM[0-9]{4}$" },
+        "severity": { "enum": ["error", "warning", "info"], "description": "The severity the finding would have had without the waiver." },
+        "message": { "type": "string" },
+        "clause": { "type": ["string", "null"] },
+        "component": { "type": "string" },
+        "reason": { "type": "string", "minLength": 1 },
+        "reviewedBy": { "type": ["string", "null"] },
+        "until": {
+          "description": "The last day (UTC, inclusive) on which the waiver holds, or null for a waiver that does not expire.",
+          "type": ["string", "null"],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
       }
     }
   }

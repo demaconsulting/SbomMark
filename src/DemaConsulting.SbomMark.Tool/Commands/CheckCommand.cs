@@ -32,14 +32,16 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         A thin caller of <see cref="SbomDocument.Check(SbomCheckOptions)"/>: it loads the SBOM (a file, or the
+///         A thin caller of <see cref="SbomDocument.CheckDetailed(SbomCheckOptions)"/>: it loads the SBOM (a file, or the
 ///         SBOM embedded in a <c>.nupkg</c>), builds the options from the <see cref="Context"/>, prints one line per
 ///         finding and optionally writes a Markdown report. Without <c>--profile</c> and <c>--policy</c> it checks
 ///         the <c>bsi-tr-03183-2</c> profile. The component rules examine the components that ship only, and an
 ///         SBM7307 information reports the skipped ones; <c>--include-excluded</c> evaluates them as well (decision
 ///         D54). The summary counts warnings and errors, not information; the upstream data-quality warnings (SBM7308,
 ///         decision D69) are named apart and do not fail the check. <c>--upstream-conformance error</c> makes them
-///         SBM7309 errors, and <c>ignore</c> reports one SBM7310 information instead.
+///         SBM7309 errors, and <c>ignore</c> reports one SBM7310 information instead. A finding that a waiver recorded in
+///         the SBOM accepts (issue 101) is listed on a <c>waived</c> line and counted as waived; it does not fail the
+///         check, while a stale or expired waiver (SBM7312, SBM7313) is a warning that does.
 ///     </para>
 ///     <para>
 ///         The exit code follows decision D18: 0 when no finding reaches the severity of <c>--fail-on</c>
@@ -101,7 +103,7 @@ internal static class CheckCommand
         }
 
         // Load and check; a bad input, profile name or policy file is an error with its code
-        IReadOnlyList<SbomDiagnostic> findings;
+        SbomCheckResult checkResult;
         try
         {
             var document = Load(input);
@@ -112,7 +114,7 @@ internal static class CheckCommand
                 return;
             }
 
-            findings = document.Check(new SbomCheckOptions
+            checkResult = document.CheckDetailed(new SbomCheckOptions
             {
                 Profiles = profiles,
                 LicensePolicyPath = policy,
@@ -130,10 +132,19 @@ internal static class CheckCommand
             return;
         }
 
+        var findings = checkResult.Findings;
+        var waived = checkResult.Waived;
+
         // One line per finding; the findings are the result of the command, so they go to standard output
         foreach (var finding in findings)
         {
             context.WriteLine(Context.FormatDiagnostic(finding));
+        }
+
+        // A finding that a recorded waiver accepts is named, so that an accepted gap is never silent (issue 101)
+        foreach (var accepted in waived)
+        {
+            context.WriteLine(ConformanceReport.WaivedLine(accepted));
         }
 
         // SBM7308 is the warning of the upstream data-quality findings, which the default upstream setting reports without
@@ -142,10 +153,9 @@ internal static class CheckCommand
         var upstreamWarnings = findings.Count(f => f.Code == UpstreamWarningCode);
         var warnings = findings.Count(f => f.Severity == SbomSeverity.Warning) - upstreamWarnings;
 
-        // The summary counts warnings and errors only; an information such as SBM7307 is not a finding that fails
-        var summary = errors + warnings == 0
-            ? "No findings."
-            : string.Format(CultureInfo.InvariantCulture, "{0} finding(s): {1} error(s), {2} warning(s).", errors + warnings, errors, warnings);
+        // The summary counts warnings and errors only; an information such as SBM7307 is not a finding that fails, and a
+        // waived finding is counted apart
+        var summary = ConformanceReport.Counts(errors, warnings, waived.Count);
         if (upstreamWarnings > 0)
         {
             summary += string.Format(
@@ -163,7 +173,7 @@ internal static class CheckCommand
             PathHelpers.CreateParentDirectory(report);
             File.WriteAllText(
                 report,
-                BuildReport(input, profiles, policy, findings, context.HeadingDepth, includeExcluded),
+                BuildReport(input, profiles, policy, findings, context.HeadingDepth, includeExcluded, waived),
                 new UTF8Encoding(false));
             context.WriteLine($"Wrote {report}");
         }
@@ -189,6 +199,7 @@ internal static class CheckCommand
     /// <param name="findings">The findings.</param>
     /// <param name="depth">The heading depth of the title.</param>
     /// <param name="includeExcluded">Whether the components that do not ship were evaluated.</param>
+    /// <param name="waived">The findings that recorded waivers accept, or null for none; they get a second table.</param>
     /// <returns>The Markdown text, with LF line endings.</returns>
     internal static string BuildReport(
         string input,
@@ -196,7 +207,8 @@ internal static class CheckCommand
         string? policy,
         IReadOnlyList<SbomDiagnostic> findings,
         int depth,
-        bool includeExcluded = false)
+        bool includeExcluded = false,
+        IReadOnlyList<SbomWaivedFinding>? waived = null)
     {
         var text = new StringBuilder();
         text.Append('#', depth).Append(" SBOM check report\n\n");
@@ -215,6 +227,7 @@ internal static class CheckCommand
             text.Append("No findings.\n");
             if (findings.Count == 0)
             {
+                AppendWaived(text, waived, depth);
                 return text.ToString();
             }
 
@@ -231,7 +244,35 @@ internal static class CheckCommand
                 .Append(" |\n");
         }
 
+        AppendWaived(text, waived, depth);
         return text.ToString();
+    }
+
+    /// <summary>
+    ///     Appends the table of the waived findings to a Markdown report.
+    /// </summary>
+    /// <param name="text">The report.</param>
+    /// <param name="waived">The waived findings, or null or empty for none (nothing is appended).</param>
+    /// <param name="depth">The heading depth of the title; the table has a heading one level deeper.</param>
+    private static void AppendWaived(StringBuilder text, IReadOnlyList<SbomWaivedFinding>? waived, int depth)
+    {
+        if (waived == null || waived.Count == 0)
+        {
+            return;
+        }
+
+        text.Append('\n').Append('#', depth + 1).Append(" Waived findings\n\n");
+        text.Append("| Code | Finding | Component | Reason | Reviewed by | Until |\n| --- | --- | --- | --- | --- | --- |\n");
+        foreach (var accepted in waived)
+        {
+            text.Append("| ").Append(Cell(accepted.Code))
+                .Append(" | ").Append(Cell(accepted.Message))
+                .Append(" | ").Append(Cell(accepted.Component))
+                .Append(" | ").Append(Cell(accepted.Reason))
+                .Append(" | ").Append(Cell(accepted.ReviewedBy))
+                .Append(" | ").Append(Cell(accepted.Until))
+                .Append(" |\n");
+        }
     }
 
     /// <summary>

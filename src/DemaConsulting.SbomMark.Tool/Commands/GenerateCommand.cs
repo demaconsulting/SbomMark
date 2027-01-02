@@ -318,7 +318,14 @@ internal static class GenerateCommand
         if (output.Verbose)
         {
             hint = string.Empty;
+
+            // The findings that recorded waivers accept are named like the findings, so that an accepted gap is visible
+            foreach (var waived in result.Conformance.Profiles.SelectMany(profile => profile.Waived))
+            {
+                context.WriteLine(ConformanceReport.WaivedLine(waived));
+            }
         }
+
         foreach (var profile in result.Conformance.Profiles)
         {
             context.WriteLine(ConformanceReport.Line(profile, hint));

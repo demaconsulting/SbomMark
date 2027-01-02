@@ -109,6 +109,36 @@ public class HelpCommandTests
     }
 
     /// <summary>
+    ///     Test that the waivers card is a root topic that answers to its name and both aliases, and that it documents the
+    ///     decoration key, the codes of the stale and the expired waiver and the date that the expiry is compared with.
+    /// </summary>
+    /// <param name="topic">The topic or alias.</param>
+    [Theory]
+    [InlineData("waivers")]
+    [InlineData("waiver")]
+    [InlineData("waive")]
+    public void HelpCommand_TryRun_WaiversTopicOrAlias_PrintsTheCard(string topic)
+    {
+        // Arrange
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act
+        var answered = command.TryRun(["help", topic], out var exitCode);
+
+        // Assert
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.Contains(HelpCommand.RootCardIds, id => id == "waivers");
+        var text = output.ToString();
+        Assert.Contains("waivers:", text, StringComparison.Ordinal);
+        Assert.Contains("SBM7312", text, StringComparison.Ordinal);
+        Assert.Contains("SBM7313", text, StringComparison.Ordinal);
+        Assert.Contains("never with the wall clock", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that every card prints in lines no wider than the maximum line width.
     /// </summary>
     [Fact]

@@ -81,7 +81,7 @@ built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>][;bundled]`. Repeat the option f
 **Output.** `--output <folder>` (default: the current folder) receives
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
 `spdx`, or `all` (default) chooses which are written. `--output-name <pattern>` names the files (topic `folder`).
-The same inputs and time stamp give identical files.
+The same inputs and time stamp give the same files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files ([[#embed]]), and `--embed-notices`
 adds the third-party notices. A signed package is refused: embed before you sign. `--report-file` and `--notices-file`
@@ -124,7 +124,7 @@ shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]` merges another
 
 **Conformance.** `--conformance <profiles>|none` (default `bsi-tr-03183-2`) prints one summary line per profile. Its
 other options (`--verbose`, `--conformance-report`, `--conformance-fail-on`, `--conformance-include-excluded` and
-`--upstream-conformance`) are in topic `conformance-report`.
+`--upstream-conformance`) are in topic `conformance-report`; see `waivers`.
 
 **Identity.** `--timestamp` sets the creation time; `--deterministic-timestamp` takes NuGet's `DeterministicTimestamp`
 when `--timestamp` is not given. `--namespace-base <uri>` sets the SPDX namespace base, `--random-identity` uses random

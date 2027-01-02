@@ -316,7 +316,9 @@ public class GenerateCommandConformanceTests
             ["includeExcluded", "upstreamConformance", "failOn"],
             json.RootElement.GetProperty("options").EnumerateObject().Select(p => p.Name));
         var profile = json.RootElement.GetProperty("profiles")[0];
-        Assert.Equal(["name", "result", "errors", "warnings", "upstreamWarnings", "findings"], profile.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(
+            ["name", "result", "errors", "warnings", "upstreamWarnings", "findings", "waived", "waivedFindings"],
+            profile.EnumerateObject().Select(p => p.Name));
         Assert.Equal("fail", profile.GetProperty("result").GetString());
         var finding = profile.GetProperty("findings")[0];
         Assert.Equal(["code", "severity", "message", "clause"], finding.EnumerateObject().Select(p => p.Name));

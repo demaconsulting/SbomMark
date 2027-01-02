@@ -11,6 +11,7 @@ tags:
 order: 4
 see-also:
   - validate
+  - waivers
   - command-line
 examples:
   - name: no-input
@@ -92,7 +93,14 @@ them `SBM7309` errors, which fail the check; `ignore` prints one `SBM7310` infor
 A finding about any other component keeps its rule code and the strict gate, and a decoration that fills the gap
 resolves the finding in every mode.
 
-**Exit code.** 0 when no finding reaches the severity of `--fail-on` (the upstream warnings `SBM7308` do not count); 1
+**Waivers.** An SBOM can record conformance waivers (topic `waivers`). A finding for a component that records a valid
+waiver of the rule is printed on a line `waived SBM7001: ...` and counted apart
+(`3 finding(s): 0 error(s), 3 warning(s), 1 waived.` or `No findings, 1 waived.`), and the Markdown report gets a table
+"Waived findings". A waiver that matches no finding is `SBM7312`, and one that has expired is `SBM7313`; both are
+warnings, and the expired waiver's finding returns.
+
+**Exit code.** 0 when no finding reaches the severity of `--fail-on` (the upstream warnings `SBM7308` and the waived
+findings do not count); 1
 when one does, and when the input, a profile
 name or the policy file is invalid ([[#no-input]]). The findings are printed to the standard output, one per line, and
 the pipeline step of [[#gate]] fails the build on them.
