@@ -405,14 +405,18 @@ lists build-time and development-only components in a separate section. The tabl
 License and Supplier; `--purl` adds a Purl column (the purl of every component is in the SBOM itself). `--notices`
 writes the third-party notices instead (every redistributed component, without versions); only `--depth`, `--title` and
 `--output` apply to it. A package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a
-zip archive is `SBM3007`. For each license the notices print the license text that the SBOM holds (the text of a
-`LicenseRef-` license, or the text that a decoration took from a license file of the package with `license-text-file`),
-else the standard text of the five embedded licenses, else a link to the license list. For each license exception of a
-`WITH` expression (`Apache-2.0 WITH LLVM-exception`) the notices also print the text of the exception, under its own
-heading (`### LLVM-exception`) after the licenses, with its own "Used by" list: the library embeds the text of every
+zip archive is `SBM3007`. For each license the notices print each distinct license text once, followed by the components
+that use it: the license text that the SBOM holds (the text of a `LicenseRef-` license, or the text that a component has
+of its own, from `license-text-file`), else the standard text of the five embedded licenses, else a link to the license
+list. When components of one license identifier have different texts, the heading names the components
+(`### MIT (Alice Lib)`), and a component without a text of its own keeps the standard text. A text that belongs to no
+component (it comes from an SPDX document of SbomMark 0.4.0, see *A Repackaged Tool*) is printed once under its
+identifier as `### MIT (text not attributed to a component)`, without a list of components. For each license exception
+of a `WITH` expression (`Apache-2.0 WITH LLVM-exception`) the notices also print the text of the exception, under its
+own heading (`### LLVM-exception`) after the licenses, with its own "Used by" list: the library embeds the text of every
 exception on the SPDX License List, so the notices of `report --notices`, `generate --notices-file`,
-`generate --embed-notices` and `SbomMarkEmbedNotices` carry them without network access. An exception that is not on
-the list makes the license expression invalid (`SBM1104`, and the license is `NOASSERTION`), as an unknown license does.
+`generate --embed-notices` and `SbomMarkEmbedNotices` carry them without network access. An exception that is not on the
+list makes the license expression invalid (`SBM1104`, and the license is `NOASSERTION`), as an unknown license does.
 **Change after 0.3.0**: before, the notices left the exception text out.
 
 With `--group license` or `--group supplier` the report has one table per license or per supplier, under a heading that
@@ -1049,11 +1053,26 @@ copyright file; with neither, the whole file is the copyright. SbomMark reads th
 read it, and only uses a file whose SHA-256 is the one that the SBOM records for it, so the notices carry the text that
 the package really ships and the copyright cannot drift from the shipped file. A file that starts with `{\rtf` is
 stripped to its text (the Windows download of Pandoc ships `COPYING.rtf`); any other file is UTF-8 text of at most 4
-MiB. The license text belongs to the one `LicenseRef-` license or the one SPDX identifier (`GPL-2.0-or-later` here) that
-`license` and `concluded-license` name, and it goes into the CycloneDX `license.text`, an SPDX extracted-licensing
-entry, and the notices that `report --notices` and `--embed-notices` write instead of the link to the license list. A
-file that the package does not hold, that differs from its hash, is empty or is not text, a pattern that matches no line
-and a line that does not exist are the error `SBM4012`:
+MiB. The license text belongs to the component that names the file, and to that component only: it is the text of the
+one `LicenseRef-` license or the one SPDX identifier (`GPL-2.0-or-later` here) that `license` and `concluded-license`
+name. The identifier stays as you wrote it (a policy or an allow-list still sees `MIT`), and other components with the
+same identifier keep the standard text of the license. In CycloneDX only the `license.text` of that component carries
+the text. SPDX 2.3 has no field for it, so each distinct text is an extracted-licensing entry named
+`LicenseRef-sbommark-text-<identifier>-<12 hex digits>` (the first 12 hexadecimal digits of the SHA-256 of the text),
+and the package of the component names it in the comment line `sbommark:licenseText=<entry>`; components with an
+identical text share the entry. The text goes with the license: an `overrides` entry that replaces the license of the
+component (for example by `Apache-2.0`) ends it, so no output carries the text of the old license, and a component whose
+license is an expression (`MIT OR Apache-2.0`) carries no text. The notices that `report --notices` and
+`--embed-notices` write print each text once with its components instead of the link to the license list. **Change after
+0.4.0**: 0.4.0 gave the text to every component with that identifier, the subject included (one
+`LicenseRef-sbommark-text-<identifier>` entry in SPDX), so the MIT text of one author, with that author's copyright
+line, was stated for unrelated components. An SPDX document of 0.4.0 that you load keeps that entry, but it does not say
+which component the text belongs to, so no component is given it: SPDX saves it again unchanged, the notices print it
+once as not attributed to a component, and a save as CycloneDX reports it (`SBM2006`,
+`license texts without a component`). A CycloneDX document of 0.4.0 has the text on every component it was copied to,
+and each keeps its own. Generate the SBOM again to get the text on the right component. A file that the package does not
+hold, that differs from its hash, is empty or is not text, a pattern that matches no line and a line that does not exist
+are the error `SBM4012`:
 
 ```yaml
 # native.decoration.yaml
@@ -1097,9 +1116,10 @@ relationships:
 
 The `files` list accounts for the native binaries, so they are not reported as unattributed (`SBM3016`). The property
 entry `native-version=` is skipped while `NativeVersion` is not set, and the default `3.9` of the file applies; give the
-property on the command line (`-p:NativeVersion=3.10`) for a release. Two components that give one license identifier
-different texts are the error `SBM4006`. The keys are read while an SBOM is generated; `SbomDocument.Apply` of the
-library has no package, so a component that uses them is `SBM4012` there.
+property on the command line (`-p:NativeVersion=3.10`) for a release. Two components that give one `LicenseRef-` license
+different texts are the error `SBM4006`, because one reference names one text; two components that give one SPDX
+identifier (`MIT`) different texts each keep their own. The keys are read while an SBOM is generated;
+`SbomDocument.Apply` of the library has no package, so a component that uses them is `SBM4012` there.
 
 ## Declaring the Toolchain Once
 
@@ -1186,7 +1206,8 @@ sbommark generate --nupkg pack/Contoso.Platform.arm/Contoso.Platform.arm.$VERSIO
 ```
 
 `--decoration` repeats and the files apply in order: a component `id` that two files declare is `SBM4006`, an override
-in a later file sees what an earlier file added, and a relationship refers to a component of another file by `purl:`.
+in a later file sees what an earlier file added, and a relationship refers to a component of another file by `purl:`
+(the full package URL, with the qualifiers and the subpath; see *Decoration*).
 `--variable-file` reads a flat JSON object of names to strings (`{"arm": "9.60.2"}`) or a VersionMark capture (the
 members of its `Versions` object); a name has letters, digits, `.`, `_` and `-`. Several files merge, a later one
 winning, and `--variable name=value` wins over every file (`--variable name=` passes the empty string). A UTF-8 byte
@@ -1584,14 +1605,15 @@ that exactly one component has, compared without regard to letter case, as the s
 reference names the component by its **full** package URL: the type, namespace and name (lower-cased where the type
 prescribes it), the version, the qualifiers and the subpath, so two components that differ only in a qualifier or a
 subpath are two components. A reference may leave the qualifiers and the subpath out only when exactly one component has
-that package URL apart from them. A reference that several components match (a package URL without the qualifiers that
-two components differ in, or a name that several components share, such as two versions of one package) is `SBM4009`,
-which names the candidates and asks for the full package URL or the decoration id; a name that matches nothing is
-`SBM4005`. An invalid value is an error before anything is generated: a rule that cannot be waived or is not
-a rule, no reason, a blank reviewer, or an `until` that is not a calendar date of the form `yyyy-MM-dd` is `SBM4009`,
-and the same rule for the same component twice, also once in a decoration and once as an option, is `SBM4006` (the same
-waiver again is not an error). Reasons and reviewers are put on one line, so that a reason cannot start a line of its
-own in the SBOM or in the output.
+that package URL apart from them. The same rule names the component in every `purl:` reference of a decoration, a
+relationship end and the `match.purl` of an override included (see *Decoration*). A reference that several components
+match (a package URL without the qualifiers that two components differ in, or a name that several components share, such
+as two versions of one package) is `SBM4009`, which names the candidates and asks for the full package URL or the
+decoration id; a name that matches nothing is `SBM4005`. An invalid value is an error before anything is generated: a
+rule that cannot be waived or is not a rule, no reason, a blank reviewer, or an `until` that is not a calendar date of
+the form `yyyy-MM-dd` is `SBM4009`, and the same rule for the same component twice, also once in a decoration and once
+as an option, is `SBM4006` (the same waiver again is not an error). Reasons and reviewers are put on one line, so that a
+reason cannot start a line of its own in the SBOM or in the output.
 
 **Known unknowns (`SBM7008`).** A waiver for the known-unknowns rule of the NTIA profile, `SBM7008`, should rarely be
 needed: a component that lists no dependency must say whether that is complete, and `dependencies-complete: false`
@@ -3021,24 +3043,42 @@ overrides:
 Components are added with their files (matched case-sensitively; `*` stays within a folder, `**` crosses folders),
 overrides change the components they match by purl or by name glob (and optional exact version), and relationships
 (`contains`, `depends-on` or `derived-from`, with an optional `comment`; see *Embedded and Derived Data*)
-join the subject, the components of the file and, by `purl:`, the components of the document. The `source` of an
-override is the absolute http, https or git address of the source repository (`git@host:path` is not accepted; write
-`git://host/path` or the https address), and its `description` is a text that is not empty; each replaces the value
-that was detected, for example from the package metadata, and an override without the key leaves the value as it is. A
-source address clears the BSI finding `SBM7212` for the component. CycloneDX writes the `source` as a `vcs` and a
-`source-distribution` reference and SPDX writes it in the comment line `sbommark:sourceRepository=`; both write the
-`description`. An invalid `source` or an empty `description` is `SBM4009`, with the file, line and column of the value.
-**Change in 0.1.2**: the keys `source` and `description` were accepted on a decoration component but not on an
-override, where they were `SBM4003` (an unknown key); a file that uses them on an override is rejected by 0.1.1 and
+join the subject, the components of the file and, by `purl:`, the components of the document.
+
+A `purl:` reference, and the `purl` of an override `match`, names a component by its **full** package URL, wherever it
+is used: the type, namespace and name (lower-cased where the type prescribes it), the version, the qualifiers and the
+subpath, so two components that differ only in a qualifier or a subpath are two components (for example the archives
+`pkg:generic/tool@3.0.0?os=windows` and `pkg:generic/tool@3.0.0?os=linux`, or
+`pkg:github/doxygen/doxygen@Release_1_19_0#deps/parser`). The component with exactly that package URL is the one named,
+also when others share its type, name and version. A reference that has neither qualifiers nor a subpath may leave them
+out only when exactly one component has that package URL apart from them (so `pkg:nuget/Foo@1.0.0` names the package
+whose purl also carries a `repository_url`). A reference that several components match is `SBM4009`, which names the
+candidates (write the full package URL, or give the component an `id`), and a reference that no component has is
+`SBM4005`, or the information `SBM4007` for an override; no component is ever taken because it comes first. The rule is
+the same as for a waiver (see *Waivers*). **Change after 0.4.0**: 0.4.0 compared a relationship end and an override
+`match.purl` without the qualifiers and the subpath and took the first component that matched, so a relationship to
+`pkg:generic/tool@3.0.0?os=windows` could land on `pkg:generic/tool@3.0.0`; a decoration that relied on that now fails
+with `SBM4009` and needs the full package URL or the `id`. A decoration component also no longer collides with an
+existing component that differs only in a qualifier or the subpath: `SBM4006` is for the same full package URL.
+
+The `source` of an override is the absolute http, https or git address of the source repository (`git@host:path` is not
+accepted; write `git://host/path` or the https address), and its `description` is a text that is not empty; each
+replaces the value that was detected, for example from the package metadata, and an override without the key leaves the
+value as it is. A source address clears the BSI finding `SBM7212` for the component. CycloneDX writes the `source` as a
+`vcs` and a `source-distribution` reference and SPDX writes it in the comment line `sbommark:sourceRepository=`; both
+write the `description`. An invalid `source` or an empty `description` is `SBM4009`, with the file, line and column of
+the value. **Change in 0.1.2**: the keys `source` and `description` were accepted on a decoration component but not on
+an override, where they were `SBM4003` (an unknown key); a file that uses them on an override is rejected by 0.1.1 and
 older. Also fixed in 0.1.2: a supplier that a decoration sets (on an override or a component) now carries the property
 `sbommark:supplierSource=decoration` (the same line in the SPDX package comment), which 0.1.1 did not write, so a
 supplier that you set in a decoration file is told apart from one that was inferred or declared. The `files` of an
-override move the payload files that match to the first component that the override matches, from whatever contained
-them, so a component that arrived from another SBOM can own the files that it ships. A shipped binary that a `files`
-glob of a component or an override matches is not reported as unattributed (`SBM3016`). Applying the same
-decoration twice gives the same result as once, and a decoration that cannot be applied (a component that collides
-with an existing one, SBM4006; a reference that matches nothing, SBM4005; a hash file that cannot be read, SBM4011)
-changes nothing.
+override move the payload files that match to the first component that the override matches (a `match.purl` names one
+component; a name glob may match several, and the files go to the first of them, so name the one that should own them),
+from whatever contained them, so a component that arrived from another SBOM can own the files that it ships. A shipped
+binary that a `files` glob of a component or an override matches is not reported as unattributed (`SBM3016`). Applying
+the same decoration twice gives the same result as once, and a decoration that cannot be applied (a component that
+collides with an existing one, SBM4006; a reference that matches nothing, SBM4005 or several components, SBM4009; a hash
+file that cannot be read, SBM4011) changes nothing.
 
 A `waivers` list accepts conformance findings that cannot be avoided, one rule for one component, with a reason
 (see *Waivers* for the worked example, the rules, and what is recorded in the SBOM):
@@ -3070,10 +3110,11 @@ combined with `sha256` or `sha512` (`SBM4009`).
 A component can take its license text and copyright from files of the package: `license-text-file`, `copyright-file` and
 `copyright-pattern` or `copyright-line` (see *A Repackaged Tool* for the rules). Generation reads them from the package
 (`PackagePath`) or the payload folder (`PayloadDirectory`) after it has read it, and uses a file only when its SHA-256
-is the recorded one; RTF is stripped to text. The text of a listed license identifier is written into both formats
-(CycloneDX `license.text`, an SPDX `LicenseRef-sbommark-text-<identifier>` entry) and is read back, so
-`WriteThirdPartyNotices` of a loaded document prints it. `SbomDocument.Apply` has no package: a component that uses
-these keys is `SBM4012` there.
+is the recorded one; RTF is stripped to text. The text of a listed license identifier belongs to the component that
+names the file: the CycloneDX `license.text` of that component, and an SPDX
+`LicenseRef-sbommark-text-<identifier>-<hash>` entry that the package of the component names in its comment; it is read
+back, so `WriteThirdPartyNotices` of a loaded document prints it once with the components that use it.
+`SbomDocument.Apply` has no package: a component that uses these keys is `SBM4012` there.
 
 During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration` and `--variable` to
 `sbommark generate`) so that the decoration is applied before the document is written. A shared toolchain file and the
@@ -3916,19 +3957,24 @@ source format when the data matters, or to accept the loss.
 - **SBM4004** (error): a `${name}` variable is not defined. Remedy: define it with `--variable` or a variable file.
 - **SBM4005** (error): a relationship reference or the component of a waiver matches nothing (a local id that the file
   does not declare, or that the checked SBOM does not record in `sbommark:decorationId`, a `purl:` that no component
-  has, a name or id that an option waiver cannot find), or `subject` is used in a document without a subject. Remedy:
-  name an element that exists.
-- **SBM4006** (error): a component id is used twice, or a component collides with an element of the document; also a
-  rule that is waived twice for one component (in a decoration, in the options, or in both with different reasons).
-  Remedy: give the component a unique id, or keep one waiver.
-- **SBM4007** (info): an override matched no component. Expected in a decoration file that several projects share.
-  Remedy: none, or correct the `match` if it should have matched.
+  has (the full package URL, with its qualifiers and subpath), a name or id that an option waiver cannot find), or
+  `subject` is used in a document without a subject. Remedy: name an element that exists.
+- **SBM4006** (error): a component id is used twice, or a component collides with an element of the document (the same
+  key or the same full package URL; a purl that differs only in a qualifier or the subpath is another package); also two
+  different texts for one `LicenseRef-` license (two components that each give it their own `license-text-file`; a
+  listed identifier such as `MIT` may have a different text for each component); also a rule that is waived twice for
+  one component (in a decoration, in the options, or in both with different reasons). Remedy: give the component a
+  unique id, give one `LicenseRef-` one text, or keep one waiver.
+- **SBM4007** (info): an override matched no component (an override with a `match.purl` that no component has, too).
+  Expected in a decoration file that several projects share. Remedy: none, or correct the `match` if it should have
+  matched.
 - **SBM4008** (warning): a `files` pattern matched no file. Remedy: correct the glob, or remove it.
 - **SBM4009** (error): a value is invalid; the message names the key. For a waiver (`waivers:`, `--waive`,
   `SbomMarkWaive`) it is a rule that cannot be waived (a rule about the whole document, a license policy finding or a
   code that is not a rule), a missing or blank reason or reviewer, an `until` that is not a date of the form
-  `yyyy-MM-dd`, or a name or a package URL that several components match (the message names the candidates; use the
-  full package URL with its qualifiers and subpath, or the decoration id). Remedy: correct the value (see *Waivers*).
+  `yyyy-MM-dd`. It is also a name or a package URL that several components match, in a waiver, a relationship end or
+  the `match.purl` of an override (the message names the candidates; use the full package URL with its qualifiers and
+  subpath, or the decoration id). Remedy: correct the value (see *Waivers* and *Decoration*).
 - **SBM4010** (error): a variable file is missing, too large, not valid JSON or not one of its two shapes, or has an
   invalid name, a value that is not a string, or a name or value that is not valid text. Remedy: write a flat JSON
   object of strings, or a VersionMark capture.

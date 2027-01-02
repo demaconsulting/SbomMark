@@ -349,6 +349,26 @@ internal static class MarkdownReporter
     /// <summary>
     ///     Writes the license texts of the notices: each distinct text once, with the components that use it.
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The components of one license identifier are grouped by the text that they use: the text that a component
+    ///         has of its own for a listed license, or the text of the license (the extracted text of a
+    ///         <c>LicenseRef-</c>, the standard text of a listed license, or the link to the license list) for the
+    ///         others. Components with an identical text are one group, so each distinct text is printed once
+    ///         (decision D84).
+    ///     </para>
+    ///     <para>
+    ///         The text of the old shape (an entry under the bare identifier, which SbomMark 0.4.0 wrote for a whole
+    ///         identifier) says nothing about the component it belongs to, so it is never given to one: it is printed
+    ///         once under its identifier as not attributed to a component, and the components that use the
+    ///         identifier keep the text of the license.
+    ///     </para>
+    ///     <para>
+    ///         The heading is the identifier when it has one group, so a document without per-component texts reads as
+    ///         it always did; with several groups it adds the component names, or the note for the old text. The groups
+    ///         are ordered by their first component name in ordinal order, the old text last.
+    ///     </para>
+    /// </remarks>
     /// <param name="text">The output.</param>
     /// <param name="depth">The heading depth of the section.</param>
     /// <param name="model">The model, for the extracted license texts.</param>
@@ -357,7 +377,7 @@ internal static class MarkdownReporter
     {
         // Identifier to the components that use it, over every license identifier and every exception identifier of
         // every expression: the exception of a WITH expression is part of the terms of the license (decision D25)
-        var licenses = UsersOf(components, exceptions: false);
+        var licenses = TextGroupsOf(model, components);
         var exceptions = UsersOf(components, exceptions: true);
         if (licenses.Count + exceptions.Count == 0)
         {
@@ -367,17 +387,106 @@ internal static class MarkdownReporter
         text.Append(Heading(depth, "License Texts")).Append('\n');
         foreach (var pair in licenses)
         {
-            var body = model.ExtractedLicenses.TryGetValue(pair.Key, out var extracted) &&
-                       extracted.Text?.Trim() is { Length: > 0 } packageText
-                ? packageText
-                : StandardLicenseTexts.Find(pair.Key);
-            WriteTermText(text, depth + 1, pair.Key, pair.Value, body, "license");
+            foreach (var group in pair.Value)
+            {
+                var title = pair.Key;
+                if (pair.Value.Count > 1)
+                {
+                    title += group.Users.Count == 0
+                        ? " (text not attributed to a component)"
+                        : " (" + string.Join(", ", group.Users) + ")";
+                }
+
+                WriteTermText(text, depth + 1, title, pair.Key, group.Users, group.Body, "license");
+            }
         }
 
         foreach (var pair in exceptions)
         {
-            WriteTermText(text, depth + 1, pair.Key, pair.Value, StandardLicenseTexts.FindException(pair.Key), "license exception");
+            WriteTermText(text, depth + 1, pair.Key, pair.Key, pair.Value, StandardLicenseTexts.FindException(pair.Key), "license exception");
         }
+    }
+
+    /// <summary>
+    ///     The components that use one text of a license in the notices.
+    /// </summary>
+    /// <param name="Users">The names of the components in ordinal order; empty for the text of the old shape.</param>
+    /// <param name="Body">The text, or null when the notices link the license list instead.</param>
+    private sealed record TextGroup(SortedSet<string> Users, string? Body);
+
+    /// <summary>
+    ///     Groups the components of each license identifier by the text that they use.
+    /// </summary>
+    /// <param name="model">The model, for the texts.</param>
+    /// <param name="components">The redistributed components.</param>
+    /// <returns>The identifiers in ordinal order, each with its groups in the order of the notices.</returns>
+    private static SortedDictionary<string, List<TextGroup>> TextGroupsOf(SbomModel model, List<Component> components)
+    {
+        // Identifier to the group key to the users: the key is the entry that holds the text of a component, or the empty
+        // key for the components that use the text of the license itself
+        var grouped = new SortedDictionary<string, SortedDictionary<string, SortedSet<string>>>(StringComparer.Ordinal);
+        foreach (var component in components)
+        {
+            foreach (var id in TermIds(component, exceptions: false))
+            {
+                var key = !id.StartsWith(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal) &&
+                          model.GetLicenseText(component, id) != null
+                    ? model.GetLicenseTextEntryId(component)!
+                    : string.Empty;
+                if (!grouped.TryGetValue(id, out var byKey))
+                {
+                    byKey = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+                    grouped[id] = byKey;
+                }
+
+                if (!byKey.TryGetValue(key, out var names))
+                {
+                    names = [with(StringComparer.Ordinal)];
+                    byKey[key] = names;
+                }
+
+                names.Add(component.Name);
+            }
+        }
+
+        var result = new SortedDictionary<string, List<TextGroup>>(StringComparer.Ordinal);
+        foreach (var (id, byKey) in grouped)
+        {
+            // The groups in order of their first user, then of their key, so that the order does not depend on the hash
+            var groups = new List<TextGroup>();
+            foreach (var (key, names) in byKey.OrderBy(p => p.Value.Min, StringComparer.Ordinal).ThenBy(p => p.Key, StringComparer.Ordinal))
+            {
+                string? body;
+                if (key.Length > 0)
+                {
+                    body = model.ExtractedLicenses[key].Text!.Trim();
+                }
+                else if (id.StartsWith(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal) &&
+                         model.ExtractedLicenses.TryGetValue(id, out var extracted) &&
+                         extracted.Text?.Trim() is { Length: > 0 } packageText)
+                {
+                    body = packageText;
+                }
+                else
+                {
+                    body = StandardLicenseTexts.Find(id);
+                }
+
+                groups.Add(new TextGroup(names, body));
+            }
+
+            // The text of the old shape goes last, attributed to nobody
+            if (!id.StartsWith(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal) &&
+                model.ExtractedLicenses.TryGetValue(id, out var unattributed) &&
+                unattributed.Text?.Trim() is { Length: > 0 } unattributedText)
+            {
+                groups.Add(new TextGroup([with(StringComparer.Ordinal)], unattributedText));
+            }
+
+            result[id] = groups;
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -386,13 +495,14 @@ internal static class MarkdownReporter
     /// </summary>
     /// <param name="text">The output.</param>
     /// <param name="depth">The heading depth of the subsection.</param>
-    /// <param name="id">The identifier.</param>
-    /// <param name="users">The names of the components that use it.</param>
+    /// <param name="title">The heading of the subsection.</param>
+    /// <param name="id">The identifier, for the link to the license list page.</param>
+    /// <param name="users">The names of the components that use it; none for a text that belongs to no component.</param>
     /// <param name="body">The text, or null when there is none.</param>
     /// <param name="kind">What the identifier names, for the sentence that links the page.</param>
-    private static void WriteTermText(StringBuilder text, int depth, string id, SortedSet<string> users, string? body, string kind)
+    private static void WriteTermText(StringBuilder text, int depth, string title, string id, SortedSet<string> users, string? body, string kind)
     {
-        text.Append(Heading(depth, id)).Append('\n');
+        text.Append(Heading(depth, title)).Append('\n');
         if (body != null)
         {
             text.Append(Fenced(body)).Append('\n');
@@ -404,7 +514,10 @@ internal static class MarkdownReporter
                 .Append(".\n\n");
         }
 
-        text.Append("Used by: ").Append(string.Join(", ", users.Select(MarkdownText.Inline))).Append(".\n\n");
+        if (users.Count > 0)
+        {
+            text.Append("Used by: ").Append(string.Join(", ", users.Select(MarkdownText.Inline))).Append(".\n\n");
+        }
     }
 
     /// <summary>

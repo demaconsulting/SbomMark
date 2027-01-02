@@ -77,11 +77,31 @@ and writing every other byte as `%` with two uppercase hexadecimal digits, so eq
 - *Parameters*: `string? left`, `string? right`.
 - *Returns*: `bool` — true when both parse and their identity keys are equal after the qualifiers (`?`) and the subpath
   (`#`) are cut off, so that a purl written without the `repository_url` qualifier that generation adds still names
-  the package. `DecorationEngine` (relationship ends and overrides) uses it, and `WaiverEngine` uses it for the `purl:`
-  reference of a waiver that leaves out the qualifiers and the subpath, and only to find the candidates: a waiver
-  reference names a component by its full canonical `Key`, and the base identity names one only when exactly one
-  component has it (see *WaiverEngine Design*, `FindByPurl`). It replaces a private copy in the decoration engine.
+  the package. `FindByPurl` uses it for the reference that leaves out the qualifiers and the subpath, and only to find
+  the candidates; `DecorationEngine.Names` uses it to keep a build-only package that a decoration names.
 - *Postconditions*: No state is changed; null or invalid text gives false.
+
+**FindByPurl**: Finds the element that a `purl:` reference of a decoration or a waiver names (decisions D82 and D83,
+issue 105). It is the one resolver of every `purl:` use: the relationship ends, the `match.purl` of an override and the
+component of a waiver.
+
+- *Parameters*: the elements with their keys and package URL texts, and the reference (which must parse).
+- *Returns*: the key of the element, or null with the package URLs of the candidates in ordinal order when the reference
+  is ambiguous (empty when it matches nothing).
+- *Algorithm*: the reference is parsed and normalized (the type, the case rules of the type, the version, the
+  qualifiers sorted by key, the subpath) and compared with the canonical `Key` of each element as a whole, so two
+  elements that differ only in a qualifier or the subpath are two elements. An element with a null or invalid purl
+  matches nothing, and an element that occurs under one key twice counts once. A full reference that matches exactly
+  one element names it, whatever else shares its identity. A reference that states neither qualifiers nor a subpath may
+  leave them out: it then names the element with that base identity (`SameIdentity`) only when there is exactly one;
+  several make it ambiguous and it names none of them, because a relationship, an override or a waiver applied to the
+  first match could change the wrong component. A reference that states a qualifier or a subpath is never matched by
+  the base identity. The order of the elements never decides.
+- *Postconditions*: No state is changed. A reference that does not parse throws `FormatException`; the callers check it
+  before.
+
+**AmbiguousReference**: Builds the SBM4009 text of an ambiguous reference: the reference as written, the number of
+candidates, the candidates and the way out (the full package URL with its qualifiers and subpath, or the decoration id).
 
 #### Error Handling
 
@@ -99,5 +119,6 @@ The unit uses no other unit and no third-party library.
 
 - **ModelOrdering** — canonicalizes the purl of every component and groups NuGet components by `Key` to merge their
   case variants.
-- **DecorationEngine** and **WaiverEngine** — `SameIdentity` for a purl reference; `WaiverEngine` also uses `Parse`,
-  `TryParse` and `Key` to compare a waiver reference with the full canonical package URL.
+- **DecorationEngine** and **WaiverEngine** — `FindByPurl` and `AmbiguousReference` for every `purl:` reference and
+  `match.purl`; `DecorationEngine` also uses `TryParse` and `Key` to compare the full package URLs of components, and
+  `SameIdentity` in `Names`.

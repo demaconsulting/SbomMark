@@ -90,7 +90,9 @@ theory).
 
 **WaiverEngine_ApplyOptions_PurlOmittingQualifiers_AcceptedOnlyWhenUnique**: The qualifiers may be left out when one
 component has the base identity, the exact component wins when it is one of several, and a qualifier that no component
-has is SBM4005. This scenario is tested by the test of the same name.
+has is SBM4005. This scenario is tested by the test of the same name. The resolver itself, `PackageUrl.FindByPurl`,
+which the decoration shares with the waivers since decision D83, is verified directly by the scenarios of *PackageUrl
+Verification*.
 
 **WaiverEngine_ApplyOptions_PurlReference_NormalizedBeforeMatching**: A reference with another letter case of the type
 and the name, an unsorted qualifier order, a trailing zero of a NuGet version or a PyPI name with an underscore matches

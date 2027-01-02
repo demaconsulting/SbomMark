@@ -549,6 +549,318 @@ public class DecorationEngineTests
     }
 
     /// <summary>
+    ///     The purl of the unqualified tool and of its two per-platform archives (issue 105).
+    /// </summary>
+    private const string ToolPurl = "pkg:generic/tool@3.0.0";
+
+    /// <summary>
+    ///     Creates a package whose subject contains a tool and its two per-platform archives, which differ only in
+    ///     a qualifier (issue 105).
+    /// </summary>
+    /// <returns>The model.</returns>
+    private static SbomModel ToolModel()
+    {
+        var model = Package();
+        Apply(model, """
+            components:
+              - { id: tool, name: Tool, version: "3.0.0", kind: application, purl: "pkg:generic/tool@3.0.0" }
+              - { id: tool-win, name: Tool windows, version: "3.0.0", kind: archive, purl: "pkg:generic/tool@3.0.0?os=windows" }
+              - { id: tool-linux, name: Tool linux, version: "3.0.0", kind: archive, purl: "pkg:generic/tool@3.0.0?os=linux" }
+            relationships:
+              - { from: subject, type: contains, to: tool }
+              - { from: tool, type: contains, to: tool-win }
+              - { from: tool, type: contains, to: tool-linux }
+            """);
+        return model;
+    }
+
+    /// <summary>
+    ///     Creates a package that has only the two per-platform archives of the tool, so that the unqualified purl
+    ///     of the tool matches both.
+    /// </summary>
+    /// <returns>The model.</returns>
+    private static SbomModel ArchivesModel()
+    {
+        var model = Package();
+        Apply(model, """
+            components:
+              - { id: tool-win, name: Tool windows, version: "3.0.0", purl: "pkg:generic/tool@3.0.0?os=windows" }
+              - { id: tool-linux, name: Tool linux, version: "3.0.0", purl: "pkg:generic/tool@3.0.0?os=linux" }
+            """);
+        return model;
+    }
+
+    /// <summary>
+    ///     Proves the reproduction of issue 105: a relationship end with the full purl of the windows archive puts
+    ///     the edge on that archive, and neither on the unqualified tool nor on the linux archive.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_RelationshipQualifiedPurl_EdgeOnTheComponentWithThatFullPurl()
+    {
+        // Arrange: the tool and its two archives, and a second decoration that adds a library
+        var model = ToolModel();
+
+        // Act: the library is contained by the windows archive, named by its full purl
+        Apply(model, """
+            components:
+              - { id: widget, name: Widget, version: "4.0.0", purl: "pkg:generic/widget@4.0.0" }
+            relationships:
+              - { from: "purl:pkg:generic/tool@3.0.0?os=windows", type: contains, to: widget }
+            """);
+
+        // Assert: one edge, from the windows archive only
+        var edges = model.Relationships.Where(r => r.To == "pkg:generic/widget@4.0.0" && r.Kind == RelationshipKind.Contains).ToList();
+        Assert.Equal("pkg:generic/tool@3.0.0?os=windows", Assert.Single(edges).From);
+    }
+
+    /// <summary>
+    ///     Proves that the exact purl of a component wins over the components that only share its identity, in both
+    ///     ends of a relationship.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_RelationshipUnqualifiedPurl_ExactComponentWinsOverQualifiedSiblings()
+    {
+        // Arrange / Act: the unqualified purl names the tool, whose archives share its identity
+        var model = ToolModel();
+        Apply(model, $"relationships:\n  - {{ from: \"purl:{ToolPurl}\", type: depends-on, to: \"purl:{ToolPurl}?os=linux\" }}\n");
+
+        // Assert: the edge is from the tool to the linux archive only
+        Assert.Contains(new Relationship(ToolPurl, RelationshipKind.DependsOn, DependencyScope.Runtime, ToolPurl + "?os=linux"), model.Relationships);
+        Assert.Single(model.Relationships, r => r.Kind == RelationshipKind.DependsOn);
+    }
+
+    /// <summary>
+    ///     Proves that an unqualified reference that several components share is SBM4009 naming the candidates, for
+    ///     each end, and that the model is unchanged.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_RelationshipAmbiguousPurl_Sbm4009WithCandidatesAndModelUnchanged()
+    {
+        // Arrange: only the two archives exist, so the unqualified purl matches both
+        var model = ArchivesModel();
+        var before = RevisionDigest.Compute(model);
+
+        // Act: the from end is ambiguous
+        var exception = Assert.Throws<SbomException>(() => Apply(
+            model,
+            $"relationships:\n  - {{ from: \"purl:{ToolPurl}\", type: depends-on, to: subject }}\n"));
+
+        // Assert: SBM4009 naming both candidates in order and the way out
+        Assert.Equal("SBM4009", Assert.Single(exception.Diagnostics).Code);
+        var message = exception.Diagnostics[0].Message;
+        Assert.Contains("matches 2 components", message, StringComparison.Ordinal);
+        Assert.Contains(ToolPurl + "?os=linux, " + ToolPurl + "?os=windows", message, StringComparison.Ordinal);
+        Assert.Contains("full package URL", message, StringComparison.Ordinal);
+        Assert.Equal(before, RevisionDigest.Compute(model));
+
+        // Act / Assert: the to end is ambiguous as well
+        var toOnly = Assert.Throws<SbomException>(() => Apply(model, $"relationships:\n  - {{ from: subject, type: depends-on, to: \"purl:{ToolPurl}\" }}\n"));
+        Assert.Equal("SBM4009", Assert.Single(toOnly.Diagnostics).Code);
+        Assert.Equal(before, RevisionDigest.Compute(model));
+    }
+
+    /// <summary>
+    ///     Proves that a reference with a qualifier or a subpath that no component has is SBM4005, although a component
+    ///     shares its identity, and that an unqualified reference still names the one component of that identity.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_RelationshipPurlWithoutMatch_Sbm4005ButUniqueIdentityStillResolves()
+    {
+        // Arrange: a NuGet package that carries the repository_url qualifier that generation adds
+        var model = Package();
+        Apply(model, """
+            components:
+              - { id: feed, name: Feed.Package, version: "1.0.0", purl: "pkg:nuget/Feed.Package@1.0.0?repository_url=https://feed.example/v3/index.json" }
+            """);
+
+        // Act / Assert: the unqualified purl names it, the one component of that identity
+        Apply(model, "relationships:\n  - { from: subject, type: depends-on, to: \"purl:pkg:nuget/Feed.Package@1.0.0\" }\n");
+        Assert.Contains(model.Relationships, r => r.Kind == RelationshipKind.DependsOn && r.To.StartsWith("pkg:nuget/feed.package@1.0.0?repository_url=", StringComparison.Ordinal));
+
+        // Act / Assert: a qualifier or a subpath that no component has is not matched by the identity
+        foreach (var reference in new[] { "pkg:nuget/Feed.Package@1.0.0?os=linux", "pkg:nuget/Feed.Package@1.0.0#sub/path" })
+        {
+            var exception = Assert.Throws<SbomException>(() => Apply(
+                model,
+                $"relationships:\n  - {{ from: subject, type: depends-on, to: \"purl:{reference}\" }}\n"));
+            Assert.Equal("SBM4005", Assert.Single(exception.Diagnostics).Code);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the subpath is part of the reference, as in the doxygen case of issue 105.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_RelationshipSubpathPurl_EdgeOnTheComponentWithThatSubpath()
+    {
+        // Arrange: the release and two of its dependencies, which differ only in the subpath
+        var model = Package();
+        Apply(model, """
+            components:
+              - { id: doxygen, name: Doxygen, version: "1.19.0", purl: "pkg:github/doxygen/doxygen@Release_1_19_0" }
+              - { id: md5, name: parser, version: "1.19.0", purl: "pkg:github/doxygen/doxygen@Release_1_19_0#deps/parser" }
+              - { id: sha, name: hasher, version: "1.19.0", purl: "pkg:github/doxygen/doxygen@Release_1_19_0#deps/hasher" }
+            """);
+
+        // Act: the extra component is contained by the md5 dependency, which the subpath names
+        Apply(model, """
+            components:
+              - { id: extra, name: Extra, version: "1", purl: "pkg:generic/extra@1" }
+            relationships:
+              - { from: "purl:pkg:github/doxygen/doxygen@Release_1_19_0#deps/parser", type: contains, to: extra }
+            """);
+
+        // Assert: the edge is from the parser only
+        var edge = Assert.Single(model.Relationships, r => r.To == "pkg:generic/extra@1" && r.Kind == RelationshipKind.Contains);
+        Assert.EndsWith("#deps/parser", edge.From, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an override with a purl match applies to the component with exactly that full purl and not to
+    ///     the components that share its identity.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideMatchPurl_OnlyTheComponentWithThatFullPurl()
+    {
+        // Arrange
+        var model = ToolModel();
+
+        // Act
+        var warnings = Apply(model, $"overrides:\n  - match: {{ purl: \"{ToolPurl}?os=windows\" }}\n    description: Windows archive\n");
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Equal("Windows archive", model.Components[ToolPurl + "?os=windows"].Description);
+        Assert.Null(model.Components[ToolPurl + "?os=linux"].Description);
+        Assert.Null(model.Components[ToolPurl].Description);
+    }
+
+    /// <summary>
+    ///     Proves that an override with an unqualified purl match is SBM4009 when several components share the
+    ///     identity and none has that purl, and that the model is unchanged.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideMatchPurlAmbiguous_Sbm4009WithCandidatesAndModelUnchanged()
+    {
+        // Arrange
+        var model = ArchivesModel();
+        var before = RevisionDigest.Compute(model);
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => Apply(model, $"overrides:\n  - match: {{ purl: \"{ToolPurl}\" }}\n    description: Both\n"));
+
+        // Assert
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains(ToolPurl + "?os=linux, " + ToolPurl + "?os=windows", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(before, RevisionDigest.Compute(model));
+    }
+
+    /// <summary>
+    ///     Proves that an override with a purl match that names a qualifier no component has matches nothing (SBM4007),
+    ///     and that an unqualified one names the only component of that identity.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideMatchPurl_NoMatchIsSbm4007AndUniqueIdentityApplies()
+    {
+        // Arrange: the tool and its archives, and a feed package that carries a repository_url
+        var model = ToolModel();
+        Apply(model, """
+            components:
+              - { id: feed, name: Feed.Package, version: "1.0.0", purl: "pkg:nuget/Feed.Package@1.0.0?repository_url=https://feed.example/v3/index.json" }
+            """);
+
+        // Act: a qualifier that no component has, although three components share the identity
+        var none = Apply(model, $"overrides:\n  - match: {{ purl: \"{ToolPurl}?os=macos\" }}\n    description: Mac\n");
+
+        // Assert: information, and no component changed
+        Assert.Equal("SBM4007", Assert.Single(none).Code);
+        Assert.DoesNotContain(model.Components.Values, c => c.Description == "Mac");
+
+        // Act: the unqualified purl of the feed package, whose only component of that identity has a qualifier
+        var unique = Apply(model, "overrides:\n  - match: { purl: \"pkg:nuget/Feed.Package@1.0.0\" }\n    description: Feed\n");
+
+        // Assert
+        Assert.Empty(unique);
+        Assert.Equal("Feed.Package", Assert.Single(model.Components.Values, c => c.Description == "Feed").Name);
+    }
+
+    /// <summary>
+    ///     Proves that the concluded license of a purl override applies to the candidate with that full purl, and
+    ///     to an unqualified candidate of the same identity only when the override names no qualifier.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_FindConcluded_MatchPurl_FullPurlOrUnqualifiedIdentity()
+    {
+        // Arrange
+        var linux = DecorationFileReader.Read(
+            Header + $"overrides:\n  - match: {{ purl: \"{ToolPurl}?os=linux\" }}\n    concluded-license: MIT\n",
+            "linux.yaml",
+            null);
+        var plain = DecorationFileReader.Read(
+            Header + $"overrides:\n  - match: {{ purl: \"{ToolPurl}\" }}\n    concluded-license: Apache-2.0\n",
+            "plain.yaml",
+            null);
+
+        // Act / Assert: a windows candidate is not matched by a linux override
+        Assert.Null(DecorationEngine.FindConcluded([linux], "Tool", "3.0.0", ToolPurl + "?os=windows"));
+        Assert.Equal("MIT", DecorationEngine.FindConcluded([linux], "Tool", "3.0.0", ToolPurl + "?os=linux")!.ToString());
+
+        // Assert: an unqualified override names the candidate of that identity, and a qualified candidate too
+        Assert.Equal("Apache-2.0", DecorationEngine.FindConcluded([plain], "Tool", "3.0.0", ToolPurl + "?os=windows")!.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that a component collides by its full package URL: the same purl with another qualifier is another
+    ///     package, and the same full purl under another key is still a collision.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_ComponentCollision_ByFullPackageUrl()
+    {
+        // Arrange: an existing archive, and a component of a loaded document that has another key but the same purl
+        var model = Package();
+        Apply(model, "components:\n  - { id: win, name: Tool windows, purl: \"pkg:generic/tool@3.0.0?os=windows\" }\n");
+        model.Components["bom-ref-7"] = new SbomMark.Model.Component
+        {
+            Key = "bom-ref-7",
+            Name = "Tool mac",
+            Purl = ToolPurl + "?os=mac",
+        };
+
+        // Act: the linux archive and the unqualified tool are other packages, so they are added
+        var warnings = Apply(model, $"components:\n  - {{ id: linux, name: Tool linux, purl: \"{ToolPurl}?os=linux\" }}\n  - {{ id: plain, name: Tool, purl: \"{ToolPurl}\" }}\n");
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.True(model.Components.ContainsKey(ToolPurl + "?os=linux"));
+        Assert.True(model.Components.ContainsKey(ToolPurl));
+
+        // Act / Assert: the same full purl as the component of the loaded document is a collision, with the message
+        var exception = Assert.Throws<SbomException>(() => Apply(model, $"components:\n  - {{ id: mac, name: Mac, purl: \"{ToolPurl}?os=mac\" }}\n"));
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM4006", diagnostic.Code);
+        Assert.Contains("collides", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a relationship that names a NuGet package by a qualified purl keeps the package when generation
+    ///     leaves out build-only packages (the reference is compared with the identity there, decision D6).
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Names_QualifiedRelationshipReference_KeepsThePackageByIdentity()
+    {
+        // Arrange
+        var data = DecorationFileReader.Read(
+            Header + "relationships:\n  - { from: subject, type: depends-on, to: \"purl:pkg:nuget/Foo@1.0.0?repository_url=https://feed.example/v3/index.json\" }\n",
+            "names.yaml",
+            null);
+
+        // Act / Assert
+        Assert.True(DecorationEngine.Names(data, "Foo", "1.0.0"));
+        Assert.False(DecorationEngine.Names(data, "Bar", "1.0.0"));
+    }
+
+    /// <summary>
     ///     Writes a file of test content in a new temporary folder.
     /// </summary>
     /// <param name="folder">Receives the folder, which the caller deletes.</param>
@@ -708,8 +1020,10 @@ public class DecorationEngineTests
             Assert.Equal(
                 "Pandoc\n\nCopyright (C) 2006-2024 John Example <jgm at example dot org>\nSome other line",
                 model.Components["component:Whole"].Copyright);
-            Assert.Equal(RtfTextTests.PandocShapedText, model.ExtractedLicenses["GPL-2.0-or-later"].Text);
+            Assert.Equal(RtfTextTests.PandocShapedText, model.GetLicenseText(model.Components["component:Listed"], "GPL-2.0-or-later"));
             Assert.Equal(RtfTextTests.PandocShapedText, model.ExtractedLicenses["LicenseRef-acme"].Text);
+            Assert.False(model.ExtractedLicenses.ContainsKey("GPL-2.0-or-later"));
+            Assert.Null(model.GetLicenseText(model.Components["component:Local"], "GPL-2.0-or-later"));
             Assert.Equal(digest, RevisionDigest.Compute(model));
         }
         finally
@@ -831,46 +1145,187 @@ public class DecorationEngineTests
     }
 
     /// <summary>
-    ///     Proves that two components that take different texts for one license identifier are SBM4006, within one
-    ///     decoration and across the decorations of a run, and that the same text twice is accepted.
+    ///     Proves that components that take different texts for one listed license identifier are accepted, within one
+    ///     decoration and across the decorations of a run, that each keeps its own text, that equal texts share one
+    ///     entry, and that the identifier stays the listed one (decision D84).
     /// </summary>
     [Fact]
-    public void DecorationEngine_ApplyAll_DifferentTextsForOneLicense_Sbm4006()
+    public void DecorationEngine_ApplyAll_DifferentTextsForOneLicense_EachComponentOwnsItsText()
     {
-        // Arrange: two license files that hold different text, and one that repeats the first
-        var (model, _) = TextPackage(out var folder);
+        // Arrange: two license files that hold different text, and one that repeats the second
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Join(folder, "docs"));
         try
         {
-            File.WriteAllText(Path.Join(folder, "docs", "OTHER.txt"), "A different license text");
-            File.WriteAllText(Path.Join(folder, "docs", "SAME.txt"), "A different license text");
             var other = System.Text.Encoding.UTF8.GetBytes("A different license text");
-            model = PackageTextFilesTests.ModelOf(
-                ("docs/COPYING.rtf", System.Text.Encoding.ASCII.GetBytes(RtfTextTests.PandocShaped)),
-                ("docs/OTHER.txt", other),
-                ("docs/SAME.txt", other));
+            var first = System.Text.Encoding.ASCII.GetBytes(RtfTextTests.PandocShaped);
+            File.WriteAllBytes(Path.Join(folder, "docs", "COPYING.rtf"), first);
+            File.WriteAllBytes(Path.Join(folder, "docs", "OTHER.txt"), other);
+            File.WriteAllBytes(Path.Join(folder, "docs", "SAME.txt"), other);
+            var model = PackageTextFilesTests.ModelOf(("docs/COPYING.rtf", first), ("docs/OTHER.txt", other), ("docs/SAME.txt", other));
             var files = PackageTextFiles.Create(null, folder)!;
             static DecorationData Read(string components) =>
                 DecorationFileReader.Read(Header + "components:\n" + components, "test.yaml", null);
-            const string first = "  - id: one\n    name: One\n    license: GPL-2.0-only\n    license-text-file: docs/COPYING.rtf\n";
-            const string second = "  - id: two\n    name: Two\n    license: GPL-2.0-only\n    license-text-file: docs/OTHER.txt\n";
-            const string same = "  - id: three\n    name: Three\n    license: GPL-2.0-only\n    license-text-file: docs/SAME.txt\n";
+            const string one = "  - id: one\n    name: One\n    license: GPL-2.0-only\n    license-text-file: docs/COPYING.rtf\n";
+            const string two = "  - id: two\n    name: Two\n    license: GPL-2.0-only\n    license-text-file: docs/OTHER.txt\n";
+            const string three = "  - id: three\n    name: Three\n    license: GPL-2.0-only\n    license-text-file: docs/SAME.txt\n";
+            const string four = "  - id: four\n    name: Four\n    license: GPL-2.0-only\n";
+
+            // Act: within one decoration, and across two decorations of one run with a component that has no text file
+            Assert.Empty(DecorationEngine.Apply(model, Read(one + two), "test.yaml", null, files));
+            Assert.Empty(DecorationEngine.ApplyAll(model, [(Read(three + four), "b.yaml")], null, files));
+
+            // Assert: each component has its own text or none, equal texts share one entry, and nothing is stored
+            // under the bare identifier
+            Assert.Equal(RtfTextTests.PandocShapedText, model.GetLicenseText(model.Components["component:One"], "GPL-2.0-only"));
+            Assert.Equal("A different license text", model.GetLicenseText(model.Components["component:Two"], "GPL-2.0-only"));
+            Assert.Equal("A different license text", model.GetLicenseText(model.Components["component:Three"], "GPL-2.0-only"));
+            Assert.Null(model.GetLicenseText(model.Components["component:Four"], "GPL-2.0-only"));
+            Assert.Equal(
+                model.Components["component:Two"].Properties["sbommark:licenseText"],
+                model.Components["component:Three"].Properties["sbommark:licenseText"]);
+            Assert.Equal(2, model.ExtractedLicenses.Count);
+            Assert.False(model.ExtractedLicenses.ContainsKey("GPL-2.0-only"));
+            Assert.All(model.Components.Values.Where(c => c.Name is "One" or "Two" or "Three" or "Four"), c => Assert.Equal("GPL-2.0-only", c.DeclaredLicense.ToString()));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that two components that take different texts for one <c>LicenseRef-</c> license are SBM4006, within
+    ///     one decoration and across the decorations of a run, because one reference names one text, and that the
+    ///     same text twice is accepted.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_ApplyAll_DifferentTextsForOneLicenseRef_Sbm4006()
+    {
+        // Arrange: two license files that hold different text, and one that repeats the second
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Join(folder, "docs"));
+        try
+        {
+            var first = System.Text.Encoding.UTF8.GetBytes("Terms of the first");
+            var other = System.Text.Encoding.UTF8.GetBytes("Terms of the other");
+            File.WriteAllBytes(Path.Join(folder, "docs", "FIRST.txt"), first);
+            File.WriteAllBytes(Path.Join(folder, "docs", "OTHER.txt"), other);
+            File.WriteAllBytes(Path.Join(folder, "docs", "SAME.txt"), other);
+            var model = PackageTextFilesTests.ModelOf(("docs/FIRST.txt", first), ("docs/OTHER.txt", other), ("docs/SAME.txt", other));
+            var files = PackageTextFiles.Create(null, folder)!;
+            static DecorationData Read(string components) =>
+                DecorationFileReader.Read(Header + "components:\n" + components, "test.yaml", null);
+            const string one = "  - id: one\n    name: One\n    license: LicenseRef-terms\n    license-text-file: docs/FIRST.txt\n";
+            const string two = "  - id: two\n    name: Two\n    license: LicenseRef-terms\n    license-text-file: docs/OTHER.txt\n";
+            const string same = "  - id: three\n    name: Three\n    license: LicenseRef-terms\n    license-text-file: docs/SAME.txt\n";
 
             // Act / Assert: within one decoration
-            var within = Assert.Throws<SbomException>(() => DecorationEngine.Apply(model, Read(first + second), "test.yaml", null, files));
+            var within = Assert.Throws<SbomException>(() => DecorationEngine.Apply(model, Read(one + two), "test.yaml", null, files));
             Assert.Equal("SBM4006", Assert.Single(within.Diagnostics).Code);
-            Assert.Contains("GPL-2.0-only", within.Diagnostics[0].Message, StringComparison.Ordinal);
+            Assert.Contains("LicenseRef-terms", within.Diagnostics[0].Message, StringComparison.Ordinal);
 
             // Act / Assert: across two decorations of one run
             var across = Assert.Throws<SbomException>(() => DecorationEngine.ApplyAll(
                 model,
-                [(Read(first), "a.yaml"), (Read(second), "b.yaml")],
+                [(Read(one), "a.yaml"), (Read(two), "b.yaml")],
                 null,
                 files));
             Assert.Equal("SBM4006", Assert.Single(across.Diagnostics).Code);
 
             // Act / Assert: equal texts from two files are one text
-            Assert.Empty(DecorationEngine.ApplyAll(model, [(Read(second), "a.yaml"), (Read(same), "b.yaml")], null, files));
-            Assert.Equal("A different license text", model.ExtractedLicenses["GPL-2.0-only"].Text);
+            Assert.Empty(DecorationEngine.ApplyAll(model, [(Read(two), "a.yaml"), (Read(same), "b.yaml")], null, files));
+            Assert.Equal("Terms of the other", model.ExtractedLicenses["LicenseRef-terms"].Text);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that applying a decoration again with another text for the same component replaces the text and
+    ///     removes the entry of the old one when no other component uses it, so that the document does not keep a text
+    ///     that nobody has.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_ChangedLicenseTextFile_ReplacesTheEntryOfTheComponent()
+    {
+        // Arrange: a component with a license text file, applied once
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Join(folder, "docs"));
+        try
+        {
+            var first = System.Text.Encoding.UTF8.GetBytes("The first text");
+            var second = System.Text.Encoding.UTF8.GetBytes("The second text");
+            File.WriteAllBytes(Path.Join(folder, "docs", "FIRST.txt"), first);
+            File.WriteAllBytes(Path.Join(folder, "docs", "SECOND.txt"), second);
+            var model = PackageTextFilesTests.ModelOf(("docs/FIRST.txt", first), ("docs/SECOND.txt", second));
+            var files = PackageTextFiles.Create(null, folder)!;
+            static DecorationData Read(string file) => DecorationFileReader.Read(
+                Header + "components:\n  - id: one\n    name: One\n    license: MIT\n    license-text-file: docs/" + file + "\n",
+                "test.yaml",
+                null);
+            DecorationEngine.Apply(model, Read("FIRST.txt"), "test.yaml", null, files);
+
+            // Act: the same component again, with the other file
+            DecorationEngine.Apply(model, Read("SECOND.txt"), "test.yaml", null, files);
+
+            // Assert: only the text of the second file remains
+            Assert.Equal("The second text", model.GetLicenseText(model.Components["component:One"], "MIT"));
+            Assert.Equal(SbomModel.LicenseTextEntryId("MIT", "The second text"), Assert.Single(model.ExtractedLicenses).Key);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an override that replaces the license of a component that has a text for its old identifier
+    ///     releases the text: the property and the entry go, so that neither output names a text of a license that the
+    ///     component no longer has, while an override that keeps the license keeps the text.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideReplacingTheLicense_ReleasesTheStaleText()
+    {
+        // Arrange: two components with a text for MIT, from a file of the package
+        var folder = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Join(folder, "docs"));
+        try
+        {
+            var text = System.Text.Encoding.UTF8.GetBytes("The MIT text");
+            File.WriteAllBytes(Path.Join(folder, "docs", "LICENSE.txt"), text);
+            var model = PackageTextFilesTests.ModelOf(("docs/LICENSE.txt", text));
+            var files = PackageTextFiles.Create(null, folder)!;
+            var decoration = DecorationFileReader.Read(
+                Header + "components:\n" +
+                "  - id: one\n    name: One\n    license: MIT\n    license-text-file: docs/LICENSE.txt\n" +
+                "  - id: two\n    name: Two\n    license: MIT\n    license-text-file: docs/LICENSE.txt\n",
+                "test.yaml",
+                null);
+            DecorationEngine.Apply(model, decoration, "test.yaml", null, files);
+            var one = model.Components["component:One"];
+            var two = model.Components["component:Two"];
+            Assert.Equal("The MIT text", model.GetLicenseText(one, "MIT"));
+
+            // Act: an override that replaces the license of One, and one that only sets the supplier of Two
+            DecorationEngine.Apply(
+                model,
+                DecorationFileReader.Read(
+                    Header + "overrides:\n  - match: { name: One }\n    license: Apache-2.0\n    concluded-license: Apache-2.0\n" +
+                    "  - match: { name: Two }\n    supplier: unknown\n",
+                    "override.yaml",
+                    null),
+                "override.yaml",
+                null,
+                files);
+
+            // Assert: One has no text and no property, Two keeps its text, and the entry stays for Two
+            Assert.Null(model.GetLicenseText(one, "MIT"));
+            Assert.False(one.Properties.ContainsKey(SbomModel.LicenseTextProperty));
+            Assert.Equal("The MIT text", model.GetLicenseText(two, "MIT"));
+            Assert.Single(model.ExtractedLicenses);
         }
         finally
         {

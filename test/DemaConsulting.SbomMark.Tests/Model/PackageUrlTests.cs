@@ -152,4 +152,121 @@ public class PackageUrlTests
         Assert.Equal(purl.ToString(), again!.ToString());
         Assert.Equal(purl.Key, again.Key);
     }
+
+    /// <summary>
+    ///     Proves that the full purl of an element wins over the elements that only share its base identity, and that
+    ///     a full purl that no element has matches nothing by identity.
+    /// </summary>
+    [Fact]
+    public void PackageUrl_FindByPurl_ExactFullPurlWinsOverSharedIdentity()
+    {
+        // Arrange: the unqualified package and two qualified variants
+        (string Key, string? Purl)[] elements =
+        [
+            ("a", "pkg:generic/tool@3.0.0"),
+            ("b", "pkg:generic/tool@3.0.0?os=windows"),
+            ("c", "pkg:generic/tool@3.0.0?os=linux"),
+        ];
+
+        // Act / Assert: each full purl names its own element
+        Assert.Equal(("b", []), PackageUrl.FindByPurl(elements, "pkg:generic/tool@3.0.0?os=windows"), new ResultComparer());
+        Assert.Equal(("a", []), PackageUrl.FindByPurl(elements, "pkg:generic/tool@3.0.0"), new ResultComparer());
+
+        // Act / Assert: a qualifier that no element has is not matched by the identity
+        var (key, candidates) = PackageUrl.FindByPurl(elements, "pkg:generic/tool@3.0.0?os=mac");
+        Assert.Null(key);
+        Assert.Empty(candidates);
+    }
+
+    /// <summary>
+    ///     Proves that a reference without qualifiers and subpath names the one element of that base identity, also
+    ///     when the element carries qualifiers, and is ambiguous with the sorted candidates when there are several.
+    /// </summary>
+    [Fact]
+    public void PackageUrl_FindByPurl_UnqualifiedReference_UniqueIdentityOrAmbiguous()
+    {
+        // Act / Assert: one element of the identity, whose purl has a repository_url
+        Assert.Equal(
+            ("feed", []),
+            PackageUrl.FindByPurl(
+                [("feed", "pkg:nuget/Foo@1.0.0?repository_url=https://feed.example/v3/index.json"), ("other", "pkg:nuget/Bar@1.0.0")],
+                "pkg:nuget/foo@1.0.0"),
+            new ResultComparer());
+
+        // Act: two elements of the identity, none is the reference itself
+        var (key, candidates) = PackageUrl.FindByPurl(
+            [("w", "pkg:generic/tool@3.0.0?os=windows"), ("l", "pkg:generic/tool@3.0.0?os=linux")],
+            "pkg:generic/tool@3.0.0");
+
+        // Assert: ambiguous, with the package URLs in ordinal order
+        Assert.Null(key);
+        Assert.Equal(["pkg:generic/tool@3.0.0?os=linux", "pkg:generic/tool@3.0.0?os=windows"], candidates);
+    }
+
+    /// <summary>
+    ///     Proves that the subpath is part of the full purl and that a reference with a subpath is never matched by
+    ///     the identity alone.
+    /// </summary>
+    [Fact]
+    public void PackageUrl_FindByPurl_Subpath_PartOfTheFullPurl()
+    {
+        // Arrange
+        (string Key, string? Purl)[] elements =
+        [
+            ("release", "pkg:github/doxygen/doxygen@Release_1_19_0"),
+            ("parser", "pkg:github/doxygen/doxygen@Release_1_19_0#deps/parser"),
+        ];
+
+        // Act / Assert: the subpath names its element, the reference without one the release
+        Assert.Equal(("parser", []), PackageUrl.FindByPurl(elements, "pkg:github/doxygen/doxygen@Release_1_19_0#deps/parser"), new ResultComparer());
+        Assert.Equal(("release", []), PackageUrl.FindByPurl(elements, "pkg:github/doxygen/doxygen@Release_1_19_0"), new ResultComparer());
+
+        // Act / Assert: another subpath matches nothing
+        Assert.Null(PackageUrl.FindByPurl(elements, "pkg:github/doxygen/doxygen@Release_1_19_0#deps/hasher").Key);
+    }
+
+    /// <summary>
+    ///     Proves that an element without a valid purl matches nothing, and that an element that occurs twice under
+    ///     one key counts once.
+    /// </summary>
+    [Fact]
+    public void PackageUrl_FindByPurl_NullOrInvalidPurlOrRepeatedKey_HandledWithoutMatch()
+    {
+        // Act / Assert: no purl, and a text that is not a purl
+        Assert.Null(PackageUrl.FindByPurl([("a", null), ("b", "not a purl")], "pkg:generic/x@1").Key);
+        Assert.Empty(PackageUrl.FindByPurl([("a", null), ("b", "not a purl")], "pkg:generic/x@1").Candidates);
+
+        // Act / Assert: one key twice is one element, so the reference is not ambiguous
+        Assert.Equal(("a", []), PackageUrl.FindByPurl([("a", "pkg:generic/x@1?k=v"), ("a", "pkg:generic/x@1?k=v")], "pkg:generic/x@1"), new ResultComparer());
+    }
+
+    /// <summary>
+    ///     Proves the text of the ambiguity error: the reference, the number of candidates, the candidates and the way
+    ///     out.
+    /// </summary>
+    [Fact]
+    public void PackageUrl_AmbiguousReference_NamesReferenceCandidatesAndWayOut()
+    {
+        // Act
+        var text = PackageUrl.AmbiguousReference("purl:pkg:generic/x@1", ["pkg:generic/x@1?a=1", "pkg:generic/x@1?a=2"]);
+
+        // Assert
+        Assert.Equal(
+            "'purl:pkg:generic/x@1' matches 2 components (pkg:generic/x@1?a=1, pkg:generic/x@1?a=2); " +
+            "use the full package URL with its qualifiers and subpath, or the decoration id of the component",
+            text);
+    }
+
+    /// <summary>
+    ///     Compares the results of <see cref="PackageUrl.FindByPurl"/> by key and candidates.
+    /// </summary>
+    private sealed class ResultComparer : IEqualityComparer<(string? Key, IReadOnlyList<string> Candidates)>
+    {
+        /// <inheritdoc />
+        public bool Equals((string? Key, IReadOnlyList<string> Candidates) x, (string? Key, IReadOnlyList<string> Candidates) y) =>
+            x.Key == y.Key && x.Candidates.SequenceEqual(y.Candidates);
+
+        /// <inheritdoc />
+        public int GetHashCode((string? Key, IReadOnlyList<string> Candidates) obj) => obj.Key?.GetHashCode(StringComparison.Ordinal) ?? 0;
+    }
 }

@@ -161,9 +161,17 @@ internal static class FormatText
     /// <summary>
     ///     The prefix of the <c>LicenseRef-</c> identifier under which SPDX carries the text of a listed license
     ///     identifier: SPDX 2.3 has no place for the text of a license that is on the license list, so the text is an
-    ///     extracted-licensing entry named <c>LicenseRef-sbommark-text-</c> and the identifier (decision D77).
+    ///     extracted-licensing entry named <c>LicenseRef-sbommark-text-</c>, the identifier and the hash of the text
+    ///     (decisions D77 and D84); SbomMark 0.4.0 named the entry by the identifier alone.
     /// </summary>
-    public const string ListedLicenseTextPrefix = "LicenseRef-sbommark-text-";
+    public const string ListedLicenseTextPrefix = Model.SbomModel.LicenseTextEntryPrefix;
+
+    /// <summary>
+    ///     The unmapped-data category of the text of a listed license that an SPDX document of SbomMark 0.4.0 carries for
+    ///     a whole identifier, without saying which component it belongs to: it has no place in CycloneDX, where the text
+    ///     is on the license of a component.
+    /// </summary>
+    public const string UnattributedLicenseTexts = "license texts without a component";
 
     /// <summary>
     ///     Gets the value of the property <c>sbommark:supplierSource</c> for the source of a supplier.

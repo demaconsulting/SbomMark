@@ -98,40 +98,33 @@ anything.
   validated decorations with their source names.
 - *Returns*: the `AppliedWaiver`s, the waivers of the decorations first, in file order, then the options.
 - *Algorithm*: of a decoration only `DecorationData.Waivers` is used. A decoration reference is resolved against the
-  loaded model: `subject` (SBM4005 when the document has no subject); `purl:` by `FindByPurl`; a local id by the
-  property `DecorationEngine.IdProperty` that generation recorded on the component that the decoration added (no
+  loaded model: `subject` (SBM4005 when the document has no subject); `purl:` by `PackageUrl.FindByPurl`; a local id by
+  the property `DecorationEngine.IdProperty` that generation recorded on the component that the decoration added (no
   component with that id is SBM4005, and the message names the property). An option waiver is resolved by
-  `ResolveOption`. The same rule for the same component from a second source is accepted when the waiver is identical
-  (a check is given the decorations and options of a generation, which may state one waiver in two places) and is
-  SBM4006 otherwise, and when it comes from the same source.
+  `ResolveOption`. The same rule for the same component from a second source is accepted when the waiver is identical (a
+  check is given the decorations and options of a generation, which may state one waiver in two places) and is SBM4006
+  otherwise, and when it comes from the same source.
 - *Postconditions*: The model is not changed; every problem is collected into one `SbomException`.
 
 **ResolveOption** (private): Resolves the component text of a waiver that the caller states, in this order: `subject`
-(SBM4005 when the document has no subject); `purl:` and a package URL, by `FindByPurl` (a text that is not a package
-URL is SBM4009, no match is SBM4005, an ambiguous reference SBM4009); the component that carries the decoration id
-(`DecorationEngine.IdProperty`); the one component whose name equals the text, ignoring letter case, which is the
+(SBM4005 when the document has no subject); `purl:` and a package URL, by `PackageUrl.FindByPurl` (a text that is not a
+package URL is SBM4009, no match is SBM4005, an ambiguous reference SBM4009); the component that carries the decoration
+id (`DecorationEngine.IdProperty`); the one component whose name equals the text, ignoring letter case, which is the
 package id of a NuGet package. No match is SBM4005 and a name that several components share is SBM4009, which names the
 candidates by package URL and `purl:` as the remedy. There is no wildcard, list or global form.
 
-**FindByPurl**: Finds the element that a `purl:` reference names.
-
-- *Parameters*: the elements with their keys and package URL texts, and the reference.
-- *Returns*: the key of the element, or null with the package URLs of the candidates when the reference is ambiguous
-  (empty when it matches nothing).
-- *Algorithm*: the reference is parsed and normalized by `PackageUrl` (the type, the case rules of the type, the
-  version, the qualifiers sorted by key, the subpath) and compared with the canonical key of each element as a whole,
-  so two elements that differ only in a qualifier or the subpath are two elements. A full reference that matches exactly
-  one element names it. A reference that states neither qualifiers nor a subpath may leave them out: it then names the
-  element with that base identity (`PackageUrl.SameIdentity`) only when there is exactly one; several make it
-  ambiguous, and it names none of them, because a waiver applied to the first match could excuse the wrong component. A
-  reference that states a qualifier or a subpath is never matched by the base identity. `AmbiguousPurl` builds the
-  SBM4009 text, which names the candidates and the way out: the full package URL, or the decoration id.
+**FindByPurl** and **AmbiguousPurl** moved to `PackageUrl` as `FindByPurl` and `AmbiguousReference` (issue 105), because
+the decoration uses the same rule for a relationship end and for `match.purl` as for a waiver; see *PackageUrl Design*.
+`WaiverEngine` calls them for a `purl:` reference of a waiver and for the component text of an option waiver: a
+reference names a component by its full canonical package URL, may leave out the qualifiers and the subpath only when
+exactly one component has that base identity, and is otherwise ambiguous (SBM4009 with the candidates), because a
+waiver applied to the first match could excuse the wrong component.
 
 **Conflicts** and **Attach**: `Conflicts` is true when a component records a waiver of the same rule that differs from
 the one to record, and `DecorationEngine` and `ApplyOptions` use it in their checks before they change the model;
 `Attach` writes a `WaiverRecord` on the component of a key. A decoration resolves its references itself (the
-relationship references and, for a waiver, `FindByPurl`, see *DecorationEngine Design*) and only calls these two
-methods.
+relationship references, the override matches and, for a waiver, `PackageUrl.FindByPurl`, see *DecorationEngine
+Design*) and only calls these two methods.
 
 **Split**: Splits the failing components of a rule by the waivers that the caller supplied.
 
@@ -181,7 +174,7 @@ internal methods throw `ArgumentNullException`.
   dependency is mutual too. Both cycles are inside the one assembly, use constants and static methods only, and are
   accepted (decision D82).
 - **SbomModel** — `SbomModel`, `Component`, `WaiverProperties` and `WaiverRecord`; **PackageUrl** — `Parse`,
-  `TryParse`, `Key` and `SameIdentity`.
+  `TryParse`, `Key`, `FindByPurl` and `AmbiguousReference`.
 - **SbomDiagnostic** — `DiagnosticCatalog` for the codes, the severity and the title, and the exception.
 - **Api types** — `SbomWaiver` (the option type), `SbomWaivedFinding` and `SbomRecordedWaiver`.
 
@@ -191,7 +184,7 @@ internal methods throw `ArgumentNullException`.
   component-level rule in both passes, creates the SBM7312, SBM7313 and waived findings for them, lists the records with
   `Recorded`, and uses `AsOf`, `RuleOf`, `Expired`, `Stale` and `ToFinding`.
 - **DecorationEngine** — `Apply` calls `Conflicts` in its checks and `Attach` when it records the `waivers` of a
-  decoration, and resolves a waiver reference with `FindByPurl` and `AmbiguousPurl`.
+  decoration, and resolves a waiver reference with `PackageUrl.FindByPurl`.
 - **DecorationFileReader** — validates the `rule` of a waiver with `CheckRule`.
 - **SbomGenerator** — calls `ValidateOptions` at the start of the run and `ApplyOptions` after the decorations, and
   evaluates the waivers of both.

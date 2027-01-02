@@ -70,8 +70,13 @@ Each item names the SPDX data and the model field that receives it:
 - `creationInfo.comment` lines `Lifecycle: {phase}` and `Context: {text}`: `Creation.Lifecycle` and `Creation.Context`.
 - The other `creationInfo.comment` lines: `Creation.Comment`.
 - `hasExtractedLicensingInfos[]`: `ExtractedLicenses` (`licenseId`, `name` unless `NOASSERTION`, `extractedText`,
-  `seeAlsos`); the first entry of an id wins. An entry whose `licenseId` is `LicenseRef-sbommark-text-` and a listed
-  license identifier is the text of that identifier: it is stored under the identifier, without a name [D77].
+  `seeAlsos`); the first entry of an id wins. An entry whose `licenseId` is `LicenseRef-sbommark-text-`, a listed
+  license identifier, a hyphen and 12 hex digits that are the digits of the SHA-256 of its text is the text of the
+  packages that name it in their `sbommark:licenseText` comment line: it is stored under its own id, without a name
+  [D84]. An entry `LicenseRef-sbommark-text-` and only a listed identifier is the text of SbomMark 0.4.0 for a whole
+  identifier [D77]: it is stored under the identifier, without a name, given to no component, and counted as
+  `license texts without a component`. An entry of the first form whose hash does not match its text is a foreign entry
+  and keeps its id.
 
 An actor's email is the text in the final parentheses; an actor with an empty name, `NOASSERTION` or an unknown prefix
 reads as no party.

@@ -192,6 +192,34 @@ public class DecorationSubsystemTests
     }
 
     /// <summary>
+    ///     Proves through the public API that a package URL reference that several components match is SBM4009 with the
+    ///     candidates and leaves the document unchanged, and that the full package URL names one component (issue 105).
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_AmbiguousPurlReference_Sbm4009DocumentUnchanged()
+    {
+        // Arrange: two archives that differ only in a qualifier, and a component to attach
+        var document = Package();
+        Apply(document, "components:\n  - { id: win, name: Tool windows, purl: \"pkg:generic/tool@3.0.0?os=windows\" }\n  - { id: linux, name: Tool linux, purl: \"pkg:generic/tool@3.0.0?os=linux\" }\n");
+        var before = Save(document, SbomFormat.Spdx).Bytes;
+        const string lib = "components:\n  - { id: lib, name: Lib, purl: \"pkg:generic/lib@1\" }\nrelationships:\n  - { from: \"purl:REFERENCE\", type: contains, to: lib }\n";
+
+        // Act / Assert: the reference without the qualifier names both
+        var exception = Assert.Throws<SbomException>(() => Apply(document, lib.Replace("REFERENCE", "pkg:generic/tool@3.0.0", StringComparison.Ordinal)));
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains("pkg:generic/tool@3.0.0?os=linux, pkg:generic/tool@3.0.0?os=windows", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Equal(before, Save(document, SbomFormat.Spdx).Bytes);
+
+        // Act: the full package URL names one of them
+        Assert.Empty(Apply(document, lib.Replace("REFERENCE", "pkg:generic/tool@3.0.0?os=linux", StringComparison.Ordinal)));
+
+        // Assert: only the linux archive contains the library
+        var edge = Assert.Single(document.Model.Relationships, r => r.To == "pkg:generic/lib@1" && r.Kind == RelationshipKind.Contains);
+        Assert.Equal("pkg:generic/tool@3.0.0?os=linux", edge.From);
+    }
+
+    /// <summary>
     ///     Proves that the version 1.10 stays a string through the whole subsystem.
     /// </summary>
     [Fact]

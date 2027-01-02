@@ -30,6 +30,9 @@ from affecting other tests.
 - NuGet case variants collapse into one component, and `github` purls are lowercased.
 - Removing a loaded element drops its extension bag, and the same-family writer restores only the bags of the elements
   that remain.
+- The text of a listed license is held for the component that has it and for no other component with the same
+  identifier, and the revision digest tells apart a document that gives the same text to another component (decision
+  D84).
 - The revision digest changes when an extension member changes, and does not change when only the identity changes.
 - The types of the subsystem reference only the core library and the .NET framework, never a third-party library.
 - The properties that record a conformance waiver are carried by the model like any other property (decision D82; the
@@ -42,6 +45,13 @@ validated; `Validate` reports no problem, the only described key is `pkg:nuget/d
 *depends-on* relationships of the runtime, development and build scopes are present, and *contains* relationships
 target both a component and a file. This scenario is tested by
 `ModelSubsystem_DependsOn_EachScope_HeldThroughCanonicalization`.
+
+**ModelSubsystem_LicenseText_SetForOneComponent_HeldThroughCanonicalizationAndDigest**: Two packages with the license
+`MIT` are added to the full package model and one of them is given a text. After canonicalization that component reads
+the text and the other reads none; a second, identical model has the same revision digest; a model that gives the same
+text to the other component has another digest, and so has a model that holds the same text in the old shape under the
+bare identifier. This scenario is tested by
+`ModelSubsystem_LicenseText_SetForOneComponent_HeldThroughCanonicalizationAndDigest` (decision D84).
 
 **ModelSubsystem_Completeness_KnownEmptyAndUnknown_HeldDistinctly**: The full package model is canonicalized;
 `YamlDotNet` has a complete dependency set and no *depends-on* relationship (known-empty), `xunit.v3` has an unknown

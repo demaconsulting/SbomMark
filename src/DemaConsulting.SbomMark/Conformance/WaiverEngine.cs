@@ -407,12 +407,12 @@ internal static class WaiverEngine
         }
         else if (reference.Purl != null)
         {
-            var (key, candidates) = FindByPurl(model.Components.Values.Select(c => (c.Key, c.Purl)), reference.Purl);
+            var (key, candidates) = PackageUrl.FindByPurl(model.Components.Values.Select(c => (c.Key, c.Purl)), reference.Purl);
             found = key == null ? null : model.Components[key];
             if (found == null)
             {
                 errors.Add(candidates.Count > 0
-                    ? DiagnosticCatalog.Create(DiagnosticCatalog.InvalidDecorationValue, AmbiguousPurl(reference.ToString(), candidates), sourceName)
+                    ? DiagnosticCatalog.Create(DiagnosticCatalog.InvalidDecorationValue, PackageUrl.AmbiguousReference(reference.ToString(), candidates), sourceName)
                     : DiagnosticCatalog.Create("SBM4005", $"'{reference}' matches no component of the document", sourceName));
             }
         }
@@ -636,14 +636,14 @@ internal static class WaiverEngine
                 return null;
             }
 
-            var (key, candidates) = FindByPurl(model.Components.Values.Select(c => (c.Key, c.Purl)), purl);
+            var (key, candidates) = PackageUrl.FindByPurl(model.Components.Values.Select(c => (c.Key, c.Purl)), purl);
             if (key != null)
             {
                 return model.Components[key];
             }
 
             errors.Add(candidates.Count > 0
-                ? DiagnosticCatalog.Create(DiagnosticCatalog.InvalidDecorationValue, AmbiguousPurl(text, candidates), where)
+                ? DiagnosticCatalog.Create(DiagnosticCatalog.InvalidDecorationValue, PackageUrl.AmbiguousReference(text, candidates), where)
                 : DiagnosticCatalog.Create("SBM4005", $"'{text}' matches no component of the document", where));
             return null;
         }
@@ -671,73 +671,6 @@ internal static class WaiverEngine
                 where));
         return null;
     }
-
-    /// <summary>
-    ///     Finds the element that a <c>purl:</c> reference of a waiver names.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         The reference is compared as a whole: the canonical package URL that <see cref="PackageUrl"/> produces (the
-    ///         type, namespace and name in the case that the type prescribes, the version, the qualifiers sorted by key and
-    ///         the subpath), so two components that differ only in a qualifier or in the subpath are two components. A
-    ///         full reference that matches exactly one element names it, whatever else shares its name and version.
-    ///     </para>
-    ///     <para>
-    ///         A reference that states neither qualifiers nor a subpath may leave them out: it then names the element with
-    ///         that base identity, but only when there is exactly one. When several elements share the base identity the
-    ///         reference is ambiguous and names none of them, because a waiver applied to the first one that is found
-    ///         could excuse the wrong component. A reference that states a qualifier or a subpath is never matched by the
-    ///         base identity alone.
-    ///     </para>
-    /// </remarks>
-    /// <param name="elements">The elements with their keys and package URL texts; a null or invalid purl matches nothing.</param>
-    /// <param name="reference">The package URL of the reference, which parses.</param>
-    /// <returns>
-    ///     The key of the element that the reference names, or null with the package URL texts of the candidates when the
-    ///     reference is ambiguous (empty when it matches nothing).
-    /// </returns>
-    public static (string? Key, IReadOnlyList<string> Candidates) FindByPurl(
-        IEnumerable<(string Key, string? Purl)> elements,
-        string reference)
-    {
-        var wanted = PackageUrl.Parse(reference);
-        var parsed = new List<(string Key, string Text, PackageUrl Purl)>();
-        foreach (var (key, text) in elements)
-        {
-            if (text != null && PackageUrl.TryParse(text, out var purl) && parsed.TrueForAll(p => p.Key != key))
-            {
-                parsed.Add((key, text, purl!));
-            }
-        }
-
-        var exact = parsed.Where(p => string.Equals(p.Purl.Key, wanted.Key, StringComparison.Ordinal)).ToList();
-        if (exact.Count == 1)
-        {
-            return (exact[0].Key, []);
-        }
-
-        var matches = exact;
-        if (matches.Count == 0 && wanted.Qualifiers.Count == 0 && wanted.Subpath.Count == 0)
-        {
-            matches = [.. parsed.Where(p => PackageUrl.SameIdentity(p.Text, reference))];
-            if (matches.Count == 1)
-            {
-                return (matches[0].Key, []);
-            }
-        }
-
-        return (null, [.. matches.Select(m => m.Text).Order(StringComparer.Ordinal)]);
-    }
-
-    /// <summary>
-    ///     Creates the text of the error for a <c>purl:</c> reference that several components match.
-    /// </summary>
-    /// <param name="reference">The reference as the caller wrote it.</param>
-    /// <param name="candidates">The package URLs of the components that match.</param>
-    /// <returns>The text, which names the candidates and the way out.</returns>
-    public static string AmbiguousPurl(string reference, IReadOnlyList<string> candidates) =>
-        $"'{reference}' matches {candidates.Count} components ({string.Join(", ", candidates)}); " +
-        "use the full package URL with its qualifiers and subpath, or the decoration id of the component";
 
     /// <summary>
     ///     Describes a component as a candidate of an ambiguous reference.

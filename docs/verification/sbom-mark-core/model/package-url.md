@@ -20,8 +20,14 @@ N/A - standard test environment.
 - Qualifiers are rendered with lowercase keys in ordinal order, empty qualifiers are dropped, parts are
   percent-encoded the same way every time, and the subpath is kept.
 - `SameIdentity` gives true for two purl texts that differ only in qualifiers or subpath, and false for null or invalid
-  text (decision D82); it is exercised through the purl references of the waivers, by the scenarios of *WaiverEngine
-  Verification* and *DecorationEngine Verification*.
+  text (decision D82); it is exercised through `FindByPurl`.
+- `FindByPurl` resolves a `purl:` reference against a list of elements (decisions D82 and D83): the element with
+  exactly the full package URL wins although others share its identity; a reference without qualifiers and subpath
+  names the one element with that identity (also when its purl carries qualifiers); several such elements make the
+  reference ambiguous, with the package URLs of the candidates in ordinal order and no key; a reference with a qualifier
+  or a subpath is never matched by the identity alone; the subpath is part of the full package URL; an element with a
+  null or invalid purl matches nothing and an element that occurs twice under one key counts once.
+- `AmbiguousReference` names the reference, the number of candidates, the candidates and the way out.
 
 #### Test Scenarios
 
@@ -46,3 +52,25 @@ mixed-case qualifier keys, an empty qualifier and a subpath is parsed; the canon
 that decode to `.` and `..` are discarded, the subpath is `b`, `c`, `d`, the canonical text is `pkg:npm/a@1.0.0#b/c/d`,
 and it parses again to the same text and key. This scenario is tested by
 `PackageUrl_TryParse_EncodedDotSubpathSegment_Discarded`.
+
+**PackageUrl_FindByPurl_ExactFullPurlWinsOverSharedIdentity**: Three elements, `pkg:generic/tool@3.0.0` and its
+`?os=windows` and `?os=linux` variants, are searched with each full purl; every reference names its own element, and
+`?os=mac`, which no element has, matches nothing (no key, no candidates). This scenario is tested by
+`PackageUrl_FindByPurl_ExactFullPurlWinsOverSharedIdentity`.
+
+**PackageUrl_FindByPurl_UnqualifiedReference_UniqueIdentityOrAmbiguous**: `pkg:nuget/foo@1.0.0` names the one element
+whose purl carries a `repository_url`; the unqualified tool reference over only the windows and linux variants gives no
+key and the two package URLs in ordinal order. This scenario is tested by
+`PackageUrl_FindByPurl_UnqualifiedReference_UniqueIdentityOrAmbiguous`.
+
+**PackageUrl_FindByPurl_Subpath_PartOfTheFullPurl**: A release and its `#deps/parser` subpath element are distinct: each
+reference names its own element, and another subpath matches nothing. This scenario is tested by
+`PackageUrl_FindByPurl_Subpath_PartOfTheFullPurl`.
+
+**PackageUrl_FindByPurl_NullOrInvalidPurlOrRepeatedKey_HandledWithoutMatch**: Elements with a null purl or text that is
+not a purl match nothing, and one key listed twice counts once. This scenario is tested by
+`PackageUrl_FindByPurl_NullOrInvalidPurlOrRepeatedKey_HandledWithoutMatch`.
+
+**PackageUrl_AmbiguousReference_NamesReferenceCandidatesAndWayOut**: The text of the error holds the reference, the
+number of candidates, the candidates and the remedy. This scenario is tested by
+`PackageUrl_AmbiguousReference_NamesReferenceCandidatesAndWayOut`.

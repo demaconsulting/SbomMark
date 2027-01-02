@@ -172,8 +172,10 @@ public partial class CycloneDxWriterTests
         var without = Array(plain.GetProperty("metadata").GetProperty("component"), "licenses").Select(l => l.GetProperty("license")).ToList();
         Assert.All(without, l => Assert.False(l.TryGetProperty("text", out _)));
 
-        // Act: the document now holds a text for the identifier
-        model.ExtractedLicenses[subjectId] = new ExtractedLicense { Id = subjectId, Text = "The text of the license." };
+        // Act: the subject now has a text for the identifier, and another component has the same license without one
+        var other = CorpusModels.AddPackage(model, "Other.Library", "1.0.0", "Other Supplier");
+        other.DeclaredLicense = LicenseValue.Parse(subjectId);
+        model.SetLicenseText(model.Subject, subjectId, "The text of the license.");
         var written = WriteCycloneDx(model).Root;
         var licenses = Array(written.GetProperty("metadata").GetProperty("component"), "licenses").Select(l => l.GetProperty("license")).ToList();
 
@@ -183,7 +185,46 @@ public partial class CycloneDxWriterTests
         Assert.Equal("The text of the license.", Text(licenses[0].GetProperty("text"), "content"));
         Assert.Equal("text/plain", Text(licenses[0].GetProperty("text"), "contentType"));
         Assert.False(licenses[1].TryGetProperty("text", out _));
+
+        // Assert: the other component with the same identifier has no text, and the link is not written as a property
+        var otherLicenses = Array(Array(written, "components").Single(c => Text(c, "name") == "Other.Library"), "licenses").Select(l => l.GetProperty("license"));
+        Assert.All(otherLicenses, l => Assert.False(l.TryGetProperty("text", out _)));
+        Assert.Empty(Properties(written.GetProperty("metadata").GetProperty("component"), "sbommark:licenseText"));
         Assert.Empty(await OfficialSchemas.ValidateCycloneDxAsync(written.GetRawText()));
+    }
+
+    /// <summary>
+    ///     Proves that a component whose license was replaced after it got a text for its old identifier writes no
+    ///     license text (the text does not apply to its current license), that a text that still applies stays, and that
+    ///     an entry whose hash is not the hash of its text is not written as the text of the component.
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_ListedLicenseTextOfAReplacedLicense_NotWritten()
+    {
+        // Arrange: a package whose MIT text stays in the property after its license was replaced by Apache-2.0
+        var model = CorpusModels.Minimal("1.0.0");
+        var stale = CorpusModels.AddPackage(model, "Stale.Library", "1.0.0", "Other Supplier");
+        var current = CorpusModels.AddPackage(model, "Current.Library", "1.0.0", "Other Supplier");
+        var foreign = CorpusModels.AddPackage(model, "Foreign.Library", "1.0.0", "Other Supplier");
+        stale.DeclaredLicense = LicenseValue.Parse("MIT");
+        current.DeclaredLicense = LicenseValue.Parse("MIT");
+        foreign.DeclaredLicense = LicenseValue.Parse("MIT");
+        model.SetLicenseText(stale, "MIT", "The MIT text");
+        model.SetLicenseText(current, "MIT", "The MIT text");
+        var wrong = "LicenseRef-sbommark-text-MIT-000000000000";
+        model.ExtractedLicenses[wrong] = new ExtractedLicense { Id = wrong, Text = "A foreign text" };
+        foreign.Properties[SbomModel.LicenseTextProperty] = wrong;
+        stale.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+
+        // Act
+        var root = WriteCycloneDx(model).Root;
+
+        // Assert: only the component whose license still names MIT carries its text
+        static bool HasText(JsonElement component) =>
+            Array(component, "licenses").Any(l => l.GetProperty("license").TryGetProperty("text", out _));
+        Assert.False(HasText(CdxComponent(root, stale.Key)));
+        Assert.True(HasText(CdxComponent(root, current.Key)));
+        Assert.False(HasText(CdxComponent(root, foreign.Key)));
     }
 
     /// <summary>

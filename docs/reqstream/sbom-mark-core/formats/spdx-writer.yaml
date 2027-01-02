@@ -143,17 +143,26 @@ sections:
 
               - id: SbomMarkCore-SpdxWriter-ListedLicenseText
                 title: >-
-                  The SpdxWriter class shall write the text that the document holds for a listed license identifier as
-                  an extracted-licensing entry named LicenseRef-sbommark-text- and the identifier (the identifier as its
-                  name), in the order of the entries, valid under the SPDX 2.3 schema and its semantic rules, and shall
-                  write no such entry for a document without such a text.
+                  The SpdxWriter class shall write the text that a component has for a listed license identifier as an
+                  extracted-licensing entry named LicenseRef-sbommark-text-, the identifier and the first 12
+                  hexadecimal digits of the SHA-256 of the text (the identifier as its name), once for components with
+                  an identical text, with the comment line sbommark:licenseText in the package of each component that
+                  has it, in the order of the entries, valid under the SPDX 2.3 schema and its semantic rules, shall
+                  write a text of the old shape that a loaded document holds as the entry named by the identifier
+                  alone, shall write no entry for a text that no component has and neither the entry nor the comment
+                  line for a text that does not apply to the current license of its component (a replaced license, a
+                  hash that is not the hash of the text), and shall write no such entry for a document without such a
+                  text.
                 justification: |
                   SPDX 2.3 has no place for the text of a license that is on the license list, so the text is carried by
-                  an entry that no package refers to, which the validators accept (decision D77, see the Design
-                  Decisions document).
+                  an entry that no license expression refers to and that the package of its component names, which the
+                  validators accept (decisions D77 and D84, see the Design Decisions document).
                 tests:
-                  - SpdxWriter_Write_ListedLicenseText_CarrierEntryAndAbsentWithoutIt
-                  - FormatsSubsystem_RoundTrip_ListedLicenseText_SurvivesBothFormats
+                  - SpdxWriter_Write_ListedLicenseText_EntryPerDistinctTextNamedByItsComponents
+                  - SpdxWriter_Write_ListedLicenseTextOfAReplacedLicense_NeitherEntryNorMarker
+                  - SpdxWriter_Write_OldShapeListedLicenseText_WrittenUnchangedAndNamedByNoPackage
+                  - FormatsSubsystem_RoundTrip_ListedLicenseText_EachComponentKeepsItsOwnInBothFormats
+                  - DecorationGeneration_Generate_IdenticalTextsOfOneLicense_ShareOneEntryAndOneNotice
 
               - id: SbomMarkCore-SpdxWriter-WaiverAnnotations
                 title: >-

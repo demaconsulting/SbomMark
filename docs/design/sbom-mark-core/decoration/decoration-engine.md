@@ -31,7 +31,8 @@ colliding with it.
 - *Parameters*: `SbomModel model`, `DecorationData data`, `string sourceName`, and optionally the set that receives
   the attributed paths, a `PackageTextFiles? files` (the package or payload folder that `license-text-file` and
   `copyright-file` are read from; `SbomGenerator` creates it from `PackagePath` or `PayloadDirectory`, and
-  `SbomDocument.Apply` passes none) and the license texts that the run has taken from files so far, by identifier.
+  `SbomDocument.Apply` passes none) and the `LicenseRef-` license texts that the run has taken from files so far, by
+  identifier.
 - *Returns*: `IReadOnlyList<SbomDiagnostic>` — the information SBM4007 and the warning SBM4008.
 - *Preconditions*: `model` and `data` are not null.
 - *Postconditions*: On return the model holds the decoration. On an `SbomException` it is unchanged.
@@ -42,16 +43,21 @@ applied with `Apply`, so a later one sees what an earlier one added, and the war
 
 Phase 1 of `Apply` plans and checks without touching the model:
 
-- SBM4006 for a component whose key or purl is that of an existing component or file (unless the existing component
-  carries the marker of the same local id), and for two components of the file with the same identity.
+- SBM4006 for a component whose full package URL (`Key`, with the qualifiers and the subpath) or key is that of an
+  existing component or file (unless the existing component carries the marker of the same local id), and for two
+  components of the file with the same identity key. A component of the document with another key (a loaded document
+  keys by bom-ref or SPDXID) collides when its purl parses to the same full package URL; a purl that differs only in a
+  qualifier or the subpath is another package and does not collide (issue 105).
 - SBM4005 for a relationship end or a waiver component that matches nothing: `subject` in a document without a
   subject, or a `purl:` reference that no component of the document or of the decoration has (a waiver does not keep a
   build-only package that generation left out, so a `purl:` of such a package is SBM4005).
-- SBM4009 for a waiver whose `purl:` reference matches several components: a waiver reference is compared with the full
-  package URL of the components (`WaiverEngine.FindByPurl`), and a reference that leaves out the qualifiers and the
-  subpath is accepted only when exactly one component has that base identity; the message names the candidates and
-  says to use the full package URL with its qualifiers and subpath, or the decoration id. A relationship end keeps the
-  resolution by base identity.
+- SBM4009 for a `purl:` reference that matches several components, in a relationship end, a waiver component and the
+  `match.purl` of an override (issue 105): one private resolver, `Resolve`, compares the reference with the full package
+  URL of the components of the document and of the decoration (`PackageUrl.FindByPurl`), and a reference that leaves
+  out the qualifiers and the subpath is accepted only when exactly one component has that base identity; the message
+  (`PackageUrl.AmbiguousReference`) names the candidates and says to use the full package URL with its qualifiers and
+  subpath, or the decoration id. No component is ever taken because it comes first. An override whose `match.purl`
+  matches nothing is not an error but the information SBM4007.
 - SBM4006 for a waiver that the component already records for the rule with another reason, reviewer or expiry (from
   another decoration of the run, or from a loaded SBOM: `WaiverEngine.Conflicts`), and for two waivers of the file that
   resolve to the same component and rule. The same waiver again is not an error.
@@ -65,9 +71,10 @@ Phase 1 of `Apply` plans and checks without touching the model:
   file of the model, whose bytes (at most 4 MiB, read again from the package or folder) do not have the SHA-256 that the
   model records, that holds a NUL byte, that is RTF that `RtfText` rejects, that has no text, or from which the
   `copyright-pattern` or `copyright-line` selects no line. The error names the component, the key, the path and the
-  reason. The text of a listed or local license is also compared with the texts that other components of the run
-  took for the same identifier: a different text is SBM4006 (the run shares one dictionary between the decorations of
-  `ApplyAll`).
+  reason. The text of a local `LicenseRef-` license is also compared with the texts that other components of the run
+  took for the same reference: a different text is SBM4006 (the run shares one dictionary of these texts between the
+  decorations of `ApplyAll`). The text of a listed identifier belongs to the component that names the file, so two
+  components may give one listed identifier different texts, and nothing is compared (decision D84).
 
 Phase 2 applies the operations in order:
 
@@ -76,21 +83,31 @@ Phase 2 applies the operations in order:
    literal ones or the SHA-256 and SHA-512 that phase 1 computed from the hash file, never the SHA-1; a
    `dependencies-complete` of true or false gives complete or incomplete, and no statement leaves it unknown [D20])
    and gets the marker
-   property. A concluded license is stored with the provenance `decoration` [D23]. The text of a license is stored as an
-   extracted license: the `license-text` of a `LicenseRef-` license, or the text that phase 1 read from the
-   `license-text-file` under the one `LicenseRef-` or listed license identifier of the component [D77]. A copyright that
+   property. A concluded license is stored with the provenance `decoration` [D23]. The text of a local `LicenseRef-`
+   license is stored as an extracted license (the `license-text` or the text that phase 1 read from the
+   `license-text-file`). The text that phase 1 read from the `license-text-file` of a component with one listed license
+   identifier is given to that component only (`SbomModel.SetLicenseText`: the entry
+   `LicenseRef-sbommark-text-{identifier}-{hash}` and the component property `sbommark:licenseText`; equal texts share
+   the entry) [D77, D84], and when the component replaces one that an earlier application added, the old entry is
+   released unless another component has it (`SbomModel.ReleaseLicenseText`). A copyright that
    phase 1 read from `copyright-file` is the copyright of the component.
 2. **Files**: for each component with `files`, the subject gets a *contains* relationship to it, and each file whose
    path matches a glob (case-sensitive; `*` and `?` stay within a folder, `**` crosses folders) loses its *contains*
    edge from the subject and gains one from the component. A glob that matches no file is SBM4008 (aggregated).
    An override with `files` moves the files that its globs match to the first component that it matches, from
    whatever contained them (decision D48), after it sets its values.
-3. **Overrides**: an override matches by purl (the identity key) or by name glob with an optional exact version, and
+3. **Overrides**: an override matches by the full package URL of `match.purl` (the one component that
+   `PackageUrl.FindByPurl` names; a reference without qualifiers and subpath names the one component with that identity,
+   several are SBM4009 in phase 1, and a reference that names nothing is SBM4007) or by name glob with an optional exact
+   version (every component whose name matches, and `files` go to the first of them, decision D48), and
    sets the supplier (or `unknown`, which clears it), manufacturer, declared license, concluded license (provenance
    `decoration`; it replaces a reviewed conclusion of decisions D54 and D55 and removes its `sbommark:licenseReason` and
    `sbommark:licenseReviewedDeclared` properties, and the property `sbommark:concludedSource` of a conclusion that was
    carried from a sibling or a package of the same release (decision D68, 0.1.6), while an override that states no
-   concluded license leaves the review as it is) and completeness of every component it matches. The static helpers
+   concluded license leaves the review as it is) and completeness of every component it matches. A component whose
+   license an override replaces loses a text that it had for the old identifier (`SbomModel.DropStaleLicenseText`: the
+   property and, unless another component names it, the entry), so the model does not keep a text of a license that the
+   component no longer has [D84]. The static helpers
    `FindConcluded` and `FindLicenseText` give the license resolver the conclusion that the overrides of some decorations
    state for one component (the last matching override wins, by the same match as above) and the text that a component
    of the decorations supplies for a `LicenseRef-`; they change no model. A `scope` reclassifies the depends-on edges
@@ -105,7 +122,9 @@ Phase 2 applies the operations in order:
    `vcs` and `source-distribution` references (D22) and the `description`, and SPDX writes the package `description` and
    the comment line `sbommark:sourceRepository=`. An override that matches nothing is the information SBM4007
    (aggregated, decision D51).
-4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
+4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys (a purl reference by its
+   full package URL as in the checks above, so the qualifiers and the subpath are part of the name); an edge is added
+   unless the
    same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge. A *derived-from* edge
    has no scope (decision D60).
 5. **Waivers** (decision D82): each waiver resolves its `component` (`subject`, a component id or a purl reference) to a
@@ -126,8 +145,15 @@ Phase 2 applies the operations in order:
 - *Postconditions*: None; the method changes nothing. `DependencyClassifier` calls it for the build-only packages that
   `IncludeBuildDependencies` would leave out, and keeps the packages for which it returns true.
 
-Purl comparison ignores qualifiers and subpath, so `pkg:nuget/Foo@1.0.0` names the package whose purl also carries
-`repository_url`.
+Purl comparison in `Names` ignores qualifiers and subpath (`PackageUrl.SameIdentity`), so `pkg:nuget/Foo@1.0.0` names
+the package whose purl also carries `repository_url`. This is deliberate and the only identity comparison left in the
+unit: generation has no model yet, the purl it constructs for the package cannot carry the qualifiers of the feed, and
+`Names` only keeps a package and never attributes anything to it. The reference is resolved by its full package URL
+afterwards, like every other reference, so one that names nothing is SBM4005 and one that names several is SBM4009.
+
+**FindConcluded**: The override of a purl matches a candidate by `PackageUrl.FindByPurl` over that one candidate: the
+full package URL, or the identity when the override states neither qualifiers nor a subpath. One candidate cannot be
+ambiguous.
 
 **DecorationGlob.ToRegex** and **IsMatch**: translate a glob into an anchored, culture-invariant regular expression:
 `**/` matches zero or more folders, `**` any characters, `*` any characters except `/`, `?` one character except `/`;
@@ -169,9 +195,10 @@ its automaton: a pattern with about a thousand wildcards cannot be compiled (`No
 
 - **SbomModel**, **Component**, **Relationship**, **PackageUrl**, **LicenseValue**, **WaiverProperties** (Model
   subsystem).
-- **WaiverEngine** (Conformance subsystem) — `Conflicts` in the checks of phase 1, `Attach` in phase 2, and `FindByPurl`
-  and `AmbiguousPurl` for a waiver reference.
+- **WaiverEngine** (Conformance subsystem) — `Conflicts` in the checks of phase 1 and `Attach` in phase 2.
   `WaiverEngine` in turn reads `DecorationEngine.IdProperty`, so the two units depend on each other (decision D82).
+- **PackageUrl** (Model subsystem) — `FindByPurl` and `AmbiguousReference` for every `purl:` reference and `match.purl`,
+  `TryParse` and `Key` for the collision check, and `SameIdentity` in `Names`.
 - **BoundedReader** and `PayloadReader.MaxTextBytes` (Generation subsystem) — the bounded read of a text file.
 - **Utf8Text** (Generation subsystem) — the length of a leading byte order mark, which `RtfText.IsRtf` skips.
 - **DiagnosticCatalog** and **DiagnosticList** (Api subsystem) — diagnostics with fixed severity and aggregation.

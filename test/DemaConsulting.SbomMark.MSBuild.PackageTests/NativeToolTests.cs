@@ -502,12 +502,13 @@ public class NativeToolTests
         Assert.DoesNotContain("fonttbl", text, StringComparison.Ordinal);
         Assert.DoesNotContain("\\par", text, StringComparison.Ordinal);
 
-        // Assert: SPDX carries the text in the entry for the identifier and the copyright in the package
+        // Assert: SPDX carries the text in its own entry, named by the component, and the copyright in the package
         using var spdx = System.Text.Json.JsonDocument.Parse(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry));
         var carrier = spdx.RootElement.GetProperty("hasExtractedLicensingInfos").EnumerateArray()
-            .Single(e => SbomJson.Text(e, "licenseId") == "LicenseRef-sbommark-text-GPL-2.0-or-later");
+            .Single(e => System.Text.RegularExpressions.Regex.IsMatch(SbomJson.Text(e, "licenseId")!, "^LicenseRef-sbommark-text-GPL-2\\.0-or-later-[0-9a-f]{12}$"));
         Assert.Equal(text, SbomJson.Text(carrier, "extractedText"));
         var spdxCore = spdx.RootElement.GetProperty("packages").EnumerateArray().First(p => SbomJson.Text(p, "name") == "Native Core");
+        Assert.Contains("sbommark:licenseText=" + SbomJson.Text(carrier, "licenseId"), SbomJson.Text(spdxCore, "comment")!.Split('\n'));
         Assert.Equal("Copyright (C) 2006-2024 Sample Upstream <upstream at example dot org>", SbomJson.Text(spdxCore, "copyrightText"));
 
         // Assert: the notices that the pack embedded have the text and the copyright, and no link in place of the text

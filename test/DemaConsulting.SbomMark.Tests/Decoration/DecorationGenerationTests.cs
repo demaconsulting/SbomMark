@@ -580,9 +580,9 @@ public class DecorationGenerationTests
         // Assert: the model, with the copyright of the file and the text of the listed license
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
         Assert.Equal(PandocCopyright, pandoc.Copyright);
-        Assert.Equal(RtfTextTests.PandocShapedText, ModelOf(result).ExtractedLicenses["GPL-2.0-or-later"].Text);
+        Assert.Equal(RtfTextTests.PandocShapedText, ModelOf(result).GetLicenseText(pandoc, "GPL-2.0-or-later"));
 
-        // Assert: CycloneDX has license.text on the license object, SPDX has the carrier entry and the copyright
+        // Assert: CycloneDX has license.text on the license object, SPDX has the entry of the text and the copyright
         using var cdx = System.Text.Json.JsonDocument.Parse(cyclone);
         var component = cdx.RootElement.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Pandoc");
         var license = component.GetProperty("licenses").EnumerateArray().First().GetProperty("license");
@@ -591,10 +591,12 @@ public class DecorationGenerationTests
         Assert.Equal(PandocCopyright, component.GetProperty("copyright").GetString());
         using var spdxDocument = System.Text.Json.JsonDocument.Parse(spdx);
         var extracted = Assert.Single(spdxDocument.RootElement.GetProperty("hasExtractedLicensingInfos").EnumerateArray());
-        Assert.Equal("LicenseRef-sbommark-text-GPL-2.0-or-later", extracted.GetProperty("licenseId").GetString());
+        var entryId = SbomMark.Model.SbomModel.LicenseTextEntryId("GPL-2.0-or-later", RtfTextTests.PandocShapedText);
+        Assert.Equal(entryId, extracted.GetProperty("licenseId").GetString());
         Assert.Equal(RtfTextTests.PandocShapedText, extracted.GetProperty("extractedText").GetString());
         Assert.Contains(spdxDocument.RootElement.GetProperty("packages").EnumerateArray(), p =>
-            p.GetProperty("name").GetString() == "Pandoc" && p.GetProperty("copyrightText").GetString() == PandocCopyright);
+            p.GetProperty("name").GetString() == "Pandoc" && p.GetProperty("copyrightText").GetString() == PandocCopyright &&
+            p.GetProperty("comment").GetString()!.Split('\n').Contains("sbommark:licenseText=" + entryId));
 
         // Assert: both are valid under the official schemas, and the SPDX semantic rules hold
         Assert.Empty(await Corpus.OfficialSchemas.ValidateCycloneDxAsync(cyclone));
@@ -608,18 +610,19 @@ public class DecorationGenerationTests
         Assert.DoesNotContain("The text of this license is at", text, StringComparison.Ordinal);
         Assert.Contains("Used by: Pandoc", text, StringComparison.Ordinal);
 
-        // Assert: each saved format loads back with the text under the listed identifier (not under the carrier), and
+        // Assert: each saved format loads back with the text on the component (not under the bare identifier), and
         // a save in the same format carries it again, so that the text survives any number of revisions
         foreach (var (format, saved) in new[] { (SbomFormat.CycloneDx, cyclone), (SbomFormat.Spdx, spdx) })
         {
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved));
             var loaded = SbomDocument.Load(stream);
-            Assert.Equal(RtfTextTests.PandocShapedText, loaded.Model.ExtractedLicenses["GPL-2.0-or-later"].Text);
-            Assert.DoesNotContain(loaded.Model.ExtractedLicenses.Keys, k => k.StartsWith("LicenseRef-sbommark-text-", StringComparison.Ordinal));
+            Assert.Equal(RtfTextTests.PandocShapedText, loaded.Model.GetLicenseText(Find(loaded.Model, "Pandoc"), "GPL-2.0-or-later"));
+            Assert.False(loaded.Model.ExtractedLicenses.ContainsKey("GPL-2.0-or-later"));
             var again = SaveText(loaded, format);
             using var second = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(again));
-            Assert.Equal(RtfTextTests.PandocShapedText, SbomDocument.Load(second).Model.ExtractedLicenses["GPL-2.0-or-later"].Text);
-            Assert.Contains(format == SbomFormat.Spdx ? "LicenseRef-sbommark-text-GPL-2.0-or-later" : "\"text\"", again, StringComparison.Ordinal);
+            var reloaded = SbomDocument.Load(second);
+            Assert.Equal(RtfTextTests.PandocShapedText, reloaded.Model.GetLicenseText(Find(reloaded.Model, "Pandoc"), "GPL-2.0-or-later"));
+            Assert.Contains(format == SbomFormat.Spdx ? entryId : "\"text\"", again, StringComparison.Ordinal);
         }
     }
 
@@ -656,7 +659,7 @@ public class DecorationGenerationTests
 
         // Assert: the folder gives the same texts
         Assert.Equal(PandocCopyright, Find(ModelOf(result), "Pandoc").Copyright);
-        Assert.Equal(RtfTextTests.PandocShapedText, ModelOf(result).ExtractedLicenses["GPL-2.0-or-later"].Text);
+        Assert.Equal(RtfTextTests.PandocShapedText, ModelOf(result).GetLicenseText(Find(ModelOf(result), "Pandoc"), "GPL-2.0-or-later"));
 
         // Act / Assert: a file that the folder does not hold
         var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(With(PandocTextFiles.Replace("docs/COPYING.rtf", "docs/MISSING.rtf", StringComparison.Ordinal))));
@@ -687,5 +690,493 @@ public class DecorationGenerationTests
 
         // Act / Assert: without the keys the same component applies
         Assert.Empty(document.Apply(SbomDecoration.Parse(Header + "components:\n  - id: pandoc\n    name: Pandoc\n    copyright: Copyright 2024 Example\n", "apply.yaml", null)));
+    }
+
+    /// <summary>
+    ///     Proves the reproduction of issue 105 end to end: two decoration files through the generator of a folder, the
+    ///     second of which names the windows archive of the tool by its full purl; the library is contained by
+    ///     "Tool windows" in the model and in both saved formats, and not by "Tool" or "Tool linux".
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_QualifiedPurlRelationship_LibraryOnTheWindowsArchive()
+    {
+        // Arrange: a folder payload, and the two decoration files of the report
+        using var fixture = new PackageFixture();
+        var folder = Path.Join(fixture.Root, "payload");
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { "alpha.dll", "tool-win.exe", "tool-linux" })
+        {
+            File.WriteAllBytes(Path.Join(folder, name), PackageFixture.Binary(name));
+        }
+
+        const string main = """
+            components:
+              - { id: alpha, name: Alpha, version: "1.0.0", kind: library, purl: "pkg:generic/alpha@1.0.0", license: MIT, files: [ "alpha.dll" ] }
+              - { id: tool, name: Tool, version: "3.0.0", kind: application, purl: "pkg:generic/tool@3.0.0", license: Apache-2.0 }
+              - { id: tool-win, name: Tool windows, version: "3.0.0", kind: archive, purl: "pkg:generic/tool@3.0.0?os=windows", license: Apache-2.0, files: [ "tool-win.exe" ] }
+              - { id: tool-linux, name: Tool linux, version: "3.0.0", kind: archive, purl: "pkg:generic/tool@3.0.0?os=linux", license: Apache-2.0, files: [ "tool-linux" ] }
+            relationships:
+              - { from: subject, type: contains, to: alpha }
+              - { from: subject, type: contains, to: tool }
+              - { from: tool, type: contains, to: tool-win }
+              - { from: tool, type: contains, to: tool-linux }
+            """;
+        const string second = """
+            components:
+              - { id: win-lib, name: WinLib, version: "4.0.0", kind: library, purl: "pkg:generic/win-lib@4.0.0", license: MIT, linkage: static }
+            relationships:
+              - { from: "purl:pkg:generic/tool@3.0.0?os=windows", type: contains, to: win-lib }
+            """;
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = folder,
+            SubjectName = "Repro",
+            SubjectVersion = "1.0.0",
+            Supplier = "DEMA Consulting",
+            SubjectLicense = "MIT",
+            Timestamp = Timestamp,
+            ConformanceProfiles = [],
+            Decoration = SbomDecoration.Parse(Header + main, "main.yaml", null),
+            Decorations = [SbomDecoration.Parse(Header + second, "second.yaml", null)],
+        });
+
+        // Assert: in the model, the edge is from the windows archive only
+        var model = ModelOf(result);
+        var winLibKey = Find(model, "WinLib").Key;
+        Assert.Equal(Find(model, "Tool windows").Key, Assert.Single(model.Relationships, r => r.To == winLibKey && r.Kind == RelationshipKind.Contains).From);
+
+        // Assert: CycloneDX names the windows archive as the container of the library
+        using var cyclone = System.Text.Json.JsonDocument.Parse(SaveText(result.Document, SbomFormat.CycloneDx));
+        var components = Corpus.TestSupport.AllCdxComponents(cyclone.RootElement).ToList();
+        var windowsRef = Corpus.TestSupport.Text(components.Single(c => Corpus.TestSupport.Text(c, "name") == "Tool windows"), "bom-ref");
+        var library = components.Single(c => Corpus.TestSupport.Text(c, "name") == "WinLib");
+        Assert.Equal([windowsRef], Corpus.TestSupport.Properties(library, "sbommark:containedBy"));
+
+        // Assert: SPDX has Tool windows CONTAINS WinLib, and no other container of it
+        using var spdx = System.Text.Json.JsonDocument.Parse(SaveText(result.Document, SbomFormat.Spdx));
+        string IdOf(string name) => Corpus.TestSupport.Text(Corpus.TestSupport.SpdxPackage(spdx.RootElement, name), "SPDXID")!;
+        Assert.Single(Corpus.TestSupport.SpdxRelationships(spdx.RootElement, IdOf("Tool windows"), "CONTAINS", IdOf("WinLib")));
+        Assert.Empty(Corpus.TestSupport.SpdxRelationships(spdx.RootElement, IdOf("Tool"), "CONTAINS", IdOf("WinLib")));
+        Assert.Empty(Corpus.TestSupport.SpdxRelationships(spdx.RootElement, IdOf("Tool linux"), "CONTAINS", IdOf("WinLib")));
+    }
+
+    /// <summary>
+    ///     The license file of the reproduction of issue 104: an MIT text with the copyright line of its author.
+    /// </summary>
+    private const string AliceLicense =
+        "MIT License\n\nCopyright (c) 2020 Alice Example\n\nPermission is hereby granted, free of charge, to any person obtaining a copy.\n";
+
+    /// <summary>
+    ///     The first decoration file of the reproduction of issue 104: only Alpha names a license text file.
+    /// </summary>
+    private const string TextOwnerMain = """
+        components:
+          - id: alpha
+            name: Alpha
+            version: "1.0.0"
+            kind: library
+            supplier: { organization: Alice Example, url: "https://alpha.example/" }
+            license: MIT
+            concluded-license: MIT
+            license-text-file: ALPHA-LICENSE.txt
+            purl: pkg:generic/alpha@1.0.0
+            dependencies-complete: true
+            files: [ "alpha.dll", "ALPHA-LICENSE.txt" ]
+          - id: beta
+            name: Beta
+            version: "2.0.0"
+            kind: library
+            supplier: { organization: Bob Example, url: "https://beta.example/" }
+            license: MIT
+            concluded-license: MIT
+            purl: pkg:generic/beta@2.0.0
+            dependencies-complete: true
+            files: [ "beta.dll" ]
+          - id: tool
+            name: Tool
+            version: "3.0.0"
+            kind: application
+            supplier: { organization: Tool Project, url: "https://tool.example/" }
+            license: Apache-2.0
+            concluded-license: Apache-2.0
+            purl: pkg:generic/tool@3.0.0
+            dependencies-complete: true
+          - id: tool-win
+            name: Tool windows
+            version: "3.0.0"
+            kind: archive
+            supplier: { organization: Tool Project, url: "https://tool.example/" }
+            license: Apache-2.0
+            concluded-license: Apache-2.0
+            purl: pkg:generic/tool@3.0.0?os=windows
+            dependencies-complete: true
+            files: [ "tool-win.exe" ]
+          - id: tool-linux
+            name: Tool linux
+            version: "3.0.0"
+            kind: archive
+            supplier: { organization: Tool Project, url: "https://tool.example/" }
+            license: Apache-2.0
+            concluded-license: Apache-2.0
+            purl: pkg:generic/tool@3.0.0?os=linux
+            dependencies-complete: true
+            files: [ "tool-linux" ]
+        relationships:
+          - { from: subject, type: contains, to: alpha }
+          - { from: subject, type: contains, to: beta }
+          - { from: subject, type: contains, to: tool }
+          - { from: tool, type: contains, to: tool-win }
+          - { from: tool, type: contains, to: tool-linux }
+        """;
+
+    /// <summary>
+    ///     The second decoration file of the reproduction of issue 104: one more MIT component without a text file.
+    /// </summary>
+    private const string TextOwnerSecond = """
+        components:
+          - id: win-lib
+            name: WinLib
+            version: "4.0.0"
+            kind: library
+            purl: "pkg:generic/win-lib@4.0.0"
+            license: MIT
+            linkage: static
+        relationships:
+          - { from: "purl:pkg:generic/tool@3.0.0?os=windows", type: contains, to: win-lib }
+        """;
+
+    /// <summary>
+    ///     Generates the document of the reproduction of issue 104 from a folder payload.
+    /// </summary>
+    /// <param name="fixture">The fixture that owns the folder.</param>
+    /// <param name="overrideDecoration">The text of one more decoration file after the schema line, or null.</param>
+    /// <returns>The generation result.</returns>
+    private static SbomGenerationResult GenerateTextOwner(PackageFixture fixture, string? overrideDecoration = null)
+    {
+        var folder = Path.Join(fixture.Root, "payload");
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { "alpha.dll", "beta.dll", "tool-win.exe", "tool-linux" })
+        {
+            File.WriteAllBytes(Path.Join(folder, name), PackageFixture.Binary(name));
+        }
+
+        File.WriteAllText(Path.Join(folder, "ALPHA-LICENSE.txt"), AliceLicense);
+        return SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = folder,
+            SubjectName = "Repro",
+            SubjectVersion = "1.0.0",
+            Supplier = "DEMA Consulting",
+            SubjectLicense = "MIT",
+            Timestamp = Timestamp,
+            ConformanceProfiles = [],
+            Decoration = SbomDecoration.Parse(Header + TextOwnerMain, "main.yaml", null),
+            Decorations = overrideDecoration == null
+                ? [SbomDecoration.Parse(Header + TextOwnerSecond, "second.yaml", null)]
+                : [SbomDecoration.Parse(Header + TextOwnerSecond, "second.yaml", null), SbomDecoration.Parse(Header + overrideDecoration, "override.yaml", null)],
+        });
+    }
+
+    /// <summary>
+    ///     Gets the text that the license objects of a CycloneDX component carry, by component name.
+    /// </summary>
+    /// <param name="cyclone">The CycloneDX text.</param>
+    /// <returns>The texts of the components that have one, keyed by component name.</returns>
+    private static Dictionary<string, List<string>> CycloneDxLicenseTexts(string cyclone)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(cyclone);
+        var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var component in Corpus.TestSupport.AllCdxComponents(document.RootElement))
+        {
+            var texts = Corpus.TestSupport.Array(component, "licenses")
+                .Where(l => l.TryGetProperty("license", out var license) && license.TryGetProperty("text", out _))
+                .Select(l => l.GetProperty("license").GetProperty("text").GetProperty("content").GetString()!)
+                .ToList();
+            if (texts.Count > 0)
+            {
+                result[Corpus.TestSupport.Text(component, "name")!] = texts;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Asserts that, in a CycloneDX document of the reproduction, only Alpha carries the text of Alice.
+    /// </summary>
+    /// <param name="cyclone">The CycloneDX text.</param>
+    private static void AssertTextOnlyOnAlphaCycloneDx(string cyclone)
+    {
+        var texts = CycloneDxLicenseTexts(cyclone);
+        var alpha = Assert.Single(texts);
+        Assert.Equal("Alpha", alpha.Key);
+        Assert.Equal(AliceLicense.TrimEnd(), Assert.Single(alpha.Value).TrimEnd());
+    }
+
+    /// <summary>
+    ///     Asserts that, in an SPDX document of the reproduction, one entry holds the text of Alice, only Alpha names it,
+    ///     and every MIT package still declares the identifier MIT.
+    /// </summary>
+    /// <param name="spdxText">The SPDX text.</param>
+    private static void AssertTextOnlyOnAlphaSpdx(string spdxText)
+    {
+        using var spdx = System.Text.Json.JsonDocument.Parse(spdxText);
+        var entry = Assert.Single(spdx.RootElement.GetProperty("hasExtractedLicensingInfos").EnumerateArray());
+        var id = entry.GetProperty("licenseId").GetString()!;
+        Assert.Matches("^LicenseRef-sbommark-text-MIT-[0-9a-f]{12}$", id);
+        Assert.Equal(AliceLicense.TrimEnd(), entry.GetProperty("extractedText").GetString()!.TrimEnd());
+        foreach (var name in new[] { "Repro", "Alpha", "Beta", "WinLib" })
+        {
+            var package = Corpus.TestSupport.SpdxPackage(spdx.RootElement, name);
+            Assert.Equal("MIT", package.GetProperty("licenseDeclared").GetString());
+            var comment = Corpus.TestSupport.Text(package, "comment") ?? string.Empty;
+            Assert.Equal(name == "Alpha", comment.Split('\n').Contains("sbommark:licenseText=" + id));
+        }
+    }
+
+    /// <summary>
+    ///     Proves the reproduction of issue 104 end to end: a license text that <c>license-text-file</c> gives to Alpha
+    ///     belongs to Alpha alone, in the model, in CycloneDX (<c>license.text</c> of Alpha only), in SPDX (one entry
+    ///     that only the package of Alpha names, the identifier of every package staying MIT), and in the notices (the
+    ///     text of Alice once, with Alpha, and the standard MIT text for the others); and each saved format keeps this
+    ///     when it is loaded and saved in both formats.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_LicenseTextOfOneComponent_BelongsToThatComponentOnly()
+    {
+        // Arrange / Act: the payload, decorations and command of the report
+        using var fixture = new PackageFixture();
+        var result = GenerateTextOwner(fixture);
+        var cyclone = SaveText(result.Document, SbomFormat.CycloneDx);
+        var spdx = SaveText(result.Document, SbomFormat.Spdx);
+        using var notices = new StringWriter();
+        result.Document.WriteThirdPartyNotices(notices, new SbomNoticesOptions());
+
+        // Assert: the identifier of every MIT component stays MIT, so the checks on the identifier see MIT
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
+        var model = ModelOf(result);
+        Assert.All(
+            new[] { SubjectOf(model), Find(model, "Alpha"), Find(model, "Beta"), Find(model, "WinLib") },
+            c => Assert.Equal("MIT", c.DeclaredLicense.ToString()));
+
+        // Assert: each format holds the text on Alpha only
+        AssertTextOnlyOnAlphaCycloneDx(cyclone);
+        AssertTextOnlyOnAlphaSpdx(spdx);
+
+        // Assert: the notices print the text of Alice once, for Alpha, and the standard text for the others
+        var text = notices.ToString();
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(text, "Copyright \\(c\\) 2020 Alice Example"));
+        Assert.Contains("Used by: Alpha.", text, StringComparison.Ordinal);
+        Assert.Contains("Used by: Beta, WinLib.", text, StringComparison.Ordinal);
+        Assert.Contains("Permission is hereby granted, free of charge, to any person obtaining a copy of this software", text, StringComparison.Ordinal);
+
+        // Act / Assert: each saved format is loaded and saved in both formats, with the text still only on Alpha
+        foreach (var saved in new[] { cyclone, spdx })
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(saved));
+            var loaded = SbomDocument.Load(stream);
+            AssertTextOnlyOnAlphaCycloneDx(SaveText(loaded, SbomFormat.CycloneDx));
+            AssertTextOnlyOnAlphaSpdx(SaveText(loaded, SbomFormat.Spdx));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an override that replaces the license of the component that has a text does not leave the old
+    ///     text behind: the component is Apache-2.0 afterwards, so CycloneDX carries no license text, SPDX has no entry
+    ///     for the text and no comment line that names one, and the notices print the standard Apache text for it and no
+    ///     text of Alice; and the saved documents loaded and saved again still carry none.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_OverrideReplacesTheLicenseOfTheTextOwner_NoStaleTextInAnyOutput()
+    {
+        // Arrange / Act: the reproduction with an override of the license of Alpha
+        using var fixture = new PackageFixture();
+        var result = GenerateTextOwner(
+            fixture,
+            "overrides:\n  - match: { name: Alpha }\n    license: Apache-2.0\n    concluded-license: Apache-2.0\n");
+        var cyclone = SaveText(result.Document, SbomFormat.CycloneDx);
+        var spdx = SaveText(result.Document, SbomFormat.Spdx);
+        using var notices = new StringWriter();
+        result.Document.WriteThirdPartyNotices(notices, new SbomNoticesOptions());
+
+        // Assert: the override applied, and no output carries the text of Alice
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
+        Assert.Equal("Apache-2.0", Find(ModelOf(result), "Alpha").DeclaredLicense.ToString());
+        Assert.Empty(CycloneDxLicenseTexts(cyclone));
+        Assert.DoesNotContain("sbommark-text", spdx, StringComparison.Ordinal);
+        Assert.DoesNotContain("sbommark:licenseText", spdx, StringComparison.Ordinal);
+        Assert.DoesNotContain("hasExtractedLicensingInfos", spdx, StringComparison.Ordinal);
+        var text = notices.ToString();
+        Assert.DoesNotContain("Alice Example", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("MIT (", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Generates a document from a folder payload of text files with a decoration, as the command line does.
+    /// </summary>
+    /// <param name="fixture">The fixture that owns the folder.</param>
+    /// <param name="files">The files of the payload, by path, with their text.</param>
+    /// <param name="decoration">The decoration text after the schema line.</param>
+    /// <returns>The generation result.</returns>
+    private static SbomGenerationResult GenerateFromFiles(PackageFixture fixture, IReadOnlyDictionary<string, string> files, string decoration)
+    {
+        var folder = Path.Join(fixture.Root, "payload");
+        Directory.CreateDirectory(folder);
+        foreach (var file in files)
+        {
+            File.WriteAllText(Path.Join(folder, file.Key), file.Value);
+        }
+
+        return SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = folder,
+            SubjectName = "Repro",
+            SubjectVersion = "1.0.0",
+            Supplier = "DEMA Consulting",
+            SubjectLicense = "MIT",
+            Timestamp = Timestamp,
+            ConformanceProfiles = [],
+            Decoration = SbomDecoration.Parse(Header + decoration, "main.yaml", null),
+        });
+    }
+
+    /// <summary>
+    ///     The decoration of two MIT components that each name a license text file.
+    /// </summary>
+    private const string TwoTextOwners = """
+        components:
+          - { id: alice, name: Alice Lib, version: "1.0.0", kind: library, purl: "pkg:generic/alice-lib@1.0.0", supplier: { organization: Alice Example }, license: MIT, concluded-license: MIT, license-text-file: ALICE.txt, files: [ "alice.dll" ] }
+          - { id: bob, name: Bob Lib, version: "2.0.0", kind: library, purl: "pkg:generic/bob-lib@2.0.0", supplier: { organization: Bob Example }, license: MIT, concluded-license: MIT, license-text-file: BOB.txt, files: [ "bob.dll" ] }
+        relationships:
+          - { from: subject, type: contains, to: alice }
+          - { from: subject, type: contains, to: bob }
+        """;
+
+    /// <summary>
+    ///     Proves that two components with the same license identifier and different texts are accepted (no SBM4006),
+    ///     that each has its own text in both formats with its own SPDX entry, that the notices print each text once
+    ///     with its component, and that both formats keep this when they are loaded and saved again.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_DifferentTextsOfOneLicense_EachComponentKeepsItsOwn()
+    {
+        // Arrange / Act: two MIT components, each with the license file of its author
+        using var fixture = new PackageFixture();
+        var result = GenerateFromFiles(
+            fixture,
+            new Dictionary<string, string>
+            {
+                ["alice.dll"] = "a",
+                ["bob.dll"] = "b",
+                ["ALICE.txt"] = "MIT License\n\nCopyright (c) 2020 Alice Example\n",
+                ["BOB.txt"] = "MIT License\n\nCopyright (c) 2021 Bob Example\n",
+            },
+            TwoTextOwners);
+        var cyclone = SaveText(result.Document, SbomFormat.CycloneDx);
+        var spdx = SaveText(result.Document, SbomFormat.Spdx);
+        using var notices = new StringWriter();
+        result.Document.WriteThirdPartyNotices(notices, new SbomNoticesOptions());
+
+        // Assert: each format holds its own text for each component
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
+        static void AssertOwnTexts(string cycloneText, string spdxText)
+        {
+            var texts = CycloneDxLicenseTexts(cycloneText);
+            Assert.Contains("Alice Example", Assert.Single(texts["Alice Lib"]), StringComparison.Ordinal);
+            Assert.Contains("Bob Example", Assert.Single(texts["Bob Lib"]), StringComparison.Ordinal);
+            Assert.Equal(2, texts.Count);
+            using var document = System.Text.Json.JsonDocument.Parse(spdxText);
+            var entries = document.RootElement.GetProperty("hasExtractedLicensingInfos").EnumerateArray().ToList();
+            Assert.Equal(2, entries.Count);
+            foreach (var (name, author) in new[] { ("Alice Lib", "Alice Example"), ("Bob Lib", "Bob Example") })
+            {
+                var package = Corpus.TestSupport.SpdxPackage(document.RootElement, name);
+                Assert.Equal("MIT", package.GetProperty("licenseDeclared").GetString());
+                var link = package.GetProperty("comment").GetString()!.Split('\n').Single(l => l.StartsWith("sbommark:licenseText=", StringComparison.Ordinal));
+                var entry = entries.Single(e => e.GetProperty("licenseId").GetString() == link["sbommark:licenseText=".Length..]);
+                Assert.Contains(author, entry.GetProperty("extractedText").GetString(), StringComparison.Ordinal);
+            }
+        }
+
+        AssertOwnTexts(cyclone, spdx);
+
+        // Assert: the notices print each text once, with the component that uses it, under a heading that names it
+        var text = notices.ToString();
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(text, "Copyright \\(c\\) 2020 Alice Example"));
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(text, "Copyright \\(c\\) 2021 Bob Example"));
+        Assert.Contains("Used by: Alice Lib.", text, StringComparison.Ordinal);
+        Assert.Contains("Used by: Bob Lib.", text, StringComparison.Ordinal);
+        Assert.Contains("MIT (Alice Lib)", text, StringComparison.Ordinal);
+        Assert.Contains("MIT (Bob Lib)", text, StringComparison.Ordinal);
+
+        // Act / Assert: each format loaded and saved in the other format keeps both texts
+        using var fromCyclone = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(cyclone));
+        using var fromSpdx = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(spdx));
+        var loadedCyclone = SbomDocument.Load(fromCyclone);
+        var loadedSpdx = SbomDocument.Load(fromSpdx);
+        AssertOwnTexts(SaveText(loadedCyclone, SbomFormat.CycloneDx), SaveText(loadedCyclone, SbomFormat.Spdx));
+        AssertOwnTexts(SaveText(loadedSpdx, SbomFormat.CycloneDx), SaveText(loadedSpdx, SbomFormat.Spdx));
+    }
+
+    /// <summary>
+    ///     Proves that components with an identical text share one SPDX entry, that the text is in each component in
+    ///     CycloneDX, and that the notices print it once with both components under the plain identifier as heading.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_IdenticalTextsOfOneLicense_ShareOneEntryAndOneNotice()
+    {
+        // Arrange / Act: two components with license files of the same text
+        using var fixture = new PackageFixture();
+        const string shared = "MIT License\n\nCopyright (c) 2020 Example Authors\n";
+        var result = GenerateFromFiles(
+            fixture,
+            new Dictionary<string, string> { ["alice.dll"] = "a", ["bob.dll"] = "b", ["ALICE.txt"] = shared, ["BOB.txt"] = shared },
+            TwoTextOwners);
+        var cyclone = SaveText(result.Document, SbomFormat.CycloneDx);
+        var spdx = SaveText(result.Document, SbomFormat.Spdx);
+        using var notices = new StringWriter();
+        result.Document.WriteThirdPartyNotices(notices, new SbomNoticesOptions());
+
+        // Assert: CycloneDX has the text on both, SPDX one entry that both packages name
+        var texts = CycloneDxLicenseTexts(cyclone);
+        Assert.Equal(["Alice Lib", "Bob Lib"], texts.Keys.Order(StringComparer.Ordinal));
+        using var document = System.Text.Json.JsonDocument.Parse(spdx);
+        var entry = Assert.Single(document.RootElement.GetProperty("hasExtractedLicensingInfos").EnumerateArray());
+        var link = "sbommark:licenseText=" + entry.GetProperty("licenseId").GetString();
+        foreach (var name in new[] { "Alice Lib", "Bob Lib" })
+        {
+            Assert.Contains(link, Corpus.TestSupport.SpdxPackage(document.RootElement, name).GetProperty("comment").GetString()!.Split('\n'));
+        }
+
+        // Assert: one notice with both components, and the plain identifier as heading
+        var text = notices.ToString();
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(text, "Copyright \\(c\\) 2020 Example Authors"));
+        Assert.Contains("Used by: Alice Lib, Bob Lib.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("MIT (", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a license reference (<c>LicenseRef-</c>) that two components give different texts is still
+    ///     SBM4006, because one reference names one text in both formats.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_DifferentTextsOfOneLicenseRef_Sbm4006()
+    {
+        // Arrange: the same local license with two different files
+        using var fixture = new PackageFixture();
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => GenerateFromFiles(
+            fixture,
+            new Dictionary<string, string> { ["alice.dll"] = "a", ["bob.dll"] = "b", ["ALICE.txt"] = "Terms of Alice", ["BOB.txt"] = "Terms of Bob" },
+            TwoTextOwners.Replace("license: MIT", "license: LicenseRef-terms", StringComparison.Ordinal)
+                .Replace("concluded-license: MIT", "concluded-license: LicenseRef-terms", StringComparison.Ordinal)));
+
+        // Assert
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM4006", diagnostic.Code);
+        Assert.Contains("LicenseRef-terms", diagnostic.Message, StringComparison.Ordinal);
     }
 }

@@ -82,13 +82,15 @@ sections:
 
           - id: SbomMarkCore-Model-UniqueIdentifiers
             title: >-
-              The Model subsystem shall keep element keys unique, deduplicate NuGet ids case-insensitively, and
-              canonicalize package URLs per type.
+              The Model subsystem shall keep element keys unique, deduplicate NuGet ids case-insensitively, canonicalize
+              package URLs per type, and resolve a package URL reference by the full package URL.
             justification: |
               NuGet ids are case-insensitive, and duplicate or inconsistently cased identifiers produce duplicate
-              components and broken references. The rule follows decision D27 (see the Design Decisions document).
+              components and broken references; a reference that ignores the qualifiers or the subpath lands on the
+              wrong component. The rule follows decisions D27 and D83 (see the Design Decisions document).
             children:
               - SbomMarkCore-PackageUrl-Canonicalize
+              - SbomMarkCore-PackageUrl-FindByPurl
               - SbomMarkCore-ModelOrdering-Deduplicate
             tests:
               - ModelSubsystem_Canonicalize_NuGetIdCaseVariants_OneComponent
@@ -104,6 +106,20 @@ sections:
               - SbomMarkCore-SbomModel-ExtensionBag
             tests:
               - ModelSubsystem_ExtensionBag_RemovedElement_BagDropped
+
+          - id: SbomMarkCore-Model-LicenseText
+            title: >-
+              The Model subsystem shall hold the text of a listed license for the component that has it and for no
+              other component with the same identifier, name it by the identifier and the hash of the text, and tell
+              two documents apart that give the same text to different components.
+            justification: |
+              The text of an MIT or BSD license carries the copyright line of one author, so it must belong to the
+              component that names it (decision D84, see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomModel-LicenseText
+              - SbomMarkCore-ContentHashes-TextDigest
+            tests:
+              - ModelSubsystem_LicenseText_SetForOneComponent_HeldThroughCanonicalizationAndDigest
 
           - id: SbomMarkCore-Model-RevisionDigest
             title: >-

@@ -691,6 +691,7 @@ sections:
           - SbomMarkCore-Reporting-NoticesDepth
           - SbomMarkCore-Generation-NoticeTexts
           - SbomMarkCore-Formats-ListedLicenseText
+          - SbomMarkCore-Model-LicenseText
         tests:
           - SbomMarkCore_Notices_Golden_NoVersions
           - SbomMarkCore_Notices_BundledTransitive_Covered

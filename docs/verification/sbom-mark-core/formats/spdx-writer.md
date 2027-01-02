@@ -20,8 +20,11 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- The text of a listed license identifier is written as the entry `LicenseRef-sbommark-text-` and the identifier, which
-  is valid under the schema and the semantic rules, and a document without such a text has no such entry (decision D77).
+- The text that a component has for a listed license identifier is written as the entry
+  `LicenseRef-sbommark-text-`, the identifier and the hash of the text, which is valid under the schema and the semantic
+  rules, once for components with an identical text, with the package comment line that names it, and a document
+  without such a text has no such entry; an entry of the old shape that a loaded document holds is written again as it
+  was (decisions D77 and D84).
 - For a loaded SPDX document the data of the extension bags, the residual relationships and the source relationship
   types are written again.
 - The document is SPDX 2.3 with `SPDXRef-DOCUMENT`, the given namespace, the derived name, the creators, the
@@ -227,9 +230,22 @@ tested by the test of the same name.
 package comment line `sbommark:licenseReason=` holds a Unicode line separator, a control character and trailing white
 space is read, and the model holds the reason on one line. This scenario is tested by the test of the same name.
 
-**SpdxWriter_Write_ListedLicenseText_CarrierEntryAndAbsentWithoutIt**: The full-package model is written once without
-and once with a text for the listed identifier `GPL-2.0-or-later`. Without it there is one extracted-licensing entry
-(`LicenseRef-Bundled-Tool`); with it there is a second, `LicenseRef-sbommark-text-GPL-2.0-or-later`, with the identifier
-as its name and the text, after the first in the order of the identifiers. The document is valid under the official SPDX
-2.3 schema and satisfies the semantic rules of the suite. This scenario is tested by the test of the same name (decision
-D77).
+**SpdxWriter_Write_ListedLicenseText_EntryPerDistinctTextNamedByItsComponents**: The full-package model is written once
+without a text, which gives one extracted-licensing entry (`LicenseRef-Bundled-Tool`), and once with the identifier of
+its subject and two more packages: two of the three components have the same text, the third another one, and an entry
+that no component names is in the model. The document has one entry for the shared text and one for the other, each
+named by the identifier and the hash of its text and with the identifier as its name, in the order of the identifiers,
+none for the unused text, the packages name their own entry in their comment lines, and they still declare the listed
+identifier. The document is valid under the official SPDX 2.3 schema and satisfies the semantic rules of the suite. This
+scenario is tested by the test of the same name (decisions D77 and D84).
+
+**SpdxWriter_Write_ListedLicenseTextOfAReplacedLicense_NeitherEntryNorMarker**: Three MIT packages have a text, the
+license of the first is replaced by Apache-2.0 afterwards (its property remains), and the third names an entry whose
+hash is not the hash of its text. The document has one text entry, the text of the second package, and only that package
+has the `sbommark:licenseText` comment line. This scenario is tested by the test of the same name (decision D84).
+
+**SpdxWriter_Write_OldShapeListedLicenseText_WrittenUnchangedAndNamedByNoPackage**: The full-package model holds a text
+under the bare identifier `GPL-2.0-or-later` (the old shape of a loaded 0.4.0 document). The entry
+`LicenseRef-sbommark-text-GPL-2.0-or-later` is written with the identifier as its name and the text, after
+`LicenseRef-Bundled-Tool`, and no package comment names a text. This scenario is tested by the test of the same name
+(decision D84).

@@ -121,6 +121,78 @@ internal sealed class PackageUrl
         string.Equals(a!.Key.Split('?')[0].Split('#')[0], b!.Key.Split('?')[0].Split('#')[0], StringComparison.Ordinal);
 
     /// <summary>
+    ///     Finds the element that a <c>purl:</c> reference of a decoration or a waiver names.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The reference is compared as a whole: the canonical package URL that <see cref="PackageUrl"/> produces (the
+    ///         type, namespace and name in the case that the type prescribes, the version, the qualifiers sorted by key and
+    ///         the subpath), so two elements that differ only in a qualifier or in the subpath are two elements. A full
+    ///         reference that matches exactly one element names it, whatever else shares its name and version.
+    ///     </para>
+    ///     <para>
+    ///         A reference that states neither qualifiers nor a subpath may leave them out: it then names the element with
+    ///         that base identity, but only when there is exactly one. When several elements share the base identity the
+    ///         reference is ambiguous and names none of them, because a relationship, override or waiver applied to the
+    ///         first one that is found could change the wrong component. A reference that states a qualifier or a subpath
+    ///         is never matched by the base identity alone. The element order never decides: there is no "first match".
+    ///     </para>
+    /// </remarks>
+    /// <param name="elements">
+    ///     The elements with their keys and package URL texts; a null or invalid purl matches nothing, and an element
+    ///     that occurs under one key twice counts once.
+    /// </param>
+    /// <param name="reference">The package URL of the reference, which parses.</param>
+    /// <returns>
+    ///     The key of the element that the reference names, or null with the package URL texts of the candidates in
+    ///     ordinal order when the reference is ambiguous (empty when it matches nothing).
+    /// </returns>
+    /// <exception cref="FormatException">Thrown when the reference is not a valid package URL.</exception>
+    public static (string? Key, IReadOnlyList<string> Candidates) FindByPurl(
+        IEnumerable<(string Key, string? Purl)> elements,
+        string reference)
+    {
+        ArgumentNullException.ThrowIfNull(elements);
+        var wanted = Parse(reference);
+        var parsed = new List<(string Key, string Text, PackageUrl Purl)>();
+        foreach (var (key, text) in elements)
+        {
+            if (text != null && TryParse(text, out var purl) && parsed.TrueForAll(p => p.Key != key))
+            {
+                parsed.Add((key, text, purl!));
+            }
+        }
+
+        var exact = parsed.Where(p => string.Equals(p.Purl.Key, wanted.Key, StringComparison.Ordinal)).ToList();
+        if (exact.Count == 1)
+        {
+            return (exact[0].Key, []);
+        }
+
+        var matches = exact;
+        if (matches.Count == 0 && wanted.Qualifiers.Count == 0 && wanted.Subpath.Count == 0)
+        {
+            matches = [.. parsed.Where(p => SameIdentity(p.Text, reference))];
+            if (matches.Count == 1)
+            {
+                return (matches[0].Key, []);
+            }
+        }
+
+        return (null, [.. matches.Select(m => m.Text).Order(StringComparer.Ordinal)]);
+    }
+
+    /// <summary>
+    ///     Creates the text of the error for a <c>purl:</c> reference that several elements match.
+    /// </summary>
+    /// <param name="reference">The reference as the caller wrote it.</param>
+    /// <param name="candidates">The package URLs of the elements that match.</param>
+    /// <returns>The text, which names the candidates and the way out.</returns>
+    public static string AmbiguousReference(string reference, IReadOnlyList<string> candidates) =>
+        $"'{reference}' matches {candidates.Count} components ({string.Join(", ", candidates)}); " +
+        "use the full package URL with its qualifiers and subpath, or the decoration id of the component";
+
+    /// <summary>
     ///     Normalizes a NuGet version the way NuGet does for identity comparison, in lowercase.
     /// </summary>
     /// <param name="version">The version text, or null.</param>

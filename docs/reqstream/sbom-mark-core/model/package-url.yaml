@@ -26,3 +26,20 @@ sections:
                   - PackageUrl_Key_NuGetDistinctVersions_Differ
                   - PackageUrl_Parse_Invalid_Fails
                   - PackageUrl_Parse_QualifiersAndEncoding_Canonical
+
+              - id: SbomMarkCore-PackageUrl-FindByPurl
+                title: >-
+                  The PackageUrl class shall resolve a purl: reference against a list of elements by the full package
+                  URL, so that the element with exactly that package URL wins whatever shares its identity, shall
+                  match a reference that has neither qualifiers nor a subpath to the one element with that identity and
+                  to none when several have it, and shall return the package URLs of the candidates in ordinal order
+                  for an ambiguous reference and the text of the ambiguity error.
+                justification: |
+                  Waivers, relationship ends and the purl match of an override must name the same component for the
+                  same text, and none of them may be chosen by its position (decisions D82 and D83, issue 105).
+                tests:
+                  - PackageUrl_FindByPurl_ExactFullPurlWinsOverSharedIdentity
+                  - PackageUrl_FindByPurl_UnqualifiedReference_UniqueIdentityOrAmbiguous
+                  - PackageUrl_FindByPurl_Subpath_PartOfTheFullPurl
+                  - PackageUrl_FindByPurl_NullOrInvalidPurlOrRepeatedKey_HandledWithoutMatch
+                  - PackageUrl_AmbiguousReference_NamesReferenceCandidatesAndWayOut

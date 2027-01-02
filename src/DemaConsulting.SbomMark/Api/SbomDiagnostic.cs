@@ -425,7 +425,8 @@ public sealed class SbomDiagnostic
     ///         the hash that the document records for it, is too large, is not text or is RTF that cannot be read, has no
     ///         text, has no line that matches <c>copyright-pattern</c> or has no line <c>copyright-line</c>; or the
     ///         decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>, which has no package to read
-    ///         from. The same license identifier given two different texts is SBM4006.</description></item>
+    ///         from. Two components that give one <c>LicenseRef-</c> license two different texts are SBM4006; a listed
+    ///         identifier may have a different text for each component.</description></item>
     ///     </list>
     ///     <para>
     ///         5xxx, packaging. The library raises SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010; the others come

@@ -503,28 +503,118 @@ public class SpdxWriterTests
 
     /// <summary>
     ///     Proves that the text of a listed license identifier is carried by an extracted-licensing entry named
-    ///     <c>LicenseRef-sbommark-text-</c> and the identifier, which is valid under the official schema and the semantic
-    ///     rules, sorted with the other entries, and that a model without such a text gets no such entry.
+    ///     <c>LicenseRef-sbommark-text-</c>, the identifier and the first 12 hexadecimal digits of the SHA-256 of the
+    ///     text, that the package that uses it names the entry in a comment line, that the output is valid under the
+    ///     official schema and the semantic rules, sorted with the other entries, that components with an identical text
+    ///     share the entry, that a component with a different text gets its own, that an entry that no component names is
+    ///     not written, and that a model without such a text gets no such entry.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task SpdxWriter_Write_ListedLicenseText_CarrierEntryAndAbsentWithoutIt()
+    public async Task SpdxWriter_Write_ListedLicenseText_EntryPerDistinctTextNamedByItsComponents()
     {
-        // Arrange: the full package without, then with a text for a listed identifier
+        // Arrange: the full package without, then with a text for the identifier of its subject and of two more packages
         var model = CorpusModels.FullPackage();
         Assert.Single(Array(WriteSpdx(model).Root, "hasExtractedLicensingInfos"));
+        var id = model.Subject!.DeclaredLicense.ToString();
+        var first = CorpusModels.AddPackage(model, "First.Library", "1.0.0", "First Supplier");
+        var second = CorpusModels.AddPackage(model, "Second.Library", "1.0.0", "Second Supplier");
+        first.DeclaredLicense = LicenseValue.Parse(id);
+        second.DeclaredLicense = LicenseValue.Parse(id);
+        model.SetLicenseText(model.Subject, id, "The text of the license.");
+        model.SetLicenseText(first, id, "The text of the license.");
+        model.SetLicenseText(second, id, "Another text of the license.");
+        model.ExtractedLicenses[SbomModel.LicenseTextEntryId(id, "A text that nobody uses")] = new ExtractedLicense
+        {
+            Id = SbomModel.LicenseTextEntryId(id, "A text that nobody uses"),
+            Text = "A text that nobody uses",
+        };
+
+        // Act
+        var root = WriteSpdx(model).Root;
+
+        // Assert: one entry for the shared text and one for the other, after LicenseRef-Bundled-Tool in the order of the
+        // identifiers, and none for the text that nobody uses
+        var entries = Array(root, "hasExtractedLicensingInfos").ToList();
+        var shared = SbomModel.LicenseTextEntryId(id, "The text of the license.");
+        var own = SbomModel.LicenseTextEntryId(id, "Another text of the license.");
+        Assert.Equal(
+            new[] { "LicenseRef-Bundled-Tool", shared, own }.Order(StringComparer.Ordinal),
+            entries.Select(e => Text(e, "licenseId")));
+        var sharedEntry = entries.Single(e => Text(e, "licenseId") == shared);
+        Assert.Equal(id, Text(sharedEntry, "name"));
+        Assert.Equal("The text of the license.", Text(sharedEntry, "extractedText"));
+        Assert.Equal("Another text of the license.", Text(entries.Single(e => Text(e, "licenseId") == own), "extractedText"));
+
+        // Assert: each package names the entry of its own text, and the identifier stays the listed one
+        string Comment(string name) => Text(SpdxPackage(root, name), "comment") ?? string.Empty;
+        Assert.Contains("sbommark:licenseText=" + shared, Comment(model.Subject.Name).Split('\n'));
+        Assert.Contains("sbommark:licenseText=" + shared, Comment("First.Library").Split('\n'));
+        Assert.Contains("sbommark:licenseText=" + own, Comment("Second.Library").Split('\n'));
+        Assert.Equal(id, Text(SpdxPackage(root, "Second.Library"), "licenseDeclared"));
+        Assert.Empty(await OfficialSchemas.ValidateSpdxAsync(root.GetRawText()));
+        IntegrationTests.AssertSpdxSemantics("listed-text", root);
+    }
+
+    /// <summary>
+    ///     Proves that an extracted-licensing entry of the old shape (<c>LicenseRef-sbommark-text-</c> and the identifier,
+    ///     which SbomMark 0.4.0 wrote for a whole identifier) that a loaded model holds is written again unchanged, and
+    ///     that it does not name any package.
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_OldShapeListedLicenseText_WrittenUnchangedAndNamedByNoPackage()
+    {
+        // Arrange: the full package with a text under the bare identifier, as a loaded 0.4.0 document holds it
+        var model = CorpusModels.FullPackage();
         model.ExtractedLicenses["GPL-2.0-or-later"] = new ExtractedLicense { Id = "GPL-2.0-or-later", Text = "The text of the license." };
 
         // Act
         var root = WriteSpdx(model).Root;
 
-        // Assert: the carrier entry, after LicenseRef-Bundled-Tool in the order of the identifiers
+        // Assert: the entry of the old name, and no package comment names a text
         var entries = Array(root, "hasExtractedLicensingInfos").ToList();
         Assert.Equal(["LicenseRef-Bundled-Tool", "LicenseRef-sbommark-text-GPL-2.0-or-later"], entries.Select(e => Text(e, "licenseId")));
         Assert.Equal("GPL-2.0-or-later", Text(entries[1], "name"));
         Assert.Equal("The text of the license.", Text(entries[1], "extractedText"));
-        Assert.Empty(await OfficialSchemas.ValidateSpdxAsync(root.GetRawText()));
-        IntegrationTests.AssertSpdxSemantics("listed-text", root);
+        Assert.All(Array(root, "packages"), p => Assert.DoesNotContain("sbommark:licenseText", Text(p, "comment") ?? string.Empty, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the SPDX writer neither writes the entry nor the comment line of a text that does not apply to
+    ///     the current license of its component (a license replaced after the text was set), nor of an entry whose hash
+    ///     is not the hash of its text, and that a text that still applies is written with its comment line.
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_ListedLicenseTextOfAReplacedLicense_NeitherEntryNorMarker()
+    {
+        // Arrange: three MIT packages with a text; one license is replaced afterwards, one entry has a wrong hash
+        var model = CorpusModels.FullPackage();
+        var id = model.Subject!.DeclaredLicense.ToString();
+        var stale = CorpusModels.AddPackage(model, "Stale.Library", "1.0.0", "Supplier");
+        var current = CorpusModels.AddPackage(model, "Current.Library", "1.0.0", "Supplier");
+        var foreign = CorpusModels.AddPackage(model, "Foreign.Library", "1.0.0", "Supplier");
+        foreach (var package in new[] { stale, current, foreign })
+        {
+            package.DeclaredLicense = LicenseValue.Parse(id);
+        }
+
+        model.SetLicenseText(stale, id, "The stale text");
+        model.SetLicenseText(current, id, "The current text");
+        var wrong = "LicenseRef-sbommark-text-" + id + "-000000000000";
+        model.ExtractedLicenses[wrong] = new ExtractedLicense { Id = wrong, Text = "A foreign text" };
+        foreign.Properties[SbomModel.LicenseTextProperty] = wrong;
+        stale.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+
+        // Act
+        var root = WriteSpdx(model).Root;
+
+        // Assert: one entry, for the text that applies, and only its package names it
+        var entry = Assert.Single(Array(root, "hasExtractedLicensingInfos"), e => Text(e, "licenseId")!.StartsWith("LicenseRef-sbommark-text-", StringComparison.Ordinal));
+        Assert.Equal("The current text", Text(entry, "extractedText"));
+        string Comment(string name) => Text(SpdxPackage(root, name), "comment") ?? string.Empty;
+        Assert.Contains("sbommark:licenseText=" + Text(entry, "licenseId"), Comment("Current.Library").Split('\n'));
+        Assert.DoesNotContain("sbommark:licenseText", Comment("Stale.Library"), StringComparison.Ordinal);
+        Assert.DoesNotContain("sbommark:licenseText", Comment("Foreign.Library"), StringComparison.Ordinal);
     }
 
     /// <summary>

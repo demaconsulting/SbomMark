@@ -305,15 +305,73 @@ public partial class MarkdownReporterTests
     }
 
     /// <summary>
-    ///     Proves that the notices print the text that the document carries for a listed license identifier, in place
-    ///     of the link to the license list and of the embedded standard text (decision D77), with the components that use
-    ///     it, and that the link is still printed for a license without any text.
+    ///     Proves that the notices print the text that a component carries for a listed license identifier, in place
+    ///     of the link to the license list and of the embedded standard text (decisions D77 and D84), for that component
+    ///     and with the components that use it, and that the link is still printed for a license without any text.
     /// </summary>
     [Fact]
-    public void MarkdownReporter_Notices_ListedLicenseTextInTheDocument_PrintedInsteadOfLinkAndStandardText()
+    public void MarkdownReporter_Notices_ListedLicenseTextOfTheComponent_PrintedInsteadOfLinkAndStandardText()
     {
         // Arrange: a bundled GPL package and a bundled MIT package, as a generated document
         using var fixture = new PackageFixture();
+        var document = GplAndMitDocument(fixture);
+        // Act: the notices without, then with the texts of the two components in the document
+        var without = Notices(document);
+        var gpl = document.Model.Components.Values.Single(c => c.Name == "Gpl.Pkg");
+        var mit = document.Model.Components.Values.Single(c => c.Name == "Mit.Pkg");
+        document.Model.SetLicenseText(gpl, "GPL-2.0-or-later", "GPL text read from the package");
+        document.Model.SetLicenseText(mit, "MIT", "MIT text of the package");
+        var with = Notices(document);
+
+        // Assert: before, the link and the embedded MIT text
+        Assert.Contains("The text of this license is at", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("GPL text read from the package", without, StringComparison.Ordinal);
+        Assert.Contains("Permission is hereby granted", without, StringComparison.Ordinal);
+
+        // Assert: after, the text of the document wins for both, and the GPL link is gone
+        Assert.Contains("GPL text read from the package", with, StringComparison.Ordinal);
+        Assert.Contains("MIT text of the package", with, StringComparison.Ordinal);
+        Assert.DoesNotContain("The text of this license is at", with, StringComparison.Ordinal);
+        Assert.DoesNotContain("Permission is hereby granted", with, StringComparison.Ordinal);
+        Assert.Contains("Used by: Gpl.Pkg.", with, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the notices print the standard text, not the text of a component, once the license of the component
+    ///     was replaced after the text was set, and for an entry whose hash is not the hash of its text.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Notices_TextOfAReplacedLicenseOrWrongDigest_StandardTextPrinted()
+    {
+        // Arrange: the GPL and MIT document; the MIT component gets a text and then the Apache-2.0 license, and the GPL
+        // component names an entry of the shape with a hash that is not the hash of its text
+        using var fixture = new PackageFixture();
+        var document = GplAndMitDocument(fixture);
+        var gpl = document.Model.Components.Values.Single(c => c.Name == "Gpl.Pkg");
+        var mit = document.Model.Components.Values.Single(c => c.Name == "Mit.Pkg");
+        document.Model.SetLicenseText(mit, "MIT", "MIT text of the package");
+        mit.DeclaredLicense = SbomMark.Model.LicenseValue.Parse("Apache-2.0");
+        mit.ConcludedLicense = SbomMark.Model.LicenseValue.Parse("Apache-2.0");
+        var wrong = "LicenseRef-sbommark-text-GPL-2.0-or-later-000000000000";
+        document.Model.ExtractedLicenses[wrong] = new SbomMark.Model.ExtractedLicense { Id = wrong, Text = "GPL text with a wrong hash" };
+        gpl.Properties[SbomMark.Model.SbomModel.LicenseTextProperty] = wrong;
+
+        // Act
+        var text = Notices(document);
+
+        // Assert: neither text is printed
+        Assert.DoesNotContain("MIT text of the package", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("GPL text with a wrong hash", text, StringComparison.Ordinal);
+        Assert.Contains("The text of this license is at", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Creates the document of a bundled GPL package and a bundled MIT package.
+    /// </summary>
+    /// <param name="fixture">The fixture that owns the packages.</param>
+    /// <returns>The generated document.</returns>
+    private static SbomDocument GplAndMitDocument(PackageFixture fixture)
+    {
         fixture.AddCachedPackage(
             "Gpl.Pkg", "1.0.0", "<authors>A</authors><license type=\"expression\">GPL-2.0-or-later</license>",
             new Dictionary<string, byte[]> { ["lib/net10.0/Gpl.Pkg.dll"] = PackageFixture.Binary("gpl") });
@@ -334,25 +392,38 @@ public partial class MarkdownReporterTests
                 ["lib/net10.0/Mit.Pkg.dll"] = PackageFixture.Binary("mit"),
             },
             "Fixture.Text.nuspec");
-        var document = SbomGenerator.Generate(GenerationScenarios.Options(package, assets)).Document;
+        return SbomGenerator.Generate(GenerationScenarios.Options(package, assets)).Document;
+    }
 
-        // Act: the notices without, then with the texts in the document
-        var without = Notices(document);
-        document.Model.ExtractedLicenses["GPL-2.0-or-later"] = new SbomMark.Model.ExtractedLicense { Id = "GPL-2.0-or-later", Text = "GPL text read from the package" };
-        document.Model.ExtractedLicenses["MIT"] = new SbomMark.Model.ExtractedLicense { Id = "MIT", Text = "MIT text of the package" };
-        var with = Notices(document);
+    /// <summary>
+    ///     Proves that a text of the old shape (a text under a bare identifier, which only a document of SbomMark 0.4.0
+    ///     produces) is printed once under its identifier, marked as not attributed to a component and without users,
+    ///     while the components that use the identifier keep the standard text and are listed with it; and that such a
+    ///     text does not replace the text of a component that has its own.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Notices_OldShapeListedLicenseText_PrintedOnceAndNotAttributedToAComponent()
+    {
+        // Arrange: the GPL and MIT document; the MIT text of the old shape, and a GPL text that the GPL component owns
+        using var fixture = new PackageFixture();
+        var document = GplAndMitDocument(fixture);
+        document.Model.ExtractedLicenses["MIT"] = new SbomMark.Model.ExtractedLicense { Id = "MIT", Text = "Unattributed MIT text" };
+        var gpl = document.Model.Components.Values.Single(c => c.Name == "Gpl.Pkg");
+        document.Model.SetLicenseText(gpl, "GPL-2.0-or-later", "Own GPL text");
 
-        // Assert: before, the link and the embedded MIT text
-        Assert.Contains("The text of this license is at", without, StringComparison.Ordinal);
-        Assert.DoesNotContain("GPL text read from the package", without, StringComparison.Ordinal);
-        Assert.Contains("Permission is hereby granted", without, StringComparison.Ordinal);
+        // Act
+        var notices = Notices(document);
 
-        // Assert: after, the text of the document wins for both, and the GPL link is gone
-        Assert.Contains("GPL text read from the package", with, StringComparison.Ordinal);
-        Assert.Contains("MIT text of the package", with, StringComparison.Ordinal);
-        Assert.DoesNotContain("The text of this license is at", with, StringComparison.Ordinal);
-        Assert.DoesNotContain("Permission is hereby granted", with, StringComparison.Ordinal);
-        Assert.Contains("Used by: Gpl.Pkg.", with, StringComparison.Ordinal);
+        // Assert: the old text once, marked, and without a user; the standard MIT text with its user
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(notices, "Unattributed MIT text"));
+        Assert.Contains("MIT (text not attributed to a component)", notices, StringComparison.Ordinal);
+        Assert.Contains("Permission is hereby granted", notices, StringComparison.Ordinal);
+        Assert.Contains("MIT (Mit.Pkg)", notices, StringComparison.Ordinal);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(notices, "Used by: Mit.Pkg."));
+
+        // Assert: a text of a component that has its own is printed with it
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(notices, "Own GPL text"));
+        Assert.Contains("Used by: Gpl.Pkg.", notices, StringComparison.Ordinal);
     }
 
     /// <summary>

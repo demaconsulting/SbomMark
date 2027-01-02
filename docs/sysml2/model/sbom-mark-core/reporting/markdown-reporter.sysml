@@ -5,7 +5,7 @@ package SbomMarkCore_MarkdownReporter {
     private import SbomMarkCore_SbomModel::*;
 
     part def MarkdownReporter {
-        doc /* Renders the neutral model as the Markdown dependency report and the version-free third-party notices, with the graph questions of ReportGraph and the embedded standard license texts of StandardLicenseTexts; every untrusted text is written through MarkdownText. */
+        doc /* Renders the neutral model as the Markdown dependency report and the version-free third-party notices, with the graph questions of ReportGraph and the embedded standard license texts of StandardLicenseTexts; every untrusted text is written through MarkdownText. The notices print each distinct license text once with the components that use it, and a text that belongs to no component once as not attributed (decision D84). */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Reporting/MarkdownReporter.cs", "src/DemaConsulting.SbomMark/Reporting/ReportGraph.cs", "src/DemaConsulting.SbomMark/Reporting/StandardLicenseTexts.cs");

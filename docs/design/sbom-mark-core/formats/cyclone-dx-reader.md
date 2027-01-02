@@ -139,9 +139,13 @@ are counted per category.
 - Any other named license becomes `LicenseRef-{sanitized name}`, where every character other than a letter, a digit,
   `.` or `-` becomes `-`, with an extracted license that keeps the original name and the text. A text with the
   encoding `base64` is decoded as UTF-8; other texts are kept as written.
-- A license `id` with a listed identifier and an attached `text` whose content type is absent or `text/plain` records
-  the text as the extracted license of that identifier [D77]; a text of another content type is ignored, and the first
-  text of an identifier wins.
+- A license `id` with a listed identifier and an attached `text` whose content type is absent or `text/plain` is the
+  text of the component that carries it [D77, D84]: `SbomModel.SetLicenseText` records the entry
+  `LicenseRef-sbommark-text-{identifier}-{hash}` and the component property `sbommark:licenseText`, so no other
+  component with that identifier gets the text, equal texts share one entry and a round trip through SPDX is exact. A
+  text of another content type is ignored, the first text of a component wins, and a `sbommark:licenseText` property
+  of the document is not read (the link is derived from the text). A CycloneDX document of SbomMark 0.4.0 carries the
+  text on the license of every component it was copied to; each is attributed to the component that carries it.
 - Several entries of one acknowledgment are joined with AND, because each of them applies; NOASSERTION entries are
   skipped, and a set without an expression is NONE when any entry is NONE, else NOASSERTION.
 - The provenance comes from `license.properties[{sbommark:licenseProvenance}]` of a concluded license object, or from

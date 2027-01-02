@@ -31,9 +31,15 @@ namespace DemaConsulting.SbomMark.Decoration;
 ///     <para>
 ///         The operations run in a fixed order: add the components, apply the <c>files</c> globs, apply the overrides,
 ///         add the relationships, record the waivers. The checks that can fail (a component that collides with an existing one, a
-///         reference that resolves to nothing, an override license without text, a waiver that differs from the one the
+///         reference that resolves to nothing or to several components, an override license without text, a waiver that differs from the one the
 ///         component already records) run first and leave the model
 ///         untouched when they fail, so a rejected decoration changes nothing.
+///     </para>
+///     <para>
+///         Every <c>purl:</c> reference (a relationship end, a waiver component) and every <c>match.purl</c> of an
+///         override names a component by its full package URL, with the qualifiers and the subpath; only a reference
+///         without both falls back to the identity, and only when exactly one component has it
+///         (<see cref="PackageUrl.FindByPurl"/>). A component is never chosen because it comes first (issue 105).
 ///     </para>
 ///     <para>
 ///         The operation is idempotent: a component that a decoration added is recognized by the property
@@ -62,15 +68,18 @@ internal static class DecorationEngine
     ///     there is none (a component that uses them is SBM4012 then).
     /// </param>
     /// <param name="runTexts">
-    ///     The license texts that the components of the run took from files, by license identifier, which several calls
-    ///     share so that two texts of one identifier are found; or null for the texts of this call only.
+    ///     The <c>LicenseRef-</c> license texts that the components of the run took from files, by license identifier,
+    ///     which several calls share so that two texts of one reference are found (a listed identifier has a text for
+    ///     each component, so none is recorded for it); or null for the texts of this call only.
     /// </param>
     /// <param name="appliedWaivers">Receives the waivers of the decoration, resolved to components, or null.</param>
     /// <returns>The warnings: SBM4007 for unmatched overrides and SBM4008 for unmatched globs.</returns>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision or for two texts of one
-    ///     license identifier, SBM4009 for an override license that has no text, SBM4011 for a hash file that cannot be
-    ///     read and SBM4012 for a license text or copyright file that cannot be used; the model is unchanged then.
+    ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision (the same full package URL
+    ///     or local id) or for two texts of one <c>LicenseRef-</c> license, SBM4009 for a <c>purl:</c> reference or a
+    ///     <c>match.purl</c> that several components match (the message names them) and for an override license that has no
+    ///     text, SBM4011 for a hash file that cannot be read and SBM4012 for a license text or copyright file that cannot
+    ///     be used; the model is unchanged then.
     /// </exception>
     public static IReadOnlyList<SbomDiagnostic> Apply(
         SbomModel model,
@@ -89,6 +98,7 @@ internal static class DecorationEngine
         var errors = new List<SbomDiagnostic>();
         CheckCollisions(model, data, keys, sourceName, errors);
         CheckReferences(model, data, keys, sourceName, errors);
+        CheckOverrides(model, data, keys, sourceName, errors);
         CheckWaivers(model, data, keys, sourceName, errors);
         CheckOverrideLicenses(model, data, sourceName, errors);
         var fileHashes = ComputeFileHashes(data, sourceName, errors);
@@ -124,7 +134,7 @@ internal static class DecorationEngine
         // on the component and handed back as the waivers that the caller applied
         foreach (var waiver in data.Waivers)
         {
-            var key = ResolveWaiver(model, data, keys, waiver.Component, out _)!;
+            var key = Resolve(model, data, keys, waiver.Component, out _)!;
             var record = new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until);
             WaiverEngine.Attach(model, key, record);
             appliedWaivers?.Add(new AppliedWaiver(key, record));
@@ -199,7 +209,12 @@ internal static class DecorationEngine
     /// <remarks>
     ///     An override names a package by its purl, or by a name (and optional version) when it sets a scope; a
     ///     relationship names it by a <c>purl:</c> reference. An override that only changes a supplier or a license by
-    ///     a name pattern does not keep a package, so a broad pattern cannot undo the exclusion.
+    ///     a name pattern does not keep a package, so a broad pattern cannot undo the exclusion. The purl is compared
+    ///     by its identity (type, namespace, name and version) on purpose: generation has no model yet, the purl that
+    ///     it constructs for the package cannot carry the qualifiers of the feed, and the comparison only keeps a
+    ///     package and never attributes anything to it. The reference is then resolved by its full package URL like
+    ///     every other reference, so a reference that names a package the model does not have, or several of them, is
+    ///     reported as SBM4005 or SBM4009 (issue 105).
     /// </remarks>
     /// <param name="data">The decoration.</param>
     /// <param name="id">The NuGet package id.</param>
@@ -210,9 +225,9 @@ internal static class DecorationEngine
         ArgumentNullException.ThrowIfNull(data);
         var purl = "pkg:nuget/" + Uri.EscapeDataString(id) + "@" + Uri.EscapeDataString(version);
         return data.Overrides.Any(o => o.MatchPurl != null
-                   ? SamePurl(purl, o.MatchPurl)
+                   ? PackageUrl.SameIdentity(purl, o.MatchPurl)
                    : o.Scope != null && Matches(o, id, version)) ||
-               data.Relationships.SelectMany(r => new[] { r.From, r.To }).Any(r => r.Purl != null && SamePurl(purl, r.Purl));
+               data.Relationships.SelectMany(r => new[] { r.From, r.To }).Any(r => r.Purl != null && PackageUrl.SameIdentity(purl, r.Purl));
     }
 
     /// <summary>
@@ -254,25 +269,25 @@ internal static class DecorationEngine
                 sourceName));
         }
 
-        foreach (var component in data.Components)
+        foreach (var id in data.Components.Select(c => c.Id))
         {
-            var key = keys[component.Id];
+            var key = keys[id];
             var clash = model.Files.ContainsKey(key) ||
-                        (model.Components.TryGetValue(key, out var existing) && !IsAddedBy(existing, component.Id)) ||
+                        (model.Components.TryGetValue(key, out var existing) && !IsAddedBy(existing, id)) ||
                         model.Components.Values.Any(other =>
-                            other.Key != key && !IsAddedBy(other, component.Id) && SamePurl(other.Purl, component.Purl));
+                            other.Key != key && !IsAddedBy(other, id) && HasPackageUrl(other, key));
             if (clash)
             {
                 errors.Add(DiagnosticCatalog.Create(
                     "SBM4006",
-                    $"the component '{component.Id}' ({key}) collides with an element of the document",
+                    $"the component '{id}' ({key}) collides with an element of the document",
                     sourceName));
             }
         }
     }
 
     /// <summary>
-    ///     Reports the relationship references that resolve to nothing.
+    ///     Reports the relationship references that resolve to nothing or to several components.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="data">The decoration.</param>
@@ -286,17 +301,77 @@ internal static class DecorationEngine
         string sourceName,
         List<SbomDiagnostic> errors)
     {
-        foreach (var reference in data.Relationships.SelectMany(r => new[] { r.From, r.To })
-                     .Where(reference => Resolve(model, data, keys, reference) == null))
+        foreach (var reference in data.Relationships.SelectMany(r => new[] { r.From, r.To }))
         {
-            errors.Add(DiagnosticCatalog.Create(
-                "SBM4005",
-                reference.Subject
-                    ? "'subject' is used but the document has no subject"
-                    : $"'{reference}' matches no component of the document",
-                sourceName));
+            if (Resolve(model, data, keys, reference, out var candidates) == null)
+            {
+                errors.Add(ReferenceError(model, reference, candidates, sourceName));
+            }
         }
     }
+
+    /// <summary>
+    ///     Reports the overrides whose <c>match.purl</c> several components match, so that none of them is chosen by
+    ///     its position. An override that matches nothing is not an error (SBM4007, decision D51).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    private static void CheckOverrides(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        string sourceName,
+        List<SbomDiagnostic> errors)
+    {
+        foreach (var purl in data.Overrides.Select(o => o.MatchPurl).Where(p => p != null).Distinct(StringComparer.Ordinal))
+        {
+            var (key, candidates) = PackageUrl.FindByPurl(PurlElements(model, data, keys), purl!);
+            if (key == null && candidates.Count > 0)
+            {
+                errors.Add(DiagnosticCatalog.Create(
+                    DiagnosticCatalog.InvalidDecorationValue,
+                    "the override with match.purl " + PackageUrl.AmbiguousReference(purl!, candidates),
+                    sourceName));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Lists the elements that a <c>purl:</c> reference is resolved against: the components that the decoration adds,
+    ///     with their planned keys, and the components of the model.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <returns>The keys and package URL texts; an element that occurs under one key twice counts once when resolved.</returns>
+    private static IEnumerable<(string Key, string? Purl)> PurlElements(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys) =>
+        data.Components.Select(c => (keys[c.Id], c.Purl)).Concat(model.Components.Values.Select(c => (c.Key, c.Purl)));
+
+    /// <summary>
+    ///     Creates the error for a reference that resolved to nothing or to several components.
+    /// </summary>
+    /// <param name="model">The model, which tells whether a document without a subject is the reason.</param>
+    /// <param name="reference">The reference.</param>
+    /// <param name="candidates">The package URLs that an ambiguous reference matches, else empty.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <returns>SBM4009 naming the candidates when the reference is ambiguous, else SBM4005.</returns>
+    private static SbomDiagnostic ReferenceError(
+        SbomModel model,
+        DecorationRef reference,
+        IReadOnlyList<string> candidates,
+        string sourceName) =>
+        candidates.Count > 0
+            ? DiagnosticCatalog.Create(
+                DiagnosticCatalog.InvalidDecorationValue,
+                PackageUrl.AmbiguousReference(reference.ToString(), candidates),
+                sourceName)
+            : DiagnosticCatalog.Create("SBM4005", NoComponentText(model, reference), sourceName);
 
     /// <summary>
     ///     Reports the waivers that name no component, several components, or would record a rule twice for one
@@ -318,15 +393,10 @@ internal static class DecorationEngine
         var seen = new HashSet<(string Key, string Rule)>();
         foreach (var waiver in data.Waivers)
         {
-            var key = ResolveWaiver(model, data, keys, waiver.Component, out var candidates);
+            var key = Resolve(model, data, keys, waiver.Component, out var candidates);
             if (key == null)
             {
-                errors.Add(candidates.Count > 0
-                    ? DiagnosticCatalog.Create(
-                        DiagnosticCatalog.InvalidDecorationValue,
-                        WaiverEngine.AmbiguousPurl(waiver.Component.ToString(), candidates),
-                        sourceName)
-                    : DiagnosticCatalog.Create("SBM4005", NoComponentText(model, waiver.Component), sourceName));
+                errors.Add(ReferenceError(model, waiver.Component, candidates, sourceName));
                 continue;
             }
             var record = new WaiverRecord(waiver.Rule, waiver.Reason, waiver.ReviewedBy, waiver.Until);
@@ -382,12 +452,13 @@ internal static class DecorationEngine
         component.Properties.TryGetValue(IdProperty, out var marker) && string.Equals(marker, id, StringComparison.Ordinal);
 
     /// <summary>
-    ///     Checks whether two purl texts name the same package.
+    ///     Checks whether a component has a package URL with a full key.
     /// </summary>
-    /// <param name="left">The first purl, or null.</param>
-    /// <param name="right">The second purl, or null.</param>
-    /// <returns>True when both parse and their identity keys are equal.</returns>
-    private static bool SamePurl(string? left, string? right) => PackageUrl.SameIdentity(left, right);
+    /// <param name="component">The component.</param>
+    /// <param name="key">The key of a package URL: the canonical purl, with the qualifiers and the subpath.</param>
+    /// <returns>True when the purl of the component parses and its full key equals the key.</returns>
+    private static bool HasPackageUrl(Component component, string key) =>
+        PackageUrl.TryParse(component.Purl, out var purl) && string.Equals(purl!.Key, key, StringComparison.Ordinal);
 
     /// <summary>
     ///     Creates the text of the SBM4005 error for a reference that matches no component.
@@ -401,13 +472,14 @@ internal static class DecorationEngine
             : $"'{reference}' matches no component of the document";
 
     /// <summary>
-    ///     Resolves the component reference of a waiver to an element key.
+    ///     Resolves a reference to an element key.
     /// </summary>
     /// <remarks>
-    ///     <c>subject</c> and a local id resolve as in <see cref="Resolve"/>. A <c>purl:</c> reference is compared with the
-    ///     full package URL of the components of the document and of the components that the file adds, and is refused when
-    ///     it leaves out qualifiers or a subpath that several components differ in (see
-    ///     <see cref="WaiverEngine.FindByPurl"/>): a waiver must not excuse a component that it did not name.
+    ///     <c>subject</c> resolves to the subject and a local id to the component of this file. A <c>purl:</c> reference is
+    ///     compared with the full package URL of the components of the document and of the components that the file adds,
+    ///     and is refused when it leaves out qualifiers or a subpath that several components differ in (see
+    ///     <see cref="PackageUrl.FindByPurl"/>): a relationship, an override or a waiver must not change a component
+    ///     that it did not name, and no component is chosen by its position.
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="data">The decoration.</param>
@@ -415,7 +487,7 @@ internal static class DecorationEngine
     /// <param name="reference">The reference.</param>
     /// <param name="candidates">Receives the package URLs of the components that an ambiguous reference matches, else empty.</param>
     /// <returns>The key, or null when the reference matches nothing or several components.</returns>
-    private static string? ResolveWaiver(
+    private static string? Resolve(
         SbomModel model,
         DecorationData data,
         Dictionary<string, string> keys,
@@ -423,32 +495,6 @@ internal static class DecorationEngine
         out IReadOnlyList<string> candidates)
     {
         candidates = [];
-        if (reference.Purl == null)
-        {
-            return Resolve(model, data, keys, reference);
-        }
-
-        var elements = data.Components.Select(c => (keys[c.Id], c.Purl))
-            .Concat(model.Components.Values.Select(c => (c.Key, c.Purl)));
-        var (key, found) = WaiverEngine.FindByPurl(elements, reference.Purl);
-        candidates = found;
-        return key;
-    }
-
-    /// <summary>
-    ///     Resolves a reference to an element key.
-    /// </summary>
-    /// <param name="model">The model.</param>
-    /// <param name="data">The decoration.</param>
-    /// <param name="keys">The planned keys by local id.</param>
-    /// <param name="reference">The reference.</param>
-    /// <returns>The key, or null when the reference matches nothing.</returns>
-    private static string? Resolve(
-        SbomModel model,
-        DecorationData data,
-        Dictionary<string, string> keys,
-        DecorationRef reference)
-    {
         if (reference.Subject)
         {
             return model.Subject?.Key;
@@ -459,13 +505,14 @@ internal static class DecorationEngine
             return keys.TryGetValue(reference.Id, out var planned) ? planned : null;
         }
 
-        var added = data.Components.FirstOrDefault(c => SamePurl(c.Purl, reference.Purl));
-        if (added != null)
+        if (reference.Purl == null)
         {
-            return keys[added.Id];
+            return null;
         }
 
-        return model.Components.Values.FirstOrDefault(c => SamePurl(c.Purl, reference.Purl))?.Key;
+        var (key, found) = PackageUrl.FindByPurl(PurlElements(model, data, keys), reference.Purl);
+        candidates = found;
+        return key;
     }
 
     /// <summary>
@@ -521,12 +568,13 @@ internal static class DecorationEngine
     /// <remarks>
     ///     The file must be a payload file of the model and is checked against its recorded SHA-256 (see
     ///     <see cref="PackageTextFiles"/>). Without a package (<paramref name="files"/> is null) every such component is
-    ///     SBM4012. Two components of the run that take different texts for one license identifier are SBM4006.
+    ///     SBM4012. Two components of the run that take different texts for one <c>LicenseRef-</c> license are SBM4006;
+    ///     for a listed identifier each component keeps its own text, so that is not an error (decision D84).
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="data">The decoration.</param>
     /// <param name="files">The package or folder, or null.</param>
-    /// <param name="runTexts">The license texts taken from files so far in the run, by identifier; receives this decoration's.</param>
+    /// <param name="runTexts">The <c>LicenseRef-</c> license texts taken from files so far in the run, by identifier; receives this decoration's.</param>
     /// <param name="sourceName">The source name.</param>
     /// <param name="errors">The errors.</param>
     /// <returns>The texts by local id of the component; only components that name a file have an entry.</returns>
@@ -547,17 +595,24 @@ internal static class DecorationEngine
                 TryRead(component, "license-text-file", component.LicenseTextFile, out var text))
             {
                 licenseText = text;
+
+                // One LicenseRef- names one text in both formats, so a second, different text for it is an error. The
+                // text of a listed identifier belongs to the component that names it, so two components may give one
+                // identifier different texts (decision D84)
                 var id = component.LicenseTextId!;
-                if (runTexts.TryGetValue(id, out var other) && !string.Equals(other, text, StringComparison.Ordinal))
+                if (id.StartsWith(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal))
                 {
-                    errors.Add(DiagnosticCatalog.Create(
-                        "SBM4006",
-                        $"the license {id} gets two different texts: the file '{component.LicenseTextFile}' of the component '{component.Id}' differs from the text that another component took from its file",
-                        sourceName));
-                }
-                else
-                {
-                    runTexts[id] = text;
+                    if (runTexts.TryGetValue(id, out var other) && !string.Equals(other, text, StringComparison.Ordinal))
+                    {
+                        errors.Add(DiagnosticCatalog.Create(
+                            "SBM4006",
+                            $"the license {id} gets two different texts: the file '{component.LicenseTextFile}' of the component '{component.Id}' differs from the text that another component took from its file",
+                            sourceName));
+                    }
+                    else
+                    {
+                        runTexts[id] = text;
+                    }
                 }
             }
 
@@ -657,21 +712,37 @@ internal static class DecorationEngine
         SetConcluded(component, source.ConcludedLicense);
         SetLinkage(component, source.Linkage);
         component.Properties[IdProperty] = source.Id;
+        var replaced = model.Components.GetValueOrDefault(key);
         model.Components[key] = component;
 
         // The text of a license goes with the component that supplies it: the local license of license-text, or the
-        // license of license-text-file, which may also be a listed SPDX identifier (decision D77)
+        // license of license-text-file, which may also be a listed SPDX identifier (decision D77). A local license
+        // reference has one text in the document; the text of a listed identifier is the component's own, so it does
+        // not reach the other components with that identifier (decision D84)
         var licenseText = source.LicenseText ?? fileTexts?.LicenseText;
         if (licenseText != null)
         {
             var id = source.LicenseTextId ?? LicenseRefs(source.License).Concat(LicenseRefs(source.ConcludedLicense)).First();
-            if (!model.ExtractedLicenses.TryGetValue(id, out var extracted))
+            if (id.StartsWith(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal))
             {
-                extracted = new ExtractedLicense { Id = id };
-                model.ExtractedLicenses[id] = extracted;
-            }
+                if (!model.ExtractedLicenses.TryGetValue(id, out var extracted))
+                {
+                    extracted = new ExtractedLicense { Id = id };
+                    model.ExtractedLicenses[id] = extracted;
+                }
 
-            extracted.Text = licenseText;
+                extracted.Text = licenseText;
+            }
+            else
+            {
+                model.SetLicenseText(component, id, licenseText);
+            }
+        }
+
+        // A component that an earlier application added is replaced: its old text goes unless another component has it
+        if (replaced != null)
+        {
+            model.ReleaseLicenseText(replaced);
         }
     }
 
@@ -815,7 +886,8 @@ internal static class DecorationEngine
     }
 
     /// <summary>
-    ///     Applies one override to every component that it matches.
+    ///     Applies one override to the component that its <c>match.purl</c> names, or to every component that its name
+    ///     pattern matches.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="decorationOverride">The override.</param>
@@ -827,7 +899,7 @@ internal static class DecorationEngine
         DiagnosticList diagnostics,
         ISet<string>? attributedPaths)
     {
-        var targets = model.Components.Values.Where(c => Matches(decorationOverride, c)).ToList();
+        var targets = FindTargets(model, decorationOverride);
         if (targets.Count == 0)
         {
             diagnostics.Add("SBM4007", decorationOverride.Describe());
@@ -844,6 +916,9 @@ internal static class DecorationEngine
             target.Manufacturer = decorationOverride.Manufacturer != null ? ToParty(decorationOverride.Manufacturer) : target.Manufacturer;
             target.DeclaredLicense = decorationOverride.License ?? target.DeclaredLicense;
             SetConcluded(target, decorationOverride.ConcludedLicense);
+
+            // A text that the component had for its old license does not belong to the new one (decision D84)
+            model.DropStaleLicenseText(target);
             SetLinkage(target, decorationOverride.Linkage);
             target.SourceRepository = decorationOverride.Source ?? target.SourceRepository;
             target.Description = decorationOverride.Description ?? target.Description;
@@ -854,7 +929,8 @@ internal static class DecorationEngine
             }
         }
 
-        // The files go to the first component that matches, the one that a name pattern names first
+        // The files go to the first component that matches, the one that a name pattern names first (decision D48; a
+        // purl names one component). This is the documented order of the pattern, not a purl resolution
         foreach (var glob in decorationOverride.Files)
         {
             MoveFiles(model, targets[0].Key, glob, decorationOverride.Describe(), diagnostics, attributedPaths);
@@ -862,17 +938,30 @@ internal static class DecorationEngine
     }
 
     /// <summary>
-    ///     Checks whether an override matches a component.
+    ///     Finds the components that an override applies to: the one component that <c>match.purl</c> names by its full
+    ///     package URL (see <see cref="PackageUrl.FindByPurl"/>; none when it matches nothing, and none when it is
+    ///     ambiguous, which the checks before the model is changed have already refused), or else every component
+    ///     whose name matches the pattern and the optional exact version.
     /// </summary>
+    /// <param name="model">The model.</param>
     /// <param name="decorationOverride">The override.</param>
-    /// <param name="component">The component.</param>
-    /// <returns>True when it matches.</returns>
-    private static bool Matches(DecorationOverride decorationOverride, Component component) =>
-        Matches(decorationOverride, component.Name, component.Version, component.Purl);
+    /// <returns>The targets.</returns>
+    private static List<Component> FindTargets(SbomModel model, DecorationOverride decorationOverride)
+    {
+        if (decorationOverride.MatchPurl == null)
+        {
+            return [.. model.Components.Values.Where(c => Matches(decorationOverride, c.Name, c.Version))];
+        }
+
+        var (key, _) = PackageUrl.FindByPurl(model.Components.Values.Select(c => (c.Key, c.Purl)), decorationOverride.MatchPurl);
+        return key == null ? [] : [model.Components[key]];
+    }
 
     /// <summary>
     ///     Checks whether an override matches a component that is given by its name, version and package URL: by the
-    ///     package URL when the override has one, else by the name pattern and the optional exact version.
+    ///     package URL when the override has one (the full package URL, or the identity when the override states no
+    ///     qualifiers and no subpath; the one candidate cannot be ambiguous), else by the name pattern and the optional
+    ///     exact version.
     /// </summary>
     /// <param name="decorationOverride">The override.</param>
     /// <param name="name">The name.</param>
@@ -881,7 +970,7 @@ internal static class DecorationEngine
     /// <returns>True when it matches.</returns>
     private static bool Matches(DecorationOverride decorationOverride, string name, string? version, string? purl) =>
         decorationOverride.MatchPurl != null
-            ? SamePurl(purl, decorationOverride.MatchPurl)
+            ? PackageUrl.FindByPurl([("candidate", purl)], decorationOverride.MatchPurl).Key != null
             : Matches(decorationOverride, name, version);
 
     /// <summary>
@@ -973,8 +1062,8 @@ internal static class DecorationEngine
         Dictionary<string, string> keys)
     {
         // The references were checked before the model was changed, so both resolve
-        var from = Resolve(model, data, keys, relationship.From)!;
-        var to = Resolve(model, data, keys, relationship.To)!;
+        var from = Resolve(model, data, keys, relationship.From, out _)!;
+        var to = Resolve(model, data, keys, relationship.To, out _)!;
         AddRelationship(model, new Relationship(from, relationship.Kind, relationship.Scope, to, relationship.Comment));
     }
 

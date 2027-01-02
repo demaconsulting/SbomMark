@@ -79,21 +79,23 @@ public class SpdxReaderTests
     }
 
     /// <summary>
-    ///     Proves that the extracted-licensing entry that carries the text of a listed license identifier
-    ///     (<c>LicenseRef-sbommark-text-</c> and the identifier) is read as that identifier's text (decision D77), and
-    ///     that a foreign entry, including one with the prefix and something that is not a listed identifier, keeps its
-    ///     own identifier.
+    ///     Proves that an extracted-licensing entry of the old shape (<c>LicenseRef-sbommark-text-</c> and the identifier,
+    ///     which SbomMark 0.4.0 wrote for a whole identifier) is read under the identifier and is attributed to no
+    ///     component, even though three packages use the identifier; that the text is counted as data without a
+    ///     component, so that a save as CycloneDX reports it instead of giving it to a component; and that a foreign
+    ///     entry, including one with the prefix and something that is not a listed identifier, keeps its own identifier.
     /// </summary>
     [Fact]
-    public void SpdxReader_Read_ListedLicenseTextCarrier_ReadUnderTheListedIdentifier()
+    public void SpdxReader_Read_OldShapeListedLicenseText_ReadUnderTheIdentifierAndAttributedToNoComponent()
     {
-        // Arrange: the carrier entry, a foreign entry, and an entry that only starts like the carrier
+        // Arrange: a 0.4.0 document: three MIT packages, the entry of the old shape, a foreign entry and an odd one
+        var mit = ",\"licenseDeclared\":\"MIT\",\"licenseConcluded\":\"MIT\"";
         var json = SpdxDocument(
-            SpdxPackage("A"),
+            SpdxPackage("A", mit) + "," + SpdxPackage("B", mit) + "," + SpdxPackage("C", mit),
             SpdxRelationship("DOCUMENT", "DESCRIBES", "A"),
             extra: """
                 "hasExtractedLicensingInfos":[
-                  {"licenseId":"LicenseRef-sbommark-text-GPL-2.0-or-later","name":"GPL-2.0-or-later","extractedText":"The GPL text"},
+                  {"licenseId":"LicenseRef-sbommark-text-MIT","name":"MIT","extractedText":"Copyright (c) Somebody, the MIT text"},
                   {"licenseId":"LicenseRef-Foreign","name":"Foreign License","extractedText":"Foreign text"},
                   {"licenseId":"LicenseRef-sbommark-text-","extractedText":"Odd"}],
                 """);
@@ -101,11 +103,52 @@ public class SpdxReaderTests
         // Act
         var (model, _) = ReadSpdx(json);
 
-        // Assert: the listed identifier has the text and no name; the others are as they were written
-        Assert.Equal(["GPL-2.0-or-later", "LicenseRef-Foreign", "LicenseRef-sbommark-text-"], model.ExtractedLicenses.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal("The GPL text", model.ExtractedLicenses["GPL-2.0-or-later"].Text);
-        Assert.Null(model.ExtractedLicenses["GPL-2.0-or-later"].Name);
+        // Assert: the identifier has the text and no name; the others are as they were written
+        Assert.Equal(["LicenseRef-Foreign", "LicenseRef-sbommark-text-", "MIT"], model.ExtractedLicenses.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("Copyright (c) Somebody, the MIT text", model.ExtractedLicenses["MIT"].Text);
+        Assert.Null(model.ExtractedLicenses["MIT"].Name);
         Assert.Equal("Foreign License", model.ExtractedLicenses["LicenseRef-Foreign"].Name);
+
+        // Assert: no component has the text, and the text is counted as data without a component
+        Assert.All(model.Components.Values, c => Assert.Null(model.GetLicenseText(c, "MIT")));
+        Assert.All(model.Components.Values, c => Assert.False(c.Properties.ContainsKey("sbommark:licenseText")));
+        Assert.Equal(1, model.UnmappedCounts["license texts without a component"]);
+    }
+
+    /// <summary>
+    ///     Proves that an extracted-licensing entry of the new shape (the identifier and the hash of the text) that a
+    ///     package names in its comment is the text of that package only, read under its own entry name, and that an
+    ///     entry whose hash does not match its text is not taken for one, but kept as a foreign entry.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_ListedLicenseTextEntry_TextOfTheNamingPackageOnly()
+    {
+        // Arrange: A names the entry of its text, B has the same license and names none, and one entry has a wrong hash
+        var entryId = SbomModel.LicenseTextEntryId("MIT", "Copyright (c) Alice, the MIT text");
+        var wrong = "LicenseRef-sbommark-text-MIT-0123456789ab";
+        var mit = ",\"licenseDeclared\":\"MIT\",\"licenseConcluded\":\"MIT\"";
+        var json = SpdxDocument(
+            SpdxPackage("A", mit + ",\"comment\":\"sbommark:licenseText=" + entryId + "\"") + "," + SpdxPackage("B", mit),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A"),
+            extra: $$"""
+                "hasExtractedLicensingInfos":[
+                  {"licenseId":"{{entryId}}","name":"MIT","extractedText":"Copyright (c) Alice, the MIT text"},
+                  {"licenseId":"{{wrong}}","name":"MIT","extractedText":"Some other text"}],
+                """);
+
+        // Act
+        var (model, diagnostics) = ReadSpdx(json);
+
+        // Assert: A has the text, B has none, and nothing was counted as unattributed
+        Assert.Equal("Copyright (c) Alice, the MIT text", model.GetLicenseText(model.Components["SPDXRef-A"], "MIT"));
+        Assert.Null(model.GetLicenseText(model.Components["SPDXRef-B"], "MIT"));
+        Assert.False(model.UnmappedCounts.ContainsKey("license texts without a component"));
+        Assert.DoesNotContain(diagnostics, d => d.Severity == SbomSeverity.Error);
+
+        // Assert: the entry is under its own name without the name of the license, and the mismatch is a foreign entry
+        Assert.Equal([wrong, entryId], model.ExtractedLicenses.Keys.Order(StringComparer.Ordinal));
+        Assert.Null(model.ExtractedLicenses[entryId].Name);
+        Assert.False(model.ExtractedLicenses.ContainsKey("MIT"));
     }
 
     /// <summary>

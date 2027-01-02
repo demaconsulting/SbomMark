@@ -182,8 +182,9 @@ scope. A decoration that moves a component to the runtime scope therefore makes 
   `ReportUnresolved` does not report it (it skips a component whose concluded license is an expression).
 
 **LicenseRefId**: Creates the identifier `LicenseRef-sbommark-{sanitized id}-{hash12}` from the package id (characters
-other than ASCII letters, digits and `.` become `-`) and the first 12 hexadecimal digits of the SHA-256 of the UTF-8
-text. The same text always gives the same identifier, and different texts never share one.
+other than ASCII letters, digits and `.` become `-`) and `ContentHashes.TextDigest` of the text (the first 12
+hexadecimal digits of the SHA-256 of the UTF-8 text, the one convention that the text of a component also uses, D84).
+The same text always gives the same identifier, and different texts never share one.
 
 #### Error Handling
 
@@ -200,7 +201,7 @@ text. The same text always gives the same identifier, and different texts never 
 
 - **LicenseExpression** — `LicenseValue` parsing and the SPDX License List (see *LicenseExpression Design*).
 - **SbomModel** — `ExtractedLicense`, `LicenseProvenance` and the model that receives the texts.
-- **ContentHashes** — `ToHex`.
+- **ContentHashes** — `TextDigest` (the 12-digit SHA-256 of a license text).
 - **NuGetVersion** — parsing, normalization and ordering of versions for `ReviewedVersionRange` (a helper of the
   AssetsFile unit, see *AssetsFile Design*).
 - **PackageMetadataResolver** — `NuspecInfo`.

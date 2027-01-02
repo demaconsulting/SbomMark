@@ -218,12 +218,24 @@ actual text [D5]) and `seeAlsos`. When the source document provided no text, the
 `The source document provides no text for the license '{name}'.`, because the validator rejects a document with an
 undefined license reference.
 
-The text of a listed license identifier that the model holds (a decoration took it from a license file of the package
-[D77]) is written as one more entry, after the entries above and in the same ordinal order of the `licenseId`:
-`licenseId` `LicenseRef-sbommark-text-{identifier}` (the constant `FormatText.ListedLicenseTextPrefix`), `name` the
-identifier and `extractedText` the text. No package refers to the entry. SPDX 2.3 requires a `LicenseRef-` for an
-extracted license and has no field for the text of a license on the license list, so this is the carrier; the schema,
-the semantic rules of the test suite and pyspdxtools accept it. A model without such a text gets no such entry.
+The text of a listed license identifier that a component has (a decoration took it from a license file of the package
+[D77, D84]) is written as one more entry, after the entries above and in the same ordinal order of the `licenseId`:
+`licenseId` `LicenseRef-sbommark-text-{identifier}-{hash}` (`SbomModel.LicenseTextEntryId`, the first 12 hex digits of
+the SHA-256 of the text), `name` the identifier and `extractedText` the text. One entry is written for each distinct
+text that a component names through its property `sbommark:licenseText`, so components with an identical text share
+the entry; the package of the component records `sbommark:licenseText={entry}` in its comment lines (the writer of the
+package comment writes every component property, except the line of a text that does not apply), and the other packages
+with the same identifier have no such line. A text applies only while its hash is the hash of its text and the
+declared or concluded license of the component is exactly the identifier (`SbomModel.GetLicenseText`, so an override
+that replaced the license, or a foreign entry of the same shape, gives no entry and no line). An
+entry that no component names is not written. No license expression refers to the entry. SPDX 2.3 requires a
+`LicenseRef-` for an extracted license and has no field for the text of a license on the license list, so this is the
+carrier; the schema, the semantic rules of the test suite and pyspdxtools accept it. A model without such a text gets
+no such entry.
+
+A model that a reader filled from a document of SbomMark 0.4.0 holds the text under the bare identifier (no component
+has it). The writer writes that text as the entry `LicenseRef-sbommark-text-{identifier}`, with the same fields, so the
+document is saved again as it was read.
 
 ##### Drop diagnostics
 

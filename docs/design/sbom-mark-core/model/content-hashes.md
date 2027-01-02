@@ -60,6 +60,14 @@ three algorithms: SPDX 2.x requires SHA-1, and SHA-256 and SHA-512 make sure SHA
 - *Preconditions*: `bytes` is not null.
 - *Postconditions*: None (pure function).
 
+**TextDigest**: Computes the short digest that names a license text (decision D84).
+
+- *Parameters*: `string text` — the text as the model holds it.
+- *Returns*: `string` — the first 12 lowercase hexadecimal digits of the SHA-256 of the UTF-8 bytes of the text.
+- *Preconditions*: `text` is not null.
+- *Postconditions*: None (pure function). It is the one convention for the names of license texts: the license file of
+  a package (`LicenseRef-sbommark-{id}-{digest}`) and the text of a component (`SbomModel.LicenseTextEntryId`) use it.
+
 **Add**: Adds or replaces the hash of an algorithm.
 
 - *Parameters*: `HashAlgorithmId algorithm`; `string value` — the hexadecimal value in any letter case.
@@ -114,5 +122,6 @@ The unit uses no other unit and no third-party library.
   (see *Formats Design*).
 - **SbomIdentity** — `Uuid5` formats the UUID bytes with `ToHex`.
 - **Generation** — `PayloadReader` computes the payload file hashes with `ComputeFileHashes` (see *PayloadReader
-  Design*), `GenerationEngine` and `DependencyClassifier` compare and record them, and `LicenseResolver` uses `ToHex`
-  for the license identifier hash.
+  Design*), `GenerationEngine` and `DependencyClassifier` compare and record them, and `LicenseResolver` uses
+  `TextDigest` for the license identifier hash.
+- **SbomModel** also uses `TextDigest` for the names of the license texts of components.

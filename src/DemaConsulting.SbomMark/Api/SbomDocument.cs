@@ -358,7 +358,11 @@ public sealed class SbomDocument
     /// </summary>
     /// <remarks>
     ///     The notices cover every component that the package redistributes, direct and transitive, with its license
-    ///     and copyright statement and each license text once, and contain no component version. There is no
+    ///     and copyright statement and each distinct license text once, followed by the components that use it, and
+    ///     contain no component version. A license text that a component has of its own (from <c>license-text-file</c>)
+    ///     is listed for that component only, apart from the text of the other components with the same identifier; a
+    ///     text of a document of SbomMark 0.4.0 that belongs to no component is printed once under its identifier,
+    ///     marked as not attributed to a component. There is no
     ///     direct-or-transitive selector (<see cref="SbomNoticesOptions"/> only sets the title and heading depth); the
     ///     <see cref="SbomReportOptions"/> of <see cref="WriteDependencyReport"/> do not apply. The document is not
     ///     modified.
