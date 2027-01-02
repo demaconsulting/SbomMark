@@ -122,6 +122,8 @@ internal static class DiagnosticCatalog
             ["SBM1106"] = (SbomSeverity.Info, "A CycloneDX 1.7 source was written as CycloneDX 1.6"),
             ["SBM1107"] = (SbomSeverity.Warning,
                 "CycloneDX licenses were not in a valid form (objects mixed with an expression, several expressions, or both in one entry); a component keeps every license and a file keeps its first"),
+            ["SBM1108"] = (SbomSeverity.Warning,
+                "Recorded conformance waivers of one rule and component conflict; the first is read and the others are kept as unmapped data"),
 
             // Conversion and writing (2xxx)
             ["SBM2001"] = (SbomSeverity.Warning, "Relationship types that the model cannot represent were dropped"),

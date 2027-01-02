@@ -503,7 +503,7 @@ internal static class SpdxReader
 
             // The waiver annotations are the properties of the component, and the other annotations stay in the package
             // for the unmapped count and the extension bag (issue 101)
-            WaiverAnnotations.Extract(source, component);
+            WaiverAnnotations.Extract(source, component, _diagnostics);
 
             if (ParseActor(source.Originator) is { } originator)
             {
@@ -963,8 +963,10 @@ internal static class SpdxReader
                 var equals = line.IndexOf('=');
                 var name = equals > 0 ? line.Substring(0, equals) : string.Empty;
                 var value = equals > 0 ? line.Substring(equals + 1) : string.Empty;
-                if (!PropertyNames.KnownPrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal)))
+                if (!PropertyNames.KnownPrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal)) ||
+                    WaiverProperties.IsWaiverProperty(name))
                 {
+                    // A waiver line is no recorded waiver outside a REVIEW annotation; it stays an unmapped comment line
                     other++;
                     rest.Add(line);
                     continue;

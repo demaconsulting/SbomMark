@@ -36,13 +36,14 @@ namespace DemaConsulting.SbomMark.Formats;
 ///         the creation time of the SBOM, and the comment holds the <c>name=value</c> lines of the waiver, the same line
 ///         convention that the package comment uses for the other <c>sbommark:*</c> data (see
 ///         <see cref="WaiverProperties"/>). The reader takes the data from the comment lines only, never from the
-///         annotator or the date, so the round trip is exact.
+///         annotator or the date, so the round trip is exact; it accepts an annotation as a recorded waiver only when the
+///         annotation has the form that the writer emits (see <see cref="Extract"/>).
 ///     </para>
 ///     <para>
 ///         The reader separates the waiver annotations from the others before the annotations are counted as unmapped
 ///         data and kept in the extension bag, so foreign annotations are counted, kept and restored exactly as before;
-///         the writer appends the waiver annotations after the restored ones. A waiver line in a package comment is
-///         still read as a property. Stateless and thread-safe.
+///         the writer appends the waiver annotations after the restored ones. A waiver line in a package comment is not
+///         a recorded waiver: it stays an unmapped comment line. Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class WaiverAnnotations
@@ -63,14 +64,34 @@ internal static class WaiverAnnotations
     private const string UnknownDate = "1970-01-01T00:00:00Z";
 
     /// <summary>
-    ///     Moves the waiver annotations of a package into the properties of its component.
+    ///     The format of an SPDX annotation date.
     /// </summary>
+    private const string DateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+
+    /// <summary>
+    ///     The prefixes of an SPDX annotator.
+    /// </summary>
+    private static readonly string[] AnnotatorPrefixes = ["Tool:", "Person:", "Organization:"];
+
+    /// <summary>
+    ///     Moves the recorded waiver annotations of a package into the properties of its component.
+    /// </summary>
+    /// <remarks>
+    ///     An annotation is a recorded waiver only when it has the form that the writer emits: the type <c>REVIEW</c>, an
+    ///     annotator that is a <c>Tool:</c>, <c>Person:</c> or <c>Organization:</c> with a name, an annotation date in the
+    ///     SPDX form <c>yyyy-MM-ddTHH:mm:ssZ</c>, and a comment that holds the waiver lines. Any other annotation, for
+    ///     example an <c>OTHER</c> annotation whose comment happens to start with the waiver prefix, stays an ordinary
+    ///     foreign annotation: it is counted, kept and restored as before. A second annotation for a rule that the
+    ///     component already records is ignored when it says the same and is a conflict (SBM1108) otherwise: the first
+    ///     stays the recorded waiver, and the conflicting annotation is kept as a foreign one, so that nothing is lost.
+    /// </remarks>
     /// <param name="source">
     ///     The SPDX package; the waiver annotations are removed from its annotations (the list becomes null when none is
     ///     left), so that the other annotations are counted and kept as before.
     /// </param>
     /// <param name="component">The component that receives the waiver properties.</param>
-    public static void Extract(SpdxJsonPackage source, Component component)
+    /// <param name="diagnostics">Receives SBM1108 for each conflicting annotation.</param>
+    public static void Extract(SpdxJsonPackage source, Component component, DiagnosticList diagnostics)
     {
         if (source.Annotations is not { Count: > 0 } annotations)
         {
@@ -80,13 +101,27 @@ internal static class WaiverAnnotations
         var others = new List<JsonElement>();
         foreach (var annotation in annotations)
         {
-            if (CommentOf(annotation) is { } comment && comment.StartsWith(WaiverProperties.Prefix, StringComparison.Ordinal))
+            if (TryReadRecord(annotation) is not { } record)
             {
-                ReadLines(comment, component);
+                others.Add(annotation);
+                continue;
+            }
+
+            var conflicts = Conflicts(component, record);
+            if (conflicts.Count == 0)
+            {
+                foreach (var (name, value) in record)
+                {
+                    component.Properties[name] = value;
+                }
             }
             else
             {
                 others.Add(annotation);
+                foreach (var rule in conflicts)
+                {
+                    diagnostics.Add("SBM1108", component.Name + " " + rule);
+                }
             }
         }
 
@@ -133,31 +168,92 @@ internal static class WaiverAnnotations
     }
 
     /// <summary>
-    ///     Gets the comment of an annotation.
+    ///     Gets a string member of an annotation.
     /// </summary>
     /// <param name="annotation">The annotation element.</param>
-    /// <returns>The comment, or null when the element is not an object with a string comment.</returns>
-    private static string? CommentOf(JsonElement annotation) =>
+    /// <param name="name">The member name.</param>
+    /// <returns>The value, or null when the element is not an object with a string member of that name.</returns>
+    private static string? StringOf(JsonElement annotation, string name) =>
         annotation.ValueKind == JsonValueKind.Object &&
-        annotation.TryGetProperty("comment", out var comment) &&
-        comment.ValueKind == JsonValueKind.String
-            ? comment.GetString()
+        annotation.TryGetProperty(name, out var member) &&
+        member.ValueKind == JsonValueKind.String
+            ? member.GetString()
             : null;
 
     /// <summary>
-    ///     Reads the <c>name=value</c> lines of a waiver comment into the properties of a component.
+    ///     Checks whether an annotator is an SPDX actor: <c>Tool:</c>, <c>Person:</c> or <c>Organization:</c> with a name.
     /// </summary>
-    /// <param name="comment">The comment.</param>
-    /// <param name="component">The component.</param>
-    private static void ReadLines(string comment, Component component)
+    /// <param name="annotator">The annotator text, or null.</param>
+    /// <returns>True for a valid annotator.</returns>
+    private static bool IsAnnotator(string? annotator) =>
+        annotator != null &&
+        AnnotatorPrefixes.Any(prefix =>
+            annotator.StartsWith(prefix, StringComparison.Ordinal) && annotator.Substring(prefix.Length).Trim().Length > 0);
+
+    /// <summary>
+    ///     Reads an annotation as a recorded waiver.
+    /// </summary>
+    /// <param name="annotation">The annotation element.</param>
+    /// <returns>
+    ///     The waiver properties of the comment, by name; null when the annotation is not of the recorded form (see
+    ///     <see cref="Extract"/>) or its comment holds no waiver line.
+    /// </returns>
+    private static SortedDictionary<string, string>? TryReadRecord(JsonElement annotation)
     {
+        if (StringOf(annotation, "annotationType") != AnnotationType ||
+            !IsAnnotator(StringOf(annotation, "annotator")) ||
+            !DateTimeOffset.TryParseExact(
+                StringOf(annotation, "annotationDate"),
+                DateFormat,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal,
+                out _) ||
+            StringOf(annotation, "comment") is not { } comment ||
+            !comment.StartsWith(WaiverProperties.Prefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var properties = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var line in comment.Replace("\r\n", "\n").Split('\n'))
         {
             var equals = line.IndexOf('=');
             if (equals > 0 && WaiverProperties.IsWaiverProperty(line.Substring(0, equals)))
             {
-                component.Properties[line.Substring(0, equals)] = line.Substring(equals + 1);
+                properties[line.Substring(0, equals)] = line.Substring(equals + 1);
             }
         }
+
+        return properties.Count > 0 ? properties : null;
     }
+
+    /// <summary>
+    ///     Finds the rules for which a record says something else than the component already records.
+    /// </summary>
+    /// <param name="component">The component with the waivers read so far.</param>
+    /// <param name="record">The properties of one annotation.</param>
+    /// <returns>The codes of the conflicting rules; empty when the record is new or repeats what is recorded.</returns>
+    private static List<string> Conflicts(Component component, SortedDictionary<string, string> record)
+    {
+        var rules = new List<string>();
+        foreach (var rule in record.GroupBy(p => RuleOf(p.Key), StringComparer.Ordinal))
+        {
+            var recorded = component.Properties.Where(p => WaiverProperties.IsWaiverProperty(p.Key) && RuleOf(p.Key) == rule.Key).ToList();
+            var same = recorded.Count == rule.Count() &&
+                       rule.All(p => component.Properties.TryGetValue(p.Key, out var value) && value == p.Value);
+            if (recorded.Count > 0 && !same)
+            {
+                rules.Add(rule.Key);
+            }
+        }
+
+        return rules;
+    }
+
+    /// <summary>
+    ///     Gets the rule code of a waiver property name.
+    /// </summary>
+    /// <param name="name">The property name, which starts with the waiver prefix.</param>
+    /// <returns>The text between the prefix and the next colon.</returns>
+    private static string RuleOf(string name) => name.Substring(WaiverProperties.Prefix.Length).Split(':')[0];
 }

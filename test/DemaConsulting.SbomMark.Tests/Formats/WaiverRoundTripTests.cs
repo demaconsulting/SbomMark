@@ -243,27 +243,134 @@ public class WaiverRoundTripTests
     }
 
     /// <summary>
-    ///     Proves that a waiver line in a package comment (the convention of the other sbommark data) is still read as a
-    ///     property, and that an annotation of another type than REVIEW whose comment holds waiver lines is read too.
+    ///     Loads the SPDX form of <see cref="WaivedModel"/> after a change of the package Native.Core.
+    /// </summary>
+    /// <param name="change">The change of the package node.</param>
+    /// <returns>The loaded document.</returns>
+    private static SbomDocument LoadSpdxChanged(Action<JsonNode> change)
+    {
+        var root = JsonNode.Parse(SaveText(TestSupport.Document(WaivedModel()), SbomFormat.Spdx))!;
+        change(root["packages"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "Native.Core")!);
+        return TestSupport.Load(Encoding.UTF8.GetBytes(root.ToJsonString()));
+    }
+
+    /// <summary>
+    ///     Gets the waivers that the model of a document records on Native.Core.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The recorded waivers.</returns>
+    private static IReadOnlyList<WaiverRecord> RecordedOnNative(SbomDocument document) =>
+        WaiverProperties.Read(document.Model.Components.Values.Single(c => c.Name == "Native.Core"));
+
+    /// <summary>
+    ///     Proves that an annotation is a recorded waiver only in the form that the writer emits: one of another type, with an
+    ///     annotator that is no SPDX actor, or with a date that is no SPDX date-time is not read as a waiver, and it stays a
+    ///     foreign annotation that is counted, kept by a same-family save and reported by no diagnostic.
+    /// </summary>
+    [Theory]
+    [InlineData("annotationType", "OTHER")]
+    [InlineData("annotationType", "review")]
+    [InlineData("annotator", "build-team")]
+    [InlineData("annotator", "Person:")]
+    [InlineData("annotator", "Robot: SbomMark")]
+    [InlineData("annotationDate", "2026-12-01")]
+    [InlineData("annotationDate", "2026-12-01T12:00:00")]
+    [InlineData("annotationDate", "yesterday")]
+    public void WaiverRoundTrip_Spdx_AnnotationNotInTheRecordedForm_NotReadAndKept(string member, string value)
+    {
+        // Arrange: the waiver annotation of Native.Core with one member that is not valid
+        var loaded = LoadSpdxChanged(native => native["annotations"]![0]![member] = value);
+
+        // Assert: no waiver is recorded, the annotation is foreign data, and nothing is reported
+        Assert.Empty(RecordedOnNative(loaded));
+        Assert.Equal(1, loaded.Model.UnmappedCounts["annotations"]);
+        Assert.DoesNotContain(loaded.LoadDiagnostics, d => d.Code == "SBM1108");
+        Assert.Equal(["Demo.Good"], loaded.CheckDetailed(Options).Waived.Select(w => w.Component));
+
+        // Assert: a same-family save keeps the annotation as it was read
+        var saved = JsonDocument.Parse(SaveText(loaded, SbomFormat.Spdx)).RootElement;
+        var annotation = Assert.Single(TestSupport.SpdxPackage(saved, "Native.Core").GetProperty("annotations").EnumerateArray());
+        Assert.Equal(value, annotation.GetProperty(member).GetString());
+        Assert.StartsWith("sbommark:waiver:SBM7001=", annotation.GetProperty("comment").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a waiver line in a package comment is not a recorded waiver: it stays an unmapped comment line.
     /// </summary>
     [Fact]
-    public void WaiverRoundTrip_Spdx_WaiverInPackageCommentOrOtherAnnotationType_Read()
+    public void WaiverRoundTrip_Spdx_WaiverLineInPackageComment_NotRead()
     {
-        // Arrange: the waiver of Native.Core moved into its package comment, and the subject's annotation retyped
-        var root = JsonNode.Parse(SaveText(TestSupport.Document(WaivedModel()), SbomFormat.Spdx))!;
-        var packages = root["packages"]!.AsArray();
-        var native = packages.Single(p => p!["name"]!.GetValue<string>() == "Native.Core")!;
-        var comment = native["annotations"]![0]!["comment"]!.GetValue<string>();
-        native.AsObject().Remove("annotations");
-        native["comment"] = comment;
-        var subject = packages.Single(p => p!["name"]!.GetValue<string>() == "Demo.Good")!;
-        subject["annotations"]![0]!["annotationType"] = "OTHER";
-
-        // Act
-        var result = TestSupport.Load(Encoding.UTF8.GetBytes(root.ToJsonString())).CheckDetailed(Options);
+        // Arrange: the waiver of Native.Core moved from its annotation into its package comment
+        var loaded = LoadSpdxChanged(native =>
+        {
+            var comment = native["annotations"]![0]!["comment"]!.GetValue<string>();
+            native.AsObject().Remove("annotations");
+            native["comment"] = comment;
+        });
 
         // Assert
-        Assert.Equal(["Demo.Good", "Native.Core"], result.Waived.Select(w => w.Component).Order(StringComparer.Ordinal));
+        Assert.Empty(RecordedOnNative(loaded));
+        Assert.DoesNotContain(loaded.CheckDetailed(Options).Waived, w => w.Component == "Native.Core");
+    }
+
+    /// <summary>
+    ///     Proves that conflicting recorded waivers of one rule and component in SPDX are reported as SBM1108 (the first is
+    ///     read and the other is kept as a foreign annotation), and that an identical repeat is no conflict.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_Spdx_DuplicateAnnotations_ConflictReportedIdenticalAccepted()
+    {
+        // Arrange: a second annotation for SBM7001 with another reason, and one that repeats the first
+        static JsonNode Copy(JsonNode annotation, string? reason)
+        {
+            var copy = JsonNode.Parse(annotation.ToJsonString())!;
+            if (reason != null)
+            {
+                copy["comment"] = "sbommark:waiver:SBM7001=" + reason;
+            }
+
+            return copy;
+        }
+
+        var conflicting = LoadSpdxChanged(native => native["annotations"]!.AsArray().Add(Copy(native["annotations"]![0]!, "Another reason")));
+        var identical = LoadSpdxChanged(native => native["annotations"]!.AsArray().Add(Copy(native["annotations"]![0]!, null)));
+
+        // Assert: the first waiver is read in both cases
+        Assert.Equal("System library; supplier unknown", Assert.Single(RecordedOnNative(conflicting)).Reason);
+        Assert.Equal("System library; supplier unknown", Assert.Single(RecordedOnNative(identical)).Reason);
+
+        // Assert: the conflict is a warning and the other annotation is kept; the identical repeat is silent
+        var warning = Assert.Single(conflicting.LoadDiagnostics, d => d.Code == "SBM1108");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("Native.Core SBM7001", warning.Message, StringComparison.Ordinal);
+        Assert.Equal(1, conflicting.Model.UnmappedCounts["annotations"]);
+        Assert.DoesNotContain(identical.LoadDiagnostics, d => d.Code == "SBM1108");
+        Assert.DoesNotContain("annotations", identical.Model.UnmappedCounts.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that a repeated waiver property in CycloneDX that says something else than the first is reported as
+    ///     SBM1108 while the first is read, and that an identical repeat is silent.
+    /// </summary>
+    [Fact]
+    public void WaiverRoundTrip_CycloneDx_DuplicateProperties_ConflictReportedIdenticalAccepted()
+    {
+        // Arrange: Native.Core with its reason repeated, once different and once the same
+        static SbomDocument Load(string value)
+        {
+            var root = JsonNode.Parse(SaveText(TestSupport.Document(WaivedModel()), SbomFormat.CycloneDx))!;
+            var native = root["components"]!.AsArray().Single(c => c!["name"]!.GetValue<string>() == "Native.Core")!;
+            native["properties"]!.AsArray().Add(new JsonObject { ["name"] = "sbommark:waiver:SBM7001", ["value"] = value });
+            return TestSupport.Load(Encoding.UTF8.GetBytes(root.ToJsonString()));
+        }
+
+        var conflicting = Load("Another reason");
+        var identical = Load("System library; supplier unknown");
+
+        // Assert
+        Assert.Equal("System library; supplier unknown", Assert.Single(RecordedOnNative(conflicting)).Reason);
+        Assert.Single(conflicting.LoadDiagnostics, d => d.Code == "SBM1108" && d.Message.Contains("Native.Core SBM7001", StringComparison.Ordinal));
+        Assert.DoesNotContain(identical.LoadDiagnostics, d => d.Code == "SBM1108");
     }
 
     /// <summary>

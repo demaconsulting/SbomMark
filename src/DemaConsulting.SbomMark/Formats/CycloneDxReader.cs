@@ -1038,6 +1038,14 @@ internal static class CycloneDxReader
             {
                 _model.CountUnmapped("repeated properties");
                 unmapped.Add(property);
+
+                // A repeated waiver property that says something else than the first is a conflict of recorded waivers
+                if (property.Name != null &&
+                    WaiverProperties.IsWaiverProperty(property.Name) &&
+                    component.Properties[property.Name] != Generation.GenerationProperties.NormalizeLoadedValue(property.Name, value))
+                {
+                    _diagnostics.Add("SBM1108", component.Name + " " + property.Name.Substring(WaiverProperties.Prefix.Length).Split(':')[0]);
+                }
             }
             else
             {
